@@ -14,7 +14,7 @@ def curtain(model, side, x, w, depth, height, phase):
 
     # Vary the drop and fullness without consuming the room's furnishing RNG.
     tone = sin(phase * 2.13)
-    pleats = max(2, round(w / 0.073 + tone * 0.47))
+    pleats = max(2, round(w / 0.105 + tone * 0.64))
     cols = pleats * 14
     # Extra rings form the pressed edges of the doubled header and bottom hem.
     rows = [0.0, 0.006, 0.019, 0.053, 0.063, 0.066, 0.07, 0.075]
@@ -29,7 +29,7 @@ def curtain(model, side, x, w, depth, height, phase):
         released = 1 - exp(-head / 0.057)
         bunch = exp(-head / 0.22)
         pool = exp(-z0 / 0.132)
-        fullness = 0.814 + 0.126 * (1 - t) ** 1.2 + 0.06 * pool
+        fullness = 0.80 + 0.24 * (1 - t) ** 1.6 + 0.08 * pool
         border = 0.0032 * (
             exp(-(((head - 0.096) / 0.0038) ** 2)) + exp(-(((z0 - 0.066) / 0.004) ** 2))
         )
@@ -40,15 +40,15 @@ def curtain(model, side, x, w, depth, height, phase):
                 2 * pi * pleats * s
                 + 0.53 * sin(6.1 * s + phase)
                 + 0.23 * sin(17 * s - 2.4 * phase)
-                + 0.67 * (1 - t) * cos(9 * s - 4.3 * t + phase)
+                + 1.18 * (1 - t) * cos(9 * s - 4.3 * t + phase)
                 + 0.22 * pool * sin(26 * s + phase)
             )
-            amp = 0.034 + 0.006 * cos(13 * s + 1.6 * phase + t * 3.5)
+            amp = 0.043 + 0.011 * cos(13 * s + 1.6 * phase + t * 3.5)
             # Secondary tucks merge into broad folds under the header tape.
             fold = amp * (
                 cos(angle) + 0.133 * sin(2 * angle + phase + 4 * s) + 0.28 * bunch * cos(3 * angle)
             )
-            sway = 0.021 * (1 - t) * sin(3.7 * t + phase + 4 * s)
+            sway = 0.046 * (1 - t) * sin(3.7 * t + phase + 4 * s) + 0.064 * sin(phase) * sin(pi * t)
             foot = pool * (0.011 + 0.012 * sin(15 * s - 12 * z0 + phase))
             u = x + w * (
                 (s - 0.5) * fullness
@@ -57,7 +57,7 @@ def curtain(model, side, x, w, depth, height, phase):
                 + 0.012 * pool * sin(8 * s + 3 * phase)
             )
             # The back of the fold clears the projecting marble sill and skirting.
-            offset = 0.09 + released * (fold + foot - border)
+            offset = 0.11 + released * (fold + foot - border + 0.016 * sin(6 * s + phase + 3 * t))
             v = side * (depth + max(0.029, offset))
             z = z0 + pool * (0.012 + 0.007 * sin(angle + phase) + 0.004 * cos(12 * s + phase))
             points.append((u, v, z))

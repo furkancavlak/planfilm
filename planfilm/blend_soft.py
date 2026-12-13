@@ -611,7 +611,14 @@ def bedding(m, w, d, single):
         x = width * u
         head = half_depth - 0.61 + 0.023 * sin(4 * u + phase)
         if kind == "throw":
-            y = -half_depth + 0.193 + 0.607 * v + 0.029 * sin(4 * u) + 0.048 * u
+            y = (
+                -half_depth
+                + 0.193
+                + 0.607 * v
+                + 0.044 * sin(4 * u)
+                + 0.082 * u
+                + 0.016 * cos(11 * u + v * 3)
+            )
         elif kind == "fold":
             y = head - 0.242 + 0.238 * v + 0.013 * sin(6 * u + v)
         else:
@@ -630,10 +637,20 @@ def bedding(m, w, d, single):
         body += 0.013 * exp(-46 * (y - 0.16 + 0.19 * sin(4 * x)) ** 2)
         body += 0.011 * cos(21 * y + 5 * x) * exp(-8 * abs(abs(x) - a + 0.065))
         body += 0.004 * sin(49 * x - 7 * y) * exp(-5.6 * abs(y + half_depth))
+        # A pinch draws two shallow converging creases across the duvet.
+        for axis, strength in ((x + 0.32 * y - 0.28, 0.033), (x - 0.53 * y + 0.42, 0.024)):
+            ridge = axis + 0.035 * sin(8 * y + phase)
+            body += (
+                strength
+                * exp(-3.7 * (y - 0.07) ** 2)
+                * (exp(-145 * ridge**2) - 0.42 * exp(-190 * (ridge + 0.088) ** 2))
+            )
         lift = {"duvet": 0, "fold": 0.041, "throw": 0.035}[kind]
         if kind == "throw":
             lift += (
-                0.005 * sin(21 * y + 5 * x)
+                0.032 * exp(-130 * (x - 0.37 * y - 0.1) ** 2)
+                + 0.019 * exp(-88 * (x + 0.42 * y + 0.21) ** 2)
+                + 0.005 * sin(21 * y + 5 * x)
                 + 0.005 * cos(18 * x + 4 * y)
                 + 0.003 * cos(42 * x + 16 * y)
             )
@@ -658,7 +675,7 @@ def bedding(m, w, d, single):
 
     def cloth(kind, mat, n, thickness):
         points, faces = [], []
-        cols = 64
+        cols = 96
         for j in range(n + 1):
             for i in range(cols + 1):
                 points.append(drape(i * 2 / cols - 1, j / n, kind))
@@ -689,7 +706,7 @@ def bedding(m, w, d, single):
             previous = inds
         m.mesh(points, faces, kind, Matrix.Identity(4), mat, smooth=True)
 
-    cloth("duvet", "linen", 46, 0.043)
+    cloth("duvet", "linen", 74, 0.043)
     cloth("fold", "cotton", 11, 0.043)
     cloth("throw", "blanket", 23, 0.025)
     for kind, mat in (("duvet", "linen"), ("fold", "cotton"), ("throw", "blanket")):
