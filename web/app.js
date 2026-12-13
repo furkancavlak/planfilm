@@ -715,4 +715,19 @@ async function produce(motion,assembly=false){
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
 new ResizeObserver(paint).observe($('stage'))
-api('state').then(s=>reset(s)).catch(e=>{state.error=e.message;status()})
+// Open a reviewed view without modifying the plan or launching a render.
+function openSavedView(){
+  if(!plan||busy()||dirty)return
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|photo))?$/.exec(location.hash)
+  if(!match)return
+  const [,number,view,media]=match
+  const index=Number(number)-1
+  const row=state.outputs?.find(o=>o.floor===index&&o.view===view)
+  if(!row||!plan.floors[index])return
+  if($('photoDialog').open)$('photoDialog').close()
+  ui.floor=index;ui.view=view;ui.media=media==='photo'?'still':media||'still'
+  ui.bounds=bbox(floor());mode('render')
+  if(media==='photo'&&row.photo&&row.url)openPhoto(row)
+}
+window.addEventListener('hashchange',openSavedView)
+api('state').then(s=>{reset(s);openSavedView()}).catch(e=>{state.error=e.message;status()})
