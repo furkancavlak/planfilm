@@ -1,0 +1,357 @@
+"""Local, axis-aligned floor plan tracing. All detection runs in source pixels."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from struct import error as StructError
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+from .agents import validate
+
+
+def _read_image(path, max_side):
+    """Decode a bounded local raster, flatten transparency and honour orientation."""
+    if not isinstance(path, (str, Path)):
+        raise ValueError("PNG veya JPEG dosyası seçin.")
+    try:
+        with Image.open(path, formats=("JPEG", "PNG")) as source:
+            if source.width * source.height > 40_000_000:
+                raise ValueError("Görsel en fazla 40 milyon piksel olabilir.")
+            scale = min(1.0, max_side / max(source.size))
+            if min(source.size) * scale < 32 or min(source.size) < 64:
+                raise ValueError("Daha yüksek çözünürlüklü bir plan seçin.")
+            image = ImageOps.exif_transpose(source)
+            if scale < 1:
+                image = image.resize(
+                    tuple(max(1, round(v * scale)) for v in image.size), Image.Resampling.LANCZOS
+                )
+            if "A" in image.getbands() or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+                image = Image.new("RGB", image.size, "white")
+                image.paste(rgba, mask=rgba.getchannel("A"))
+            return image, scale
+    except (OSError, SyntaxError, StructError, EOFError, Image.DecompressionBombError) as exc:
+        raise ValueError("Plan okunamadı. Geçerli bir PNG veya JPEG dosyası seçin.") from exc
+
+
+def _load(path):
+    image, scale = _read_image(path, 3200)
+    gray = np.asarray(image.convert("L"))
+    if np.median(gray) < 128:
+        gray = 255 - gray
+    return 255 - gray, scale
+
+
+def _mostly_diagonal(ink):
+    """A rotated outline can otherwise produce small spurious corner panels."""
+    step = max(1, max(ink.shape) // 1000)
+    preview = ink[::step, ::step]
+    span = max(12, round(max(preview.shape) * 0.14))
+    lines = cv2.HoughLinesP(
+        cv2.Canny(preview, 60, 130), 1, np.pi / 180, span // 2, minLineLength=span, maxLineGap=3
+    )
+    if lines is None or len(lines) < 2:
+        return False
+    lines = lines.reshape(-1, 4)
+    dx, dy = np.abs(lines[:, :2] - lines[:, 2:]).T
+    return np.mean(np.minimum(dx, dy) > 0.04 * np.maximum(dx, dy)) > 0.65
+
+
+@dataclass
+class _Line:
+    vertical: bool
+    axis: int
+    start: int
+    end: int
+    thickness: int
+
+    @property
+    def length(self):
+        return self.end - self.start
+
+    def coords(self):
+        if self.vertical:
+            return self.axis, self.start, self.axis, self.end
+        return self.start, self.axis, self.end, self.axis
+
+
+def _odd(n):
+    return max(1, int(n) | 1)
+
+
+def _strips(ink, vertical, unit, fine=False):
+    """Seed long straight ink runs, then grow across their hatched interiors."""
+    field = ink.T.copy() if vertical else ink
+    width = _odd(unit * 0.007)
+    height = 1 if fine else _odd(unit * 0.004)
+    length = _odd(unit * (0.095 if fine else 0.041))
+    minimum = 1 if fine else max(2, round(unit * 0.0047))
+
+    def bands(h, threshold, span):
+        binary = (cv2.blur(field, (width, h)) >= threshold).astype(np.uint8)
+        joined = cv2.morphologyEx(
+            binary, cv2.MORPH_CLOSE, np.ones((1, _odd(unit * 0.005)), np.uint8)
+        )
+        return cv2.morphologyEx(joined, cv2.MORPH_OPEN, np.ones((1, _odd(span)), np.uint8))
+
+    seeds = bands(height, 92, length)
+    support = bands(min(height, 3), 57, length // 2)
+    changes = np.diff(seeds.astype(np.int8), axis=1, prepend=np.int8(0), append=np.int8(0))
+    rows, starts = np.where(changes == 1)
+    _, ends = np.where(changes == -1)
+    radius = max(12, round(unit * (0.08 if fine else 0.035)))
+    for idx in np.argsort(starts - ends, kind="stable")[:20000]:
+        row, start, end = int(rows[idx]), int(starts[idx]), int(ends[idx])
+        size = end - start
+        if seeds[row, start:end].sum() < size * 0.7:
+            continue
+        lo = hi = row
+        while lo and row - lo < radius and support[lo - 1, start:end].sum() > size * 0.67:
+            lo -= 1
+        while (
+            hi + 1 < len(field)
+            and hi - row < radius
+            and support[hi + 1, start:end].sum() > size * 0.67
+        ):
+            hi += 1
+        seeds[max(0, lo - 3) : hi + 4, max(0, start - 6) : end + 6] = 0
+        thick = hi - lo + 1
+        if not minimum <= thick <= min(radius, size * 0.38):
+            continue
+        # Stair treads and hatch patterns also make long runs. A wall must
+        # contrast with the neighbouring paper on at least one side.
+        before = field[max(0, lo - width) : max(0, lo - 2), start:end]
+        after = field[hi + 3 : hi + width + 1, start:end]
+        a = before.mean() if before.size else 0
+        b = after.mean() if after.size else 0
+        if min(a, b) < 68 and field[lo : hi + 1, start:end].mean() > (a + b) / 2 + 27:
+            yield _Line(vertical, round((lo + hi) / 2), start, end - 1, thick)
+
+
+def _joins(line, other, gap):
+    gap = max(gap, (max(line.thickness, other.thickness) + 1) // 2)
+    return (
+        line.vertical != other.vertical
+        and line.start - gap <= other.axis <= line.end + gap
+        and other.start - gap <= line.axis <= other.end + gap
+    )
+
+
+def _panels(ink, fine=False):
+    """Keep intersecting linework and separate disjoint plans by whitespace."""
+    unit = min(ink.shape)
+    gap = max(3, round(unit * 0.016))
+    candidates = []
+    for direction in (False, True):
+        for line in _strips(ink, direction, unit, fine):
+            if any(
+                old.vertical == direction
+                and abs(old.axis - line.axis) <= gap * 0.65
+                and old.start - gap <= line.start
+                and old.end + gap >= line.end
+                for old in candidates
+            ):
+                continue
+            candidates.append(line)
+            if len(candidates) > 450:
+                raise ValueError("Çok fazla çizgi var. Planı kırpıp yeniden deneyin.")
+    # Align near-collinear runs on opposite sides of a doorway. Keep the
+    # original runs separate so the wall geometry retains visible gaps.
+    for i, line in enumerate(candidates):
+        for old in candidates[:i]:
+            distance = max(old.start - line.end, line.start - old.end)
+            if (
+                old.vertical == line.vertical
+                and abs(old.axis - line.axis) <= gap / 3
+                and distance < unit * 0.1
+            ):
+                line.axis = old.axis
+                break
+    connected = []
+    for line in candidates:
+        crosses = [o for o in candidates if _joins(line, o, gap)]
+        if not crosses:
+            continue
+        left = min(crosses, key=lambda x: abs(x.axis - line.start))
+        right = min(crosses, key=lambda x: abs(x.axis - line.end))
+        if abs(left.axis - line.start) <= max(gap, (left.thickness + 1) // 2):
+            line.start = left.axis
+        if abs(right.axis - line.end) <= max(gap, (right.thickness + 1) // 2):
+            line.end = right.axis
+        if line.length > gap and (len(crosses) > 1 or line.length > unit * 0.07):
+            connected.append(line)
+
+    def groups(lines, axis):
+        spans = []
+        for line in sorted(lines, key=lambda line: line.coords()[axis]):
+            begin, finish = line.coords()[axis::2]
+            if not spans or begin > spans[-1][0] + 2 * gap:
+                spans.append([finish, []])
+            spans[-1][0] = max(spans[-1][0], finish)
+            spans[-1][1].append(line)
+        return [group for _, group in spans]
+
+    for row in groups(connected, 1):
+        for panel in groups(row, 0):
+            if min(sum(line.vertical == v for line in panel) for v in (True, False)) < 2:
+                continue
+            x0, y0, x1, y1 = zip(*(line.coords() for line in panel))
+            bounds = min(x0), min(y0), max(x1), max(y1)
+            if min(bounds[2] - bounds[0], bounds[3] - bounds[1]) > unit * 0.105:
+                yield bounds, panel
+
+
+def _rooms(lines, bounds):
+    """Flood the arrangement of wall axes, then tile each enclosed component."""
+    x0, y0, x1, y1 = bounds
+    axes = [[x0, x1], [y0, y1]]
+    for line in lines:
+        axes[0 if line.vertical else 1].append(line.axis)
+    xs, ys = [sorted(set(a)) for a in axes]
+    rows, cols = len(ys) - 1, len(xs) - 1
+    # Cell centres lie on even indices. Edges are open by default, including
+    # those leading into the padded exterior of the drawing.
+    grid = np.ones((rows * 2 + 3, cols * 2 + 3), np.uint8)
+    grid[1::2, 1::2] = 0
+    bridge = max(x1 - x0, y1 - y0) * 0.055
+    for vertical, across, along in ((True, xs, ys), (False, ys, xs)):
+        for i, pos in enumerate(across):
+            # Close doorway-sized gaps for room detection only. The actual
+            # wall segments and their exposed ends remain editable.
+            intervals = []
+            for line in lines:
+                if line.vertical != vertical or line.axis != pos:
+                    continue
+                joints = [line.axis for line in lines if _joins(line, line, bridge)]
+                start = max((x for x in joints if x <= line.start), default=line.start)
+                end = min((x for x in joints if x >= line.end), default=line.end)
+                if line.start - start > bridge:
+                    start = line.start
+                if end - line.end > bridge:
+                    end = line.end
+                intervals.append((start, end))
+            for j, (low, high) in enumerate(zip(along, along[1:])):
+                coverage = sum(max(0, min(high, b) - max(low, a)) for a, b in intervals)
+                if coverage >= (high - low) * 0.65:
+                    (grid if vertical else grid.T)[2 * j + 2, 2 * i + 1] = 0
+    _, labels = cv2.connectedComponents(grid, connectivity=4)
+    outside = labels[0, 0]
+    pieces, last_strip = [], {}
+    for j in range(rows):
+        i = 0
+        while i < cols:
+            label = labels[j * 2 + 2, i * 2 + 2]
+            start = i
+            while i < cols and labels[j * 2 + 2, i * 2 + 2] == label:
+                i += 1
+            if label == outside:
+                continue
+            key = (label, xs[start], xs[i])
+            previous = last_strip.get(key)
+            if previous and previous[4] == ys[j]:
+                previous[4] = ys[j + 1]
+            else:
+                last_strip[key] = [*key, ys[j], ys[j + 1]]
+                pieces.append(last_strip[key])
+    area = sum((b - a) * (d - c) for _, a, b, c, d in pieces)
+    # A narrow L-shaped building can occupy little of its bounding box.
+    # Preserve it if enclosed cells still span both axes.
+    covers_extent = (
+        pieces
+        and (
+            min(r[1] for r in pieces),
+            min(r[3] for r in pieces),
+            max(r[2] for r in pieces),
+            max(r[4] for r in pieces),
+        )
+        == bounds
+    )
+    if not covers_extent and area < (x1 - x0) * (y1 - y0) * 0.42:
+        return [[1, x0, x1, y0, y1]], True
+    return pieces, False
+
+
+def _origin(bounds, panels):
+    """Keep setbacks visible where plans share a row or column on paper."""
+    offsets = []
+    for axis in (0, 1):
+        start, end = bounds[axis::2]
+        offset = start
+        for other, _ in panels:
+            a, b = other[axis::2]
+            overlap = min(end, b) - max(start, a)
+            if overlap >= 0.8 * min(end - start, b - a):
+                offset = min(offset, a)
+        offsets.append(offset)
+    return offsets
+
+
+def analyze(path: str | Path, width_m: float = 12.0) -> dict:
+    """Trace a drawing, scaling every storey by the widest plan's span."""
+    if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
+        raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
+    ink, scale = _load(path)
+    if _mostly_diagonal(ink):
+        raise ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
+    panels = list(_panels(ink)) or list(_panels(ink, fine=True))
+    if not panels:
+        raise ValueError("Duvarlar ayırt edilemedi. Net ve düz bir kat planı seçin.")
+    ppm = max(box[2] - box[0] for box, _ in panels) / width_m
+
+    def metres(value):
+        return round(value / ppm, 6)
+
+    floors = []
+    notes = [
+        "Ölçek en geniş katın duvar eksenlerinden hesaplandı. Genişliği ve kat sırasını doğrulayın.",
+        "Yalnızca yatay ve dikey duvarlar okundu. Duvarları ve oda sınırlarını çizimle karşılaştırın.",
+        "Kapı, pencere ve eşyaları elle ekleyin.",
+    ]
+    for index, (bounds, lines) in enumerate(panels):
+        x0, y0 = _origin(bounds, panels)
+        x1, y1 = bounds[2:]
+        name = f"{index}. Kat" if index else "Zemin"
+        walls = []
+        for line in lines:
+            a, b, c, d = line.coords()
+            walls.append(
+                [
+                    metres(a - x0),
+                    metres(b - y0),
+                    metres(c - x0),
+                    metres(d - y0),
+                    min(3, max(0.01, metres(line.thickness))),
+                ]
+            )
+        pieces, approximate = _rooms(lines, bounds)
+        if len(pieces) > 300:
+            raise ValueError("Çok fazla alan bulundu. Tek bir katı kırpıp yeniden deneyin.")
+        if approximate:
+            notes.append(f"{name} için kapalı alan bulunamadı. Dikdörtgen zemini düzenleyin.")
+        rooms, numbers = [], {}
+        for label, a, b, c, d in pieces:
+            number = numbers.setdefault(label, len(numbers) + 1)
+            rooms.append(
+                {
+                    "name": f"Oda {number}",
+                    "kind": "other",
+                    "rect": [metres(a - x0), metres(c - y0), metres(b - a), metres(d - c)],
+                }
+            )
+        floors.append(
+            {
+                "name": name,
+                "height": 3.05,
+                "walls": walls,
+                "rooms": rooms,
+                "openings": [],
+                "items": [],
+                "px_per_m": round(ppm / scale, 6),
+                "source_box": [round(v / scale, 3) for v in (x0, y0, x1 - x0, y1 - y0)],
+            }
+        )
+    result = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}
+    validate(result)
+    return result

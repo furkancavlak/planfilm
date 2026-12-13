@@ -1,0 +1,718 @@
+import {draw,bbox,length,rooms,items,openings,fmt,escape as esc} from './plan.js'
+const $=id=>document.getElementById(id), svg=$('drawing')
+const paths={
+  split:'M12 3v18M8 8l-4 4 4 4m8-8 4 4-4 4',
+  motion:'M2 5h14v14H2zM16 10l6-4v12l-6-4z',
+  upload:'M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5',download:'M4 15v5h16v-5M12 3v13m-5-5 5 5 5-5',
+  edit:'M14 6l4 4M3 21l5-1L21 7l-4-4L4 16z',cube:'M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10',
+  plan:'M10 21H3V3h18v18h-6M3 10h6m3 0h3m0-7v12m0-5h6',layers:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  undo:'m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v3',redo:'m16 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3',
+  image:'M3 3h18v18H3zM3 17l5-5 4 4 5-6 4 4M8 7h1v1H8z',text:'M4 7V4h16v3M12 4v16m-4 0h8',
+  ruler:'M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3',external:'M6 18 18 6M7 6h11v11',
+  close:'M5 5l14 14M5 19 19 5',select:'M4 3l16 9-8 1-4 8z',pan:'M9 12V5a1.5 1.5 0 0 0-3 0v8l-2-2q-3-1-2 2l5 7q2 2 7 2 7 0 7-7V9a1.5 1.5 0 0 0-3 0v3-7a1.5 1.5 0 0 0-3 0v6-8a1.5 1.5 0 0 0-3 0v8-7a1.5 1.5 0 0 0-3 0',
+  walls:'M2 5h20v14H2zM2 12h20M8 5v7m8-7v7m-4 0v7',rooms:'M3 3h18v18H3zM8 12h8m-4-4v8',
+  openings:'M2 21h20M5 21V3h14v18M14 13h1',items:'M5 10V7q0-3 3-3h8q3 0 3 3v3M3 18v-6a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3zm2 0v2m14-2v2',
+  delete:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',check:'M4 12l5 5L20 6',
+  agent:'m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z'
+}
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
+const toolNames={select:'Seç ve taşı (V)',pan:'Kaydır (H)',walls:'Duvar (D)',rooms:'Oda (O)',openings:'Kapı / pencere (K)',items:'Mobilya (M)',ruler:'Mesafe ölç (R)'}
+const hints={walls:'Duvar çizmek için sürükle',rooms:'Odanın iki köşesi arasında sürükle',openings:'Açıklık eklemek için bir duvara tıkla',items:'Mobilyayı yerleştirmek için plana tıkla',ruler:'Ölçmek için sürükle'}
+$('tools').innerHTML=Object.keys(toolNames).map(t=>(['walls','ruler'].includes(t)?'<hr>':'')+`<button data-tool="${t}" title="${toolNames[t]}"><i>${icon(t)}</i></button>`).join('')
+document.querySelectorAll('button[title]').forEach(b=>b.setAttribute('aria-label',b.title))
+const viewNames={iso:'İzometrik',top:'Üstten',interior:'İç mekân'}
+const scenes={
+  iso:'M4 25 32 10 60 25 32 40zM4 25V15l28-14 28 14v10M32 1v9m-17 9 14 8v9m-14-17v9m29-13-8 5v9m8-14v9l-8 5-9-5M4 15l13 7m43-7-8 5v9',
+  top:'M8 4h48v34H8zM8 22h17m5 0h4V4m0 15h10m5 0h7M14 9h12v8H14zM40 23h11v11H40zM14 28h12v5H14z',
+  interior:'M5 4h54v35H5zM5 4l15 9v15L5 39m54-35-15 9v15l15 11M20 13h24M20 28h24m-18-12h12v8H26zm6 0v8M9 13l7 4v10l-7 5zM35 34v-6l4-3h9l4 4v5z'
+}
+$('views').innerHTML=Object.keys(scenes).map(k=>`<button data-view="${k}"><svg viewBox="0 0 64 44" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none"><path d="${scenes[k]}"/></svg>${viewNames[k]}</button>`).join('')
+const ui={floor:0,view:'iso',quality:'draft',mode:'plan',tool:'select',zoom:1,dx:0,dy:0,dims:true,labels:true,source:false,selected:null}
+let state={},plan,history=[],future=[],drag,toastTimer,saveTimer,pollTimer,dirty=false,locked=false,saveJob=Promise.resolve(),generation=0
+let proposal=null, compare='after', adviceRequest=null, activeRender=null, adviceStopping=false
+const floor=()=>((proposal&&compare==='after'?proposal:plan).floors[ui.floor])
+const output=(v=ui.view)=>{
+  const rows=state.outputs?.filter(o=>o.floor===ui.floor&&o.view===v)
+  if(!rows?.length)return null
+  return Object.assign({},...rows.slice().reverse().map(o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null))))
+}
+const snap=n=>Math.round(n*20)/20
+const copy=o=>JSON.parse(JSON.stringify(o))
+const snapshot=()=>({plan:copy(plan),floor:ui.floor})
+const busy=()=>locked||state.busy||!!proposal
+function checkPlan(value){
+  // Only numeric geometry may enter SVG attributes. Text is escaped on display.
+  const numeric=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isFinite)
+  function safe(obj){
+    if(typeof obj==='string')return !/[<>]/.test(obj)
+    if(obj&&typeof obj==='object')return Object.values(obj).every(safe)
+    return true
+  }
+  if(!value?.floors?.length||!safe(value))throw new Error('Plan biçimini ve metin alanlarını kontrol et.')
+  for(const f of value.floors){
+    const invalid=f.walls.some(w=>!numeric(w,5))||
+      f.rooms.some(r=>!numeric(r.rect,4)||typeof r.name!=='string')||
+      f.items.some(i=>!numeric(i.rect,4)||!Number.isFinite(i.rotation??0))||
+      f.openings.some(o=>!Number.isInteger(o.wall)||!f.walls[o.wall]||!numeric([o.width,o.offset],2))||
+      (f.source_box&&!numeric(f.source_box,4))||(f.px_per_m&&!Number.isFinite(f.px_per_m))
+    if(invalid)throw new Error('Geometri bilgileri geçersiz. Planı kontrol et.')
+  }
+  return value
+}
+const updateToggle=(key,v)=>document.querySelectorAll('[data-'+key+']').forEach(b=>{
+  b.classList.toggle('on',b.dataset[key]===v)
+  b.setAttribute('aria-pressed',b.dataset[key]===v)
+})
+function message(text){
+  $('toast').textContent=text
+  $('toast').hidden=false
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>$('toast').hidden=true,3600)
+}
+async function api(path,body,signal){
+  const opts=body ? {method:'POST',headers:{'Content-Type':body instanceof File?body.type:'application/json'},body:body instanceof File?body:JSON.stringify(body)}:{cache:'no-store'}
+  const response=await fetch('/api/'+path,{...opts,signal})
+  const value=await response.json()
+  if(!response.ok)throw new Error(value.error||'İşlem başarısız.')
+  return value
+}
+function showTextures(info){
+  $('textures').hidden=!info
+  if(!info)return
+  const names={oak:'Meşe',veneer:'Ahşap kaplama',stone:'Taş',linen:'Keten',plaster:'Sıva',rug:'Halı'}
+  const {active,complete,custom}=info
+  $('textures').classList.toggle('ready',complete)
+  $('textureStatus').textContent=complete?'Doku paketi etkin':active.length?'Doku paketi kısmen etkin':'Varsayılan malzemeler'
+  $('textureList').textContent=active.length?'Yeni renderlarda kullanılabilecek dokular · '+active.map(k=>names[k]).join(', ')+(complete?'':'. Eksik dosyalar için varsayılan ayarlar kullanılır.'):'PlanFilm yüzeyleri yerel olarak oluşturur.'
+  $('textureInstall').hidden=complete
+  $('textureCustom').hidden=!custom
+}
+function status(){
+  const fail=state.error,loading=busy()
+  $('status').textContent=proposal?'Öneri incelemede':adviceStopping?'Yerel model bekleniyor…':loading?'İşlem sürüyor…':fail?'Uyarı var':dirty?'Kaydediliyor…':'Yerel kayıt güncel'
+  $('status').className=fail?'bad':(loading||dirty)?'busy':''
+  $('error').textContent=fail||''
+  $('error').hidden=!fail
+  $('start').disabled=loading||!state.blender
+  const moving=state.busy&&activeRender?.motion
+  $('start').querySelector('span').textContent=state.busy&&!adviceStopping&&!moving?'Render hazırlanıyor…':'Render al'
+  $('motion').disabled=loading||!state.blender||ui.view==='top'
+  $('motion').querySelector('span').textContent=moving&&!activeRender.assembly?'Klip hazırlanıyor…':ui.view==='top'?'Klip için izometrik veya iç mekân seç':'6 sn kamera hareketi'
+  $('assembly').hidden=ui.view!=='iso'
+  $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
+  $('assembly').querySelector('span').textContent=moving&&activeRender.assembly?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
+  $('engine').hidden=!!state.blender
+  $('engine').textContent='Render için Blender kurulumunu kontrol et.'
+  showTextures(state.textures)
+  for(const k of ['load','name','addFloor','example','suggest'])$(k).disabled=loading
+  $('review').hidden=!proposal
+  $('assistant').hidden=!!proposal
+  document.querySelector('[data-mode="render"]').disabled=!!proposal
+  document.querySelectorAll('[data-view],[data-tool]').forEach(el=>el.disabled=!!proposal)
+  $('undo').disabled=loading||!history.length
+  $('redo').disabled=loading||!future.length
+  $('properties').querySelectorAll('input,select,button').forEach(el=>el.disabled=loading)
+  $('progress').textContent=state.busy?'Çalışıyor':''
+  $('badge').hidden=!state.outputs?.length
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('ready',!!output(b.dataset.view)))
+  $('renderedQuality').textContent=ui.mode==='render'&&output()?.quality?(output().quality==='draft'?'Görüntü · Taslak':'Görüntü · Yüksek'):''
+  $('agents').innerHTML=(state.agents||[]).map(a=>{
+    const statusText={done:'Tamam',running:'Çalışıyor',waiting:'Bekliyor',error:'Hata'}[a.status]||a.status
+    const cls=/done|ok|ready|hazır|bitti|tamam|başar/i.test(a.status)?'good':/error|fail|hata/i.test(a.status)?'bad':/run|işle|çalış/i.test(a.status)?'wait':''
+    return `<div class="agent ${cls}"><i>${icon(cls==='good'?'check':'agent')}</i><span>${esc(a.name)}<small>${esc(a.detail)}</small></span><b>${esc(statusText)}</b></div>`
+  }).join('')
+}
+function poll(){
+  clearTimeout(pollTimer)
+  if(!state.busy)return
+  pollTimer=setTimeout(async()=>{
+    try{
+      state=await api('state')
+      if(!state.busy){
+        if(!state.error&&!adviceStopping&&state.outputs?.length){
+          const made=activeRender||state.outputs[0]
+          ui.floor=made.floor
+          ui.view=made.view
+          ui.media=made.assembly?'assembly':made.motion||made.movie?'clip':'still'
+          ui.bounds=bbox(floor())
+          ui.mode='render'
+          message(ui.media==='assembly'?'Kurulum animasyonu hazır.':ui.media==='clip'?'Kamera klibi hazır.':'Render hazır.')
+        }
+        activeRender=null
+        adviceStopping=false
+      }
+      if(state.busy)status()
+      else refresh()
+    }catch(e){message(e.message)}
+    poll()
+  },1200)
+}
+function save(){
+  clearTimeout(saveTimer)
+  saveTimer=null
+  const rev=generation, data=copy(plan)
+  saveJob=saveJob.then(()=>api('plan',data)).then(s=>{
+    if(generation===rev){state=s;dirty=false;status()}
+  }).catch(e=>{
+    if(generation===rev){state.error=e.message;status();message(e.message)}
+  })
+}
+function changed(before){
+  if(JSON.stringify(before.plan)===JSON.stringify(plan))return
+  history.push(before)
+  if(history.length>80)history.shift()
+  future=[]
+  pending()
+}
+function pending(){
+  dirty=true
+  state.outputs=[]
+  state.error=null
+  ++generation
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(save,470)
+  refresh()
+}
+function undo(stack,other){
+  if(!stack.length||busy())return
+  other.push(snapshot())
+  const v=stack.pop()
+  plan=v.plan
+  if(ui.floor!==v.floor){ui.floor=v.floor;fit()}
+  ui.selected=null
+  ui.mode='plan'
+  pending()
+}
+function fit(){
+  ui.bounds=bbox(floor())
+  ui.zoom=1;ui.dx=0;ui.dy=0
+  paint()
+}
+function paint(){
+  if(!plan||ui.mode!=='plan')return
+  ui.underlay=plan.floors[ui.floor-1]
+  draw(svg,floor(),ui)
+  $('percent').textContent=Math.round(ui.zoom*100)+'%'
+}
+function zoom(mult,x=svg.clientWidth/2,y=svg.clientHeight/2){
+  const prev=ui.zoom,{tx,ty,scale}=ui.camera
+  ui.zoom=Math.min(8,Math.max(.18,ui.zoom*mult))
+  const [a,b,w,h]=ui.bounds
+  ui.dx+=(x-tx-(a+w/2)*scale)*(1-ui.zoom/prev)
+  ui.dy+=(y-ty-(b+h/2)*scale)*(1-ui.zoom/prev)
+  paint()
+}
+const input=(title,key,value,type='number',attr='')=>`<label>${title}<input data-field="${key}" type="${type}" ${attr} ${type==='number'?'step="any"':''} value="${esc(value)}"></label>`
+const select=(title,key,map,value)=>`<label class="wide">${title}<select data-field="${key}">${Object.keys(map).map(k=>`<option value="${k}" ${k==value?'selected':''}>${map[k]}</option>`).join('')}</select></label>`
+function properties(){
+  const f=floor(),s=ui.selected
+  let title='Kat bilgileri',body='',extra=''
+  if(!s){
+    const area=f.rooms.reduce((sum,r)=>sum+r.rect[2]*r.rect[3],0)
+    const stats=[[fmt(area)+' m²','Toplam alan'],[new Set(f.rooms.map(r=>r.name)).size,'Oda'],[f.walls.length,'Duvar'],[f.items.length,'Eşya']]
+    extra='<div class="stats">'+stats.map(([n,label])=>`<div><strong>${n}</strong><small>${label}</small></div>`).join('')+'</div>'
+    body=input('Kat adı','name',f.name,'text')+input('Yükseklik (m)','height',f.height)
+  }else{
+    const v=f[s.type][s.index]
+    title={walls:'Duvar',rooms:'Oda',openings:'Açıklık',items:'Mobilya'}[s.type]
+    if(v.rect){
+      if(s.type==='rooms')body+=input('Oda adı','name',v.name,'text')
+      else body+=select('Yön','rotation',{0:'0°',90:'90°',180:'180°',270:'270°'},v.rotation||0)
+      body+=select('Tür','kind',s.type==='rooms'?rooms:items,v.kind)
+      body+=['X (m)','Y (m)','En (m)','Boy (m)'].map((k,i)=>input(k,i,v.rect[i])).join('')
+    }else if(s.type==='walls'){
+      body=['X₁ (m)','Y₁ (m)','X₂ (m)','Y₂ (m)','Kalınlık (m)'].map((k,i)=>input(k,i,v[i])).join('')+`<span class="label">Uzunluk<strong>${fmt(length(v))} m</strong></span>`
+      body+=select('Yapı elemanı','parapet',{0:'Duvar',1:'Korkuluk'},f.parapets?.includes(s.index)?1:0)
+    }else{
+      body=select('Tür','kind',openings,v.kind)+input('Merkez (m)','offset',v.offset)+input('Genişlik (m)','width',v.width)+input('Eşik (m)','sill',v.sill??(v.kind==='window'?.86:0))+input('Yükseklik (m)','height',v.height??(v.kind==='window'?1.38:2.18))
+    }
+    body+='<button id="remove" class="plain danger wide"><i>'+icon('delete')+'</i>Seçimi sil</button>'
+  }
+  const notes=Array.isArray(plan.notes)&&plan.notes.length?`<details ${ui.source?'open':''}><summary>Plan notları (${plan.notes.length})</summary>${plan.notes.map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`:''
+  $('properties').innerHTML=`<h2>${title}${s?'<button id="clear" title="Seçimi kaldır"><i>'+icon('close')+'</i></button>':''}</h2>${extra}<div class="fields">${body}</div>${s?'':notes}`
+  if(s){
+    $('remove').onclick=remove
+    $('clear').onclick=()=>{ui.selected=null;refresh()}
+  }
+}
+// The comparison is scoped to this dialog. The selected file never enters
+// application state, a form submission, the project JSON or the HTTP API.
+let photoURL='',photoRequest=0
+function fitPhoto(){
+  const base=$('photoBase'),stage=$('photoStage')
+  if(!$('photoDialog').open||!base.naturalWidth)return
+  const scale=Math.min(stage.clientWidth/base.naturalWidth,stage.clientHeight/base.naturalHeight)
+  $('photoFrame').style.width=base.naturalWidth*scale+'px'
+  $('photoFrame').style.height=base.naturalHeight*scale+'px'
+}
+new ResizeObserver(fitPhoto).observe($('photoStage'))
+$('photoBase').onload=fitPhoto
+$('photoBase').onerror=()=>{$('photoHint').textContent='Blender görüntüsü açılamadı.'}
+function splitPhoto(){
+  const split=$('photoSplit')
+  $('photoFrame').style.setProperty('--split',split.value+'%')
+  split.setAttribute('aria-valuetext',`Blender %${split.value}, temsili fotoğraf %${100-split.value}`)
+}
+$('photoSplit').oninput=splitPhoto
+async function comparePhoto(src){
+  const request=++photoRequest,image=new Image()
+  $('photoHint').textContent='Görsel açılıyor…'
+  image.src=src
+  try{
+    await image.decode()
+    if(request!==photoRequest)return
+    if(photoURL)URL.revokeObjectURL(photoURL)
+    photoURL=src.startsWith('blob:')?src:''
+    $('photoSample').src=src
+    $('photoOverlay').hidden=$('photoLegend').hidden=false
+    $('photoSplit').value=50
+    splitPhoto()
+    $('photoSplit').focus()
+    const base=$('photoBase')
+    const crop=base.naturalWidth&&Math.abs(image.naturalWidth/image.naturalHeight-base.naturalWidth/base.naturalHeight)>.01
+    $('photoHint').textContent='Sürükle veya ok tuşlarını kullan. Fotoğraf temsilidir, plandan farklı olabilir.'+(crop?' Karşılaştırma için kenarlar kırpıldı.':'')
+  }catch{
+    if(request===photoRequest)$('photoHint').textContent='Görsel açılamadı. Bir JPEG veya PNG dosyası seç.'
+  }finally{
+    if(src.startsWith('blob:')&&src!==photoURL)URL.revokeObjectURL(src)
+  }
+}
+function openPhoto(out){
+  $('photoBase').src=out.url
+  $('photoHint').textContent='Blender görüntüsüyle karşılaştırmak için JPEG veya PNG seç. Dosya tarayıcında kalır.'
+  $('photoDialog').showModal()
+  fitPhoto()
+  if(typeof out.photo==='string'&&/^\/files\/[^/\\?#]+\.(png|jpe?g)$/i.test(out.photo))comparePhoto(out.photo)
+}
+$('photoPick').onclick=()=>$('photoFile').click()
+$('photoFile').onchange=e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  if(!['image/jpeg','image/png'].includes(file.type)){
+    $('photoHint').textContent='JPEG veya PNG dosyası seç.'
+    return
+  }
+  comparePhoto(URL.createObjectURL(file))
+}
+$('photoClose').onclick=()=>$('photoDialog').close()
+$('photoDialog').onclose=()=>{
+  ++photoRequest
+  $('photoOverlay').hidden=$('photoLegend').hidden=true
+  $('photoBase').removeAttribute('src')
+  $('photoSample').removeAttribute('src')
+  if(photoURL)URL.revokeObjectURL(photoURL)
+  photoURL=''
+}
+function preview(){
+  const out=output(),box=$('preview')
+  box.classList.remove('full')
+  if(out){
+    const choices=[
+      {id:'still',label:'Görsel',url:out.url,blend:out.blend},
+      {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
+      {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
+    ].filter(item=>item.url)
+    const selected=choices.find(item=>item.id===ui.media)||choices[0]
+    const movie=selected.id!=='still'
+    const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
+    const media=movie?`<video src="${esc(selected.url)}" aria-label="${selected.id==='assembly'?'Kurulum animasyonu':'Kamera hareketi'}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',out.glb]].filter(p=>p[1])
+    box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
+    if(!movie&&out.url&&ui.view==='interior'){
+      const button=document.createElement('button')
+      button.id='photoCompare'
+      button.innerHTML='<i>'+icon('split')+'</i>Fotoğraf denemesi'
+      button.setAttribute('aria-haspopup','dialog')
+      button.onclick=()=>openPhoto(out)
+      box.querySelector('[data-back]').after(button)
+    }
+    if(!movie)box.querySelector('img').onclick=()=>box.classList.toggle('full')
+    updateToggle('media',selected.id)
+    box.querySelectorAll('[data-media]').forEach(b=>b.onclick=()=>{
+      ui.media=b.dataset.media
+      preview()
+      box.querySelector('[data-media].on')?.focus()
+    })
+  }else{
+    const waiting=activeRender?.assembly?'Kurulum hazırlanıyor…':activeRender?.motion?'Klip hazırlanıyor…':'Render hazırlanıyor…'
+    box.innerHTML=`<div class="empty"><i>${icon('cube')}</i><h3>${state.busy?waiting:'Bu açı için render yok'}</h3><p>${state.busy?'Bu işlem birkaç dakika sürebilir. Bu sırada kat planına göz atabilirsin.':'Kamera açısını ve kaliteyi seçip “Render al” düğmesine bas.'}</p><button data-back>Kat planına dön</button></div>`
+  }
+  box.querySelector('[data-back]').onclick=()=>mode('plan')
+}
+function refresh(){
+  if(!plan)return
+  const rendering=ui.mode==='render'
+  $('name').value=plan.name
+  $('floors').innerHTML=plan.floors.map((f,i)=>`<button data-floor="${i}">${esc(f.name)}</button>`).join('')
+  $('source').hidden=!(ui.url&&floor().source_box)
+  $('lower').hidden=ui.floor<1
+  $('addFloor').hidden=rendering
+  document.querySelectorAll('.edit').forEach(el=>el.hidden=rendering)
+  svg.toggleAttribute('hidden',rendering);$('preview').hidden=!rendering
+  if(!rendering)$('preview').querySelector('video')?.pause()
+  for(const key of ['mode','view','floor','tool','quality'])updateToggle(key,String(ui[key]))
+  for(const k of ['source','dims','labels','lower'])$(k).classList.toggle('on',!!ui[k])
+  svg.setAttribute('class',ui.tool==='pan'?'pan':ui.tool==='select'?'':'draw')
+  $('hint').hidden=rendering||!hints[ui.tool]
+  $('hint').textContent=hints[ui.tool]||''
+  if(proposal){
+    updateToggle('compare',compare)
+    const old=plan.floors[ui.floor],next=proposal.floors[ui.floor]
+    const changedNames=old.rooms.filter((r,i)=>next.rooms[i]?.name!==r.name||next.rooms[i]?.kind!==r.kind).length
+    const camera=proposal.camera_suggestions?.find?.(c=>c.floor===ui.floor)
+    const detail=camera?'Kamera · '+(next.rooms[camera.room]?.name||'İç mekân')+' — '+camera.reason+' ':''
+    $('changes').textContent='Bu katta eşya sayısı '+old.items.length+' → '+next.items.length+'. '+(changedNames?changedNames+' oda güncellendi. ':'')+detail+'Kabul edersen öneri tüm katlara uygulanır.'
+  }
+  if(rendering)preview()
+  else paint()
+  properties()
+  status()
+}
+function mode(m){
+  ui.mode=m;ui.selected=null;ui.tool='select';ui.sketch=''
+  if(m==='render'&&!output())ui.view=state.outputs?.find(o=>o.floor===ui.floor)?.view||ui.view
+  refresh()
+}
+function reset(s,show=true){
+  plan=checkPlan(s.plan);state=s;history=[];future=[];dirty=false
+  ui.floor=0
+  ui.media='still'
+  ui.url=s.source
+  ui.source=!!s.source
+  ui.view=state.outputs?.find(o=>o.floor===0)?.view||'iso'
+  ui.mode='plan'
+  fit()
+  mode(show&&output()?'render':'plan')
+  poll()
+}
+
+function remove(){
+  const s=ui.selected
+  if(!s||busy())return
+  const before=snapshot(),f=floor()
+  f[s.type].splice(s.index,1)
+  if(s.type==='walls'){
+    f.openings=f.openings.filter(o=>o.wall!==s.index)
+    f.openings.forEach(o=>{if(o.wall>s.index)o.wall--})
+    if(Array.isArray(f.parapets))f.parapets=f.parapets.filter(i=>i!==s.index).map(i=>i>s.index?i-1:i)
+  }
+  ui.selected=null
+  changed(before)
+}
+$('properties').onchange=e=>{
+  if(busy())return
+  const el=e.target,key=el.dataset.field,s=ui.selected
+  const before=snapshot(),v=s?floor()[s.type][s.index]:floor()
+  let val=['name','kind'].includes(key)?el.value.trim():Number(el.value)
+  if(typeof val==='string'&&/[<>]/.test(val)){properties();return message('Açılı parantez kullanma.')}
+  if(!el.value||val===''){properties();return}
+  if(key==='parapet'){
+    floor().parapets=(floor().parapets||[]).filter(i=>i!==s.index)
+    if(val)floor().parapets.push(s.index)
+  }else if(/^\d$/.test(key)){
+    if(v.rect)v.rect[key]=+key>1?Math.max(.1,val):val
+    else{
+      const parallel=v[0]===v[2]?0:1
+      if(+key%2===parallel && +key<4)v[(+key+2)%4]=val
+      v[key]=key==='4'?Math.max(.05,val):val
+      if(length(v)<.1){plan=before.plan;properties();return}
+    }
+  }else{
+    if(['width','height'].includes(key))val=Math.max(.1,val)
+    if(!s&&key==='height')val=Math.min(12,Math.max(1.5,val))
+    if(key==='sill')val=Math.max(0,val)
+    v[key]=val
+    if(key==='kind'&&s.type==='openings'){
+      v.sill=val==='window'?.9:0;v.height=val==='window'?1.35:2.15
+    }
+  }
+  if(s?.type==='openings')clampOpening(v)
+  if(s?.type==='walls')for(const o of floor().openings)if(o.wall===s.index)clampOpening(o)
+  changed(before)
+}
+function clampOpening(o){
+  const len=length(floor().walls[o.wall])
+  o.width=Math.min(len,o.width)
+  o.offset=Math.min(len-o.width/2,Math.max(o.width/2,o.offset))
+}
+function wallPosition(i,[x,y]){
+  const line=floor().walls[i],[a,b,c,d]=line
+  return snap(((x-a)*(c-a)+(y-b)*(d-b))/length(line))
+}
+function choose(t){
+  ui.selected=null;ui.sketch='';ui.tool=t
+  refresh()
+}
+function point(e){
+  const {tx,ty,scale}=ui.camera,{left,top}=svg.getBoundingClientRect()
+  return [snap((e.clientX-left-tx)/scale),snap((e.clientY-top-ty)/scale)]
+}
+svg.onpointerdown=e=>{
+  if(e.button===2||drag||!plan)return
+  const p=point(e),target=e.target.closest('[data-index]')
+  let tool=e.button===1||busy()?'pan':ui.tool
+  const hit=target?{type:target.dataset.type,index:+target.dataset.index}:null
+  if(tool==='select'){
+    ui.selected=hit
+    if(!hit)tool='pan'
+  }
+  if(tool==='openings'||tool==='items'){
+    if(tool==='openings'&&hit?.type!=='walls')return message('Duvar çizgisini seç.')
+    const before=snapshot()
+    const obj=tool==='items'?{rect:[snap(p[0]-1),snap(p[1]-.45),2,.9],kind:'sofa',rotation:0}
+      :{kind:'door',width:.9,sill:0,height:2.15,wall:hit.index,offset:wallPosition(hit.index,p)}
+    if(tool==='openings')clampOpening(obj)
+    floor()[tool].push(obj)
+    ui.selected={type:tool,index:floor()[tool].length-1}
+    ui.tool='select'
+    changed(before)
+    return
+  }
+  svg.setPointerCapture(e.pointerId)
+  drag={tool,p,id:e.pointerId,cx:e.clientX,cy:e.clientY,dx:ui.dx,dy:ui.dy,before:snapshot()}
+  paint()
+}
+svg.onpointermove=e=>{
+  if(!plan)return
+  const p=point(e)
+  $('cursor').textContent='X '+fmt(p[0])+' m   ·   Y '+fmt(p[1])+' m'
+  if(!drag||drag.id!==e.pointerId)return
+  const {tool,p:[x,y],before}=drag,dx=snap(p[0]-x),dy=snap(p[1]-y)
+  if(tool==='pan'){
+    ui.dx=drag.dx+e.clientX-drag.cx;ui.dy=drag.dy+e.clientY-drag.cy
+  }else if(tool==='select'){
+    if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<4)return
+    drag.moved=true
+    const s=ui.selected,obj=floor()[s.type][s.index],orig=before.plan.floors[ui.floor][s.type][s.index]
+    const shift=(n,d)=>Number((n+d).toFixed(6))
+    if(obj.rect){obj.rect[0]=shift(orig.rect[0],dx);obj.rect[1]=shift(orig.rect[1],dy)}
+    else if(s.type==='walls')for(let i=0;i<4;i++)obj[i]=shift(orig[i],i%2?dy:dx)
+    else {obj.offset=shift(orig.offset,wallPosition(obj.wall,p)-wallPosition(obj.wall,[x,y]));clampOpening(obj)}
+  }else if(tool==='rooms'){
+    drag.obj={name:'Oda '+(floor().rooms.length+1),kind:'other',rect:[Math.min(x,p[0]),Math.min(y,p[1]),Math.abs(dx),Math.abs(dy)]}
+    ui.sketch=`<rect x="${drag.obj.rect[0]}" y="${drag.obj.rect[1]}" width="${Math.abs(dx)}" height="${Math.abs(dy)}"/>`
+    $('hint').textContent=fmt(Math.abs(dx))+' × '+fmt(Math.abs(dy))+' m'
+  }else{
+    const a=tool==='ruler'||Math.abs(dx)>Math.abs(dy)?p[0]:x,b=tool==='ruler'||Math.abs(dy)>=Math.abs(dx)?p[1]:y
+    drag.obj=[x,y,a,b,.16]
+    ui.sketch=`<path d="M${x} ${y}L${a} ${b}"/>`
+    $('hint').textContent=fmt(length(drag.obj))+' m'
+  }
+  paint()
+}
+svg.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const {tool,before,obj}=drag
+  drag=null
+  if(tool==='ruler')return
+  ui.sketch=''
+  if(obj && (tool==='rooms'?Math.min(...obj.rect.slice(2))>=.2:length(obj)>=.2)){
+    floor()[tool].push(obj)
+    ui.selected={type:tool,index:floor()[tool].length-1}
+    ui.tool='select'
+  }
+  if(tool==='pan'||JSON.stringify(before.plan)===JSON.stringify(plan))refresh()
+  else changed(before)
+}
+function cancelDrag(){
+  if(drag){plan=drag.before.plan;drag=null}
+  choose('select')
+}
+svg.onpointercancel=cancelDrag
+svg.onwheel=e=>{e.preventDefault();if(plan&&!drag)zoom(e.deltaY<0?1.12:1/1.12,e.offsetX,e.offsetY)}
+$('tools').onclick=e=>{const t=e.target.closest('[data-tool]');if(t)choose(t.dataset.tool)}
+$('mode').onclick=e=>{const t=e.target.closest('[data-mode]');if(t&&plan)mode(t.dataset.mode)}
+$('views').onclick=e=>{
+  const t=e.target.closest('[data-view]')
+  if(t){ui.view=t.dataset.view;ui.media='still';if(output())mode('render');else refresh()}
+}
+$('quality').onclick=e=>{if(e.target.dataset.quality){ui.quality=e.target.dataset.quality;updateToggle('quality',ui.quality)}}
+$('floors').onclick=e=>{
+  if(e.target.dataset.floor===undefined)return
+  ui.floor=+e.target.dataset.floor
+  ui.media='still'
+  fit();mode(ui.mode)
+}
+$('addFloor').onclick=()=>{
+  if(!plan||busy())return
+  if(plan.floors.length>=12)return message('En fazla 12 kat eklenebilir.')
+  const before=snapshot()
+  const previous=floor()
+  const next=copy(previous)
+  next.name=plan.floors.length+'. Kat'
+  next.items=[]
+  delete next.source_box;delete next.px_per_m;delete next.camera
+  plan.floors.push(next)
+  ui.floor=plan.floors.length-1
+  ui.selected=null
+  fit();changed(before)
+  $('floors').lastElementChild.scrollIntoView({block:'nearest'})
+  message('Duvar ve oda düzeni yeni kata kopyalandı.')
+}
+$('undo').onclick=()=>undo(history,future)
+$('redo').onclick=()=>undo(future,history)
+$('fit').onclick=$('percent').onclick=fit
+$('plus').onclick=()=>zoom(1.2)
+$('minus').onclick=()=>zoom(1/1.2)
+for(const k of ['source','dims','labels','lower'])$(k).onclick=()=>{ui[k]=!ui[k];refresh()}
+$('name').onchange=e=>{
+  if(/[<>]/.test(e.target.value)){e.target.value=plan.name;return message('Açılı parantez kullanma.')}
+  const before=snapshot()
+  plan.name=e.target.value.trim()||plan.name
+  changed(before)
+}
+document.addEventListener('keydown',e=>{
+  if(!plan||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+  const k=e.key.toLowerCase()
+  if(k==='escape'){
+    if($('preview').classList.contains('full'))$('preview').classList.remove('full')
+    else if(ui.mode==='render')mode('plan')
+    else cancelDrag()
+  }
+  if(drag||ui.mode!=='plan'||$('advisor').open||proposal)return
+  if(e.ctrlKey||e.metaKey){
+    if(k==='z'||k==='y'){e.preventDefault();(e.shiftKey||k==='y'?$('redo'):$('undo')).click()}
+    return
+  }
+  if(k==='delete'||k==='backspace')remove()
+  if(k==='f')fit()
+  const tool={v:'select',h:'pan',o:'rooms',k:'openings',m:'items',d:'walls',r:'ruler'}[k]
+  if(tool)choose(tool)
+})
+$('save').onclick=()=>{
+  if(!plan)return
+  const a=document.createElement('a')
+  a.download=plan.name+'.json'
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}))
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('load').onclick=()=>{
+  $('importForm').reset();$('importError').hidden=true
+  fileChanged();$('importer').showModal()
+}
+$('close').onclick=()=>$('importer').close()
+function fileChanged(){
+  const f=$('file').files[0]
+  const json=f&&/\.json$/i.test(f.name)
+  $('filename').textContent=f?.name||'Dosya seç veya buraya sürükle'
+  $('scale').hidden=$('width').disabled=!!json
+  $('submit').disabled=!f
+  $('submit').textContent=json?'Planı aç':'Planı analiz et'
+}
+$('file').onchange=fileChanged
+async function replacePlan(example){
+  if(busy())return
+  locked=true;status();$('submit').disabled=true
+  try{
+    clearTimeout(saveTimer)
+    await saveJob
+    const f=$('file').files[0]
+    let result
+    if(example||/\.json$/i.test(f.name)){
+      const data=example?await api('example'):JSON.parse(await f.text())
+      result=await api('plan?reset=1',checkPlan(data))
+    }else result=await api('analyze?width='+encodeURIComponent($('width').value),f)
+    reset(result,false)
+    $('importer').close()
+  }catch(e){
+    if(dirty)save()
+    $('importError').hidden=false
+    $('importError').textContent=e.message
+  }finally{
+    locked=false;status();fileChanged()
+  }
+}
+$('importForm').onsubmit=e=>{e.preventDefault();replacePlan(false)}
+$('example').onclick=()=>replacePlan(true)
+$('suggest').onclick=()=>{
+  if(!plan||busy())return
+  const models=state.models||[]
+  $('model').replaceChildren(...models.map(name=>new Option(name,name)))
+  $('choice').hidden=$('ask').hidden=!models.length
+  $('ask').disabled=false
+  $('aiStatus').hidden=!!models.length
+  $('aiStatus').textContent='Bu özellik için Ollama çalışıyor olmalı ve bilgisayarında en az bir yerel model kurulu olmalı.'
+  $('advisor').showModal()
+}
+$('closeAdvice').onclick=()=>$('advisor').close()
+$('advisor').onclose=()=>adviceRequest?.abort()
+$('adviceForm').onsubmit=async e=>{
+  e.preventDefault()
+  const model=$('model').value
+  if(!plan||!model||busy())return
+  locked=true;status()
+  const request=adviceRequest=new AbortController()
+  $('ask').disabled=true
+  $('choice').hidden=true
+  $('aiStatus').hidden=false
+  $('aiStatus').textContent=model+' yerleşimi inceliyor. Bu işlem birkaç dakika sürebilir.'
+  try{
+    // An unchanged plan has already been saved. Preserve any completed renders.
+    if(dirty&&saveTimer)save()
+    await saveJob
+    if(dirty)throw new Error(state.error||'Plan kaydedilemedi.')
+    const result=await api('advise',{plan:copy(plan),model},request.signal)
+    const candidate=checkPlan(result.proposal)
+    if(candidate.floors.length!==plan.floors.length)throw new Error('Önerideki kat sayısı değişti. Plan korunuyor.')
+    if(JSON.stringify(candidate)===JSON.stringify(plan))throw new Error('Model mevcut yerleşimde bir değişiklik önermedi.')
+    proposal=candidate;compare='after'
+    $('advisor').close()
+    mode('plan')
+    if(window.innerWidth<=960)$('review').scrollIntoView({block:'nearest'})
+  }catch(e){
+    if(e.name==='AbortError'){
+      // Closing the dialog discards the reply, but the local model may still be working.
+      adviceStopping=true
+      state.busy=true
+      poll()
+    }else{
+      $('aiStatus').textContent=e.message
+      $('choice').hidden=false
+      $('ask').disabled=false
+    }
+  }finally{adviceRequest=null;locked=false;status()}
+}
+$('comparison').onclick=e=>{
+  const v=e.target.dataset.compare
+  if(!v)return
+  compare=v;refresh()
+}
+$('accept').onclick=()=>{
+  if(!proposal)return
+  const before=snapshot()
+  plan=proposal;proposal=null
+  changed(before)
+  message('Öneri uygulandı. Geri alabilirsin.')
+}
+$('reject').onclick=()=>{
+  proposal=null
+  refresh()
+  message('Öneri atıldı. Mevcut plan korundu.')
+}
+$('start').onclick=()=>produce(false)
+$('motion').onclick=()=>produce(true)
+$('assembly').onclick=()=>produce(true,true)
+async function produce(motion,assembly=false){
+  if(!plan||busy()||(motion&&ui.view==='top')||(assembly&&ui.view!=='iso'))return
+  locked=true;status()
+  const data={plan,floor:ui.floor,view:ui.view,quality:ui.quality}
+  if(assembly)data.assembly=true
+  try{
+    clearTimeout(saveTimer)
+    await saveJob
+    state=await api(motion?'motion':'render',data)
+    activeRender={floor:data.floor,view:data.view,motion,assembly}
+    ui.media=assembly?'assembly':motion?'clip':'still'
+    dirty=false
+    ui.mode='render';ui.selected=null;refresh()
+    poll()
+  }catch(e){state.error=e.message;message(e.message);if(dirty)save()}
+  finally{locked=false;status()}
+}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+new ResizeObserver(paint).observe($('stage'))
+api('state').then(s=>reset(s)).catch(e=>{state.error=e.message;status()})

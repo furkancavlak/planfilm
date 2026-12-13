@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%230c695f%27 d=%27M1 9 16 1 31 9 16 17zM1 13l13 7v11L1 24zm17 7 13-7v7l-13 7z%27/%3E%3C/svg%3E">
+  <title>PlanFilm · Mimari çalışma alanı</title>
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <strong class="logo"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 0l16 9-16 9zm0 3 8 4.5v15L1 27zm11 6 5 3 16-9v8l-13 7v7l-3 2-5-3z"/></svg>PlanFilm</strong>
+  <label class="project" title="Proje adını değiştir"><input id="name" aria-label="Proje adı" maxlength="120"><i data-icon="edit"></i></label>
+  <nav class="seg" id="mode" aria-label="Çalışma görünümü">
+    <button data-mode="plan" class="on"><i data-icon="plan"></i>Kat planı</button>
+    <button data-mode="render"><i data-icon="cube"></i>Render<b id="badge" hidden></b></button>
+  </nav>
+  <div class="actions">
+    <button class="plain" id="load" title="Plan yükle"><i data-icon="upload"></i><span>Plan yükle</span></button>
+    <button class="plain" id="save" title="Projeyi JSON olarak indir"><i data-icon="download"></i><span>JSON</span></button>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="Çizim alanı">
+    <svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Düzenlenebilir kat planı" tabindex="0"></svg>
+    <div id="preview" hidden></div>
+    <div class="float floors"><i data-icon="layers"></i><div id="floors"></div><button id="addFloor" title="Duvarları ve odaları yeni kata kopyala"><i data-icon="plus"></i></button></div>
+    <div id="layers" class="float edit">
+      <button id="lower" title="Alt katın duvarlarıyla karşılaştır" hidden><i data-icon="layers"></i></button>
+      <button id="source" title="Kaynak planı göster" hidden><i data-icon="image"></i></button>
+      <button id="dims" title="Ölçüleri göster / gizle" class="on"><i data-icon="ruler"></i></button>
+      <button id="labels" title="Oda adlarını göster / gizle" class="on"><i data-icon="text"></i></button>
+    </div>
+    <div id="tools" class="float edit"></div>
+    <div class="float history edit">
+      <button id="undo" title="Geri al (Ctrl+Z)"><i data-icon="undo"></i></button>
+      <button id="redo" title="Yinele (Ctrl+Y)"><i data-icon="redo"></i></button>
+    </div>
+    <div id="zoom" class="float edit">
+      <button id="minus" title="Uzaklaştır"><i data-icon="minus"></i></button>
+      <button id="percent" title="Yakınlaştırmayı sıfırla">100%</button>
+      <button id="plus" title="Yakınlaştır"><i data-icon="plus"></i></button>
+      <button id="fit" title="Plana sığdır (F)"><i data-icon="fit"></i></button>
+    </div>
+    <div id="hint" hidden></div>
+  </section>
+  <aside aria-label="Ayarlar">
+    <section id="review" hidden>
+      <h2>Yerleşim önerisi</h2>
+      <div class="seg" id="comparison">
+        <button data-compare="before">Mevcut</button>
+        <button data-compare="after">Öneri</button>
+      </div>
+      <p id="changes"></p>
+      <div class="actions">
+        <button class="plain" id="reject">Öneriyi at</button>
+        <button class="primary" id="accept">Kabul et</button>
+      </div>
+    </section>
+    <section id="properties"></section>
+    <div id="assistant"><button id="suggest" class="plain"><i data-icon="agent"></i>AI ile yerleşim öner</button></div>
+    <section id="render">
+      <h2>Render ayarları <small id="renderedQuality"></small></h2>
+      <div id="views"></div>
+      <div class="seg" id="quality"><button data-quality="draft" class="on">Taslak</button><button data-quality="final">Yüksek kalite</button></div>
+      <button class="primary" id="start"><i data-icon="cube"></i><span>Render al</span></button>
+      <button class="plain" id="motion" title="İzometrik ve iç mekân görünümünde kullanılabilir"><i data-icon="motion"></i><span>6 sn kamera hareketi</span></button>
+      <button class="plain" id="assembly" hidden><i data-icon="layers"></i><span>6 sn kurulum animasyonu</span></button>
+      <details id="textures" hidden>
+        <summary id="textureStatus"></summary>
+        <div id="textureList"></div>
+        <div id="textureInstall">
+          İstersen PlanFilm klasöründe şu komutla Poly Haven doku paketini indirip sayfayı yenileyebilirsin.
+          <code>py -3 tools/fetch_materials.py --install</code>
+          <span id="textureCustom" hidden>Özel doku klasörü seçili. İndirilen paketi kullanmak için PLANFILM_MATERIALS ayarını kontrol et.</span>
+        </div>
+      </details>
+      <p id="engine" hidden></p>
+    </section>
+    <section id="workflow">
+      <h2>İş akışı <small id="progress"></small></h2>
+      <div id="agents"></div>
+      <p id="error" role="alert" hidden></p>
+    </section>
+  </aside>
+</main>
+<footer>
+  <span id="status" role="status">Plan açılıyor…</span>
+  <span id="cursor"></span>
+  <a href="https://github.com/furkancavlak/planfilm" rel="noopener noreferrer" target="_blank">PlanFilm · Furkan Cavlak <i data-icon="external"></i></a>
+</footer>
+<dialog id="photoDialog" aria-labelledby="photoTitle" aria-describedby="photoHint">
+  <div class="photoBar">
+    <h2 id="photoTitle">Fotoğraf denemesi</h2>
+    <button id="photoPick"><i data-icon="image"></i>Fotoğraf seç</button>
+    <input id="photoFile" hidden type="file" accept="image/jpeg,image/png">
+    <button id="photoClose" title="Karşılaştırmayı kapat"><i data-icon="close"></i></button>
+  </div>
+  <div id="photoStage">
+    <div id="photoFrame">
+      <img id="photoBase" alt="Blender iç mekân renderı">
+      <div id="photoOverlay" hidden>
+        <img id="photoSample" alt="Temsili fotoğraf denemesi">
+        <div class="divider" aria-hidden="true"><i data-icon="split"></i></div>
+        <input type="range" id="photoSplit" min="0" max="100" value="50" aria-label="Blender görüntüsünün payı" aria-describedby="photoHint">
+      </div>
+    </div>
+  </div>
+  <div class="photoInfo">
+    <div id="photoLegend" hidden><b>3B · Blender</b><b>Fotoğraf · Temsili</b></div>
+    <div id="photoHint" role="status"></div>
+  </div>
+</dialog>
+<dialog id="importer">
+  <form id="importForm">
+    <h2>Plan yükle <button type="button" id="close" title="Kapat"><i data-icon="close"></i></button></h2>
+    <label id="drop"><i data-icon="upload"></i><strong id="filename">Dosya seç veya buraya sürükle</strong>PNG, JPG veya PlanFilm JSON<input id="file" type="file" accept="image/png,image/jpeg,.json"></label>
+    <label id="scale">En geniş katın toplam eni (m)<input id="width" type="number" min="1" max="100" step="any" inputmode="decimal" required placeholder="Örn. 21,5"></label>
+    <p>Yeni plan mevcut çalışmanın yerini alır. Değişiklikleri saklamak için önce JSON indir.</p>
+    <p id="importError" role="alert" hidden></p>
+    <button class="primary" id="submit" disabled>Planı aç</button>
+    <button id="example" type="button" class="plain">Örnek projeyi aç</button>
+  </form>
+</dialog>
+<dialog id="advisor">
+  <form id="adviceForm">
+    <h2>AI ile yerleşim öner <button type="button" id="closeAdvice" title="Kapat"><i data-icon="close"></i></button></h2>
+    <div id="choice">
+      <label>Bu bilgisayardaki Ollama modeli<select id="model"></select></label>
+      <p>Önce proje kaydedilir. Plan ve varsa kaynak görsel seçtiğin yerel modele gönderilir. Öneriyi uygulamadan önce planla karşılaştırabilirsin.</p>
+    </div>
+    <p id="aiStatus" role="status" hidden></p>
+    <button class="primary" id="ask">Planı yerel modele gönder</button>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

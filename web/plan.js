@@ -1,0 +1,134 @@
+// All drawing coordinates are metres. Labels and annotations use screen pixels.
+export const rooms = {living:'Salon',dining:'Yemek alanı',kitchen:'Mutfak',bedroom:'Yatak odası',bath:'Banyo',hall:'Hol',terrace:'Teras',study:'Çalışma odası',play:'Oyun odası',closet:'Giyinme',stairs:'Merdiven',other:'Diğer'}
+export const items = {sofa:'Kanepe',chair:'Sandalye',table:'Masa',coffee:'Sehpa',bed:'Çift kişilik yatak',single:'Tek kişilik yatak',desk:'Çalışma masası',cabinet:'Dolap',counter:'Tezgâh',island:'Ada',sink:'Lavabo',toilet:'Klozet',shower:'Duş',tub:'Küvet',plant:'Bitki',rug:'Halı',stairs:'Merdiven',car:'Otomobil',tv:'Televizyon'}
+export const openings = {door:'Kapı',window:'Pencere',passage:'Geçiş'}
+export const escape = s => String(s ?? '').replace(/[<>&"']/g, c => '&#'+c.charCodeAt(0)+';')
+export const fmt = n => n.toLocaleString('tr-TR',{maximumFractionDigits:2})
+export const length = ([a,b,c,d]) => Math.hypot(c-a,d-b)
+export const bbox = f => {
+  const points = f.walls.flatMap(([a,b,c,d])=>[[a,b],[c,d]])
+  for (const {rect:[x,y,w,h]} of [...f.rooms,...f.items]) points.push([x,y],[x+w,y+h])
+  if(!points.length) return [0,0,12,9]
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+  const x=Math.min(...xs),y=Math.min(...ys)
+  return [x,y,Math.max(.5,Math.max(...xs)-x),Math.max(.5,Math.max(...ys)-y)]
+}
+
+const surfaces = {living:'#eee1ce',dining:'#f2e5d3',kitchen:'#e9e6d8',bedroom:'#eee1d7',bath:'#dce9e9',hall:'#f6efe3',terrace:'#e0e8d9',study:'#e5e5d5',play:'#eeead8',closet:'#f0e9df',stairs:'#e8e7df'}
+const rect = (x,y,w,h,fill='none',r=0,extra='') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`
+const path = (d,extra='') => `<path d="${d}" ${extra}/>`
+const loop = (n,fn) => Array.from({length:n},(_,i)=>fn(i)).join('')
+const paper = '#fffdf8',oak='#d8bb94',linen='#f6f3e9'
+function motif({kind,rect:[x,y,rw,rh],rotation=0}) {
+  const [w,h]=rotation%180 ? [rh,rw] : [rw,rh]
+  const box=(fill=linen,r=.05)=>rect(0,0,w,h,fill,r)
+  let body
+  switch(kind){
+    case 'bed': case 'single': {
+      const n=kind==='bed'?2:1
+      body=box(paper,.08)+loop(n,i=>rect(w*(i+.07)/n,h*.06,w*.86/n,h*.19,linen,.07))+rect(0,h*.29,w,h*.71,'#d1ded7',.05)+path(`M0 ${h*.39}h${w}M${w*.8} ${h*.39}l${w*.2} ${h*.15}`)
+      break
+    }
+    case 'chair': case 'sofa': {
+      const n=kind==='chair'?1:Math.min(6,Math.max(1,Math.round(w/.78)))
+      body=box('#bdd2c9',.12)+loop(n,i=>rect(w*(.1+i*.8/n),h*.23,w*.8/n,h*.74,'#dce7df',.075))
+      break
+    }
+    case 'rug':body=box('#dbcabc')+rect(w*.04,h*.04,w*.92,h*.92,'none',.02,'stroke-dasharray=".06 .04"');break
+    case 'plant':body=`<g transform="translate(${w/2} ${h/2}) scale(${w} ${h})" stroke-width=".018" stroke="#668267"><circle r=".31" fill="#e6d6ba"/>`+loop(9,i=>`<ellipse cy="-.23" rx=".11" ry=".265" transform="rotate(${i*40})" fill="${['#8ba57a','#acbe8a','#769772'][i%3]}"/>`)+'</g>';break
+    case 'counter':case 'island':case 'cabinet':{
+      const n=Math.min(25,Math.max(1,Math.round(w/.65)))
+      body=box(kind==='cabinet'?'#ddc7ae':'#f1eee6',0)+loop(n-1,i=>path(`M${w*(i+1)/n} 0v${h}`))
+      break
+    }
+    case 'stairs':{
+      const n=Math.min(40,Math.max(3,Math.round(h/.25)))
+      body=box(paper,0)+loop(n-1,i=>path(`M0 ${h*(i+1)/n}h${w}`))+path(`M${w/2} ${h*.9}V${h*.1}m-.14 .19l.14 -.19 .14 .19`,'stroke="#243933" stroke-width=".04"')
+      break
+    }
+    case 'shower': body=box(paper)+path(`M0 0L${w} ${h}M${w} 0L0 ${h}`)+`<circle cx="${w/2}" cy="${h/2}" r=".06" fill="#c0cdcb"/>`;break
+    case 'sink':case 'tub':case 'toilet':body=(kind==='toilet'?rect(0,0,w,h*.3,paper,.06):box(paper)) +rect(.09*w,.14*h,.82*w,.76*h,kind==='toilet'?paper:'#e3eff1',.23)+`<circle cx="${w/2}" cy="${h*.32}" r=".04" fill="#a7b5af"/>`;break
+    case 'tv':body=box('#455552',.02);break
+    case 'car':body=box('#92b1b5',.3)+rect(w*.08,h*.24,w*.84,h*.59,'#547174',.15)+rect(w*.13,h*.35,w*.74,h*.35,'#92b1b5',.17);break
+    default:body=box(oak,.1)+path(`M.08 ${h*.17}H${w-.08}`,'stroke="#b79672"')
+  }
+  return `<g transform="translate(${x+rw/2} ${y+rh/2}) rotate(${rotation}) translate(${-w/2} ${-h/2})">${body}</g>`
+}
+
+export function draw(svg,f,ui){
+  const width=svg.clientWidth,height=svg.clientHeight,narrow=width<=720
+  const [x,y,w,h]=ui.bounds, top=narrow?51:69,bottom=narrow?108:69,left=narrow?0:56
+  const scale=ui.zoom*Math.min((width-left-(narrow?64:134))/w,(height-top-bottom-(narrow?48:72))/h)
+  const tx=(width+left-w*scale)/2-x*scale+ui.dx,ty=(height+top-bottom-h*scale)/2-y*scale+ui.dy
+  ui.camera={tx,ty,scale}
+  const selected=(type,i)=>ui.selected?.type===type && ui.selected.index===i
+  const group=(type,i,body)=>`<g data-type="${type}" data-index="${i}">${body}</g>`
+  const highlight='#008a7c', edge='#2e413f'
+  let content='',labels='',marks='',selection=''
+  if(ui.dims){
+    const [ox,oy,ww,hh]=bbox(f)
+    const ruler=(a,b,n,r)=>`<g transform="translate(${a} ${b}) rotate(${r})">`+
+      path(`M0 0H${n} M0 -5v13m-4 -4 8 -8 M${n} -5v13m-4 -4 8 -8`,'fill="none" stroke="#7e918d"')+
+      rect(n/2-35,-10,70,20,'#f6f6f1')+`<text y="4" x="${n/2}" font-size="12" font-weight="500" fill="#586865">${fmt(n/scale)} m</text></g>`
+    const d=narrow?15:Math.max(21,scale*.32)
+    if(ww*scale>90)marks+=ruler(tx+ox*scale,ty+oy*scale-d,ww*scale,0)
+    if(hh*scale>90)marks+=ruler(tx+ox*scale-d,ty+(oy+hh)*scale,hh*scale,-90)
+  }
+  if(ui.source && ui.url && f.source_box && f.px_per_m){
+    const [sx,sy,sw,sh]=f.source_box
+    content+=`<g transform="scale(${1/f.px_per_m})"><clipPath id="panel">${rect(-.4*f.px_per_m,-.4*f.px_per_m,sw+.8*f.px_per_m,sh+.8*f.px_per_m,'black')}</clipPath><image href="${escape(ui.url)}" clip-path="url(#panel)" x="${-sx}" y="${-sy}" opacity=".82" pointer-events="none"/></g>`
+  }
+  if(ui.lower && ui.underlay){
+    for(const [a,b,c,d,t] of ui.underlay.walls){
+      content+=path(`M${a} ${b}L${c} ${d}`,`stroke="#b45334" stroke-opacity=".6" stroke-width="${t}" stroke-dasharray=".16 .08" pointer-events="none"`)
+    }
+  }
+  const overlay=(ui.source && ui.url && f.source_box)||(ui.lower && ui.underlay)
+  const areas=new Map()
+  f.rooms.forEach(({name,rect:[,,w,h]},i)=>{
+    const part=areas.get(name)||{sum:0,index:i,max:0}
+    part.sum+=w*h
+    if(part.max<w*h){part.index=i;part.max=w*h}
+    areas.set(name,part)
+  })
+  f.rooms.forEach(({rect:[a,b,c,d],kind,name},i)=>{
+    content+=group('rooms',i,rect(a,b,c,d,surfaces[kind]||'#f1ede5',0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,kind==='bath'?'url(#tile)':'url(#wood)',0,'pointer-events="none"'))
+    if(selected('rooms',i)) selection+=rect(a,b,c,d,highlight,0,'fill-opacity=".12"')
+    if(!ui.labels || c*scale<38 || d*scale<21 || areas.get(name).index!==i) return
+    const font=Math.max(9,Math.min(14,scale*.36)), area=d*scale>font*3.2 && c*scale>55
+    const max=Math.floor((c*scale-8)/font/.58),text=name.length>max ? name.slice(0,max-1)+'…' : name
+    const bw=Math.min(c*scale-3,Math.max(area?60:25,text.length*font*.61+12)), bh=area?font*2.8:font*1.55
+    labels+=`<g transform="translate(${tx+(a+c/2)*scale} ${ty+(b+d/2)*scale})" font-size="${font}">`+
+      rect(-bw/2,-bh/2,bw,bh,'#fffdf5',5,'opacity=".82"')+
+      `<text y="${area?-2:font*.35}" font-weight="600" fill="#293d3a">${escape(text)}</text>`+
+      (area?`<text y="${font*.94}" font-size="${font*.86}" fill="#54645f">${fmt(areas.get(name).sum)} m²</text>`:'')+'</g>'
+  })
+  content+='<g fill="none" stroke="#706e60" stroke-width=".024" stroke-linejoin="round">'
+  for(const rug of [true,false])f.items.forEach((item,i)=>{
+    if((item.kind==='rug')!==rug)return
+    content+=group('items',i,motif(item))
+    if(selected('items',i))selection+=rect(...item.rect,'none',.04)
+  })
+  content+='</g>'
+  f.walls.forEach(([a,b,c,d,t],i)=>{
+    const line=`M${a} ${b}L${c} ${d}`
+    const color=f.parapets?.includes(i)?'#72817c':edge
+    content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
+  })
+  f.openings.forEach(({wall,kind,width:u,offset},i)=>{
+    const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:edge
+    const transform=`translate(${a} ${b}) rotate(${Math.atan2(d-b,c-a)*180/Math.PI}) translate(${offset-u/2} 0)`
+    let body=rect(0,-t/2-.01,u,t+.02,paper)
+    if(kind==='door')body+=path(`M0 0v${u}A${u} ${u} 0 0 0 ${u} 0`,'fill="none"')+path(`M0 0v${u}`,'stroke-width=".055"')
+    if(kind==='window')body+=rect(0,-t*.35,u,t*.7,'#cce8e9')+path(`M0 0h${u}`)
+    content+=group('openings',i,`<g transform="${transform}" stroke="${col}" stroke-width=".022">${body}${rect(0,-.15,u,.3,'transparent',0,'stroke="none"')}</g>`)
+    if(selected('openings',i))selection+=rect(0,-t/2,u,t,'none',0,`transform="${transform}"`)
+  })
+  if(ui.sketch)selection+=ui.sketch
+  svg.innerHTML=`<defs>
+    <pattern id="wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
+    <pattern id="tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>
+  </defs><g transform="translate(${tx} ${ty}) scale(${scale})">${content}
+  <g pointer-events="none" fill="none" stroke="${highlight}" stroke-width="${2.2/scale}">${selection}</g></g>
+  <g text-anchor="middle" pointer-events="none">${marks}${labels}</g>`
+}

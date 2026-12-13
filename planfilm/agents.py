@@ -1,0 +1,206 @@
+"""Contracts shared between the vision, layout, rendering and QA agents.
+
+No executable content crosses the plan boundary. The source image is kept
+outside the JSON, and model proposals are never allowed to change walls.
+"""
+
+import hashlib
+import json
+import math
+from pathlib import Path
+
+ROOMS = set(
+    "living dining kitchen bedroom bath hall terrace study play closet stairs other".split()
+)
+ITEMS = set(
+    "sofa chair table coffee bed single desk cabinet counter island sink toilet shower tub plant rug stairs car tv".split()
+)
+VIEWS = ("iso", "top", "interior")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def number(value, low=-150, high=150):
+    return type(value) in (float, int) and low <= value <= high and math.isfinite(value)
+
+
+def vector(values, size, low=-150, high=150):
+    return (
+        isinstance(values, list)
+        and len(values) == size
+        and all(number(v, low, high) for v in values)
+    )
+
+
+def short(s):
+    return isinstance(s, str) and 0 < len(s.strip()) <= 160 and not any(ord(c) < 32 for c in s)
+
+
+def validate(plan):
+    require(
+        isinstance(plan, dict) and plan.get("version") == 1 and short(plan.get("name")),
+        "Geçerli bir PlanFilm v1 projesi ve proje adı gerekli.",
+    )
+    floors = plan.get("floors")
+    require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")
+    notes = plan.get("notes", [])
+    require(
+        isinstance(notes, list)
+        and len(notes) <= 100
+        and all(isinstance(n, str) and len(n) <= 1024 for n in notes),
+        "Proje notları metin olmalı.",
+    )
+    for i, f in enumerate(floors):
+        require(isinstance(f, dict) and short(f.get("name")), f"{i + 1}. kat adı eksik.")
+        label = f["name"] + " · "
+        require(number(f.get("height"), 1.5, 12), label + "Kat yüksekliği 1,5–12 m olmalı.")
+        for key, limit in (("walls", 500), ("rooms", 300), ("openings", 600), ("items", 400)):
+            require(
+                isinstance(f.get(key), list) and len(f[key]) <= limit,
+                label + key + " dizisi yok veya sınır aşıldı.",
+            )
+        require(f["rooms"] or f["walls"], label + "En az bir duvar veya oda ekleyin.")
+        if "source_box" in f:
+            require(
+                vector(f["source_box"], 4, -50000, 50000)
+                and number(f.get("px_per_m"), 0.001, 50000),
+                label + "Kaynak ölçeği geçersiz.",
+            )
+        if "camera" in f:
+            camera = f["camera"]
+            require(
+                isinstance(camera, dict)
+                and vector(camera.get("eye"), 3)
+                and vector(camera.get("target"), 3)
+                and math.dist(camera["eye"], camera["target"]) > 0.01
+                and number(camera.get("lens", 23), 8, 200),
+                label + "Kamera konumunu denetleyin.",
+            )
+        for wi, wall in enumerate(f["walls"]):
+            msg = label + f"Duvar {wi + 1} · "
+            require(vector(wall, 5) and 0.01 <= wall[4] <= 3, msg + "Kalınlık 1–300 cm olmalı.")
+            dx, dy = abs(wall[2] - wall[0]), abs(wall[3] - wall[1])
+            require(
+                min(dx, dy) < 0.0001 and max(dx, dy) >= 0.009,
+                msg + "Duvar yatay veya düşey olmalı.",
+            )
+        rail = f.get("parapets", [])
+        require(
+            isinstance(rail, list)
+            and all(type(i) is int and 0 <= i < len(f["walls"]) for i in rail),
+            label + "Korkuluk duvarı bulunamadı.",
+        )
+        intervals = {}
+        for j, o in enumerate(f["openings"]):
+            msg = label + f"Açıklık {j + 1} · "
+            require(
+                isinstance(o, dict) and o.get("kind") in ("door", "window", "passage"),
+                msg + "Geçersiz tür.",
+            )
+            ix = o.get("wall")
+            require(type(ix) is int and 0 <= ix < len(f["walls"]), msg + "Duvar bulunamadı.")
+            wall = f["walls"][ix]
+            require(
+                number(o.get("width"), 0.05, 100) and number(o.get("offset"), 0, 150),
+                msg + "Konum veya genişlik hatalı.",
+            )
+            a, b = o["offset"] - o["width"] / 2, o["offset"] + o["width"] / 2
+            require(
+                a >= -0.001 and b <= math.dist(wall[0:2], wall[2:4]) + 0.001,
+                msg + "Duvar sınırı dışında.",
+            )
+            require(
+                all(b <= x + 0.001 or a >= y - 0.001 for x, y in intervals.setdefault(ix, [])),
+                msg + "Açıklıklar üst üste geldi.",
+            )
+            intervals[ix].append((a, b))
+            sill = o.get("sill", 0.86 if o["kind"] == "window" else 0)
+            h = o.get("height", 1.38 if o["kind"] == "window" else 2.18)
+            require(
+                number(sill, 0, 12) and number(h, 0.05, 12) and sill + h <= f["height"] + 0.001,
+                msg + "Yükseklik katı aşıyor.",
+            )
+        for kind, types in (("rooms", ROOMS), ("items", ITEMS)):
+            area = 0
+            for j, item in enumerate(f[kind]):
+                msg = label + f"{kind} {j + 1} · "
+                require(
+                    isinstance(item, dict)
+                    and isinstance(item.get("kind"), str)
+                    and item["kind"] in types,
+                    msg + "Geçersiz tür.",
+                )
+                rect = item.get("rect")
+                require(
+                    vector(rect, 4) and min(rect[2:]) >= 0.001, msg + "Geçersiz konum veya boyut."
+                )
+                area += rect[2] * rect[3]
+                if kind == "rooms":
+                    require(short(item.get("name")), msg + "İsim gerekli.")
+                else:
+                    require(
+                        item.get("rotation", 0) in (0, 90, 180, 270),
+                        msg + "90 derecelik dönüşler gerekli.",
+                    )
+                    require(max(rect[2:]) <= 30, msg + "Eşya 30 metreyi aşıyor.")
+            require(area <= 15000, label + "Toplam alan sınırı aşıldı.")
+    # Reject exotic JSON numbers in extensions as well.
+    require(len(json.dumps(plan, allow_nan=False)) <= 3_000_000, "Proje dosyası çok büyük.")
+
+
+def digest(plan):
+    validate(plan)
+    raw = json.dumps(
+        plan, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def read_plan(path):
+    plan = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    validate(plan)
+    return plan
+
+
+def inspect(plan):
+    """Summarize evidence, and make unresolved decisions explicit."""
+    validate(plan)
+    floors, issues = [], []
+    for f in plan["floors"]:
+        if not f["rooms"]:
+            issues.append(f["name"] + " için zemin sınırı eksik.")
+        if not f["openings"]:
+            issues.append(f["name"] + " kapı ve pencereleri doğrulanmadı.")
+        if any(r["kind"] == "other" for r in f["rooms"]):
+            issues.append(f["name"] + " işlevi belirtilmemiş odalar içeriyor.")
+        for item in f["items"]:
+            x, y, w, h = item["rect"]
+            if not any(
+                a <= x + w / 2 <= a + c and b <= y + h / 2 <= b + d
+                for a, b, c, d in (r["rect"] for r in f["rooms"])
+            ):
+                issues.append(f["name"] + " · Bir eşyanın merkezi odaların dışında.")
+                break
+        floors.append(
+            dict(
+                name=f["name"],
+                walls=len(f["walls"]),
+                openings=len(f["openings"]),
+                rooms=len(set(r["name"] for r in f["rooms"])),
+                items=len(f["items"]),
+            )
+        )
+    return dict(revision=digest(plan), floors=floors, review=issues, notes=plan.get("notes", []))
+
+
+def trace(path, width):
+    from .vision import analyze
+
+    require(number(width, 1, 100), "En geniş katın toplam eni 1–100 metre olmalı.")
+    result = analyze(path, width)
+    validate(result)
+    return result

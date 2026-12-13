@@ -1,0 +1,25 @@
+name: PlanFilm checks
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m planfilm inspect examples/avlu.json
+      - run: python -m compileall -q planfilm tools
+      - run: node --input-type=module --check < web/app.js
+      - run: node --input-type=module --check < web/plan.js
