@@ -122,13 +122,22 @@ DAYLIGHT = {
         "01ee12eae82eddb9fd01d428217ce50c6b9e54e5332f2c428abd52cea46b120b",
     ),
 }
+CINEMA = {
+    "autumn_forest_04": (
+        "https://polyhaven.com/a/autumn_forest_04",
+        30215494,
+        "bbe572bfd985e169d762605a356398fa376a9e85b468a1ebea48d4f5986c7528",
+    ),
+}
+PANORAMAS = {"daylight": ("2k", DAYLIGHT), "cinema": ("4k", CINEMA)}
 
 
 def entries(key):
-    if key == "daylight":
-        for name, (page, size, digest) in DAYLIGHT.items():
+    if key in PANORAMAS:
+        res, panoramas = PANORAMAS[key]
+        for name, (page, size, digest) in panoramas.items():
             asset = page.rsplit("/", 1)[1]
-            url = f"{DOWNLOADS}/HDRIs/hdr/2k/{asset}_2k.hdr"
+            url = f"{DOWNLOADS}/HDRIs/hdr/{res}/{asset}_{res}.hdr"
             yield name + ".hdr", page, url, size, digest
         return
     page, res, _, maps = TEXTURES[key]
@@ -185,7 +194,7 @@ def main():
     mode.add_argument(
         "--install", action="store_true", help="Eksik dosyaları Poly Haven'dan indir."
     )
-    keys = [*TEXTURES, "daylight"]
+    keys = [*TEXTURES, *PANORAMAS]
     parser.add_argument(
         "groups", nargs="*", metavar="grup", help="Varsayılan tümü. " + ", ".join(keys)
     )
@@ -200,12 +209,12 @@ def main():
             pages = dict.fromkeys(row[1] for row in files)
             print(key, "CC0-1.0", sum(row[3] for row in files), "bayt", *pages)
             continue
-        folder = ROOT / key
+        folder = ROOT / ("daylight" if key in PANORAMAS else key)
         try:
             if folder.resolve() != folder:
                 raise ValueError("Bağlantılı klasör kullanılamaz.")
             for name, page, url, size, digest in files:
-                print(f"{key}/{name}", flush=True)
+                print(f"{folder.name}/{name}", flush=True)
                 ensure_file(folder / name, url, size, digest, args.install)
             if key in TEXTURES:
                 ensure_scale(folder, key, args.install)

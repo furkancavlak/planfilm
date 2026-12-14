@@ -69,9 +69,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,23vw,365px);mi
 #motion,#assembly{width:100%;margin-top:9px;height:33px;font-size:12px;color:var(--teal)}
 #preview.full{position:fixed;inset:0;z-index:4;background:#171d1c;padding:12px}
 #preview.full img{cursor:zoom-out}
-#preview .downloads{display:flex;align-items:center;gap:6px;padding:5px;background:white;width:fit-content;max-width:100%;overflow:auto;border-radius:11px;box-shadow:var(--shadow);margin:auto}
+#preview .downloads{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:5px;background:white;width:fit-content;max-width:100%;overflow:auto;border-radius:11px;box-shadow:var(--shadow);margin:auto}
 #preview .downloads a{background:var(--tint);color:var(--teal)}
-#photoCompare{color:var(--teal);border:1px solid #d5e6df}
+#photoCompare,#renderCompare{color:var(--teal);border:1px solid #d5e6df}
 #photoDialog{inset:0;max-width:none;max-height:none;width:100%;height:100dvh;border-radius:0;margin:0;padding:0;background:#16201e;color:#fff}
 #photoDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .photoBar,#photoLegend{display:flex;align-items:center;gap:12px;padding:14px 22px}
@@ -81,7 +81,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,23vw,365px);mi
 #photoStage{display:grid;place-items:center;overflow:hidden;min-width:0}
 #photoFrame{position:relative;overflow:hidden;--split:50%;user-select:none}
 #photoFrame img,#photoOverlay,#photoSplit{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover;pointer-events:none}
-#photoSample{clip-path:inset(0 0 0 var(--split))}
+.photoCrop{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+#photoFrame img{transform:translate(var(--panX,0%),var(--panY,0%)) scale(var(--mag,1))}
+#photoFrame.magnified{touch-action:none;cursor:grab}
+#photoFrame.magnified:active{cursor:grabbing}
+#photoFrame.magnified #photoSplit{pointer-events:none}
+#photoFrame.magnified .divider{pointer-events:auto;cursor:ew-resize}
+#photoZoomHint{margin-top:4px;color:#f4c59a}
+#photoZoom{min-width:44px;font-variant-numeric:tabular-nums}
+#photoZoom.on{background:var(--tint);color:var(--teal)}
 #photoSplit{pointer-events:auto;cursor:ew-resize;opacity:0;touch-action:none}
 #photoFrame:has(#photoSplit:focus-visible){outline:3px solid #6bdac0;outline-offset:-3px}
 .divider{position:absolute;inset:0 auto 0 var(--split);transform:translateX(-50%);width:2px;background:white;box-shadow:0 0 6px #0006;display:grid;place-content:center}
@@ -113,7 +121,8 @@ input:focus,select:focus{background:white}
 #views .on{background:#f0f8f5;color:var(--teal);border-color:var(--teal);box-shadow:0 0 0 .4px var(--teal)}
 #views button.ready:after{content:"";display:block;width:6px;height:6px;background:#15957d;position:absolute;top:7px;right:7px;border-radius:50%}
 #quality{margin-bottom:14px}
-#quality button{height:30px}
+#quality button{height:30px;padding:0 6px;font-size:13px}
+#cinemaInfo{margin:-6px 0 12px;font-size:12px;line-height:1.45}
 .agent{gap:10px;font-size:13px;min-height:32px;margin-top:6px}
 .agent>i{color:var(--dim)}
 .agent>span{flex:1}
@@ -180,7 +189,7 @@ dialog h2{font-size:19px}
 }
 @media(max-width:720px){
   .photoBar,.photoInfo{padding:10px;gap:6px;font-size:12px}
-  .photoBar h2{font-size:15px}
+  .photoBar h2{font-size:15px;white-space:normal}
   .photoBar button{padding:0 9px;font-size:12px}
   #photoPick i{display:none}
   #photoLegend{margin-bottom:7px}
@@ -206,6 +215,8 @@ dialog h2{font-size:19px}
   #preview:not([hidden]):has(.media-select button:nth-child(3))~.floors{max-width:calc(100% - 234px)}
   #preview a,#preview button{font-size:12px;padding:0 8px}
   #preview .downloads i{display:none}
+  #preview .downloads:has(#renderCompare){display:grid;grid-template-columns:repeat(3,1fr)}
+  #preview .downloads:has(#renderCompare) button{white-space:normal;line-height:1.2;padding:0 4px}
   aside{display:block}
   aside section{padding:18px}
   footer{font-size:11px;gap:6px}

@@ -45,16 +45,25 @@ def write(path, data):
         tmp.unlink(missing_ok=True)
 
 
-def render_options(plan, floor, view, quality):
+QUALITIES = ("draft", "final", "cinema")
+
+
+def render_options(plan, floor, view, quality, *, movie=False):
     validate(plan)
     require(type(floor) is int and 0 <= floor < len(plan["floors"]), "Kat numarasını kontrol edin.")
-    require(view in VIEWS and quality in ("draft", "final"), "Görüş veya kalite seçimi geçersiz.")
+    require(view in VIEWS and quality in QUALITIES, "Görüş veya kalite seçimi geçersiz.")
     level = plan["floors"][floor]
     require(level["rooms"], "Render için en az bir zemin alanı ekleyin.")
     require(
         sum(room["rect"][2] * room["rect"][3] for room in level["rooms"]) <= 2500,
         "Tek render 2500 m² ile sınırlı. Alanı veya ölçeği kontrol edin.",
     )
+    if quality == "cinema":
+        require(view == "interior", "Sinematik kalite için iç mekânı seçin.")
+        return (1280, 32) if movie else (2304, 128)
+    if movie:
+        require(view in ("iso", "interior"), "Klip için izometrik veya iç mekân görünümünü seçin.")
+        return (1280, 8) if quality == "final" else (768, 4)
     return (1920, 32 if view != "interior" else 48) if quality == "final" else (1000, 8)
 
 
@@ -96,14 +105,11 @@ def render(
     assembly=False,
 ):
     """No shell command, output path or Blender script is taken from the input JSON."""
-    width, samples = render_options(plan, floor, view, quality)
+    width, samples = render_options(plan, floor, view, quality, movie=movie)
     require(
         type(assembly) is bool and (not assembly or (movie and view == "iso")),
         "Kurulum animasyonu için izometrik klip seçin.",
     )
-    if movie:
-        require(view in ("iso", "interior"), "Klip için izometrik veya iç mekân görünümünü seçin.")
-        width, samples = (1280, 8) if quality == "final" else (768, 4)
     exe = blender or find_blender()
     require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
     folder = Path(folder).resolve()
@@ -142,6 +148,8 @@ def render(
         )
         if not movie:
             cmd.extend(("--glb", str(tmp.with_suffix(".glb"))))
+        if quality == "cinema":
+            cmd.append("--cinema")
         if assembly:
             cmd.append("--assembly")
         if movie:
@@ -153,7 +161,7 @@ def render(
                 check=False,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                timeout=1800,
+                timeout=7200 if movie and quality == "cinema" else 1800,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         if result.returncode:
@@ -161,7 +169,7 @@ def render(
         if onstage:
             onstage("qa")
         if movie:
-            size = check_motion(tmp.with_suffix(".mp4"))
+            size = check_motion(tmp.with_suffix(".mp4"), width)
             extensions = (".mp4", ".blend")
         else:
             size = check_artifacts(tmp, width)
@@ -183,7 +191,7 @@ def render(
     return meta
 
 
-def check_motion(path):
+def check_motion(path, width=None):
     import cv2
 
     clip = cv2.VideoCapture(str(path))
@@ -195,13 +203,20 @@ def check_motion(path):
             "Kamera klibi eksik veya bozuk.",
         )
         first = None
-        for i in (0, 72, 143):
-            clip.set(cv2.CAP_PROP_POS_FRAMES, i)
+        for i in range(144):
             ok, bgr = clip.read()
-            require(ok and bgr.std() > 1, "Klipte görüntü bulunamadı.")
+            require(ok, f"Klipte {i + 1}. kare okunamadı.")
+            if width is not None:
+                require(
+                    bgr.shape[:2] == (round(width * 9 / 32) * 2, width),
+                    "Klip boyutu beklenenden farklı.",
+                )
+            # Check every decoded frame, including the stretches between keyframes.
+            thumb = cv2.resize(bgr, (160, 90), interpolation=cv2.INTER_AREA)
+            require(thumb.std() > 1, f"Klipte {i + 1}. kare boş görünüyor.")
             if first is None:
-                first = bgr
-        require(cv2.absdiff(first, bgr).mean() > 0.1, "Klipte hareket saptanmadı.")
+                first = thumb
+        require(cv2.absdiff(first, thumb).mean() > 0.1, "Klipte hareket saptanmadı.")
         return [bgr.shape[1], bgr.shape[0]]
     finally:
         clip.release()

@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from planfilm.agents import digest, inspect, read_plan, validate
-from planfilm.engine import render_options
-from planfilm.studio import EXAMPLE, make_server
+from planfilm.engine import check_motion, render_options
+from planfilm.studio import EXAMPLE, make_server, preserve_comparison
 
 
 class PlanTests(unittest.TestCase):
@@ -36,6 +36,48 @@ class PlanTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate(item)
 
+    def test_comparison_without_hard_links(self):
+        with tempfile.TemporaryDirectory() as td:
+            src, dest = Path(td) / "old.png", Path(td) / "new-before.png"
+            src.write_bytes(b"first")
+            with patch("planfilm.studio.os.link", side_effect=OSError):
+                preserve_comparison(src, dest)
+                self.assertEqual(dest.read_bytes(), b"first")
+                src.write_bytes(b"another")
+                preserve_comparison(src, dest)
+                self.assertEqual(dest.read_bytes(), b"first")
+
+    def test_motion_checks_between_keyframes(self):
+        import numpy as np
+
+        frame = np.zeros((90, 160, 3), dtype=np.uint8)
+        frame[:, :80] = 250
+        end = 255 - frame
+        with patch("cv2.VideoCapture") as opened:
+            clip = opened.return_value
+            clip.get.side_effect = [144, 24] * 3
+            clip.read.side_effect = [(True, frame)] * 143 + [(True, end)]
+            self.assertEqual(check_motion("good.mp4", 160), [160, 90])
+            clip.read.side_effect = [(True, frame)] * 11 + [(True, np.zeros_like(frame))]
+            with self.assertRaisesRegex(ValueError, "12. kare"):
+                check_motion("blank.mp4")
+            clip.read.side_effect = [(True, frame)]
+            with self.assertRaisesRegex(ValueError, "boyutu"):
+                check_motion("small.mp4", 1280)
+            self.assertEqual(clip.release.call_count, 3)
+
+    def test_cinema_sampling(self):
+        plan = read_plan(EXAMPLE)
+        for quality, still, motion in (
+            ("draft", (1000, 8), (768, 4)),
+            ("final", (1920, 48), (1280, 8)),
+            ("cinema", (2304, 128), (1280, 32)),
+        ):
+            self.assertEqual(render_options(plan, 0, "interior", quality), still)
+            self.assertEqual(render_options(plan, 0, "interior", quality, movie=True), motion)
+        with self.assertRaises(ValueError):
+            render_options(plan, 0, "top", "draft", movie=True)
+
     def test_bad_views(self):
         p = read_plan(EXAMPLE)
         for args in [
@@ -43,6 +85,8 @@ class PlanTests(unittest.TestCase):
             (-1, "top", "draft"),
             (0, "test", "final"),
             (0, "iso", "unchecked"),
+            (0, "iso", "cinema"),
+            (0, "top", "cinema"),
         ]:
             with self.assertRaises(ValueError):
                 render_options(p, *args)
@@ -67,6 +111,11 @@ class LocalHost(unittest.TestCase):
             return r.status, r.read()
         finally:
             c.close()
+
+    def test_busy_port_is_not_shared(self):
+        with self.assertRaises(OSError):
+            with make_server(self.server.workspace.root, self.server.server_port):
+                self.fail("The existing workspace owns this port")
 
     def test_request_boundary(self):
         self.assertEqual(self.call("/")[0], 200)
@@ -129,6 +178,30 @@ class LocalHost(unittest.TestCase):
         p["floors"][0]["height"] = 3.4
         self.assertEqual(json.loads(post()[1])["outputs"], [])
 
+    def test_comparison_tracks_one_plan_and_independent_quality(self):
+        ws = self.server.workspace
+        plan = ws.data["plan"]
+        rev = digest(plan)
+        old = dict(floor=0, view="interior", file="first", quality="final", revision=rev)
+        clip = dict(old, file="motion", quality="draft", movie=True)
+        ws.data["outputs"] = [clip, old]
+        (ws.root / "first.png").write_bytes(b"old render")
+        (ws.root / "motion-before.png").write_bytes(b"unrelated")
+        (ws.root / "first-photo.png").write_bytes(b"unrelated")
+        result = dict(old, file="second", quality="cinema")
+        with patch("planfilm.studio.render", return_value=result):
+            ws._work(plan, (0, "interior", "cinema"), False, False)
+        self.assertIsNone(ws.error)
+        (row,) = ws.state()["outputs"]
+        self.assertEqual(row["stillQuality"], "cinema")
+        self.assertEqual(row["clipQuality"], "draft")
+        self.assertNotIn("photo", row)
+        self.assertEqual(self.call(row["before"]), (200, b"old render"))
+        self.assertEqual(self.call("/files/motion-before.png")[0], 404)
+        self.assertEqual(self.call("/files/first.png")[0], 404)
+        ws.save(dict(plan, name="Yeni"))
+        self.assertEqual(self.call(row["before"])[0], 404)
+
     def test_preview_and_seeking(self):
         ws = self.server.workspace
         ws.data["outputs"] = [
@@ -136,6 +209,10 @@ class LocalHost(unittest.TestCase):
             {"floor": 0, "view": "iso", "file": "pan", "quality": "final", "movie": True},
         ]
         (ws.root / "room-photo.png").write_bytes(b"preview")
+        (ws.root / "room-detail.png").write_bytes(b"close-up")
+        (ws.root / "pan-detail.png").write_bytes(b"unrelated")
+        self.assertEqual(self.call(ws.state()["outputs"][0]["detail"]), (200, b"close-up"))
+        self.assertEqual(self.call("/files/pan-detail.png")[0], 404)
         (ws.root / "pan.mp4").write_bytes(b"0123456789")
         self.assertEqual(ws.state()["outputs"][0]["photo"], "/files/room-photo.png")
         self.assertEqual(self.call("/files/room-photo.png"), (200, b"preview"))
@@ -149,3 +226,4 @@ class LocalHost(unittest.TestCase):
             )
         ws.data["outputs"] = []
         self.assertEqual(self.call("/files/room-photo.png")[0], 404)
+        self.assertEqual(self.call("/files/room-detail.png")[0], 404)

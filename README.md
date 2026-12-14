@@ -22,7 +22,7 @@ Tarayıcıda `http://127.0.0.1:8848/` açılır. Her yeni proje için ayrı klas
 
 ## Dokular ve ışık
 
-İlk kurulumda yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 41 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
+İlk kurulumda yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 71 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
 
 ```sh
 python tools/fetch_materials.py --list
@@ -30,15 +30,21 @@ python tools/fetch_materials.py --install
 python tools/fetch_materials.py --check
 ```
 
+**Sinematik** kalite iç mekânda yandan gelen güneşi, cam yansımalarını ve kamera hareketiyle değişen netliği kullanır. [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panoraması ışık ve yansımalar için temsili bir çevredir. Paketin eski sürümü kuruluysa `python tools/fetch_materials.py --install cinema` ile yalnızca 4K panoramayı ekleyin. Panorama yoksa mevcut gün ışığı ya da yerleşik gökyüzü kullanılır. Render sırasında dosya indirilmez.
+
 ## Çizimden sunuma
 
 1. JPG veya PNG yükleyin. Ölçek için en geniş katın gerçek enini metre olarak girin. Hazır PlanFilm JSON da kullanılabilir.
 2. Kaynak çizimi açıp duvarları, açıklıkları, odaları ve merdivenleri kat kat karşılaştırın. Tarayıcı yatay ve dikey duvarları arar. Ölçü çizgileri ve mobilyalar duvar sanılabilir. Otomatik sonuç bir taslaktır.
 3. İsterseniz yerel Ollama üzerinden yerleşim önerisi alın. Öneri mevcut planı ve varsa kaynak görseli yerel model servisine iletir. Oda türü ve adı, eşya ve kamera önerilerini inceleyip kabul veya reddedin. Duvar ve açıklık değişikliklerini siz yaparsınız.
-4. Üstten, izometrik veya iç mekân görünümünü seçin. Önce taslakla kadrajı kontrol edin. Son görüntü 1920 piksel genişliğindedir. BLEND sahnesi dokuları saklar. GLB sadeleştirilmiş malzemelerle taşınabilir önizleme verir.
-5. Kamera hareketini veya izometrik kurulum animasyonunu seçin. Son kalite MP4 klip 6 saniye, 24 kare/sn ve 1280 × 720 boyutundadır. Kurulum sırası görsel sunum içindir.
+4. Üstten, izometrik veya iç mekân görünümünü seçin. Önce taslakla kadrajı kontrol edin. Yüksek kalite 1920 piksel genişliğinde çıktı verir. Sinematik iç mekân görüntüsü 2304 × 1440 piksel ve en fazla 128 örnektir. BLEND sahnesi dokuları saklar. GLB sadeleştirilmiş malzemelerle taşınabilir önizleme verir.
+5. Kamera hareketini veya izometrik kurulum animasyonunu seçin. Yüksek ve Sinematik kalitede MP4 klip 6 saniye, 24 kare/sn ve 1280 × 720 boyutundadır. Sinematik klipte kare başına örnek sayısı 8’den 32’ye çıkar. Kurulum sırası görsel sunum içindir.
 
 ![Aynı dairenin izometrik görünümü](docs/example-iso.png)
+
+Aynı planı ve kamerayı koruyup yeni bir iç mekân görüntüsü aldığınızda **Önce / sonra** düğmesiyle iki Blender çıktısını karşılaştırabilirsiniz. 1× düğmesiyle 2× veya 4× büyütün. Görüntüyü sürükleyerek dikiş, ahşap damarı ve yansıma gibi ayrıntılara bakın.
+
+Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` değerini değiştirin. Göz ve hedef konumlarını metreyle girin. Örneğin Avlu sahnesinde `"camera": {"eye": [4.42, 6.12, 1.05], "target": [1.92, 5.45, 0.68], "lens": 37}` ile koltuğa odaklanabilirsiniz. Yeni PNG’yi stüdyodaki ana iç mekân görüntüsünün yanına aynı kök adla, sonuna `-detail.png` ekleyerek kaydedin. Sayfayı yenilediğinizde **Detay** sekmesi görünür.
 
 Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
 
@@ -48,7 +54,8 @@ Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile 
 
 ```sh
 python -m planfilm inspect examples/avlu.json
-python -m planfilm render examples/avlu.json --view interior --floor 0 --quality final --out local/out
+python -m planfilm render examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
+python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
 python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
 ```
 

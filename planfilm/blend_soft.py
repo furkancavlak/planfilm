@@ -3,6 +3,7 @@
 from math import cos, exp, pi, sin
 
 from mathutils import Euler, Matrix, Vector
+from mathutils.noise import noise
 
 
 def pose(center, angles=(0, 0, 0)):
@@ -61,10 +62,11 @@ def pillow(m, center, w, h, depth, mat, angles):
     transform = pose(center, angles)
     points, faces = [], []
     phase = m.rng.uniform(0, 6.28)
+    n = 40
 
     def surface(u, v, side):
         edge = (1 - u * u) * (1 - v * v)
-        crown = 0.51 * depth * edge**0.48
+        crown = 0.56 * depth * edge**0.42
         # Creases fan out from the compressed bottom seam and pinched corners.
         folds = (0.021 * sin(18 * u + v * 5 + phase) + 0.008 * sin(38 * u - v * 8)) * exp(
             -2.8 * (1 + v)
@@ -72,19 +74,30 @@ def pillow(m, center, w, h, depth, mat, angles):
         folds += (0.013 * sin(21 * v + u * 6 + phase) + 0.009 * sin(31 * v - u * 5)) * abs(u) ** 6
         folds += 0.012 * cos(17 * u + v * 7 + phase) * max(v, 0) ** 7
         folds -= 0.017 * exp(-35 * (u + 0.33 * v) ** 2 - 12 * (v + 0.75) ** 2)
-        x = 0.5 * w * u * (0.916 + 0.084 * v * v) + 0.009 * v * sin(phase + v * 2 + u)
-        y = 0.5 * h * v * (0.90 + 0.10 * u * u) + 0.009 * u * cos(v * 4 + phase)
-        z = side * (0.0018 + crown + folds * edge**0.22)
+        # Fabric is drawn towards the knots in the seam. Each long, narrow
+        # valley has a softer ridge on one side, fading out towards the fill.
+        for anchor, tilt in ((-0.65, 0.28), (0.23, -0.24), (0.71, 0.19)):
+            k = u - anchor + tilt * (1 + v) + 0.056 * sin(phase + 5 * v + anchor)
+            folds += exp(-2.0 * (1 + v)) * (
+                0.019 * exp(-64 * (k - 0.088) ** 2) - 0.027 * exp(-138 * k * k)
+            )
+        folds += 0.011 * sin(36 * u + v * 8 + 2 * sin(14 * u + phase)) * max(v, 0) ** 4
+        pinch = exp(-26 * (u + 0.13 * sin(phase)) ** 2) * max(0, v) ** 4
+        folds -= 0.027 * pinch
+        x = 0.5 * w * u * (0.935 + 0.065 * v * v) + 0.009 * v * sin(phase + v * 2 + u)
+        y = 0.5 * h * v * (0.915 + 0.085 * u * u) + 0.009 * u * cos(v * 4 + phase)
+        y += 0.006 * sin(10 * u + phase + 2 * v) * v**4 - 0.014 * pinch
+        z = side * (0.0018 + max(0, crown + folds * edge**0.22))
         z += 0.019 * (u * u - 0.5) + 0.01 * sin(phase + v * 4 + u * 3) + 0.016 * u * v
         return x, y, z
 
-    low = panel(points, faces, 24, lambda u, v: surface(u, v, -1), True)
-    high = panel(points, faces, 24, lambda u, v: surface(u, v, 1))
+    low = panel(points, faces, n, lambda u, v: surface(u, v, -1), True)
+    high = panel(points, faces, n, lambda u, v: surface(u, v, 1))
     faces.extend(links(low, high))
     m.mesh(points, faces, "Scatter cushion", transform, mat, smooth=True)
     piping(
         m,
-        [surface(i / 12 - 1, j / 12 - 1, 0) for i, j in perimeter(24)],
+        [surface(2 * i / n - 1, 2 * j / n - 1, 0) for i, j in perimeter(n)],
         transform,
         mat,
         0.0036,
@@ -97,7 +110,7 @@ def pad(m, center, w, d, h, mat, angles=(0, 0, 0), kind="seat"):
     transform = pose(center, angles)
     phase = m.rng.uniform(0, 6.28)
     radius = min(w * 0.13, d * 0.16, h * 0.23, 0.039)
-    n = {"seat": 18, "back": 22, "arm": 14, "dining": 10}[kind]
+    n = {"seat": 32, "back": 36, "arm": 18, "dining": 10}[kind]
 
     def face(u, v, s, scale=1, height=1):
         k = (1 - u * u) * (1 - v * v)
@@ -112,6 +125,15 @@ def pad(m, center, w, d, h, mat, angles=(0, 0, 0), kind="seat"):
             folds += 0.009 * cos(19 * u + v * 5 + phase) * exp(-3.1 * (1 + v))
         else:
             folds *= 0.38
+        if kind in ("seat", "back"):
+            # Short fan folds softened by the foam underneath. Leave the
+            # narrow boxing taut while letting the foam compress locally.
+            axial = u + (0.19 * u + 0.063 * sin(8 * u + phase)) * (1 - abs(v))
+            folds += (0.0053 * sin(47 * axial + phase) + 0.0041 * sin(29 * axial - phase)) * (
+                8 * (1 - abs(v)) * abs(v) ** 5
+            )
+            crown += (0.105 * sin(4 * u + phase) + 0.068 * cos(5 * v - phase)) * k
+            folds -= 0.004 * exp(-400 * (max(abs(u), abs(v)) - 0.94) ** 2)
         corner = radius * (0.52 * abs(u * v) ** 7 + 0.17 * abs(u * v) ** 3)
         x = u * (w / 2 - radius * scale - corner + 0.0025 * sin(phase + 7 * v))
         y = v * (d / 2 - radius * scale - corner + 0.0021 * sin(phase + 6 * u))
@@ -134,7 +156,10 @@ def pad(m, center, w, d, h, mat, angles=(0, 0, 0), kind="seat"):
         faces.extend(links(ring, nxt))
         ring = nxt
         if height == 0.724 and kind != "dining" and (side == 1 or kind == "seat"):
-            piping(m, pts, transform, mat, 0.0038)
+            cord = [
+                (x * (1 + 0.004 / w), y * (1 + 0.004 / d), z + 0.0015 * side) for x, y, z in pts
+            ]
+            piping(m, cord, transform, mat, 0.0043)
     top = panel(points, faces, n, lambda u, v: face(u, v, 1))
     faces.extend(links(ring, top))
     m.mesh(points, faces, "Upholstery | " + kind, transform, mat, smooth=True)
@@ -286,15 +311,15 @@ def lounge(m, w, d):
     faces.extend([tuple(reversed(range(n))), tuple(range(len(points) - n, len(points)))])
     m.mesh(points, faces, "Curved tub", Matrix.Identity(4), "velvet", smooth=True)
     piping(m, welt, Matrix.Identity(4), "velvet", 0.0037, False)
-    pad(m, (0, -0.066, 0.377), w - 0.265, d - 0.155, 0.142, "blanket", (-0.065, 0, 0))
+    pad(m, (0, -0.066, 0.377), w - 0.286, d - 0.155, 0.142, "velvet", (-0.065, 0, 0))
     pad(
         m,
-        (0, half_depth - 0.213, 0.594),
-        w - 0.259,
-        0.398,
-        0.143,
-        "blanket",
-        (1.306, 0, 0),
+        (0, half_depth - 0.246, 0.606),
+        w - 0.316,
+        0.385,
+        0.137,
+        "velvet",
+        (1.279, 0.032 * sin(m.datum.translation.x * 3), 0),
         "back",
     )
     offset = m.rng.uniform(-0.087, 0.087)
@@ -349,6 +374,8 @@ def slab(m, w, d, top, t, mat, power):
         if k:
             faces.extend(links(range((k - 1) * n, k * n), range(k * n, (k + 1) * n)))
     faces.extend([tuple(reversed(range(n))), tuple(range(len(points) - n, len(points)))])
+    if mat in ("ash", "oak", "walnut"):
+        mat += "_rail_y" if d > w else "_rail"
     m.mesh(points, faces, "Table", pose((0, 0, top)), mat, smooth=True)
 
 
@@ -391,7 +418,7 @@ def dining_chair(m, w, d):
     """Scandinavian dining chair, open back with bentwood yoke."""
     feet(m, w, d, 0.427, 0.079, 0.023, 0.038)
     slab(m, w - 0.01, d, 0.425, 0.046, "walnut", 0.449)
-    pad(m, (0, -0.029, 0.451), w - 0.033, d - 0.077, 0.064, "blanket", kind="dining")
+    pad(m, (0, -0.029, 0.451), w - 0.033, d - 0.077, 0.064, "seat", kind="dining")
     for s in (-1, 1):
         m.round(
             s * (w / 2 - 0.066),
@@ -588,7 +615,12 @@ def bedding(m, w, d, single):
     a, half_depth = w / 2, d / 2
     phase = m.rng.uniform(0, 6.28)
     m.box(0, 0, 0.045, w - 0.15, d - 0.15, 0.17, "walnut")
-    m.box(0, 0, 0.175, w, d, 0.17, "ash", 0.022)
+    # Separate end and side rails so each visible face follows its own grain.
+    rail = min(0.056, d / 5, w / 5)
+    for sign in (-1, 1):
+        m.box(0, sign * (d - rail) / 2, 0.175, w, rail, 0.17, "ash", 0.009)
+        m.box(sign * (w - rail) / 2, 0, 0.175, rail, d - 2 * rail, 0.17, "ash", 0.009)
+    m.box(0, 0, 0.27, w - 2 * rail, d - 2 * rail, 0.045, "ash", 0.004)
     m.box(0, half_depth - 0.063, 0.18, w, 0.125, 0.948, "linen", 0.052)
     m.box(0, -0.046, 0.31, w - 0.062, d - 0.173, 0.24, "cotton", 0.075)
     # Fluted headboard, softened by a perimeter flange.
@@ -605,9 +637,22 @@ def bedding(m, w, d, single):
         angle = min(pi / 2, q / r)
         return r * sin(angle), r * (1 - cos(angle)) + max(0, q - r * pi / 2), sin(angle)
 
-    def drape(u, v, kind):
+    def texture(x, y, head, drop, fall):
+        """Shallow oblique wrinkles taper towards the flat centre of the quilt."""
+        warp = noise((x * 2.9, y * 2.5, phase))
+        along = x + 0.023 * warp + (0.26 * x + 0.21 * sin(9 * x + phase)) * fall
+        across = y + 0.017 * warp + 0.21 * drop * sin(9 * y + phase)
+        foot = noise((along * 33, y * 6, phase)) + 0.47 * noise((along * 63, y * 13, phase))
+        side = noise((x * 5, across * 28, phase)) + 0.39 * noise((x * 13, across * 55, phase))
+        loft = 0.011 * warp + 0.006 * noise((x * 8, (y + 0.21 * x) * 29, phase))
+        loft += 0.005 * side * exp(-10 * abs(abs(x) - a + 0.12))
+        loft += 0.006 * foot * exp(-11 * abs(y + half_depth - 0.11))
+        loft += 0.012 * noise((x * 19, y * 8, phase)) * exp(-6 * abs(y - head))
+        return loft, side, foot
+
+    def drape(u, v, kind, hem=0):
         # Cut lengths include the material that hangs down the mattress sides.
-        width = a + (0.285 if kind == "throw" else 0.152)
+        width = a + {"throw": 0.292, "fold": 0.143, "duvet": 0.165}[kind]
         x = width * u
         head = half_depth - 0.61 + 0.023 * sin(4 * u + phase)
         if kind == "throw":
@@ -615,67 +660,54 @@ def bedding(m, w, d, single):
                 -half_depth
                 + 0.193
                 + 0.607 * v
-                + 0.044 * sin(4 * u)
-                + 0.082 * u
-                + 0.016 * cos(11 * u + v * 3)
+                + 0.022 * sin(4 * u)
+                + 0.042 * u
+                + 0.006 * cos(10 * u + v * 3)
             )
         elif kind == "fold":
-            y = head - 0.242 + 0.238 * v + 0.013 * sin(6 * u + v)
+            y = head - 0.188 + 0.185 * v + 0.013 * sin(6 * u + v)
         else:
-            y = -half_depth - 0.134 + (head + half_depth + 0.134) * v
+            y = -half_depth - 0.156 + (head + half_depth + 0.156) * v
         sx, drop, slope = bend(abs(x) - (a - 0.106))
         sy, fall, foot = bend(-y - (half_depth - 0.121))
-        # Low frequency loft plus short wrinkles concentrated near the tuck.
-        body = (
-            0.615
-            + 0.016 * cos(1.7 * x)
-            + 0.008 * sin(7 * x + 5 * y + phase)
-            + 0.004 * sin(22 * x - 5 * y)
-        )
-        body += 0.004 * cos(10 * y + 5 * x) * sin(15 * x + 12 * y)
-        body += 0.007 * cos(39 * x + 3 * y + phase) * exp(-7 * abs(y - head))
-        body += 0.013 * exp(-46 * (y - 0.16 + 0.19 * sin(4 * x)) ** 2)
-        body += 0.011 * cos(21 * y + 5 * x) * exp(-8 * abs(abs(x) - a + 0.065))
-        body += 0.004 * sin(49 * x - 7 * y) * exp(-5.6 * abs(y + half_depth))
-        # A pinch draws two shallow converging creases across the duvet.
-        for axis, strength in ((x + 0.32 * y - 0.28, 0.033), (x - 0.53 * y + 0.42, 0.024)):
-            ridge = axis + 0.035 * sin(8 * y + phase)
+        # Slight central compression and two soft diagonal tension lines.
+        loft, side_crease, foot_crease = texture(x, y, head, drop, fall)
+        body = 0.616 + 0.014 * cos(1.7 * x) + loft + 0.009 * noise((x * 10, y * 5, phase))
+        body -= 0.009 * exp(-8 * x * x - 13 * (y - 0.12) ** 2)
+        for centre, angle, weight in ((0.04, 0.17, 0.015), (0.22, -0.087, 0.011)):
+            ridge = y - centre + angle * x + 0.021 * sin(6 * x + phase)
             body += (
-                strength
-                * exp(-3.7 * (y - 0.07) ** 2)
-                * (exp(-145 * ridge**2) - 0.42 * exp(-190 * (ridge + 0.088) ** 2))
+                weight
+                * exp(-2.4 * x * x)
+                * (exp(-235 * ridge**2) - 0.48 * exp(-590 * (ridge + 0.056) ** 2))
             )
-        lift = {"duvet": 0, "fold": 0.041, "throw": 0.035}[kind]
+        lift = {"duvet": 0, "fold": 0.035, "throw": 0.025}[kind]
+        if kind == "fold":
+            lift += 0.004 * noise((x * 19, y * 7, phase)) + 0.009 * sin(pi * v)
         if kind == "throw":
+            # Lengthwise ridge from the folded fabric near the far side.
+            axis = y + half_depth - 0.54 - 0.066 * x + 0.028 * sin(4.2 * x + phase)
             lift += (
-                0.032 * exp(-130 * (x - 0.37 * y - 0.1) ** 2)
-                + 0.019 * exp(-88 * (x + 0.42 * y + 0.21) ** 2)
-                + 0.005 * sin(21 * y + 5 * x)
-                + 0.005 * cos(18 * x + 4 * y)
-                + 0.003 * cos(42 * x + 16 * y)
+                0.023 * exp(-235 * axis**2) * exp(-0.82 * (x - 0.38) ** 2)
+                + 0.013 * exp(-360 * (axis + 0.161 - 0.082 * x) ** 2)
+                + 0.011 * noise((x * 4, y * 13, phase + 5))
+                + 0.01 * sin(13 * x - 4 * y) * sin(pi * v)
             )
         if kind != "duvet":
-            lift -= 0.008 * exp(-27 * min(v, 1 - v))
-        xx = (
-            a
-            - 0.106
-            + sx
-            + slope * (lift + 0.015 * cos(18 * y + phase) + 0.007 * sin(39 * y + 3 * x))
-        )
-        yy = (
-            half_depth
-            - 0.121
-            + sy
-            + foot * (0.015 * cos(22 * x + phase) + 0.006 * sin(42 * x - 3 * y))
-        )
-        zz = body - max(drop, fall) - 0.32 * min(drop, fall) + lift * (1 - 0.93 * slope)
+            lift = max(0.022, lift - 0.007 * exp(-27 * min(v, 1 - v)))
+            lift = lift * (1 - hem) + 0.009 * hem
+        xx = a - 0.106 + sx + slope * (0.024 + lift + 0.010 * side_crease)
+        yy = half_depth - 0.121 + sy + foot * (0.031 + 0.012 * foot_crease)
+        zz = body - max(drop, fall) - 0.23 * min(drop, fall) + lift * (1 - 0.93 * slope)
+        zz -= min(drop + fall, 0.28) * 0.032 * noise((x * 4, y * 3, phase))
         # A tucked corner flares out under its own extra fabric.
-        flare = min(drop, fall) * 0.3
+        flare = min(drop, fall) * 0.16
         return ((xx + flare) * (1 if x >= 0 else -1), -yy - flare, zz)
 
-    def cloth(kind, mat, n, thickness):
+    cols = 220
+
+    def cloth(kind, mat, n):
         points, faces = [], []
-        cols = 96
         for j in range(n + 1):
             for i in range(cols + 1):
                 points.append(drape(i * 2 / cols - 1, j / n, kind))
@@ -690,6 +722,18 @@ def bedding(m, w, d, single):
         for amount, offset in ((0.001, 0.21), (0.003, 0.68), (0.009, 1)):
             inds = []
             for idx in boundary:
+                # Turn the outer layers under towards their support surface.
+                # A fixed vertical drop would cut across the duvet on the sides.
+                if kind != "duvet":
+                    j, i = divmod(idx, cols + 1)
+                    u, v = i * 2 / cols - 1, j / n
+                    roll = amount * amount / 0.009
+                    u *= 1 - roll / (a + 0.2)
+                    v += (0.5 - v) * roll * (6 if kind == "fold" else 2.5)
+                    inds.append(len(points))
+                    points.append(drape(u, v, kind, offset))
+                    continue
+                thickness = 0.039
                 x, y, z = points[idx]
                 s = 1 if x >= 0 else -1
                 side = min(1, max(0, (abs(x) - a + 0.05) / 0.065))
@@ -704,23 +748,27 @@ def bedding(m, w, d, single):
                 )
             faces.extend(links(inds, previous))
             previous = inds
-        m.mesh(points, faces, kind, Matrix.Identity(4), mat, smooth=True)
+        obj = m.mesh(points, faces, kind, Matrix.Identity(4), mat, smooth=True)
+        if kind == "throw":
+            # Stripes are woven into existing quads so they follow the folded
+            # surface continuously, even where it hangs almost vertically.
+            obj.data.materials.append(m.materials["cotton"])
+            for row in (3, 5, 8, 10):
+                for index in range(row * cols, (row + 1) * cols):
+                    obj.data.polygons[index].material_index = 1
 
-    cloth("duvet", "linen", 74, 0.043)
-    cloth("fold", "cotton", 11, 0.043)
-    cloth("throw", "blanket", 23, 0.025)
-    for kind, mat in (("duvet", "linen"), ("fold", "cotton"), ("throw", "blanket")):
+    cloth("duvet", "cotton", 130)
+    cloth("fold", "cotton", 21)
+    cloth("throw", "blanket", 62)
+    for kind, mat in (("duvet", "cotton"), ("fold", "cotton"), ("throw", "blanket")):
         piping(
             m,
-            [drape(i / 32 - 1, 0.008, kind) for i in range(65)],
+            [drape(i * 2 / cols - 1, 0, kind) for i in range(cols + 1)],
             Matrix.Identity(4),
             mat,
             0.0037,
             False,
         )
-    for frac in (0.054, 0.079, 0.122, 0.147):
-        line = [drape(i / 32 - 1, frac, "throw") for i in range(65)]
-        piping(m, line, Matrix.Identity(4), "cotton", 0.0041, False)
     # Rear pillows compress against the headboard, front pillows overlap their base.
     n = 1 if single else 2
     for i in range(n):

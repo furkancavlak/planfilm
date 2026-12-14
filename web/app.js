@@ -117,7 +117,8 @@ function status(){
   $('progress').textContent=state.busy?'Çalışıyor':''
   $('badge').hidden=!state.outputs?.length
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('ready',!!output(b.dataset.view)))
-  $('renderedQuality').textContent=ui.mode==='render'&&output()?.quality?(output().quality==='draft'?'Görüntü · Taslak':'Görüntü · Yüksek'):''
+  $('cinemaInfo').hidden=ui.quality!=='cinema'
+  $('cinemaInfo').textContent='2304 × 1440 · Klip 720p / 24 kare/sn. '+(state.textures?.woodland?'4K orman manzarası temsilidir.':'Varsayılan çevre. Orman için py -3 tools/fetch_materials.py --install cinema')
   $('agents').innerHTML=(state.agents||[]).map(a=>{
     const statusText={done:'Tamam',running:'Çalışıyor',waiting:'Bekliyor',error:'Hata'}[a.status]||a.status
     const cls=/done|ok|ready|hazır|bitti|tamam|başar/i.test(a.status)?'good':/error|fail|hata/i.test(a.status)?'bad':/run|işle|çalış/i.test(a.status)?'wait':''
@@ -240,6 +241,47 @@ function properties(){
 // The comparison is scoped to this dialog. The selected file never enters
 // application state, a form submission, the project JSON or the HTTP API.
 let photoURL='',photoRequest=0
+const detailView={zoom:1,x:0,y:0}
+let dragDetail=null
+function showDetail(zoom){
+  const frame=$('photoFrame'),limit=50*(zoom-1)
+  detailView.zoom=zoom
+  frame.classList.toggle('magnified',zoom>1)
+  frame.style.setProperty('--mag',zoom)
+  for(const key of ['x','y']){
+    detailView[key]=Math.max(-limit,Math.min(limit,detailView[key]))
+    frame.style.setProperty('--pan'+key.toUpperCase(),detailView[key]+'%')
+  }
+  $('photoZoom').textContent=zoom+'×'
+  $('photoZoom').classList.toggle('on',zoom>1)
+  $('photoZoom').title=zoom===4?'Tam kareye dön':(zoom*2)+' kat büyüt'
+  $('photoZoom').setAttribute('aria-label',$('photoZoom').title)
+}
+$('photoZoom').onclick=()=>{
+  showDetail(detailView.zoom===4?1:detailView.zoom*2)
+  $('photoZoomHint').hidden=detailView.zoom===1
+}
+$('photoFrame').onpointerdown=e=>{
+  if(detailView.zoom===1||!e.isPrimary||e.button!==0)return
+  const frame=e.currentTarget,box=frame.getBoundingClientRect()
+  const split=Number($('photoSplit').value)
+  const divider=!$('photoOverlay').hidden&&Math.abs(e.clientX-box.left-box.width*split/100)<24
+  dragDetail={id:e.pointerId,divider,box,x:e.clientX,y:e.clientY,dx:detailView.x,dy:detailView.y}
+  frame.setPointerCapture(e.pointerId)
+}
+$('photoFrame').onpointermove=e=>{
+  const d=dragDetail
+  if(!d||e.pointerId!==d.id)return
+  if(d.divider){
+    $('photoSplit').value=(e.clientX-d.box.left)*100/d.box.width
+    splitPhoto()
+  }else{
+    detailView.x=d.dx+(e.clientX-d.x)*100/d.box.width
+    detailView.y=d.dy+(e.clientY-d.y)*100/d.box.height
+    showDetail(detailView.zoom)
+  }
+}
+$('photoFrame').onlostpointercapture=()=>{dragDetail=null}
 function fitPhoto(){
   const base=$('photoBase'),stage=$('photoStage')
   if(!$('photoDialog').open||!base.naturalWidth)return
@@ -253,10 +295,11 @@ $('photoBase').onerror=()=>{$('photoHint').textContent='Blender görüntüsü a�
 function splitPhoto(){
   const split=$('photoSplit')
   $('photoFrame').style.setProperty('--split',split.value+'%')
-  split.setAttribute('aria-valuetext',`Blender %${split.value}, temsili fotoğraf %${100-split.value}`)
+  const legend=$('photoLegend')
+  split.setAttribute('aria-valuetext',`${legend.firstElementChild.textContent} %${split.value}, ${legend.lastElementChild.textContent} %${100-split.value}`)
 }
 $('photoSplit').oninput=splitPhoto
-async function comparePhoto(src){
+async function comparePhoto(src,before=false){
   const request=++photoRequest,image=new Image()
   $('photoHint').textContent='Görsel açılıyor…'
   image.src=src
@@ -269,21 +312,34 @@ async function comparePhoto(src){
     $('photoOverlay').hidden=$('photoLegend').hidden=false
     $('photoSplit').value=50
     splitPhoto()
-    $('photoSplit').focus()
+    $('photoSplit').focus({preventScroll:true})
     const base=$('photoBase')
     const crop=base.naturalWidth&&Math.abs(image.naturalWidth/image.naturalHeight-base.naturalWidth/base.naturalHeight)>.01
-    $('photoHint').textContent='Sürükle veya ok tuşlarını kullan. Fotoğraf temsilidir, plandan farklı olabilir.'+(crop?' Karşılaştırma için kenarlar kırpıldı.':'')
+    const note=before?'İki kare de aynı planın Blender çıktısı.':'Fotoğraf temsilidir, plandan farklı olabilir.'
+    $('photoHint').textContent='Sürükle veya ok tuşlarını kullan. '+note+(crop?' Karşılaştırma için kenarlar kırpıldı.':'')
   }catch{
     if(request===photoRequest)$('photoHint').textContent='Görsel açılamadı. Bir JPEG veya PNG dosyası seç.'
   }finally{
     if(src.startsWith('blob:')&&src!==photoURL)URL.revokeObjectURL(src)
   }
 }
-function openPhoto(out){
-  $('photoBase').src=out.url
+function openPhoto(out,before=false){
+  showDetail(1)
+  $('photoZoomHint').hidden=true
+  const legend=$('photoLegend')
+  $('photoOverlay').hidden=legend.hidden=true
+  $('photoTitle').textContent=before?'Işık ve doku karşılaştırması':'Fotoğraf denemesi'
+  $('photoPick').hidden=before
+  legend.firstElementChild.textContent=before?'Önce':'3B · Blender'
+  legend.lastElementChild.textContent=before?'Sonra':'Fotoğraf · Temsili'
+  $('photoSplit').setAttribute('aria-label',before?'Önceki görüntünün payı':'Blender görüntüsünün payı')
+  $('photoBase').alt=before?'Önceki render':'Blender iç mekân renderı'
+  $('photoSample').alt=before?'Yeni render':'Temsili fotoğraf denemesi'
+  $('photoBase').src=before?out.before:out.url
   $('photoHint').textContent='Blender görüntüsüyle karşılaştırmak için JPEG veya PNG seç. Dosya tarayıcında kalır.'
   $('photoDialog').showModal()
   fitPhoto()
+  if(before)return comparePhoto(out.url,true)
   if(typeof out.photo==='string'&&/^\/files\/[^/\\?#]+\.(png|jpe?g)$/i.test(out.photo))comparePhoto(out.photo)
 }
 $('photoPick').onclick=()=>$('photoFile').click()
@@ -299,6 +355,7 @@ $('photoFile').onchange=e=>{
 }
 $('photoClose').onclick=()=>$('photoDialog').close()
 $('photoDialog').onclose=()=>{
+  if($('photoDialog').open)return
   ++photoRequest
   $('photoOverlay').hidden=$('photoLegend').hidden=true
   $('photoBase').removeAttribute('src')
@@ -309,25 +366,32 @@ $('photoDialog').onclose=()=>{
 function preview(){
   const out=output(),box=$('preview')
   box.classList.remove('full')
+  $('renderedQuality').textContent=''
   if(out){
     const choices=[
       {id:'still',label:'Görsel',url:out.url,blend:out.blend},
+      {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
-    const movie=selected.id!=='still'
+    const movie=['clip','assembly'].includes(selected.id)
+    const quality=out[selected.id+'Quality']||out.quality
+    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]
+    $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
     const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
     const media=movie?`<video src="${esc(selected.url)}" aria-label="${selected.id==='assembly'?'Kurulum animasyonu':'Kamera hareketi'}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
-    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',out.glb]].filter(p=>p[1])
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'?null:out.glb]].filter(p=>p[1])
     box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
-    if(!movie&&out.url&&ui.view==='interior'){
-      const button=document.createElement('button')
-      button.id='photoCompare'
-      button.innerHTML='<i>'+icon('split')+'</i>Fotoğraf denemesi'
-      button.setAttribute('aria-haspopup','dialog')
-      button.onclick=()=>openPhoto(out)
-      box.querySelector('[data-back]').after(button)
+    if(selected.id==='still'&&out.url&&ui.view==='interior'){
+      for(const before of out.before?[false,true]:[false]){
+        const button=document.createElement('button')
+        button.id=before?'renderCompare':'photoCompare'
+        button.innerHTML='<i>'+icon('split')+'</i>'+(before?'Önce / sonra':'Fotoğraf denemesi')
+        button.setAttribute('aria-haspopup','dialog')
+        button.onclick=()=>openPhoto(out,before)
+        box.querySelector('[data-back]').after(button)
+      }
     }
     if(!movie)box.querySelector('img').onclick=()=>box.classList.toggle('full')
     updateToggle('media',selected.id)
@@ -352,7 +416,12 @@ function refresh(){
   $('addFloor').hidden=rendering
   document.querySelectorAll('.edit').forEach(el=>el.hidden=rendering)
   svg.toggleAttribute('hidden',rendering);$('preview').hidden=!rendering
-  if(!rendering)$('preview').querySelector('video')?.pause()
+  if(!rendering){
+    $('preview').querySelector('video')?.pause()
+    $('renderedQuality').textContent=''
+  }
+  document.querySelector('[data-quality="cinema"]').hidden=ui.view!=='interior'
+  if(ui.quality==='cinema'&&ui.view!=='interior')ui.quality='final'
   for(const key of ['mode','view','floor','tool','quality'])updateToggle(key,String(ui[key]))
   for(const k of ['source','dims','labels','lower'])$(k).classList.toggle('on',!!ui[k])
   svg.setAttribute('class',ui.tool==='pan'?'pan':ui.tool==='select'?'':'draw')
@@ -529,7 +598,7 @@ $('views').onclick=e=>{
   const t=e.target.closest('[data-view]')
   if(t){ui.view=t.dataset.view;ui.media='still';if(output())mode('render');else refresh()}
 }
-$('quality').onclick=e=>{if(e.target.dataset.quality){ui.quality=e.target.dataset.quality;updateToggle('quality',ui.quality)}}
+$('quality').onclick=e=>{if(e.target.dataset.quality){ui.quality=e.target.dataset.quality;updateToggle('quality',ui.quality);status()}}
 $('floors').onclick=e=>{
   if(e.target.dataset.floor===undefined)return
   ui.floor=+e.target.dataset.floor
@@ -718,15 +787,17 @@ new ResizeObserver(paint).observe($('stage'))
 // Open a reviewed view without modifying the plan or launching a render.
 function openSavedView(){
   if(!plan||busy()||dirty)return
-  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|photo))?$/.exec(location.hash)
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match
   const index=Number(number)-1
   const row=state.outputs?.find(o=>o.floor===index&&o.view===view)
   if(!row||!plan.floors[index])return
   if($('photoDialog').open)$('photoDialog').close()
-  ui.floor=index;ui.view=view;ui.media=media==='photo'?'still':media||'still'
+  ui.floor=index;ui.view=view;ui.media=['photo','compare'].includes(media)?'still':media||'still'
+  ui.quality=row[ui.media+'Quality']||row.quality||'draft'
   ui.bounds=bbox(floor());mode('render')
+  if(media==='compare'&&row.before&&row.url)openPhoto(row,true)
   if(media==='photo'&&row.photo&&row.url)openPhoto(row)
 }
 window.addEventListener('hashchange',openSavedView)

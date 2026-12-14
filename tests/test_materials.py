@@ -44,10 +44,13 @@ class MaterialTests(unittest.TestCase):
         base = "https://dl.polyhaven.org/file/ph-assets"
         hashes = set()
         total = 0
-        for key in [*materials.TEXTURES, "daylight"]:
+        for key in [*materials.TEXTURES, "daylight", "cinema"]:
             rows = list(materials.entries(key))
             if key == "daylight":
                 self.assertEqual({row[0] for row in rows}, {"park.hdr", "sunrise.hdr"})
+            elif key == "cinema":
+                self.assertEqual([row[0] for row in rows], ["autumn_forest_04.hdr"])
+                self.assertEqual(rows[0][3], 30_215_494)
             else:
                 self.assertEqual({row[0] for row in rows}, set(tags))
                 _, resolution, width, _ = materials.TEXTURES[key]
@@ -59,6 +62,8 @@ class MaterialTests(unittest.TestCase):
                     asset = page.rsplit("/", 1)[1]
                     if key == "daylight":
                         expected = f"{base}/HDRIs/hdr/2k/{asset}_2k.hdr"
+                    elif key == "cinema":
+                        expected = f"{base}/HDRIs/hdr/4k/autumn_forest_04_4k.hdr"
                     else:
                         expected = f"{base}/Textures/jpg/{resolution}/{asset}/{asset}_{tags[name]}_{resolution}.jpg"
                     self.assertEqual(url, expected)
@@ -67,7 +72,7 @@ class MaterialTests(unittest.TestCase):
                     self.assertNotIn(digest, hashes)
                     hashes.add(digest)
                     total += size
-        self.assertEqual(len(hashes), 26)
+        self.assertEqual(len(hashes), 27)
         self.assertLess(total, 150_000_000)
 
     def test_listing_and_checking_an_empty_install_do_not_write_or_download(self):
@@ -75,12 +80,42 @@ class MaterialTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("CC0-1.0", output)
         self.assertIn("https://polyhaven.com/a/spruit_sunrise", output)
+        self.assertIn("https://polyhaven.com/a/autumn_forest_04", output)
         self.assertIn("https://polyhaven.com/a/oak_wood_planks", output)
         status, _, error = self.cli("--check")
         self.assertEqual(status, 1)
         self.assertIn("--install", error)
         self.http.assert_not_called()
         self.assertFalse(self.root.exists())
+
+    def test_cinema_can_be_installed_alone_in_the_shared_daylight_directory(self):
+        raw = b"cinema-fixture"
+        page = "https://polyhaven.com/a/autumn_forest_04"
+        pin = (page, len(raw), hashlib.sha256(raw).hexdigest())
+        self.http.side_effect = [BytesIO(raw)]
+        with patch.dict(materials.CINEMA, {"autumn_forest_04": pin}):
+            status, output, _ = self.cli("--install", "cinema")
+            self.assertEqual(status, 0)
+            self.assertIn("daylight/autumn_forest_04.hdr", output)
+            target = self.root / "daylight" / "autumn_forest_04.hdr"
+            self.assertEqual(target.read_bytes(), raw)
+            self.assertEqual(list(self.root.rglob("*.*")), [target])
+            self.assertEqual(self.cli("--check", "cinema")[0], 0)
+            self.assertEqual(self.cli("--install", "cinema")[0], 0)
+            self.assertEqual(self.http.call_count, 1)
+
+    def test_cinema_is_checked_and_installed_by_default(self):
+        target = self.root / "daylight" / "autumn_forest_04.hdr"
+        for mode in ("--check", "--install"):
+            with (
+                patch.object(materials, "ensure_file") as ensure,
+                patch.object(materials, "ensure_scale"),
+            ):
+                self.assertEqual(self.cli(mode)[0], 0)
+                hits = [call.args for call in ensure.call_args_list if call.args[0] == target]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0][-1], mode == "--install")
+        self.http.assert_not_called()
 
     def test_requires_explicit_mode_and_known_groups(self):
         for args in [(), ("--install", "--list"), ("--install", "oak", "../unknown")]:

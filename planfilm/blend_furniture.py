@@ -6,61 +6,141 @@ import blend_soft
 from mathutils import Matrix
 
 
-def leaves(model, x, y, z, w, size, count):
-    """Curved leaves meet the central stem and taper to their tips."""
-    rng = model.rng
-    # Vary each crown without changing the RNG sequence for other furniture.
+def leaves(model, x, y, z, radius, size, count):
+    """A tall leader and splayed shoots. Batch blades by colour for assembly."""
+    from mathutils import Vector
+
     origin = model.datum.translation
     phase = origin.x * 3.19 + origin.y * 5.33 + x * 11.5 - y * 8.9
-    spread = 1.0 + 0.22 * sin(phase * 1.93)
-    for j in range(count):
-        a = j * 2.4 + phase + rng.uniform(-0.2, 0.2)
-        f = 0.22 + 0.78 * (j / count)
-        reach = w * spread * (0.42 + 0.56 * f) * rng.uniform(0.81, 1.13)
-        start = z + size * (1 - f) * 0.51
-        height = size * (1 + 0.17 * cos(phase)) * (0.41 + 0.25 * f) * rng.uniform(0.79, 1.17)
-        points = []
-        for step in range(8):
-            k = step / 7
-            u = reach * k
-            h = start + height * (1.1 * k + 0.204 * sin(k * pi) - 0.79 * f * k * k)
-            for side in (-1, 0, 1):
-                v = (
-                    side
-                    * reach
-                    * (0.175 + 0.049 * cos(phase * 3.8))
-                    * (sin(k * pi) ** 0.78 + 0.003)
-                )
-                points.append(
-                    (
-                        x + u * cos(a) - v * sin(a),
-                        y + u * sin(a) + v * cos(a),
-                        h + abs(v) * 0.29 + v * 0.31 * sin(k * 3 + a),
-                    )
-                )
-        faces = [(i, i + 3, i + 4, i + 1) for i in range(21) if i % 3 != 2]
-        model.mesh(
-            points,
-            faces,
-            "Foliage",
-            Matrix.Identity(4),
-            ("leaf2", "leaf", "leaf", "leaf3", "leaf")[j % 5],
-            smooth=True,
+    broad = sin(phase) < 0.12
+    tall = count > 16
+    buckets = {key: ([], []) for key in ("leaf", "leaf2", "leaf3")}
+    stalks, joints = [], []
+
+    def tube(path, bottom, tip):
+        # Parallel transport keeps the cross sections aligned on a curved stem.
+        across = Vector((1, 0, 0))
+        for i, centre in enumerate(path):
+            axis = (path[min(i + 1, len(path) - 1)] - path[max(0, i - 1)]).normalized()
+            if abs(axis.dot(across)) > 0.999:
+                across = axis.orthogonal().normalized()
+            normal = axis.cross(across).normalized()
+            across = normal.cross(axis)
+            r = bottom + (tip - bottom) * i / (len(path) - 1)
+            k = len(stalks)
+            for j in range(6):
+                angle = j * pi / 3
+                stalks.append(centre + r * (across * cos(angle) + normal * sin(angle)))
+            if i:
+                joints.extend(blend_soft.links(range(k - 6, k), range(k, k + 6)))
+
+    # Preserve three random draws per blade, including the smaller lateral crowns.
+    for shoot, n in enumerate([count, 9, 9, 9] if tall else [count]):
+        direction = phase + shoot * 2.094
+        spread = 0.39 if shoot else 0.085
+        length = 0.755 if not shoot else (0.47 + 0.128 * shoot) * 0.81
+        if not tall:
+            length = 0.58
+
+        def stem(t, direction=direction, spread=spread, length=length):
+            angle = direction + 0.46 * sin(t * 3.9 + phase)
+            offset = radius * spread * (0.19 + 0.81 * t**1.4)
+            return Vector((x + offset * cos(angle), y + offset * sin(angle), z + size * t * length))
+
+        tube(
+            [stem(i / 14) for i in range(15)], radius * (0.022 if shoot else 0.031), radius * 0.005
         )
+        for j in range(n):
+            a = direction + 2.4 * j + model.rng.uniform(-0.21, 0.21)
+            growth = model.rng.uniform(0.82, 1.08)
+            tilt = model.rng.uniform(-0.095, 0.095)
+            f = j / max(1, n - 1)
+            base = stem((0.22 if tall else 0.09) + (0.78 if tall else 0.91) * f)
+            # The youngest growth is smaller and points upwards. Outer leaves sag.
+            reach = radius * (0.57 if shoot else 0.88) * growth * (1 - 0.57 * f**3)
+            width = radius * (0.175 if broad else 0.112) * growth * (1 - 0.32 * f**3)
+            if shoot:
+                width *= 0.78
+            rise = size * (0.045 + 0.174 * f + tilt) * (0.75 if tall else 1.32)
+            fall = size * (0.204 if tall else 0.192) * (1 - f) ** 1.26
+            lateral = Vector((-sin(a), cos(a), 0))
+            forward = Vector((cos(a), sin(a), 0))
+            vertical = Vector((0, 0, 1))
+            bend = sin(a * 3.7 + phase)
+            node = base + forward * (reach * 0.24) + vertical * (rise * 0.28)
+            tube([base, node], radius * 0.009, radius * 0.005)
+            tone = "leaf2" if f > 0.88 or cos(a * 8) > 0.85 else "leaf3" if f < 0.28 else "leaf"
+            points, faces = buckets[tone]
+            sides = (-1, -0.47, -0.045, 0, 0.045, 0.47, 1)
+            stride = len(sides)
+            for step in range(12):
+                t = step / 11
+                centre = (
+                    node
+                    + forward * (0.76 * reach * t)
+                    + lateral * (0.17 * bend * reach * t * t)
+                    + vertical * (0.72 * rise * t + 0.094 * size * sin(t * pi) - fall * t * t)
+                )
+                span = (
+                    width * (0.012 + sin(t * pi) ** (0.64 if broad else 0.89)) * (1.16 - 0.32 * t)
+                )
+                twist = 0.65 * bend * (0.3 + t)
+                for col, side in enumerate(sides):
+                    # A raised midrib, cupped lamina and twisting margin.
+                    across = side * span
+                    ruffle = 0.069 * sin(14 * t + a + side) * side**4
+                    relief = span * (0.21 * abs(side) + 0.059 * (side == 0) + ruffle)
+                    points.append(
+                        centre
+                        + lateral * (across * cos(twist))
+                        + vertical * (relief + across * sin(twist))
+                    )
+                    k = len(points) - 1
+                    if step and col:
+                        faces.append((k - stride - 1, k - 1, k, k - stride))
+    model.mesh(stalks, joints, "Shoots", Matrix.Identity(4), "leaf3", smooth=True)
+    for mat, (points, faces) in buckets.items():
+        if faces:
+            model.mesh(points, faces, "Foliage", Matrix.Identity(4), mat, smooth=True)
 
 
 def plant(model, x, y, z, w, h, n=18):
-    c = model.round
-    c(x, y, z, w * 0.49, w * 0.49, h * 0.266, "ceramic")
-    c(x, y, z + h * 0.242, w * 0.509, w * 0.509, h * 0.023, "ceramic")
-    c(x, y, z + h * 0.264, w * 0.45, w * 0.45, 0.006, "soil")
-    c(x, y, z + h * 0.27, 0.017, 0.017, h * 0.48, "leaf")
-    leaves(model, x, y, z + 0.29 * h, w * 0.51, h * 0.75, n)
-    if n > 16:
-        for i in range(3):
-            px, py = x + w * 0.11 * cos(i * 2.1), y + w * 0.11 * sin(i * 2.1)
-            c(px, py, z + h * 0.27, 0.012, 0.012, h * 0.247, "leaf3")
-            leaves(model, px, py, z + 0.283 * h, w * 0.342, h * 0.46, 9)
+    """Wheel-thrown planter, recessed foot, rolled lip and visible potting soil."""
+    origin = model.datum.translation
+    phase = sin(origin.x * 5.13 - origin.y * 2.39 + x + y)
+    r = w * (0.254 + 0.014 * phase)
+    height = min(h * (0.253 + 0.026 * phase), 2.1 * r)
+    # Return the profile down the inside of the rim so it reads as a hollow vessel.
+    profile = [
+        (0.61, 0),
+        (0.69, 0),
+        (0.7, 0.035),
+        (0.76, 0.041),
+        (0.81, 0.073),
+        (0.86, 0.13),
+        (0.92 + 0.05 * phase, 0.36),
+        (0.98, 0.78),
+        (0.992, 0.943),
+        (1, 0.965),
+        (1, 0.984),
+        (0.985, 0.998),
+        (0.945, 1),
+        (0.923, 0.989),
+        (0.918, 0.968),
+        (0.9, 0.836),
+        (0.88, 0.81),
+    ]
+    blend_soft.lathe(
+        model,
+        x,
+        y,
+        z,
+        [(u * r, v * height) for u, v in profile],
+        "earth" if phase < -0.6 else "ceramic",
+        n=48,
+    )
+    model.round(x, y, z + 0.85 * height, r * 1.834, r * 1.834, 0.052 * height, "soil")
+    leaves(model, x, y, z + 0.893 * height, 0.5 * w, h - 0.893 * height, n)
 
 
 def books(model, x, y, z, k):
@@ -162,7 +242,7 @@ def build(model, kind, w, d, storey, room=None):
         c(0, 0, 0.533, 0.163, 0.163, 0.027, "brass")
         c(0, 0, 0.555, 0.028, 0.028, 0.187, "brass")
         c(0, 0, 0.63, 0.12, 0.12, 0.081, "walnut")
-        c(0, 0, 0.697, 0.228, 0.228, 0.229, "light", ball=True)
+        c(0, 0, 0.697, 0.228, 0.228, 0.229, "opal", ball=True)
     elif kind == "counter" and room not in ("kitchen", "other", None):
         legs(0.149, 0.067, 0.044)
         b(0, 0, 0.135, w - 0.02, d - 0.025, 0.481, "walnut", 0.013)

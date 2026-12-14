@@ -63,7 +63,8 @@
     <section id="render">
       <h2>Render ayarları <small id="renderedQuality"></small></h2>
       <div id="views"></div>
-      <div class="seg" id="quality"><button data-quality="draft" class="on">Taslak</button><button data-quality="final">Yüksek kalite</button></div>
+      <div class="seg" id="quality"><button data-quality="draft" class="on">Taslak</button><button data-quality="final">Yüksek</button><button data-quality="cinema" hidden>Sinematik</button></div>
+      <p id="cinemaInfo" hidden></p>
       <button class="primary" id="start"><i data-icon="cube"></i><span>Render al</span></button>
       <button class="plain" id="motion" title="İzometrik ve iç mekân görünümünde kullanılabilir"><i data-icon="motion"></i><span>6 sn kamera hareketi</span></button>
       <button class="plain" id="assembly" hidden><i data-icon="layers"></i><span>6 sn kurulum animasyonu</span></button>
@@ -93,6 +94,7 @@
 <dialog id="photoDialog" aria-labelledby="photoTitle" aria-describedby="photoHint">
   <div class="photoBar">
     <h2 id="photoTitle">Fotoğraf denemesi</h2>
+    <button id="photoZoom" title="Doku ayrıntısını büyüt" aria-label="Görüntüyü büyüt">1×</button>
     <button id="photoPick"><i data-icon="image"></i>Fotoğraf seç</button>
     <input id="photoFile" hidden type="file" accept="image/jpeg,image/png">
     <button id="photoClose" title="Karşılaştırmayı kapat"><i data-icon="close"></i></button>
@@ -101,7 +103,7 @@
     <div id="photoFrame">
       <img id="photoBase" alt="Blender iç mekân renderı">
       <div id="photoOverlay" hidden>
-        <img id="photoSample" alt="Temsili fotoğraf denemesi">
+        <div class="photoCrop"><img id="photoSample" alt="Temsili fotoğraf denemesi"></div>
         <div class="divider" aria-hidden="true"><i data-icon="split"></i></div>
         <input type="range" id="photoSplit" min="0" max="100" value="50" aria-label="Blender görüntüsünün payı" aria-describedby="photoHint">
       </div>
@@ -110,6 +112,7 @@
   <div class="photoInfo">
     <div id="photoLegend" hidden><b>3B · Blender</b><b>Fotoğraf · Temsili</b></div>
     <div id="photoHint" role="status"></div>
+    <div id="photoZoomHint" hidden>Ayrıntıyı görmek için görüntüyü sürükle.</div>
   </div>
 </dialog>
 <dialog id="importer">

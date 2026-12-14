@@ -6,6 +6,8 @@ import mimetypes
 import os
 import re
 import shutil
+import socket
+import tempfile
 import threading
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +18,7 @@ from .agents import ROOT, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, write
 
 EXAMPLE = ROOT / "examples/avlu.json"
+COMPANIONS = ("photo", "before", "detail")
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
@@ -47,6 +50,24 @@ def local_models():
         conn.close()
 
 
+def preserve_comparison(original, before):
+    """Keep the last frame without making a valid render depend on extra storage."""
+    try:
+        os.link(original, before)
+    except FileExistsError:
+        return
+    except OSError:
+        # A FAT volume or network drive may not support hard links.
+        try:
+            with tempfile.TemporaryDirectory(dir=before.parent) as tmp:
+                staged = Path(tmp) / before.name
+                shutil.copyfile(original, staged)
+                if not before.exists() and not before.is_symlink():
+                    os.replace(staged, before)
+        except OSError:
+            return
+
+
 class Workspace:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -63,10 +84,10 @@ class Workspace:
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
             validate(self.data["plan"])
 
-    def companion(self, record):
+    def companion(self, record, kind="photo"):
         """Match a local editorial comparison to one exact interior still."""
         if record["view"] == "interior" and not record.get("movie"):
-            name = record["file"] + "-photo.png"
+            name = record["file"] + f"-{kind}.png"
             if (
                 Path(name).name == name
                 and (self.root / name).is_file()
@@ -80,8 +101,9 @@ class Workspace:
         if self.data["source"]:
             allow.add(self.data["source"])
         for item in self.data["outputs"]:
-            if photo := self.companion(item):
-                allow.add(photo)
+            for kind in COMPANIONS:
+                if name := self.companion(item, kind):
+                    allow.add(name)
             for ext in ("mp4", "blend") if item.get("movie") else ("png", "glb", "blend"):
                 allow.add(item["file"] + "." + ext)
         return {
@@ -102,14 +124,18 @@ class Workspace:
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
                 if rec.get("assembly"):
+                    o["assemblyQuality"] = rec["quality"]
                     o["assembly"] = prefix + ".mp4"
                     o["assemblyBlend"] = prefix + ".blend"
                 elif rec.get("movie"):
+                    o["clipQuality"] = rec["quality"]
                     o["movie"] = prefix + ".mp4"
                     o["motionBlend"] = prefix + ".blend"
                 else:
-                    if photo := self.companion(rec):
-                        o["photo"] = "/files/" + photo
+                    o["stillQuality"] = rec["quality"]
+                    for kind in COMPANIONS:
+                        if name := self.companion(rec, kind):
+                            o[kind] = "/files/" + name
                     o.update(url=prefix + ".png", blend=prefix + ".blend", glb=prefix + ".glb")
             outputs = list(joined.values())
             n = sum(f["walls"] for f in floors)
@@ -173,7 +199,12 @@ class Workspace:
             return dict(
                 plan=self.data["plan"],
                 source=("/files/" + self.data["source"] if self.data["source"] else None),
-                textures=dict(active=active, complete=complete, custom=bool(custom)),
+                textures=dict(
+                    active=active,
+                    complete=complete,
+                    custom=bool(custom),
+                    woodland=(textures / "daylight" / "autumn_forest_04.hdr").is_file(),
+                ),
                 blender=bool(self.exe),
                 models=self.models,
                 outputs=outputs,
@@ -217,13 +248,12 @@ class Workspace:
     def submit(self, body, movie=False):
         plan = body.get("plan")
         args = (body.get("floor"), body.get("view"), body.get("quality"))
-        render_options(plan, *args)
+        render_options(plan, *args, movie=movie)
         assembly = body.get("assembly", False)
         require(
             type(assembly) is bool and (not assembly or (movie and args[1] == "iso")),
             "Kurulum animasyonu için izometrik klip seçin.",
         )
-        require(not movie or args[1] != "top", "Klip için izometrik veya iç mekân seçin.")
         with self.lock:
             require(self.exe, "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
@@ -256,6 +286,17 @@ class Workspace:
                         and bool(r.get("assembly")) == assembly
                     )
 
+                if not movie and args[1] == "interior":
+                    previous = next((r for r in old if same(r)), None)
+                    if (
+                        previous
+                        and previous.get("revision")
+                        and previous["revision"] == meta["revision"]
+                    ):
+                        original = self.files().get("/files/" + previous["file"] + ".png")
+                        if original and original.is_file():
+                            before = self.root / (meta["file"] + "-before.png")
+                            preserve_comparison(original, before)
                 data = dict(self.data, outputs=[meta] + [r for r in old if not same(r)])
                 write(self.state_file, data)
                 self.data = data
@@ -401,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, post):
         try:
             self.handle_request(post)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
         except (
             ValueError,
@@ -426,7 +467,19 @@ class Handler(BaseHTTPRequestHandler):
         self.route(True)
 
 
+class StudioServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR can silently share a port with another service.
+    # The browser must always reach this workspace, including after a restart.
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(folder, port):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = StudioServer(("127.0.0.1", port), Handler)
     server.workspace = Workspace(folder)
     return server

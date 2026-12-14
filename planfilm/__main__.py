@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, inspect, read_plan, require, trace
-from .engine import find_blender, render, write
+from .engine import QUALITIES, find_blender, render, write
 
 
 def cli():
@@ -41,7 +41,12 @@ def cli():
             op.add_argument(
                 "--view", choices=VIEWS if name == "render" else ("iso", "interior"), default="iso"
             )
-            op.add_argument("--quality", choices=("draft", "final"), default="draft")
+            op.add_argument(
+                "--quality",
+                choices=QUALITIES,
+                default="draft",
+                help="cinema yalnızca --view interior ile kullanılır",
+            )
             op.add_argument("--out", type=Path, default=ROOT / "local" / "renders")
             op.add_argument("--revision", help="Yalnızca gözden geçirilen SHA-256 sürümünü üret")
     a = p.parse_args()

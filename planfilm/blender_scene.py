@@ -67,7 +67,7 @@ def palette():
         "wood": {
             "oak": "ac7951",
             "walnut": "724733",
-            "ash": "c5a17a",
+            "ash": "ac8562",
             "plank0": "c49970",
             "plank1": "cfa57b",
             "plank2": "d5b08c",
@@ -75,26 +75,32 @@ def palette():
         },
         "stone": {"tile": "c1bdb4", "marble": "eae5dc", "slate": "969187"},
         "weave": {
-            "linen": "ded3bd",
-            "cotton": "fffbef",
+            "linen": "d2bda4",
+            "cotton": "f5f2ed",
+            "drapery": "e1d6c4",
             "rust": "bd6b44",
-            "velvet": "53706b",
-            "blanket": "8f9d90",
-            "rug": "ccbaa0",
+            "velvet": "585e47",
+            "seat": "828774",
+            "blanket": "828774",
+            "rug": "bda68a",
             "stripe": "8e6b4d",
         },
     }.items():
         for k, v in options.items():
             materials[k] = finish(k, v, 0.84 if pattern == "weave" else 0.53, pattern)
-    materials["brass"] = finish("brass", "c89c61", 0.29, metallic=0.82)
+            if k in ("ash", "oak", "walnut"):
+                for suffix in ("_rail", "_rail_y"):
+                    materials[k + suffix] = finish(k + suffix, v, 0.53, pattern)
+    materials["brass"] = finish("brass", "b29261", 0.32, metallic=0.82)
     materials["ceramic"] = finish("ceramic", "fbf9f3", 0.24)
-    materials["glass"] = finish("glass", "c1e0ea", 0.065, metallic=0.49)
+    materials["glass"] = finish("glass", "dfedf0", 0.03)
     pane = materials["glass"].node_tree.nodes.get("Principled BSDF")
     pane.inputs["Alpha"].default_value = 0.089
-    materials["light"] = finish("light", "fff6ec", 0.36)
+    materials["light"] = finish("light", "f8ebdb", 0.38)
     light = materials["light"].node_tree.nodes.get("Principled BSDF")
     light.inputs["Emission Color"].default_value = rgb("ffdbad")
-    light.inputs["Emission Strength"].default_value = 5
+    light.inputs["Emission Strength"].default_value = 2.5
+    materials["opal"] = finish("opal", "f4ede0", 0.32)
     return materials
 
 
@@ -123,6 +129,8 @@ class Model:
     def mesh(self, points, polygons, name, matrix, mat, bevel=0, smooth=False):
         data = bpy.data.meshes.new(name)
         data.from_pydata(points, [], polygons)
+        if mat in ("ash", "oak", "walnut") and name == "Bentwood back":
+            mat += "_rail"
         data.materials.append(self.materials[mat])
         data.update()
         obj = bpy.data.objects.new(name, data)
@@ -143,6 +151,8 @@ class Model:
     def box(self, x, y, z, w, d, h, mat, r=0.005, rot=None):
         if min(w, d, h) < 0.0001:
             return
+        if mat in ("ash", "oak", "walnut") and h < max(w, d):
+            mat += "_rail_y" if d > w else "_rail"
         m = frame(x, y, z + h / 2)
         if rot:
             m = m @ Euler(rot).to_matrix().to_4x4()
@@ -160,7 +170,8 @@ class Model:
 
         bm = bmesh.new()
         if ball:
-            bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.5)
+            u, v = (64, 32) if mat == "opal" else (16, 10)
+            bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=0.5)
         else:
             bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.5, radius2=0.5, depth=1)
         bm.verts.index_update()
@@ -377,7 +388,7 @@ def setup(scene, model, level, args, holes):
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.55 if interior else 0.23
     if interior:
-        blend_lighting.interior(model, level, scene, key)
+        blend_lighting.interior(model, level, scene, key, args.cinema)
     scene.render.resolution_x = args.width
     scene.render.resolution_y = round(args.width / aspect)
     scene.render.resolution_percentage = 100
@@ -388,6 +399,17 @@ def setup(scene, model, level, args, holes):
     scene.cycles.max_bounces = 7 if interior else 4
     scene.cycles.transparent_max_bounces = 12
     scene.cycles.use_denoising = True
+    if interior and args.cinema:
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.024 if args.motion else 0.012
+        scene.cycles.adaptive_min_samples = min(12 if args.motion else 20, args.samples)
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        scene.cycles.denoising_prefilter = "ACCURATE"
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        if hasattr(scene.cycles, "use_denoising_gpu"):
+            scene.cycles.use_denoising_gpu = True
+        scene.cycles.filter_width = 1.13
+
     prefs = bpy.context.preferences.addons["cycles"].preferences
     for backend in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
         try:
@@ -435,6 +457,7 @@ def main():
     parser.add_argument("--glb", type=Path)
     parser.add_argument("--motion", type=Path)
     parser.add_argument("--assembly", action="store_true")
+    parser.add_argument("--cinema", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     floors = json.loads(args.plan.read_text(encoding="utf-8-sig"))["floors"]
     level = floors[args.floor]
@@ -471,6 +494,12 @@ def main():
     model.datum = IDENTITY
     if args.glb:
         export_glb(model, args.glb)
+    # GLB keeps the portable translucent material. Cycles uses view-dependent reflection.
+    blend_materials.glazing(model.materials["glass"])
+    blend_materials.opal(model.materials["opal"])
+    blend_materials.transmission(model.materials["drapery"], 0.29)
+    for leaf in ("leaf", "leaf2", "leaf3"):
+        blend_materials.transmission(model.materials[leaf], 0.24)
     setup(scene, model, level, args, holes)
     if args.motion:
         import blend_motion

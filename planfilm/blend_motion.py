@@ -17,14 +17,14 @@ def animate(scene, args):
     r.use_persistent_data = True
     r.use_file_extension = True
     scene.cycles.use_animated_seed = False
-    scene.cycles.max_bounces = 4
+    scene.cycles.max_bounces = 6 if args.cinema else 4
     args.motion.parent.mkdir(parents=True, exist_ok=True)
     if hasattr(r.image_settings, "media_type"):
         r.image_settings.media_type = "VIDEO"
     r.image_settings.file_format = "FFMPEG"
     r.ffmpeg.format = "MPEG4"
     r.ffmpeg.codec = "H264"
-    r.ffmpeg.constant_rate_factor = "HIGH"
+    r.ffmpeg.constant_rate_factor = "PERC_LOSSLESS" if args.cinema else "HIGH"
     r.ffmpeg.audio_codec = "NONE"
     r.filepath = str(args.motion.resolve())
     base = cam.location.copy()
@@ -67,9 +67,24 @@ def animate(scene, args):
             cam.data.keyframe_insert(data_path="ortho_scale", frame=i + 1)
     else:
         # Modest dolly that respects the operator's chosen eye point.
+        focus = max(0.1, cam.data.dof.focus_distance)
+        travel = min(1.0, focus / 2.4)
+        if args.cinema:
+            cam.data.dof.use_dof = True
+            cam.data.dof.aperture_fstop = min(4.0, cam.data.dof.aperture_fstop)
         for frame in range(1, scene.frame_end + 1):
             u = (1 - cos(pi * (frame - 1) / (scene.frame_end - 1))) / 2
-            cam.location = base + orient @ Vector((0.18 * u, 0, -0.34 * u))
+            if args.cinema:
+                # A slow lateral truck and push, pivoting around the subject.
+                u *= travel
+                cam.location = base + orient @ Vector((0.38 * u, 0.015 * u, -0.47 * u))
+                target = base + orient @ Vector((0.125 * u, 0, -focus))
+                cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+                cam.data.dof.focus_distance = (target - cam.location).length
+                cam.data.keyframe_insert(data_path="dof.focus_distance", frame=frame)
+                cam.keyframe_insert(data_path="rotation_euler", frame=frame)
+            else:
+                cam.location = base + orient @ Vector((0.18 * u, 0, -0.34 * u))
             cam.keyframe_insert(data_path="location", frame=frame)
     if getattr(args, "assembly", False):
         import blend_assembly
