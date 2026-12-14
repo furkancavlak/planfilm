@@ -48,6 +48,35 @@ Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` de
 
 Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
 
+## Plandan odaya kesintisiz yürüyüş
+
+**Yürüyüş** tek kamerayla çekilir. İlk 48 karede zemin kat planını görürsünüz. Katlar yükselir, çatı kapanır ve kamera bahçeden giriş kapısına yaklaşır. Kamera `tour.path` boyunca içeri girip 684. karede (28,5 saniye) giriş yolunu tamamlar. Ardından sizin belirlediğiniz noktalar arasında kesintisiz ilerler.
+
+Denemek için [Avlu planını](examples/avlu.json) `local/avlu-walk.json` adıyla kopyalayın. Kopyadaki `tour` nesnesinde `entry`, `path` ve `target` alanlarını koruyun. Aynı nesneye `walk` alanını ekleyip aşağıdaki listeyi bu alana atayın.
+
+```json
+[
+  {"frames": 72, "eye": [6.34, 6.76, 1.5], "yaw": -58, "pitch": -4, "label": "Salon", "floor": 0, "room": 1},
+  {"frames": 60, "eye": [6.4, 5.8, 1.46], "yaw": -65, "pitch": -7}
+]
+```
+
+İlk `eye`, giriş yolunun son noktasıyla aynı olmalı. Burada kamera önce 72 kare boyunca yerinde yön değiştirir, sonra 60 karede salonda ilerler. Çekim 24 kare/sn hızında toplam **816 kare, 34 saniye** sürer.
+
+**Studio’da** düzenlediğiniz JSON’u yükleyin. Zemin katta **İç mekân → Taslak → Plandan yürüyüşe** seçin. Düğme yalnızca `tour.walk` listesi doluysa görünür. Birden çok çıktı varsa **Yürüyüş** sekmesini açın. Videonun altındaki **Plandan seç** düğmesine basıp kat planında salonun numarasına dokunun. Menü ve oklarla diğer bölümlere geçin. **Zaman çizelgesi** bölüm aralıklarını JSON olarak indirir.
+
+**Komut satırında** aynı kopyadan sessiz MP4 üretmek için proje kökünde çalıştırın.
+
+```sh
+python -m planfilm tour local/avlu-walk.json --walk --quality draft --out local/out
+```
+
+Kendi rotanızı hazırlarken şu kuralları izleyin.
+
+- Her katta en az bir oda bulunmalı. Yürüyüş için 2–200 nokta girin. `frames` o noktaya ulaşmak için ayrılan 4–480 kareyi belirtir. Açılıştan sonraki adımların toplamı en fazla 5760 kare (4 dakika) olabilir.
+- `eye` metre cinsinden [x, y, z] konumudur. Yüksekliği zemin katın tabanından ölçün. `yaw` yatay dönüşü, `pitch` yukarı veya aşağı bakışı derece cinsinden belirler. İlk noktaya ve her yeni bölümün başına `label` ekleyin. Planda seçilebilen bir bölüm için aynı noktaya sıfırdan başlayan `floor` ve `room` numaralarını birlikte yazın.
+- Kamerayı odalar arasında açık kapı veya geçitten yönlendirin. Üst kata çıkarken basamakları izleyin. Ara döşemeyi geçerken üst kat planında `stairs` olarak işaretlenen merdiven boşluğunu kullanın. Sahanlığa ve dönüşlere ara noktalar ekleyin. Motor yürüyüş boyunca kamera merkezinin duvarlara, pencere ve kapı kasalarına, döşemelere, dolaplara ve bazı yüksek eşyalara göre konumunu denetler. Bu kontrol tüm hareket boyunca çarpışmasız geçişi garanti etmez. Taslakta özellikle kapı kanadını, merdiven tavanını ve mobilya kenarlarını kontrol edin.
+
 ## Bahçeden üst kata keşif turu
 
 Zemin katta **İç mekân → Keşif turu** seçin. Çekim bittikten sonra videonun altındaki menüden doğrudan bir odaya geçebilirsiniz. **Plandan seç** düğmesiyle katı açıp plandaki bir çekim numarasına tıklayabilirsiniz. Oklarla komşu bölümleri seçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını JSON olarak indirir.
@@ -62,12 +91,13 @@ Keşif turu evi tamamlanmış haliyle gösterir. Kamera girişte plandaki rotay�
 
 | Studio seçimi | Komut seçeneği | Kayıt bağlantısının sonu | Kare |
 | --- | --- | --- | ---: |
+| Plandan yürüyüşe | `--walk` | `#1/interior/walk` | 684 + rota kareleri |
 | Keşif turu | `--explore` | `#1/interior/explore` | Plana göre |
 | 25 sn sunum turu | `--showcase` | `#1/interior/showcase` | 600 |
 | 15 sn villa turu | Varsayılan | `#1/interior/tour` | 360 |
 | 5 sn bahçe çekimi | `--exterior` | `#1/interior/exterior` | 120 |
 
-Dört çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
+Beş çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
 
 ```sh
 python -m planfilm tour examples/avlu.json --explore --quality draft --out local/out
@@ -80,7 +110,7 @@ Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşy
 
 Her çekim 24 kare/sn, sessiz H.264 MP4 olarak üretilir. Taslak 960 × 540, yüksek kalite 1920 × 1080 çözünürlüktedir. Motor her kareyi okuyup boyutu ve görüntü içeriğini denetler.
 
-Dört çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
+Beş çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
 
 Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
 

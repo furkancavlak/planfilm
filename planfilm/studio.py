@@ -19,7 +19,8 @@ from .engine import find_blender, render, render_options, render_tour, tour_opti
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
-TOUR_VARIANTS = ("exterior", "showcase", "explore")
+PRESENTATION_TOURS = ("showcase", "explore", "walk")
+TOUR_VARIANTS = ("exterior", *PRESENTATION_TOURS)
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
@@ -139,7 +140,7 @@ class Workspace:
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
                 if kind := tour_mode(rec):
-                    if kind in ("showcase", "explore"):
+                    if kind in PRESENTATION_TOURS:
                         o[kind + "Events"] = rec.get("events", [])
                     o[kind + "Quality"] = rec["quality"]
                     o[kind] = prefix + ".mp4"
@@ -309,12 +310,15 @@ class Workspace:
             not any(variants) or (tour and sum(variants) == 1 and not assembly),
             "Her çekim için tek bir tur türü seçin.",
         )
+        mode = tour_mode(body)
         if tour:
             require(
                 movie and type(args[0]) is int and args[:2] == (0, "interior") and not assembly,
                 "Tur için zemin kat iç mekân klibini seçin.",
             )
-            tour_options(plan, args[2], presentation=tour_mode(body) in ("showcase", "explore"))
+            tour_options(
+                plan, args[2], presentation=mode in PRESENTATION_TOURS, walk=mode == "walk"
+            )
         else:
             render_options(plan, *args, movie=movie)
         with self.lock:
@@ -328,7 +332,7 @@ class Workspace:
             self.stage = "render"
             threading.Thread(
                 target=self._work,
-                args=(copy.deepcopy(plan), args, movie, assembly, tour_mode(body)),
+                args=(copy.deepcopy(plan), args, movie, assembly, mode),
                 daemon=True,
             ).start()
             return self.state()

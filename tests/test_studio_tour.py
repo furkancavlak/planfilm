@@ -16,6 +16,7 @@ from PIL import Image
 from planfilm.agents import digest, read_plan
 from planfilm.showcase import events
 from planfilm.studio import EXAMPLE, Workspace, make_server
+from planfilm.walk import events as walk_events
 
 
 class StudioTourTests(unittest.TestCase):
@@ -247,6 +248,107 @@ class StudioTourTests(unittest.TestCase):
         self.assertEqual(self.ws.data["plan"], self.plan)
         self.tour.assert_not_called()
         self.render.assert_not_called()
+
+    def walking_plan(self):
+        route = [
+            dict(
+                frames=72,
+                eye=self.plan["tour"]["path"][-1],
+                yaw=-58,
+                pitch=-4,
+                label="Salon",
+                floor=0,
+                room=1,
+            ),
+            dict(frames=60, eye=[6.4, 5.8, 1.46], yaw=-65, pitch=-7),
+        ]
+        return dict(self.plan, tour=dict(self.plan["tour"], walk=route))
+
+    def test_walk_requires_a_directed_route_and_an_exclusive_movie_request(self):
+        plan = self.walking_plan()
+        wrong_start = self.walking_plan()
+        wrong_start["tour"]["walk"][0]["eye"] = [0, 0, 0]
+        body = dict(self.body, walk=True, plan=plan)
+        self.assertEqual(self.request("/api/render", body)[0], 400)
+        for options in (
+            dict(walk=1),
+            dict(walk=0),
+            dict(walk=None),
+            dict(walk="true"),
+            dict(tour=False),
+            dict(exterior=True),
+            dict(showcase=True),
+            dict(explore=True),
+            dict(assembly=True, view="iso"),
+            dict(view="top"),
+            dict(floor=1, plan=dict(plan, floors=plan["floors"] * 2)),
+            dict(quality="cinema"),
+            dict(plan=self.plan),
+            dict(plan=wrong_start),
+            dict(plan=dict(plan, tour=dict(plan["tour"], walk=[]))),
+            dict(plan=dict(plan, tour=dict(plan["tour"], walk="Salon"))),
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(self.request("/api/motion", dict(body, **options))[0], 400)
+        del body["tour"]
+        self.assertEqual(self.request("/api/motion", body)[0], 400)
+        self.assertFalse(self.ws.state_file.exists())
+        self.assertEqual(self.ws.data["plan"], self.plan)
+        self.assertFalse(self.ws.busy)
+        self.tour.assert_not_called()
+        self.render.assert_not_called()
+
+    def test_walk_and_explore_preserve_distinct_clips_and_chapter_maps(self):
+        plan = self.walking_plan()
+        revision = self.ws.save(plan)["revision"]
+        body = dict(self.body, walk=True, plan=plan)
+        stale = {"If-Match": f'"{digest(self.plan)}"'}
+        self.assertEqual(self.request("/api/motion", body, **stale)[0], 412)
+        self.tour.assert_not_called()
+        walk = walk_events(plan)
+        explore = [dict(name="pool", object="shot", start=1, end=72, label="Havuz")]
+
+        def make_tour(source, folder, quality, *, blender, onstage, **options):
+            self.assertEqual(digest(source), revision)
+            self.assertIn(options, (dict(walk=True), dict(explore=True)))
+            mode = next(iter(options))
+            shots = walk if mode == "walk" else explore
+            name = f"{mode}-{quality}.mp4"
+            (folder / name).write_bytes(b"0123456789")
+            return dict(
+                file=name,
+                quality=quality,
+                revision=revision,
+                fps=24,
+                frames=shots[-1]["end"],
+                events=shots,
+            )
+
+        self.tour.side_effect = make_tour
+        (first,) = self.submit(plan=plan, revision=revision, walk=True)["outputs"]
+        self.assertEqual(first["walk"], "/files/walk-draft.mp4")
+        self.assertEqual(first["walkQuality"], "draft")
+        self.assertEqual(first["walkEvents"], walk)
+        self.assertEqual(self.request(first["walk"], Range="bytes=2-5"), (206, b"2345"))
+        (both,) = self.submit(plan=plan, explore=True, walk=False)["outputs"]
+        self.assertEqual(both["walkEvents"], walk)
+        self.assertEqual(both["exploreEvents"], explore)
+        (final,) = self.submit(plan=plan, walk=True, quality="final")["outputs"]
+        self.assertEqual(final["walkQuality"], "final")
+        self.assertEqual(final["walk"], "/files/walk-final.mp4")
+        self.assertEqual(final["walkEvents"], walk)
+        self.assertEqual(final["exploreQuality"], "draft")
+        self.assertEqual(final["explore"], both["explore"])
+        self.assertEqual(final["exploreEvents"], explore)
+        self.assertEqual(self.request(first["walk"])[0], 404)
+        self.assertEqual(Workspace(self.ws.root).state()["outputs"], [final])
+        self.tour.side_effect = ValueError("Invalid walk clip")
+        failed = self.submit(plan=plan, walk=True)
+        self.assertEqual(failed["error"], "Invalid walk clip")
+        self.assertEqual(failed["outputs"], [final])
+        self.ws.save(self.plan)
+        self.assertEqual(self.request(final["walk"])[0], 404)
+        self.assertEqual(self.request(final["explore"])[0], 404)
 
     def test_explore_has_independent_dynamic_shots_quality_and_revision(self):
         revision = digest(self.plan)

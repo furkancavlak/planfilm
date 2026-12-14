@@ -308,12 +308,17 @@ def main():
     modes.add_argument("--exterior", action="store_true", help="Five-second garden camera arc")
     modes.add_argument("--showcase", action="store_true", help="25-second architectural film")
     modes.add_argument("--explore", action="store_true", help="Room-by-room villa walkthrough")
+    modes.add_argument("--walk", action="store_true", help="Build and walk in one camera take")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.dusk and not (args.frames or args.exterior):
         parser.error("--dusk requires --frames or --exterior")
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     entry = validate_tour(plan)
+    if args.walk:
+        from walk import validate_walk
+
+        validate_walk(plan)
     args.levels = plan["floors"]
     args.view = "interior"
     args.cinema = True
@@ -323,7 +328,7 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model()
-    if args.showcase or args.explore:
+    if args.showcase or args.explore or args.walk:
         import blend_showcase_build
         import blend_showcase_camera
         import blend_showcase_room
@@ -339,7 +344,11 @@ def main():
 
         dusk(scene, model, plan["floors"], entry)
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
-    if args.explore:
+    if args.walk:
+        import blend_walk
+
+        end_frame = blend_walk.draw_path(scene, model, plan, args)
+    elif args.explore:
         import blend_explore
 
         end_frame = blend_explore.draw_path(scene, model, plan, args)
@@ -359,9 +368,12 @@ def main():
     if args.explore:
         scene.cycles.use_denoising = True
     else:
-        for t, denoise in [(1, False), (showcase.PLAN_END + 1 if args.showcase else 46, True)]:
+        for t, denoise in [
+            (1, False),
+            (showcase.PLAN_END + 1 if args.showcase or args.walk else 46, True),
+        ]:
             key(scene.cycles, "use_denoising", denoise, t)
-    if args.showcase and args.samples < 32:
+    if (args.showcase or args.walk) and args.samples < 32:
         key(scene.cycles, "samples", 32, 1)
         key(scene.cycles, "samples", 32, showcase.PLAN_END)
         key(scene.cycles, "samples", args.samples, showcase.PLAN_END + 1)

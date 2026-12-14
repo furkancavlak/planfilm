@@ -4,6 +4,7 @@ const paths={
   split:'M12 3v18M8 8l-4 4 4 4m8-8 4 4-4 4',
   motion:'M2 5h14v14H2zM16 10l6-4v12l-6-4z',
   compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 7l-3 7-7 3 3-7z',
+  walk:'M15 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5 13l2-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5m-6-8-2 5-4 2',
   previous:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',
   upload:'M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5',download:'M4 15v5h16v-5M12 3v13m-5-5 5 5 5-5',
   edit:'M14 6l4 4M3 21l5-1L21 7l-4-4L4 16z',cube:'M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10',
@@ -44,10 +45,11 @@ const snap=n=>Math.round(n*20)/20
 const copy=o=>JSON.parse(JSON.stringify(o))
 const snapshot=()=>({plan:copy(plan),floor:ui.floor})
 const busy=()=>locked||state.busy||!!proposal
-const canTour=()=>ui.floor===0&&ui.view==='interior'&&!!plan?.tour
-const tourModes=['tour','showcase','explore','exterior']
-const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',explore:'Keşif turu',exterior:'Bahçe çekimi'}
-const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',explore:'Keşif turu',exterior:'5 saniyelik bahçe çekimi'}
+const canTour=mode=>ui.floor===0&&ui.view==='interior'&&!!plan?.tour&&
+  (mode!=='walk'||(Array.isArray(plan.tour.walk)&&plan.tour.walk.length>0))
+const tourModes=['tour','showcase','explore','walk','exterior']
+const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',explore:'Keşif turu',walk:'Yürüyüş',exterior:'Bahçe çekimi'}
+const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',explore:'Keşif turu',walk:'Plandan başlayan kesintisiz yürüyüş',exterior:'5 saniyelik bahçe çekimi'}
 function checkPlan(value){
   // Only numeric geometry may enter SVG attributes. Text is escaped on display.
   const numeric=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isFinite)
@@ -114,15 +116,19 @@ function status(){
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
   $('assembly').querySelector('span').textContent=making==='assembly'?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
   $('tourChoices').hidden=$('tourInfo').hidden=!canTour()
+  $('walk').hidden=!canTour('walk')
   const routeIssue=dirty?null:state.routeIssue
-  for(const k of tourModes)$(k).disabled=!!routeIssue||loading||!state.blender||!canTour()||ui.quality==='cinema'
+  for(const k of tourModes)$(k).disabled=!!routeIssue||loading||!state.blender||!canTour(k)||ui.quality==='cinema'
   $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
   $('showcase').textContent=making==='showcase'?'Hazırlanıyor…':'25 sn sunum turu'
   $('exterior').textContent=making==='exterior'?'Hazırlanıyor…':'5 sn bahçe çekimi'
   $('explore').querySelector('span').textContent=making==='explore'?'Hazırlanıyor…':'Keşif turu'
+  $('walk').querySelector('span').textContent=making==='walk'?'Yürüyüş hazırlanıyor…':'Plandan yürüyüşe'
   $('tourInfo').classList.toggle('danger',!!routeIssue)
+  const tip=canTour('walk')?'Keşif turunda odaları seç. Yürüyüşte plandan başlayıp rotayı kesintisiz izle.':
+    'Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir.'
   $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
-    (ui.quality==='draft'?'540p':'1080p')+' · Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir. Cephe ve peyzaj temsilidir.'
+    (ui.quality==='draft'?'540p':'1080p')+' · '+tip+' Cephe ve peyzaj temsilidir.'
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'
   showTextures(state.textures)
@@ -416,7 +422,7 @@ function chapterTime(shot){
   const seconds=Math.floor((shot.start-1)/24)
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
 }
-function exploreMap(box,shots,video,seek){
+function chapterMap(box,shots,video,seek){
   const marked=shots.map((shot,i)=>({shot,i})).filter(({shot:s})=>
     Number.isInteger(s.floor)&&Number.isInteger(s.room)&&plan.floors[s.floor]?.rooms[s.room])
   if(!marked.length)return
@@ -494,10 +500,10 @@ function exploreMap(box,shots,video,seek){
   }
 }
 $('tourMapClose').onclick=()=>$('tourMap').close()
-function explorePicker(strip,shots,seek){
+function chapterPicker(strip,shots,seek,title){
   strip.classList.add('explore-chapters')
   const menu=document.createElement('select')
-  menu.setAttribute('aria-label','Keşif bölümü')
+  menu.setAttribute('aria-label',title+' bölümü')
   shots.forEach((shot,i)=>menu.add(new Option(chapterTime(shot)+' · '+(shot.label||shot.name),String(i))))
   const position=document.createElement('span')
   function step(amount,label){
@@ -524,19 +530,19 @@ function addChapters(box,events,kind){
   const shots=events.filter(e=>e.object==='shot'&&Number.isInteger(e.start)&&e.start>=1&&e.end>=e.start)
     .sort((a,b)=>a.start-b.start)
   if(!video||!shots.length)return
-  const explore=kind==='explore'
+  const title={explore:'Keşif',walk:'Yürüyüş',showcase:'Sunum'}[kind]
   const strip=document.createElement('nav')
   strip.className='chapters'
-  strip.setAttribute('aria-label',explore?'Keşif bölümleri':'Sunum bölümleri')
+  strip.setAttribute('aria-label',title+' bölümleri')
   function seek(index){
     if(!shots[index])return
     video.currentTime=(shots[index].start-1)/24
     mark()
   }
   let select
-  if(explore){
-    select=explorePicker(strip,shots,seek)
-    exploreMap(box,shots,video,seek)
+  if(kind==='explore'||kind==='walk'){
+    select=chapterPicker(strip,shots,seek,title)
+    chapterMap(box,shots,video,seek)
   }
   else{
     const names={plan:'Plan',structure:'Katlar',roof:'Çatı',garden:'Bahçe',approach:'Yaklaşma',
@@ -566,7 +572,7 @@ function addChapters(box,events,kind){
   const download=document.createElement('a')
   const timings={fps:24,revision:state.revision,events}
   download.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(timings,null,2))
-  download.download=explore?'kesif-olaylari.json':'sunum-olaylari.json'
+  download.download={explore:'kesif',walk:'yuruyus',showcase:'sunum'}[kind]+'-olaylari.json'
   download.textContent='Zaman çizelgesi'
   box.querySelector('.downloads').append(download)
 }
@@ -583,6 +589,7 @@ function preview(){
       {id:'tour',label:'Tur',url:out.tour},
       {id:'showcase',label:'Sunum',url:out.showcase,events:out.showcaseEvents},
       {id:'explore',label:'Keşif',url:out.explore,events:out.exploreEvents},
+      {id:'walk',label:'Yürüyüş',url:out.walk,events:out.walkEvents},
       {id:'exterior',label:'Bahçe',url:out.exterior},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
@@ -990,7 +997,7 @@ for(const k of tourModes)$(k).onclick=()=>produce(k)
 async function produce(media){
   const motion=media!=='still',tour=tourModes.includes(media)
   if(!plan||busy()||(motion&&ui.view==='top')||(media==='assembly'&&ui.view!=='iso'))return
-  if(tour&&(!canTour()||ui.quality==='cinema'))return
+  if(tour&&(!canTour(media)||ui.quality==='cinema'))return
   locked=true;status()
   const data={plan,floor:ui.floor,view:ui.view,quality:ui.quality}
   if(media==='assembly')data.assembly=true
@@ -1013,7 +1020,7 @@ new ResizeObserver(paint).observe($('stage'))
 function openSavedView(){
   if($('tourMap').open)$('tourMap').close()
   if(!plan||busy()||dirty)return
-  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|explore|exterior|photo|compare|detail))?$/.exec(location.hash)
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|explore|walk|exterior|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match
   const index=Number(number)-1

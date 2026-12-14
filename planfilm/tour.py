@@ -109,6 +109,36 @@ def _check_cabinets(ground, path):
                     raise ValueError(f"Rota parçası {segment} dolapla çakışıyor (eşya {index}).")
 
 
+def _check_walls(level, path, margin=0, offset=0):
+    """Clip the actual path against wall thickness, including the height of each storey."""
+    apertures = {}
+    for opening in level["openings"]:
+        if opening["kind"] != "window":
+            x, u, z, top = _aperture(opening)
+            apertures.setdefault(opening["wall"], []).append(
+                (x + margin, u - margin, z + margin, top - margin)
+            )
+    rails = set(level.get("parapets", []))
+    for index, (x0, y0, x1, y1, thickness) in enumerate(level["walls"]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        u, v = (x1 - x0) / length, (y1 - y0) / length
+        depth = thickness / 2 + margin
+        top = 0.94 if index in rails else level["height"]
+        local = [((x - x0) * u + (y - y0) * v, (y - y0) * u - (x - x0) * v, z) for x, y, z in path]
+        for n, (start, finish) in enumerate(zip(local, local[1:]), offset + 1):
+            if min(start[1], finish[1]) > depth or max(start[1], finish[1]) < -depth:
+                continue
+            interval = _clip_interval(
+                start, finish, (-depth, -depth, -margin), (length + depth, depth, top + margin)
+            )
+            if interval is None:
+                continue
+            points = [_point(start, finish, t) for t in interval]
+            if not any(_fits(points, aperture) for aperture in apertures.get(index, [])):
+                where = f"Yürüyüş, {n}. kare" if offset else f"Rota parçası {n}"
+                raise ValueError(f"{where}, {index + 1}. duvarla çakışıyor.")
+
+
 def validate_tour(plan):
     """Return (x, y, width, height) of the entrance in an otherwise validated plan."""
     tour = plan.get("tour")
@@ -175,24 +205,7 @@ def validate_tour(plan):
     if not _fits((((x - entry_x) * direction, 0, z),), _aperture(entry)):
         raise ValueError("Kamera rotası seçilen girişten geçmeli.")
 
-    apertures = {}
-    for opening in openings:
-        if opening["kind"] != "window":
-            apertures.setdefault(opening["wall"], []).append(_aperture(opening))
-    for index, (x0, y0, x1, y1, thickness) in enumerate(walls):
-        length = math.hypot(x1 - x0, y1 - y0)
-        u, v = (x1 - x0) / length, (y1 - y0) / length
-        depth = thickness / 2
-        local = [((x - x0) * u + (y - y0) * v, (y - y0) * u - (x - x0) * v, z) for x, y, z in path]
-        for segment, (start, finish) in enumerate(zip(local, local[1:]), 1):
-            interval = _clip_interval(start, finish, (-depth, -depth), (length + depth, depth))
-            if interval is None:
-                continue
-            points = [_point(start, finish, t) for t in interval]
-            if index in rails and all(z > 0.94 for _, _, z in points):
-                continue
-            if not any(_fits(points, aperture) for aperture in apertures.get(index, [])):
-                raise ValueError(f"Rota parçası {segment}, {index + 1}. duvarla çakışıyor.")
+    _check_walls(ground, path)
 
     if path[0][1] <= path[1][1]:
         raise ValueError("İlk rota parçası girişe doğru ilerlemeli.")

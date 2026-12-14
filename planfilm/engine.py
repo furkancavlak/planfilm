@@ -15,6 +15,8 @@ from .explore import events as explore_events
 from .showcase import FRAMES as SHOWCASE_FRAMES
 from .showcase import events as showcase_events
 from .tour import validate_tour
+from .walk import events as walk_events
+from .walk import validate_walk
 
 
 def find_blender():
@@ -198,15 +200,15 @@ def render(
 TOUR_QUALITIES = {"draft": (960, 12), "final": (1920, 48)}
 
 
-def tour_options(plan, quality="draft", *, presentation=False):
+def tour_options(plan, quality="draft", *, presentation=False, walk=False):
     """Reject invalid jobs before the studio saves a plan or launches Blender."""
     render_options(plan, 0, "interior", quality)
     require(quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
     validate_tour(plan)
-    if presentation:
+    if presentation or walk:
         require(
             all(f["rooms"] for f in plan["floors"]),
-            "Sunum ve keşif için her kata en az bir oda ekleyin.",
+            "Sunum, keşif ve yürüyüş için her kata en az bir oda ekleyin.",
         )
     require(
         sum(
@@ -215,6 +217,8 @@ def tour_options(plan, quality="draft", *, presentation=False):
         <= 2500,
         "Tur için tüm katların toplam alanı 2500 m² ile sınırlı.",
     )
+    if walk:
+        validate_walk(plan)
     return TOUR_QUALITIES[quality]
 
 
@@ -228,13 +232,17 @@ def render_tour(
     exterior=False,
     showcase=False,
     explore=False,
+    walk=False,
 ):
     """Render and verify a native Blender tour before publishing its MP4."""
     require(type(exterior) is bool, "Bahçe çekimi seçimi geçersiz.")
     require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
     require(type(explore) is bool, "Keşif turu seçimi geçersiz.")
-    require(sum((showcase, exterior, explore)) <= 1, "Birden çok tur aynı anda seçilemez.")
-    width, samples = tour_options(plan, quality, presentation=showcase or explore)
+    require(type(walk) is bool, "Yürüyüş seçimi geçersiz.")
+    require(sum((showcase, exterior, explore, walk)) <= 1, "Birden çok tur aynı anda seçilemez.")
+    width, samples = tour_options(
+        plan, quality, presentation=showcase or explore or walk, walk=walk
+    )
     exe = blender or find_blender()
     require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
     folder = Path(folder).resolve()
@@ -248,6 +256,9 @@ def render_tour(
     elif explore:
         events = explore_events(plan)
         kind, frames = "explore", events[-1]["end"]
+    elif walk:
+        events = walk_events(plan)
+        kind, frames = "walk", events[-1]["end"]
     uid = f"kat-1-{kind}-{uuid.uuid4().hex[:10]}"
     output = folder / f"{uid}.mp4"
     log_path = folder / f"{uid}.log"
@@ -282,6 +293,8 @@ def render_tour(
             cmd.append("--showcase")
         elif explore:
             cmd.append("--explore")
+        elif walk:
+            cmd.append("--walk")
         with log_path.open("w", encoding="utf-8") as log:
             try:
                 result = subprocess.run(
@@ -290,7 +303,10 @@ def render_tour(
                     check=False,
                     stdout=log,
                     stderr=subprocess.STDOUT,
-                    timeout=21600,
+                    # Long walks can take more than six hours on a single workstation.
+                    timeout=max(21600, frames * (30 if quality == "final" else 10))
+                    if walk
+                    else 21600,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except subprocess.TimeoutExpired as error:

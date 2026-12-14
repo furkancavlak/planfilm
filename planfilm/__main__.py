@@ -35,6 +35,9 @@ def cli():
     mode.add_argument(
         "--explore", action="store_true", help="Bahçe, teraslar ve katlar arasında keşif turu"
     )
+    mode.add_argument(
+        "--walk", action="store_true", help="Plandan binaya ve odalara kesintisiz yürüyüş"
+    )
     for name in ("inspect", "advise", "render", "motion"):
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
@@ -102,6 +105,7 @@ def cli():
             exterior=a.exterior,
             showcase=a.showcase,
             explore=a.explore,
+            walk=a.walk,
         )
     if a.command == "advise":
         from .adviser import propose
