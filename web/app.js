@@ -32,7 +32,7 @@ const scenes={
 $('views').innerHTML=Object.keys(scenes).map(k=>`<button data-view="${k}"><svg viewBox="0 0 64 44" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none"><path d="${scenes[k]}"/></svg>${viewNames[k]}</button>`).join('')
 const ui={floor:0,view:'iso',quality:'draft',mode:'plan',tool:'select',zoom:1,dx:0,dy:0,dims:true,labels:true,source:false,selected:null}
 let state={},plan,history=[],future=[],drag,toastTimer,saveTimer,pollTimer,dirty=false,locked=false,saveJob=Promise.resolve(),generation=0
-let proposal=null, compare='after', adviceRequest=null, activeRender=null, adviceStopping=false
+let proposal=null, proposalRevision=null, compare='after', adviceRequest=null, activeRender=null, adviceStopping=false
 const floor=()=>((proposal&&compare==='after'?proposal:plan).floors[ui.floor])
 const output=(v=ui.view)=>{
   const rows=state.outputs?.filter(o=>o.floor===ui.floor&&o.view===v)
@@ -44,8 +44,9 @@ const copy=o=>JSON.parse(JSON.stringify(o))
 const snapshot=()=>({plan:copy(plan),floor:ui.floor})
 const busy=()=>locked||state.busy||!!proposal
 const canTour=()=>ui.floor===0&&ui.view==='interior'&&!!plan?.tour
-const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',exterior:'Bahçe çekimi'}
-const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',exterior:'5 saniyelik bahçe çekimi'}
+const tourModes=['tour','showcase','exterior']
+const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',exterior:'Bahçe çekimi'}
+const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',exterior:'5 saniyelik bahçe çekimi'}
 function checkPlan(value){
   // Only numeric geometry may enter SVG attributes. Text is escaped on display.
   const numeric=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isFinite)
@@ -75,8 +76,12 @@ function message(text){
   clearTimeout(toastTimer)
   toastTimer=setTimeout(()=>$('toast').hidden=true,3600)
 }
-async function api(path,body,signal){
+async function api(path,body,signal,revision=state.revision){
   const opts=body ? {method:'POST',headers:{'Content-Type':body instanceof File?body.type:'application/json'},body:body instanceof File?body:JSON.stringify(body)}:{cache:'no-store'}
+  if(body){
+    if(!revision)throw new Error('Plan sürümü alınamadı. Sayfayı yenile.')
+    opts.headers['If-Match']='"'+revision+'"'
+  }
   const response=await fetch('/api/'+path,{...opts,signal})
   const value=await response.json()
   if(!response.ok)throw new Error(value.error||'İşlem başarısız.')
@@ -107,17 +112,21 @@ function status(){
   $('assembly').hidden=ui.view!=='iso'
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
   $('assembly').querySelector('span').textContent=making==='assembly'?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
-  $('exterior').hidden=$('tour').hidden=$('tourInfo').hidden=!canTour()
-  $('exterior').disabled=$('tour').disabled=loading||!state.blender||!canTour()||ui.quality==='cinema'
-  $('tour').querySelector('span').textContent=making==='tour'?'Tur hazırlanıyor…':'15 sn villa turu'
+  $('exterior').hidden=$('tourChoices').hidden=$('tourInfo').hidden=!canTour()
+  const routeIssue=dirty?null:state.routeIssue
+  for(const k of tourModes)$(k).disabled=!!routeIssue||loading||!state.blender||!canTour()||ui.quality==='cinema'
+  $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
+  $('showcase').textContent=making==='showcase'?'Hazırlanıyor…':'25 sn sunum turu'
   $('exterior').querySelector('span').textContent=making==='exterior'?'Bahçe çekimi hazırlanıyor…':'5 sn bahçe çekimi'
-  $('tourInfo').textContent=ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
-    (ui.quality==='draft'?'540p':'1080p')+' · Tur plandan salona kadar ilerler. Bahçe çekimi yalnızca dış mekânı gösterir. Cephe ve peyzaj temsilidir.'
+  $('tourInfo').classList.toggle('danger',!!routeIssue)
+  $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
+    (ui.quality==='draft'?'540p':'1080p')+' · İki tur da plandan salona ilerler. Sunum turunda son 5 saniyeyi tamamlanmış salonda geçirirsin. Cephe ve peyzaj temsilidir.'
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'
   showTextures(state.textures)
   for(const k of ['load','name','addFloor','example','suggest'])$(k).disabled=loading
   $('review').hidden=!proposal
+  $('accept').disabled=$('reject').disabled=locked
   $('assistant').hidden=!!proposal
   document.querySelector('[data-mode="render"]').disabled=!!proposal
   document.querySelectorAll('[data-view],[data-tool]').forEach(el=>el.disabled=!!proposal)
@@ -141,7 +150,20 @@ function poll(){
   pollTimer=setTimeout(async()=>{
     try{
       const previous=state.outputs
-      state=await api('state')
+      const next=await api('state')
+      if(next.revision!==state.revision){
+        // A different tab replaced the project before the final poll. Never use
+        // its revision for the current editor's plan.
+        activeRender=null
+        adviceStopping=false
+        state.busy=false
+        state.outputs=[]
+        state.error='Plan başka bir sekmede değişti. Güncel plan için sayfayı yenile.'
+        refresh()
+        message(state.error)
+        return
+      }
+      state=next
       if(!state.busy){
         if(!state.error&&!adviceStopping&&state.outputs?.length){
           const made=activeRender||state.outputs[0]
@@ -149,7 +171,7 @@ function poll(){
           ui.view=made.view
           // A reload during rendering loses activeRender. Find the new file in the merged row.
           const old=previous?.find(o=>o.floor===made.floor&&o.view===made.view)
-          const fields={still:'url',clip:'movie',assembly:'assembly',tour:'tour',exterior:'exterior'}
+          const fields={still:'url',clip:'movie',assembly:'assembly',tour:'tour',showcase:'showcase',exterior:'exterior'}
           ui.media=made.media||Object.keys(fields).find(k=>made[fields[k]]&&made[fields[k]]!==old?.[fields[k]])||'still'
           ui.bounds=bbox(floor())
           ui.mode='render'
@@ -169,16 +191,27 @@ function save(){
   saveTimer=null
   const rev=generation, data=copy(plan)
   saveJob=saveJob.then(()=>api('plan',data)).then(s=>{
+    // Later edits may already be queued. Chain them to this successful write
+    // without replacing newer local changes with the earlier response.
+    state.revision=s.revision
     if(generation===rev){state=s;dirty=false;status()}
   }).catch(e=>{
     if(generation===rev){state.error=e.message;status();message(e.message)}
   })
 }
-function changed(before){
-  if(JSON.stringify(before.plan)===JSON.stringify(plan))return
+async function flushSave(){
+  if(dirty&&saveTimer)save()
+  await saveJob
+  if(dirty)throw new Error(state.error||'Plan kaydedilemedi.')
+}
+function remember(before){
   history.push(before)
   if(history.length>80)history.shift()
   future=[]
+}
+function changed(before){
+  if(JSON.stringify(before.plan)===JSON.stringify(plan))return
+  remember(before)
   pending()
 }
 function pending(){
@@ -377,6 +410,42 @@ $('photoDialog').onclose=()=>{
   if(photoURL)URL.revokeObjectURL(photoURL)
   photoURL=''
 }
+function addChapters(box,events){
+  const video=box.querySelector('video')
+  const shots=events.filter(e=>e.object==='shot')
+  if(!video||!shots.length)return
+  const names={plan:'Plan',structure:'Katlar',roof:'Çatı',garden:'Bahçe',approach:'Yaklaşma',
+               entrance:'Giriş',placement:'Yerleşim',living:'Salon'}
+  const strip=document.createElement('nav')
+  strip.className='chapters'
+  strip.setAttribute('aria-label','Sunum bölümleri')
+  for(const shot of shots){
+    const button=document.createElement('button')
+    const time=(shot.start-1)/24
+    button.textContent=names[shot.name]||shot.name
+    button.title='0:'+String(Math.floor(time)).padStart(2,'0')+' · '+button.textContent
+    button.onclick=()=>{video.currentTime=time}
+    strip.append(button)
+  }
+  function mark(){
+    const frame=Math.min(shots.at(-1).end,1+Math.floor(video.currentTime*24+0.0001))
+    shots.forEach((s,i)=>{
+      const active=frame>=s.start&&frame<=s.end
+      strip.children[i].setAttribute('aria-current',active?'step':'false')
+    })
+  }
+  video.after(strip)
+  video.addEventListener('timeupdate',mark)
+  video.addEventListener('seeked',mark)
+  mark()
+  const download=document.createElement('a')
+  const timings={fps:24,revision:state.revision,events}
+  download.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(timings,null,2))
+  download.download='sunum-olaylari.json'
+  download.textContent='Zaman çizelgesi'
+  box.querySelector('.downloads').append(download)
+}
+
 function preview(){
   const out=output(),box=$('preview')
   box.classList.remove('full')
@@ -387,18 +456,20 @@ function preview(){
       {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
       {id:'tour',label:'Tur',url:out.tour},
+      {id:'showcase',label:'Sunum',url:out.showcase},
       {id:'exterior',label:'Bahçe',url:out.exterior},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
     const movie=movieLabels[selected.id]
     const quality=out[selected.id+'Quality']||out.quality
-    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]
+    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]||(/^\d{3,4}p$/.test(quality)?quality:'')
     $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
     const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
     const media=movie?`<video src="${esc(selected.url)}" aria-label="${movie}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
-    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',['detail','tour','exterior'].includes(selected.id)?null:out.glb]].filter(p=>p[1])
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:out.glb]].filter(p=>p[1])
     box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
+    if(selected.id==='showcase'&&out.showcaseEvents?.length)addChapters(box,out.showcaseEvents)
     if(selected.id==='still'&&out.url&&ui.view==='interior'){
       for(const before of out.before?[false,true]:[false]){
         const button=document.createElement('button')
@@ -699,8 +770,7 @@ async function replacePlan(example){
   if(busy())return
   locked=true;status();$('submit').disabled=true
   try{
-    clearTimeout(saveTimer)
-    await saveJob
+    await flushSave()
     const f=$('file').files[0]
     let result
     if(example||/\.json$/i.test(f.name)){
@@ -710,7 +780,6 @@ async function replacePlan(example){
     reset(result,false)
     $('importer').close()
   }catch(e){
-    if(dirty)save()
     $('importError').hidden=false
     $('importError').textContent=e.message
   }finally{
@@ -742,15 +811,13 @@ $('adviceForm').onsubmit=async e=>{
   $('aiStatus').hidden=false
   $('aiStatus').textContent=model+' yerleşimi inceliyor. Bu işlem birkaç dakika sürebilir.'
   try{
-    // An unchanged plan has already been saved. Preserve any completed renders.
-    if(dirty&&saveTimer)save()
-    await saveJob
-    if(dirty)throw new Error(state.error||'Plan kaydedilemedi.')
+    await flushSave()
     const result=await api('advise',{plan:copy(plan),model},request.signal)
+    if(result.parent!==state.revision)throw new Error('Öneri bu plan sürümüne ait değil.')
     const candidate=checkPlan(result.proposal)
     if(candidate.floors.length!==plan.floors.length)throw new Error('Önerideki kat sayısı değişti. Plan korunuyor.')
     if(JSON.stringify(candidate)===JSON.stringify(plan))throw new Error('Model mevcut yerleşimde bir değişiklik önermedi.')
-    proposal=candidate;compare='after'
+    proposal=candidate;proposalRevision=result.parent;compare='after'
     $('advisor').close()
     mode('plan')
     if(window.innerWidth<=960)$('review').scrollIntoView({block:'nearest'})
@@ -772,42 +839,46 @@ $('comparison').onclick=e=>{
   if(!v)return
   compare=v;refresh()
 }
-$('accept').onclick=()=>{
-  if(!proposal)return
-  const before=snapshot()
-  plan=proposal;proposal=null
-  changed(before)
-  message('Öneri uygulandı. Geri alabilirsin.')
+$('accept').onclick=async()=>{
+  if(!proposal||locked)return
+  locked=true;status()
+  try{
+    const saved=await api('plan',proposal,undefined,proposalRevision)
+    remember(snapshot())
+    plan=proposal;proposal=null;proposalRevision=null
+    state=saved
+    refresh()
+    message('Öneri uygulandı. Geri alabilirsin.')
+  }catch(e){state.error=e.message;message(e.message)}
+  finally{locked=false;status()}
 }
 $('reject').onclick=()=>{
-  proposal=null
+  proposal=null;proposalRevision=null
   refresh()
   message('Öneri atıldı. Mevcut plan korundu.')
 }
 $('start').onclick=()=>produce('still')
 $('motion').onclick=()=>produce('clip')
 $('assembly').onclick=()=>produce('assembly')
-$('tour').onclick=()=>produce('tour')
-$('exterior').onclick=()=>produce('exterior')
+for(const k of tourModes)$(k).onclick=()=>produce(k)
 async function produce(media){
-  const motion=media!=='still',tour=media==='tour'||media==='exterior'
+  const motion=media!=='still',tour=tourModes.includes(media)
   if(!plan||busy()||(motion&&ui.view==='top')||(media==='assembly'&&ui.view!=='iso'))return
   if(tour&&(!canTour()||ui.quality==='cinema'))return
   locked=true;status()
   const data={plan,floor:ui.floor,view:ui.view,quality:ui.quality}
   if(media==='assembly')data.assembly=true
   if(tour)data.tour=true
-  if(media==='exterior')data.exterior=true
+  if(tour&&media!=='tour')data[media]=true
   try{
-    clearTimeout(saveTimer)
-    await saveJob
+    await flushSave()
     state=await api(motion?'motion':'render',data)
     activeRender={floor:data.floor,view:data.view,media}
     ui.media=media
     dirty=false
     ui.mode='render';ui.selected=null;refresh()
     poll()
-  }catch(e){state.error=e.message;message(e.message);if(dirty)save()}
+  }catch(e){state.error=e.message;message(e.message)}
   finally{locked=false;status()}
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
@@ -815,15 +886,23 @@ new ResizeObserver(paint).observe($('stage'))
 // Open a reviewed view without modifying the plan or launching a render.
 function openSavedView(){
   if(!plan||busy()||dirty)return
-  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|exterior|photo|compare|detail))?$/.exec(location.hash)
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|exterior|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match
   const index=Number(number)-1
   const row=state.outputs?.find(o=>o.floor===index&&o.view===view)
+  if(tourModes.includes(media)&&!row?.[media]){
+    if($('photoDialog').open)$('photoDialog').close()
+    if(plan.floors[index]){ui.floor=index;ui.view=view;fit()}
+    mode('plan')
+    message(mediaNames[media]+' bu plan ve görünüm için kaydedilmemiş.')
+    return
+  }
   if(!row||!plan.floors[index])return
   if($('photoDialog').open)$('photoDialog').close()
   ui.floor=index;ui.view=view;ui.media=['photo','compare'].includes(media)?'still':media||'still'
-  ui.quality=row[ui.media+'Quality']||row.quality||'draft'
+  const savedQuality=row[ui.media+'Quality']||row.quality
+  ui.quality=['draft','final','cinema'].includes(savedQuality)?savedQuality:'draft'
   ui.bounds=bbox(floor());mode('render')
   if(media==='compare'&&row.before&&row.url)openPhoto(row,true)
   if(media==='photo'&&row.photo&&row.url)openPhoto(row)

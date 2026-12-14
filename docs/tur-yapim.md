@@ -1,12 +1,12 @@
 # PlanFilm · 25 saniyelik tur için yapım planı
 
-**Durum · Araştırma ve deneme kareleri hazır.** Yeni turun çekimi plan aşamasında. Mevcut [15 saniyelik tur ve 5 saniyelik bahçe çekimi](contract.txt) kullanılabilir. Aşağıdaki zaman çizgisi, ölçütler ve `showcase` seçeneği geliştirme hedefidir.
+**İlk sürüm kullanılabilir.** [Komut satırından veya Studio’dan](../README.md) 25 saniyelik sunumu, 15 saniyelik turu ve 5 saniyelik bahçe çekimini ayrı ayrı üretebilirsiniz. `--showcase` tek plan çizimini, katları, çatıyı, bahçeyi ve salonu aynı kamerada birleştirir. İki planda çatı, eşya ve kamera denetimleri yapıldı. Rota elle tanımlanır. Devam eden deneyler arasında otomatik rota, rüzgâr ve yarıda kalan çekimi sürdürme var.
 
 İlk hedef, bir kat planından başlayan kesintisiz çekimde evin nasıl oluştuğunu göstermek ve izleyiciye salonu inceleyecek zaman bırakmak. İkinci hedef, bağımsız bir plan üzerinde aynı işlemleri tekrarlayabilmek.
 
 İlk okuma için [çekim çizelgesi](tur-hareket.md), [peyzaj deneyleri](tur-peyzaj.md) ve [plan otomasyonu](tur-otomasyon.md) birbirinden bağımsız kullanılabilir.
 
-## İlk üretim sırası
+## Üretim sırası ve hedefler
 
 | Sıra | Sorumlu ve somut çıktı | Bağımlılık ve geçiş koşulu |
 | --- | --- | --- |
@@ -59,7 +59,7 @@
 | 1080p · 48 | Çim ucu yüksekliği özgün boyun %52’si | 281 | 73 |
 | 1080p · 48 | Çim yaprakları gizli | 0 | 74 |
 
-İlk aday çimin köklerini ve yatay dağılımını koruyup yalnız uç yüksekliğini azaltmak. Tek açıdaki azalma %56,1. Tüm yaprakları gizlemek, sorunun kaynağını ayıran bir kontrol. Filmde doğal örtü ve farklı açılardaki hareket ayrıca değerlendirilmeli.
+Sunum turunda çimin kökleri ve yatay dağılımı korunarak uç yüksekliği önceki boyun %52’sine indirildi. Tek açıdaki azalma %56,1. Tüm yaprakları gizlemek, sorunun kaynağını ayıran bir kontrol. Filmde doğal örtü ve farklı açılardaki hareket ayrıca değerlendirilmeli.
 
 **Hareket örneği.** İkinci bilgisayarda bahçe çekiminin 97–120. kareleri iki çim boyuyla üretildi. Yol ve çiçekleri dışarıda tutmak için sabit ekran bölgeleri daraltıldı (540p, x=8–80 ve y=420–470, x=635–950 ve y=484–533). Aynı leke ölçütüyle 24 eşleşmenin tümünde kısa çim daha az iz bıraktı. Kare başına sayımların toplamı 311’den 8’e indi. Bir iz ardışık karelerde birden çok kez sayılabilir. Bölgenin kare başına ortanca parlaklık değişimi en fazla %1,4 oldu. Her grubun ilk karesi hariç ortanca süre 3,043 ve 3,046 sn/kare. Bu inceleme bir saniyeyi kapsar. Tam çekimdeki titreşimi ve doğal görünümü ayrıca kontrol et.
 
@@ -76,7 +76,7 @@
 
 ## Ses ve son teslim
 
-PlanFilm sessiz 3B kaynak klibi ve kare numaralı olay listesini üretsin. Her satırda olay adı, başlangıç ve bitiş karesi, sahnedeki nesne ve isteğe bağlı ses kaynağı olsun. Hareket değişirse olayın zamanı aynı çizelgeden yenilensin.
+PlanFilm sessiz 3B kaynak klibi ve kare numaralı olay listesini üretir. Komut çıktısındaki `events` dizisi ve Studio’daki **Zaman çizelgesi** her olayın adını, başlangıç ve bitiş karesini, sahnedeki nesneyi içerir. Listeyi [hareket zamanlamasından](../planfilm/showcase.py) hesaplarız. Aşağıdaki sesler sonraki kurgu için öneridir.
 
 | Aralık | Ses kararı |
 | --- | --- |

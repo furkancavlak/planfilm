@@ -1,0 +1,60 @@
+"""Furnish the villa at world scale, then settle separate groups along the floor."""
+
+from collections import defaultdict
+
+import blender_scene as studio
+import bpy
+from showcase import SETTLE_END, placements
+
+
+def _cushions(meshes, start, end):
+    """Give the fabric and its sewn edge the same small inertial settling motion."""
+    cushions = {tuple(o.location) for o in meshes if o.name.startswith("Scatter cushion")}
+    for obj in meshes:
+        if (
+            not obj.name.startswith(("Scatter cushion", "Welt"))
+            or tuple(obj.location) not in cushions
+        ):
+            continue
+        z = obj.location.z
+        for frame, lift in (
+            (start, 0),
+            (end - 5, 0.018),
+            (end, -0.004),
+            (end + 3, 0.003),
+            (end + 7, 0),
+        ):
+            obj.location.z = z + lift
+            obj.keyframe_insert(data_path="location", index=2, frame=min(frame, SETTLE_END))
+
+
+def furnish(scene, model, plan):
+    ground = plan["floors"][0]
+    before = set(scene.objects)
+    studio.furnish(model, ground)
+    parts = defaultdict(list)
+    for obj in set(scene.objects) - before:
+        parts[obj["item_id"]].append(obj)
+    motion = placements(plan)
+    model.collection("14 | Living room")
+    reveal = 97 if len(plan["floors"]) > 1 else 187
+    for i, meshes in sorted(parts.items()):
+        for obj in meshes:
+            obj.hide_render = True
+            obj.keyframe_insert(data_path="hide_render", frame=reveal - 1)
+            obj.hide_render = False
+            obj.keyframe_insert(data_path="hide_render", frame=reveal)
+        if i not in motion:
+            continue
+        start, end, dx, dy = motion[i]
+        root = bpy.data.objects.new(f"Placement | {i}", None)
+        model.group.objects.link(root)
+        for obj in meshes:
+            obj.parent = root
+        for frame in range(start, end + 1):
+            t = (frame - start) / (end - start)
+            offset = 1 - t**3 * (10 - 15 * t + 6 * t**2)
+            root.location = (dx * offset, -dy * offset, 0)
+            root.keyframe_insert(data_path="location", frame=frame)
+        if ground["items"][i]["kind"] == "sofa":
+            _cushions(meshes, start, end)

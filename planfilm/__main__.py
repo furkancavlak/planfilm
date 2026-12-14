@@ -28,7 +28,10 @@ def cli():
     tour.add_argument("plan", type=Path)
     tour.add_argument("--out", type=Path, required=True)
     tour.add_argument("--quality", choices=TOUR_QUALITIES, default="draft")
-    tour.add_argument("--exterior", action="store_true", help="Bitmiş evin çevresinde 5 sn çekim")
+    tour.add_argument("--revision", help="Yalnızca gözden geçirilen SHA-256 sürümünü üret")
+    mode = tour.add_mutually_exclusive_group()
+    mode.add_argument("--exterior", action="store_true", help="Bitmiş evin çevresinde 5 sn çekim")
+    mode.add_argument("--showcase", action="store_true", help="Plandan salona 25 sn sunum turu")
     for name in ("inspect", "advise", "render", "motion"):
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
@@ -85,7 +88,11 @@ def cli():
     if a.command == "inspect":
         return inspect(plan)
     if a.command == "tour":
-        return render_tour(plan, a.out, a.quality, exterior=a.exterior)
+        require(
+            a.revision is None or digest(plan) == a.revision,
+            "Plan değişti. Yeni sürümü kontrol edin.",
+        )
+        return render_tour(plan, a.out, a.quality, exterior=a.exterior, showcase=a.showcase)
     if a.command == "advise":
         from .adviser import propose
 

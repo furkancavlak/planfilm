@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .agents import ROOT, inspect, read_plan, require, trace, validate
+from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 
 EXAMPLE = ROOT / "examples/avlu.json"
@@ -66,6 +66,10 @@ def preserve_comparison(original, before):
                     os.replace(staged, before)
         except OSError:
             return
+
+
+class RevisionConflict(ValueError):
+    """A guarded request no longer applies to the active plan."""
 
 
 class Workspace:
@@ -127,7 +131,13 @@ class Workspace:
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
                 if rec.get("tour"):
-                    kind = "exterior" if rec.get("exterior") else "tour"
+                    kind = "tour"
+                    if rec.get("showcase"):
+                        kind = "showcase"
+                        if rec.get("events"):
+                            o["showcaseEvents"] = rec["events"]
+                    elif rec.get("exterior"):
+                        kind = "exterior"
                     o[kind + "Quality"] = rec["quality"]
                     o[kind] = prefix + ".mp4"
                 elif rec.get("assembly"):
@@ -147,14 +157,16 @@ class Workspace:
             outputs = list(joined.values())
             n = sum(f["walls"] for f in floors)
             missing = report["review"]
+            route_issue = report["routeIssue"]
+            geometry = [issue for issue in missing if issue != route_issue]
             done = "done" if outputs else "waiting"
             running = self.stage in ("render", "qa")
             agents = [
                 dict(name="Plan okuyucu", status="done", detail=f"{len(floors)} kat · {n} duvar"),
                 dict(
                     name="Geometri denetimi",
-                    status="waiting" if missing else "done",
-                    detail=missing[0] if missing else "Ölçü ve açıklık denetimi geçti",
+                    status="waiting" if geometry else "done",
+                    detail=geometry[0] if geometry else "Ölçü ve açıklık denetimi geçti",
                 ),
                 dict(
                     name="Yerleşim",
@@ -184,6 +196,16 @@ class Workspace:
                     detail=f"{len(outputs)} görünüm" if outputs else "PNG · GLB · BLEND",
                 ),
             ]
+            if "tour" in self.data["plan"]:
+                agents.insert(
+                    3,
+                    dict(
+                        name="Kamera ve rota",
+                        status="error" if route_issue else "done",
+                        detail=route_issue
+                        or f"{len(self.data['plan']['tour']['path'])} nokta · Duvar, açıklık ve dolap denetimi geçti",
+                    ),
+                )
             custom = os.getenv("PLANFILM_MATERIALS")
             textures = ROOT / "local" / "materials"
             if custom:
@@ -219,11 +241,23 @@ class Workspace:
                 busy=self.busy,
                 error=self.error,
                 review=missing,
+                routeIssue=route_issue,
                 revision=report["revision"],
             )
 
-    def save(self, plan, source=False):
+    def _check_revision(self, expected, plan=None):
+        """Check under self.lock, in the same critical section as the write or job start."""
+        if expected is None:
+            return  # Older clients do not send If-Match.
+        current = self.data["plan"]
+        if expected != digest(current) or (plan is not None and plan != current):
+            raise RevisionConflict(
+                "Plan sürümü değişti. Düzenlemelerinizi JSON olarak indirip sayfayı yenileyin."
+            )
+
+    def save(self, plan, source=False, *, expected=None):
         with self.lock:
+            self._check_revision(expected)
             require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
             validate(plan)
             fresh = plan != self.data["plan"] or source is not False
@@ -236,9 +270,12 @@ class Workspace:
             self.error = None
             return self.state()
 
-    def upload(self, raw, width):
+    def upload(self, raw, width, *, expected=None):
         from PIL import Image
 
+        with self.lock:
+            self._check_revision(expected)
+            require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
         path = self.root / ("plan-" + os.urandom(8).hex())
         path.write_bytes(raw)
         try:
@@ -247,12 +284,13 @@ class Workspace:
                 require(im.format in ("PNG", "JPEG"), "PNG veya JPEG seçin.")
                 suffix = ".png" if im.format == "PNG" else ".jpg"
             path = path.rename(path.with_suffix(suffix))
-            return self.save(p, path.name)
+            # Another tab may have saved a different plan while tracing the image.
+            return self.save(p, path.name, expected=expected)
         except Exception:
             path.unlink(missing_ok=True)
             raise
 
-    def submit(self, body, movie=False):
+    def submit(self, body, movie=False, *, expected=None):
         plan = body.get("plan")
         args = (body.get("floor"), body.get("view"), body.get("quality"))
         assembly = body.get("assembly", False)
@@ -267,6 +305,12 @@ class Workspace:
             type(exterior) is bool and (not exterior or tour),
             "Dış çekim için villa turunu seçin.",
         )
+        showcase = body.get("showcase", False)
+        require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
+        require(
+            not showcase or (tour and not exterior and not assembly),
+            "25 saniyelik sunum turunu tek başına seçin.",
+        )
         if tour:
             require(
                 movie and type(args[0]) is int and args[:2] == (0, "interior") and not assembly,
@@ -276,24 +320,30 @@ class Workspace:
         else:
             render_options(plan, *args, movie=movie)
         with self.lock:
+            self._check_revision(expected, plan)
             require(self.exe, "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
+            # JSON round trips in a browser can turn 1.0 into 1. Render the saved
+            # representation so the artifact always carries the workspace digest.
+            plan = self.data["plan"]
             self.busy = True
             self.stage = "render"
             threading.Thread(
                 target=self._work,
-                args=(copy.deepcopy(plan), args, movie, assembly, tour, exterior),
+                args=(copy.deepcopy(plan), args, movie, assembly, tour, exterior, showcase),
                 daemon=True,
             ).start()
             return self.state()
 
-    def _work(self, plan, args, movie, assembly, tour=False, exterior=False):
+    def _work(self, plan, args, movie, assembly, tour=False, exterior=False, showcase=False):
         def onstage(stage):
             self.stage = stage
 
         try:
             if tour:
                 options = {"exterior": True} if exterior else {}
+                if showcase:
+                    options["showcase"] = True
                 result = render_tour(
                     plan, self.root, args[2], blender=self.exe, onstage=onstage, **options
                 )
@@ -306,6 +356,7 @@ class Workspace:
                     movie=True,
                     tour=True,
                     exterior=exterior,
+                    showcase=showcase,
                 )
             else:
                 meta = render(
@@ -328,6 +379,7 @@ class Workspace:
                         and bool(r.get("assembly")) == assembly
                         and bool(r.get("tour")) == tour
                         and bool(r.get("exterior")) == exterior
+                        and bool(r.get("showcase")) == showcase
                     )
 
                 if not movie and args[1] == "interior":
@@ -351,22 +403,25 @@ class Workspace:
                 self.stage = "idle"
                 self.busy = False
 
-    def advise(self, body):
+    def advise(self, body, *, expected=None):
         from .adviser import propose
 
         plan = body.get("plan")
         model = body.get("model")
         validate(plan)
-        require(model in self.models, "Yüklü bir yerel model seçin.")
         with self.lock:
+            self._check_revision(expected, plan)
+            require(model in self.models, "Yüklü bir yerel model seçin.")
             require(not self.busy, "Şu an başka bir işlem sürüyor.")
+            if expected is not None:
+                plan = self.data["plan"]
             self.busy = True
             self.stage = "advise"
             source = self.data["source"] if plan == self.data["plan"] else None
         try:
             revised = propose(plan, self.root / source if source else None, model=model)
             validate(revised)
-            return {"proposal": revised}
+            return {"proposal": revised, "parent": digest(plan)}
         finally:
             with self.lock:
                 self.busy = False
@@ -471,16 +526,24 @@ class Handler(BaseHTTPRequestHandler):
                 "Dosya boyutunu kontrol edin.",
             )
             raw = self.rfile.read(size)
+            expected = self.headers.get("If-Match")
+            if expected is not None:
+                match = re.fullmatch(r'"([0-9a-f]{64})"', expected.strip())
+                if not match or len(self.headers.get_all("If-Match")) != 1:
+                    raise RevisionConflict("Plan sürümü geçersiz. Sayfayı yenileyin.")
+                expected = match[1]
             if p == "/api/analyze":
-                return self.reply(200, ws.upload(raw, float(q.get("width", ["12"])[0])))
+                width = float(q.get("width", ["12"])[0])
+                return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
             if p == "/api/plan":
-                return self.reply(200, ws.save(body, None if q.get("reset") == ["1"] else False))
+                source = None if q.get("reset") == ["1"] else False
+                return self.reply(200, ws.save(body, source, expected=expected))
             if p in ("/api/render", "/api/motion"):
-                return self.reply(202, ws.submit(body, p == "/api/motion"))
+                return self.reply(202, ws.submit(body, p == "/api/motion", expected=expected))
             if p == "/api/advise":
-                return self.reply(200, ws.advise(body))
+                return self.reply(200, ws.advise(body, expected=expected))
         self.reply(404, {"error": "Bulunamadı."})
 
     def route(self, post):
@@ -488,6 +551,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_request(post)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
+        except RevisionConflict as error:
+            self.reply(412, {"error": str(error)})
         except (
             ValueError,
             TypeError,

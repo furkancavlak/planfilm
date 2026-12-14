@@ -5,6 +5,7 @@ import math
 import bpy
 from blend_lighting import area
 from mathutils import Matrix
+from showcase import DOOR_TRAVEL
 
 
 def spans(level):
@@ -238,7 +239,7 @@ def leaf(model, entrance, parent, opened):
         obj.parent = hinge
         obj.matrix_parent_inverse = Matrix.Translation(pivot).inverted()
     model.datum = Matrix.Identity(4)
-    for i in range(39):
-        u = i / 38
+    for i in range(DOOR_TRAVEL + 1):
+        u = i / DOOR_TRAVEL
         hinge.rotation_euler.z = -math.radians(90) * u * u * (3 - 2 * u)
-        hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=opened - 38 + i)
+        hinge.keyframe_insert(data_path="rotation_euler", index=2, frame=opened - DOOR_TRAVEL + i)

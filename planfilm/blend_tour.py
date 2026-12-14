@@ -1,4 +1,4 @@
-"""PlanFilm's native, uncut 15-second building tour. Run in Blender."""
+"""Native Blender tours, a short exterior arc and an extended architectural film."""
 
 import argparse
 import json
@@ -18,6 +18,7 @@ import blend_facade
 import blend_landscape
 import blend_motion
 import blender_scene as studio
+import showcase
 import site_layout
 from tour import validate_tour
 
@@ -149,7 +150,10 @@ def assemble(scene, model, plan, entry, *, dusk=False):
     return base
 
 
-def lighting(scene, model, ground, args):
+def lighting(scene, model, ground, args, *, presentation=None):
+    if presentation is not None:
+        from blend_showcase_build import reveal_ceiling
+
     studio.cycles_materials(model)
     before = set(scene.objects)
     studio.setup(scene, model, ground, args, [])
@@ -160,6 +164,9 @@ def lighting(scene, model, ground, args):
         if obj.type != "CAMERA" and obj.name != "Afternoon":
             if obj.name != "Sun filter" and len(args.levels) > 1:
                 obj.location.z -= 0.183
+            if presentation is not None:
+                reveal_ceiling(scene, obj, presentation)
+                continue
             roof_frame = 46 + round(74 / len(args.levels))
             key(obj, "hide_render", True, roof_frame - 1)
             key(obj, "hide_render", False, roof_frame)
@@ -169,6 +176,21 @@ def lighting(scene, model, ground, args):
     obj = bpy.data.objects.new(sun.name, sun)
     scene.collection.objects.link(obj)
     studio.look(obj, (-8, -7, 8.9), (0, 0, 0))
+    if presentation is not None:
+        for t, power in ((305, 7.35), (371, 0.0)):
+            key(sun, "energy", power, t)
+        for t, strength in (
+            (showcase.PLAN_END - 4, 0.85),
+            (96, 0.21),
+            (showcase.ROOF_END, 0.255),
+            (320, 0.255),
+            (355, 0.38),
+            (383, 0.74),
+            (403, 1.0),
+            (showcase.ENTRY_END, 1.1),
+        ):
+            key(scene.cycles, "film_exposure", strength, t)
+        return
     for t, power in ((168, 7.35), (224, 0.0)):
         key(sun, "energy", power, t)
     for t, strength in (
@@ -282,7 +304,9 @@ def main():
     parser.add_argument(
         "--dusk", action="store_true", help="Twilight exterior lighting for frame studies"
     )
-    parser.add_argument("--exterior", action="store_true", help="Five-second garden camera arc")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--exterior", action="store_true", help="Five-second garden camera arc")
+    modes.add_argument("--showcase", action="store_true", help="25-second architectural film")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.dusk and not (args.frames or args.exterior):
@@ -298,33 +322,54 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model()
-    height = assemble(scene, model, plan, entry, dusk=args.dusk)
-    lighting(scene, model, plan["floors"][0], args)
+    if args.showcase:
+        import blend_showcase_build
+        import blend_showcase_camera
+        import blend_showcase_room
+
+        height = blend_showcase_build.build(scene, model, plan, entry)
+        blend_showcase_room.furnish(scene, model, plan)
+        lighting(scene, model, plan["floors"][0], args, presentation=plan)
+    else:
+        height = assemble(scene, model, plan, entry, dusk=args.dusk)
+        lighting(scene, model, plan["floors"][0], args)
     if args.dusk:
         from blend_dusk import dusk
 
         dusk(scene, model, plan["floors"], entry)
     if args.exterior:
         exterior_path(scene, plan, height)
+    elif args.showcase:
+        blend_showcase_camera.draw_path(scene, plan, entry, height)
     else:
         draw_path(scene, plan, entry, height)
+    end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
+    scene.frame_end = end_frame
     scene.frame_set(361 if args.exterior else 1)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scene.render.use_persistent_data = True
     scene.render.resolution_y = round(args.width * 9 / 32) * 2
     scene.cycles.adaptive_min_samples = min(args.samples, 8)
     # Retain the thin dimension and furniture lines while looking down at the plan.
-    for t, denoise in [(1, False), (46, True)]:
+    for t, denoise in [(1, False), (showcase.PLAN_END + 1 if args.showcase else 46, True)]:
         key(scene.cycles, "use_denoising", denoise, t)
+    if args.showcase and args.samples < 32:
+        key(scene.cycles, "samples", 32, 1)
+        key(scene.cycles, "samples", 32, showcase.PLAN_END)
+        key(scene.cycles, "samples", args.samples, showcase.PLAN_END + 1)
     if args.samples <= 16:
         scene.cycles.adaptive_threshold = 0.042
     if args.frames:
+        scene.cycles.use_animated_seed = False
+        scene.cycles.max_bounces = 6
         for frame in map(int, args.frames.split(",")):
+            if not 1 <= frame <= (120 if args.exterior else end_frame):
+                parser.error("Frame is outside the selected shot.")
             scene.frame_set(frame + (360 if args.exterior else 0))
             scene.render.filepath = str(args.out.resolve().with_suffix(f".{frame:03}.png"))
             bpy.ops.render.render(write_still=True)
     else:
-        blend_motion.configure_movie(scene, args, 480 if args.exterior else 360)
+        blend_motion.configure_movie(scene, args, end_frame)
         if args.exterior:
             scene.frame_start = 361
 

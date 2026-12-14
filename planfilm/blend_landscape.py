@@ -26,7 +26,7 @@ def _landform(model, site):
     )
 
 
-def surround(model, levels, *, dusk=False):
+def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     """Place linked tree meshes once. Their shadows, silhouettes and reflections agree."""
     site = site_layout.bounds(levels)
     model.collection("13 | Spring woodland")
@@ -64,7 +64,7 @@ def surround(model, levels, *, dusk=False):
         tree.links.new(distance.outputs["View Distance"], haze.inputs["Value"])
         tree.links.new(haze.outputs["Result"], bsdf.inputs["Emission Strength"])
     # Rise from beneath the opaque lawn as the plans give way to the finished site.
-    for frame, z in ((103, -40), (139, 0)):
+    for frame, z in ((reveal[0], -40), (reveal[1], 0)):
         root.location.z = z
         root.keyframe_insert(data_path="location", frame=frame)
 

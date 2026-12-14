@@ -4,9 +4,9 @@ Bu plan, mevcut Blender sahnesinde gerçekçiliği artırmak için önerilen den
 
 ## Çekim ve karşılaştırma
 
-Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik kamera klibi korunur. Önerilen `showcase` seçeneği 24 kare/sn hızında 25 saniye sürer.
+Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik kamera klibi korunur. `--showcase` seçeneği 24 kare/sn hızında 25 saniye sürer. Çim uçlarının yüksekliği yalnız bu seçenekte önceki boyun %52’sidir. Rüzgâr ve hareketli su aşağıda önerilen deneylerdir.
 
-| Önerilen kareler | Görüntü | Öncelikli kontrol |
+| Sunum kareleri | Görüntü | Öncelikli kontrol |
 | --- | --- | --- |
 | 1–48 | Plan | Çizgilerin okunurluğu |
 | 49–144 | Katlar | Pencerelerin ve perdelerin yerleşmesi |

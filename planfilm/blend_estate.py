@@ -230,7 +230,7 @@ def _beds(model, rng, roots):
     )
 
 
-def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond):
+def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale):
     """Spend most of the geometry budget in grazing views along the walk."""
     min_x, _, max_x, front = bounds
     points, faces = [], []
@@ -257,7 +257,7 @@ def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond):
                 (
                     (root_x - dy * w, root_y + dx * w, LAWN_Z - 0.003),
                     (root_x + dy * w, root_y - dx * w, LAWN_Z - 0.003),
-                    (root_x + dx * h * 0.52, root_y + dy * h * 0.52, LAWN_Z + h),
+                    (root_x + dx * h * 0.52, root_y + dy * h * 0.52, LAWN_Z + h * blade_scale),
                 )
             )
             faces.append((p, p + 1, p + 2))
@@ -432,7 +432,7 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
     return grass, blooms, pond
 
 
-def exterior(model, levels, entrance):
+def exterior(model, levels, entrance, *, blade_scale=1.0):
     """Place the forecourt beyond the ground-floor landing in plan metres."""
     if not levels or entrance is None:
         return
@@ -575,6 +575,6 @@ def exterior(model, levels, entrance):
     planting.build(model)
     _grasses(model, rng, grass_positions)
     _beds(model, rng, planting.roots)
-    _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond)
+    _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale)
     _blooms(model, rng, blooms)
     model.datum = Matrix.Identity(4)

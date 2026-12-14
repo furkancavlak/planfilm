@@ -68,7 +68,10 @@
       <button class="primary" id="start"><i data-icon="cube"></i><span>Render al</span></button>
       <button class="plain" id="motion" title="İzometrik ve iç mekân görünümünde kullanılabilir"><i data-icon="motion"></i><span>6 sn kamera hareketi</span></button>
       <button class="plain" id="assembly" hidden><i data-icon="layers"></i><span>6 sn kurulum animasyonu</span></button>
-      <button class="plain" id="tour" aria-describedby="tourInfo" hidden><i data-icon="motion"></i><span>15 sn villa turu</span></button>
+      <div id="tourChoices" role="group" aria-label="Plandan salona" hidden>
+        <button class="plain" id="tour" aria-describedby="tourInfo">15 sn villa turu</button>
+        <button class="plain" id="showcase" aria-describedby="tourInfo">25 sn sunum turu</button>
+      </div>
       <button class="plain" id="exterior" aria-describedby="tourInfo" hidden><i data-icon="garden"></i><span>5 sn bahçe çekimi</span></button>
       <p id="tourInfo" hidden></p>
       <details id="textures" hidden>

@@ -48,32 +48,43 @@ Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` de
 
 Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
 
-## Plandan salona 15 saniyelik tur
+## Plandan salona 25 saniyelik sunum
 
-Örnek projede zemin katı ve **İç mekân** görünümünü seçin. **Taslak** veya **Yüksek** kalitede **15 sn villa turu** düğmesine basın. Yalnız bahçeyi incelemek için **5 sn bahçe çekimi** düğmesini kullanın. Bahçe çekimi, tam tur ve 6 saniyelik kamera klibi ayrı kaydedilir. Hazır turu görmek için stüdyo adresinin sonuna `#1/interior/tour` ekleyebilirsiniz.
+Örnek projede zemin katı ve **İç mekân** görünümünü seçin. Önce **Taslak** kalitede **25 sn sunum turu** düğmesine basın. Çekim bitince videonun altındaki bölüm adlarıyla istediğiniz ana atlayabilir, **Zaman çizelgesi** ile hareketlerin kare numaralarını indirebilirsiniz.
+
+| Studio seçimi | Komut seçeneği | Kayıt bağlantısının sonu | Kare |
+| --- | --- | --- | ---: |
+| 25 sn sunum turu | `--showcase` | `#1/interior/showcase` | 600 |
+| 15 sn villa turu | Varsayılan | `#1/interior/tour` | 360 |
+| 5 sn bahçe çekimi | `--exterior` | `#1/interior/exterior` | 120 |
+
+Üç çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
 
 ```sh
+python -m planfilm tour examples/avlu.json --showcase --quality draft --out local/out
 python -m planfilm tour examples/avlu.json --quality draft --out local/out
 python -m planfilm tour examples/avlu.json --exterior --quality draft --out local/out
 ```
 
-Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşyalardan üretir. Kamera yükselen katlardan bahçeye iner, girişten geçer ve eşyalar yerleşirken salona döner. Çıktı 15 saniye, 24 kare/sn, sessiz H.264 MP4'tür. Taslak 960 × 540, yüksek kalite 1920 × 1080 üretilir. 360 karenin tamamı okunup denetlenir. Bu tur, tek katlı veya iki katlı müstakil evlerde denendi.
+Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşyalardan üretir. Sunumda kamera plana yaklaşır. Katlar yükselir, çatı arkadan öne kapanır. Kamera bahçeden içeri geçer. Salon eşyaları ilk anda gerçek boyutlarındadır. Yer varsa 6–12 cm kayarak otururlar. Son 5 saniye boyunca salonu tamamlanmış halde görürsünüz. Son 3 saniyede kamera sabit kalır.
 
-İki çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
+Her çekim 24 kare/sn, sessiz H.264 MP4 olarak üretilir. Taslak 960 × 540, yüksek kalite 1920 × 1080 çözünürlüktedir. Motor her kareyi okuyup boyutu ve görüntü içeriğini denetler.
+
+Üç çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
 
 Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
 
 Kendi planınızda `examples/avlu.json` içindeki `tour` alanını örnek alın. `entry` zemin katın `openings` dizisindeki kapının sıfırdan başlayan sıra numarasıdır. `path` dışarıdan içeriye metre cinsinden [x, y, z] noktaları, `target` son bakış noktasıdır. Yatay giriş duvarına planın altından yaklaşın. Rota elle verilir. JPG/PNG taraması otomatik rota çizmez. Rota eklendikten sonra JSON dosyasını stüdyoya yükleyebilirsiniz.
 
-Duvar ve açıklık kontrolü kamera merkezini izler. Mobilya, hareketli kapı ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
+Duvar, açıklık ve dolap denetimi kamera merkezini izler. Diğer mobilyaları, kapı kanadını, objektifin görüş alanını ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
 
 ## Geliştirme planı
 
-[25 saniyelik turun yapım planı](docs/tur-yapim.md) çekim sırasını, iki bilgisayardaki denemeleri ve kabul ölçütlerini anlatır. Bu sürümde sunulan villa turu 15 saniye, bahçe çekimi 5 saniyedir.
+[25 saniyelik turun yapım planı](docs/tur-yapim.md) çekim sırasını, iki bilgisayardaki denemeleri ve kabul ölçütlerini anlatır. [Hareket belgesinde](docs/tur-hareket.md) Blender sahnesini görüntü üretmeden denetleme komutu da var.
 
 ## Komut satırı
 
-Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile render veya motion komutuna verirseniz plan değiştiğinde üretim durur. Kamera turu için `--assembly` seçeneğini kaldırın.
+Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile `render`, `motion` veya `tour` komutuna verirseniz plan değiştiğinde üretim durur. Kamera turu için `--assembly` seçeneğini kaldırın.
 
 ```sh
 python -m planfilm inspect examples/avlu.json

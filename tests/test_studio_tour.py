@@ -4,12 +4,17 @@ import json
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from PIL import Image
+
 from planfilm.agents import digest, read_plan
+from planfilm.showcase import events
 from planfilm.studio import EXAMPLE, Workspace, make_server
 
 
@@ -33,14 +38,16 @@ class StudioTourTests(unittest.TestCase):
             if body is None:
                 conn.request("GET", url, headers=headers)
             else:
-                conn.request("POST", url, json.dumps(body), headers=headers)
+                payload = body if isinstance(body, bytes) else json.dumps(body)
+                conn.request("POST", url, payload, headers=headers)
             r = conn.getresponse()
             return r.status, r.read()
         finally:
             conn.close()
 
-    def submit(self, **options):
-        status, response = self.request("/api/motion", dict(self.body, **options))
+    def submit(self, *, revision=None, **options):
+        headers = {"If-Match": f'"{revision}"'} if revision else {}
+        status, response = self.request("/api/motion", dict(self.body, **options), **headers)
         self.assertEqual(status, 202, response)
         deadline = time.monotonic() + 4
         while self.ws.busy and time.monotonic() < deadline:
@@ -48,6 +55,119 @@ class StudioTourTests(unittest.TestCase):
         self.assertFalse(self.ws.busy)
         self.assertEqual(self.ws.stage, "idle")
         return json.loads(self.request("/api/state")[1])
+
+    def test_old_tab_cannot_save_replace_render_or_request_advice(self):
+        old = {"If-Match": f'"{digest(self.plan)}"'}
+        current = dict(self.plan, name="Updated")
+        code, raw = self.request("/api/plan", current, **old)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["revision"], digest(current))
+        self.ws.models = ["local"]
+        current_file = self.ws.state_file.read_bytes()
+        with patch("planfilm.adviser.propose") as propose, patch("planfilm.studio.trace") as trace:
+            for url, body in (
+                ("/api/plan", self.plan),
+                ("/api/plan?reset=1", self.plan),
+                ("/api/analyze?width=12", b"stale"),
+                ("/api/render", dict(self.body, tour=False)),
+                ("/api/motion", dict(self.body, showcase=True)),
+                ("/api/advise", dict(plan=self.plan, model="local")),
+            ):
+                with self.subTest(url=url):
+                    status, reply = self.request(url, body, **old)
+                    self.assertEqual(status, 412)
+                    self.assertIn("sürümü", json.loads(reply)["error"])
+            # A current header cannot validate an unrelated render input.
+            latest = {"If-Match": f'"{digest(current)}"'}
+            self.assertEqual(self.request("/api/motion", self.body, **latest)[0], 412)
+            propose.assert_not_called()
+            trace.assert_not_called()
+        for tag in ("", "*", 'W/"old"'):
+            self.assertEqual(self.request("/api/plan", self.plan, **{"If-Match": tag})[0], 412)
+        self.assertEqual(self.ws.state_file.read_bytes(), current_file)
+        self.assertEqual(self.ws.data["plan"], current)
+        self.assertFalse(self.ws.busy)
+        self.tour.assert_not_called()
+        self.render.assert_not_called()
+
+    def test_only_one_concurrent_edit_can_replace_the_same_revision(self):
+        headers = {"If-Match": f'"{digest(self.plan)}"'}
+        ready = threading.Barrier(2, timeout=3)
+
+        def save(name):
+            ready.wait()
+            code, _ = self.request("/api/plan", dict(self.plan, name=name), **headers)
+            return code, name
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = dict(pool.map(save, ["A", "B"]))
+        self.assertEqual(set(replies), {200, 412})
+        self.assertEqual(self.ws.data["plan"]["name"], replies[200])
+
+    def test_upload_rechecks_revision_after_tracing_before_install(self):
+        image = BytesIO()
+        Image.new("RGB", (96, 96), "white").save(image, format="PNG")
+        current = dict(self.plan, name="New plan")
+
+        def trace(path, width):
+            self.ws.save(current)
+            return self.plan
+
+        headers = {"If-Match": f'"{digest(self.plan)}"'}
+        with patch("planfilm.studio.trace", side_effect=trace):
+            status, _ = self.request("/api/analyze?width=12", image.getvalue(), **headers)
+        self.assertEqual(status, 412)
+        self.assertEqual(self.ws.data["plan"], current)
+        self.assertIsNone(self.ws.data["source"])
+        self.assertFalse(list(self.ws.root.glob("plan-*")))
+
+    def test_advice_cannot_be_applied_after_another_edit(self):
+        self.ws.models = ["local"]
+        headers = {"If-Match": f'"{digest(self.plan)}"'}
+        proposal = dict(self.plan, name="Proposed")
+        with patch("planfilm.adviser.propose", return_value=proposal):
+            body = dict(plan=self.plan, model="local")
+            code, raw = self.request("/api/advise", body, **headers)
+        self.assertEqual(code, 200)
+        result = json.loads(raw)
+        self.assertEqual(result["parent"], digest(self.plan))
+        self.assertEqual(self.ws.data["plan"], self.plan)
+        updated = dict(self.plan, name="New plan")
+        self.ws.save(updated)
+        guarded = {"If-Match": '"' + result["parent"] + '"'}
+        self.assertEqual(self.request("/api/plan", result["proposal"], **guarded)[0], 412)
+        self.assertEqual(self.ws.data["plan"], updated)
+
+    def test_guarded_tour_preserves_saved_numeric_representation(self):
+        saved = dict(self.plan, name="Browser")
+        saved["floors"][0]["walls"][0][0] = 0.0
+        self.ws.save(saved)
+        client = json.loads(json.dumps(saved))
+        client["floors"][0]["walls"][0][0] = 0
+        self.assertNotEqual(digest(saved), digest(client))
+        rev = digest(saved)
+        self.tour.return_value = dict(file="tour.mp4", quality="draft", revision=rev)
+        result = self.submit(plan=client, revision=rev, showcase=True)
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["revision"], rev)
+        self.assertEqual(digest(self.tour.call_args.args[0]), rev)
+
+    def test_route_report_tracks_the_saved_plan_and_remains_optional(self):
+        def camera(state):
+            return [a for a in state["agents"] if a["name"] == "Kamera ve rota"]
+
+        state = self.ws.state()
+        self.assertEqual(camera(state)[0]["status"], "done")
+        self.assertIsNone(state["routeIssue"])
+        bad = dict(self.plan, tour=dict(self.plan["tour"], entry=99))
+        state = self.ws.save(bad)
+        self.assertEqual(camera(state)[0]["status"], "error")
+        self.assertEqual(camera(state)[0]["detail"], state["routeIssue"])
+        self.assertIn(state["routeIssue"], state["review"])
+        self.assertEqual(state["agents"][1]["status"], "done")
+        plan = self.plan.copy()
+        del plan["tour"]
+        self.assertEqual(camera(self.ws.save(plan)), [])
 
     def test_preflight_rejects_bad_options_and_paths_before_saving(self):
         second = dict(self.plan, floors=self.plan["floors"] * 2)
@@ -67,6 +187,17 @@ class StudioTourTests(unittest.TestCase):
             dict(exterior=True, view="iso"),
             dict(exterior=True, quality="cinema"),
             dict(exterior=True, plan=bad_path),
+            dict(showcase=1),
+            dict(showcase=0),
+            dict(showcase="true"),
+            dict(showcase=None),
+            dict(showcase=True, tour=False),
+            dict(showcase=True, exterior=True),
+            dict(showcase=True, assembly=True),
+            dict(showcase=True, plan=second, floor=1),
+            dict(showcase=True, view="iso"),
+            dict(showcase=True, quality="cinema"),
+            dict(showcase=True, plan=bad_path),
             dict(assembly=True),
             dict(assembly=0),
             dict(floor=False),
@@ -83,11 +214,82 @@ class StudioTourTests(unittest.TestCase):
         self.assertEqual(self.request("/api/render", outside)[0], 400)
         del outside["tour"]
         self.assertEqual(self.request("/api/motion", outside)[0], 400)
+        showcase = dict(self.body, showcase=True, plan=dict(self.plan, name="Changed"))
+        self.assertEqual(self.request("/api/render", showcase)[0], 400)
+        del showcase["tour"]
+        self.assertEqual(self.request("/api/motion", showcase)[0], 400)
         self.assertFalse(self.ws.busy)
         self.assertFalse(self.ws.state_file.exists())
         self.assertEqual(self.ws.data["plan"], self.plan)
         self.tour.assert_not_called()
         self.render.assert_not_called()
+
+    def test_showcase_survives_other_tours_reload_and_failed_replacement(self):
+        revision = digest(self.plan)
+        shared = dict(floor=0, view="interior", revision=revision, quality="final")
+        self.ws.data["outputs"] = [
+            dict(shared, file="legacy", movie=True, tour=True),
+            dict(shared, file="garden", movie=True, tour=True, exterior=True),
+            dict(shared, file="camera", movie=True),
+            dict(shared, file="room"),
+        ]
+
+        def make_tour(plan, folder, quality, *, blender, onstage, **options):
+            self.assertEqual(digest(plan), revision)
+            kind = next(iter(options), "tour")
+            frames = {"tour": 360, "exterior": 120, "showcase": 600}[kind]
+            name = f"{kind}-{quality}.mp4"
+            (folder / name).write_bytes(b"0123456789")
+            return dict(
+                file=name,
+                quality=quality,
+                revision=revision,
+                frames=frames,
+                fps=24,
+                events=events(plan) if kind == "showcase" else [],
+            )
+
+        self.tour.side_effect = make_tour
+        state = self.submit(showcase=True)
+        self.assertIsNone(state["error"])
+        self.assertIs(self.tour.call_args.kwargs["showcase"], True)
+        self.assertNotIn("exterior", self.tour.call_args.kwargs)
+        self.render.assert_not_called()
+        (first,) = state["outputs"]
+        self.assertEqual(first["showcase"], "/files/showcase-draft.mp4")
+        self.assertEqual(first["showcaseQuality"], "draft")
+        self.assertEqual(first["showcaseEvents"], events(self.plan))
+        self.assertEqual(first["tour"], "/files/legacy.mp4")
+        self.assertEqual(first["exterior"], "/files/garden.mp4")
+        self.assertEqual(first["movie"], "/files/camera.mp4")
+        self.assertEqual(first["url"], "/files/room.png")
+        record = self.ws.data["outputs"][0]
+        self.assertEqual((record["frames"], record["fps"]), (600, 24))
+        self.assertEqual(self.request(first["showcase"], Range="bytes=3-6"), (206, b"3456"))
+        (self.ws.root / "showcase-draft.blend").write_bytes(b"unrelated")
+        self.assertEqual(self.request("/files/showcase-draft.blend")[0], 404)
+
+        for options in (dict(showcase=False), dict(exterior=True)):
+            (row,) = self.submit(**options)["outputs"]
+            self.assertNotIn("showcase", self.tour.call_args.kwargs)
+            self.assertEqual(row["showcase"], first["showcase"])
+        (final,) = self.submit(showcase=True, quality="final")["outputs"]
+        self.assertEqual(final["showcase"], "/files/showcase-final.mp4")
+        self.assertEqual(final["showcaseQuality"], "final")
+        self.assertEqual(final["tourQuality"], "draft")
+        self.assertEqual(final["exteriorQuality"], "draft")
+        self.assertEqual(final["clipQuality"], "final")
+        self.assertEqual(final["stillQuality"], "final")
+        self.assertEqual(len(self.ws.data["outputs"]), 5)
+        self.assertEqual(self.request(first["showcase"])[0], 404)
+        self.assertEqual(Workspace(self.ws.root).state()["outputs"], [final])
+        self.tour.side_effect = ValueError("Invalid showcase")
+        failed = self.submit(showcase=True)
+        self.assertEqual(failed["error"], "Invalid showcase")
+        self.assertEqual(failed["outputs"], [final])
+        self.assertEqual(self.ws.data["plan"], self.plan)
+        self.ws.save(dict(self.plan, name="Changed"))
+        self.assertEqual(self.request(final["showcase"])[0], 404)
 
     def test_exterior_and_indoor_movies_remain_independent(self):
         shared = dict(floor=0, view="interior", revision=digest(self.plan), movie=True)

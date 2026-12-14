@@ -224,7 +224,7 @@ def _rooms(lines, bounds):
             for line in lines:
                 if line.vertical != vertical or line.axis != pos:
                     continue
-                joints = [line.axis for line in lines if _joins(line, line, bridge)]
+                joints = [other.axis for other in lines if _joins(line, other, bridge)]
                 start = max((x for x in joints if x <= line.start), default=line.start)
                 end = min((x for x in joints if x >= line.end), default=line.end)
                 if line.start - start > bridge:

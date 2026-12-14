@@ -9,6 +9,8 @@ import json
 import math
 from pathlib import Path
 
+from .tour import validate_tour
+
 ROOMS = set(
     "living dining kitchen bedroom bath hall terrace study play closet stairs other".split()
 )
@@ -170,6 +172,14 @@ def inspect(plan):
     """Summarize evidence, and make unresolved decisions explicit."""
     validate(plan)
     floors, issues = [], []
+    route_issue = None
+    if "tour" in plan:
+        try:
+            validate_tour(plan)
+        except ValueError as error:
+            # Keep the plan editable even if its tour can no longer be rendered.
+            route_issue = str(error)
+            issues.append(route_issue)
     for f in plan["floors"]:
         if not f["rooms"]:
             issues.append(f["name"] + " için zemin sınırı eksik.")
@@ -194,7 +204,13 @@ def inspect(plan):
                 items=len(f["items"]),
             )
         )
-    return dict(revision=digest(plan), floors=floors, review=issues, notes=plan.get("notes", []))
+    return dict(
+        revision=digest(plan),
+        floors=floors,
+        review=issues,
+        routeIssue=route_issue,
+        notes=plan.get("notes", []),
+    )
 
 
 def trace(path, width):

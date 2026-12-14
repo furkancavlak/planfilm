@@ -1,7 +1,7 @@
 # PlanFilm tur otomasyonu için uygulama planı
 
 Amaç, farklı çizimlerden aynı ölçü kurallarıyla tur hazırlamak ve kameranın geçemediği yeri üretimden önce göstermek.
-Bugün Studio beş durum satırı gösteriyor. Önerilen altıncı görev kamera ve rota denetimi. Aşağıdaki adımlar geliştirme hedefidir.
+Tur bilgisi olan planlarda Studio altı durum satırı gösteriyor. Kamera ve rota satırı duvar, açıklık ve dolap denetiminin sonucunu gösterir. Sürüm kilidi ve aşağıdaki dört düzeltme uygulandı. Otomatik yol arama, DXF ve IFC sonraki geliştirme hedefleri. Tabloda mevcut işlevler ve geliştirme hedefleri birlikte yer alır.
 
 ## Altı görev ve sorumlulukları
 
@@ -38,11 +38,11 @@ Bugün Studio beş durum satırı gösteriyor. Önerilen altıncı görev kamera
 5. Hareketli kapı kanadını, yerleşen mobilyayı ve kameranın yakın kırpma düzlemini aynı zaman çizelgesinde denetle. İki kare arasında taranan hacmi de kontrol et.
 6. Yaklaşma, kapıdan geçiş, en dar dönüş ve son bakış karelerini incelemeye sun. Kullanıcı bu sürümü onaylayınca tam çekimi başlat.
 
-## 4. Bugünkü hataları yeniden üret
+## 4. Giderilen hataların yeniden ortaya çıkmasını önle
 
-Aşağıdaki kontroller bellekte yeniden denendi. Her Avlu denemesine [örnek planın](../examples/avlu.json) yeni bir kopyasıyla başla. İndisler sıfırdan başlar.
+[Geometri testleri](../tests/test_plan_preflight.py), [komut satırı denetimleri](../tests/test_showcase.py) ve [Studio testleri](../tests/test_studio_tour.py) bu dört durumu kapsar. Orta sütun eski sürümün davranışını gösterir. İndisler sıfırdan başlar.
 
-| Deneme | Kurulum ve gözlem | Düzeltmenin kabul koşulu |
+| Deneme | Düzeltme öncesi gözlem | Düzeltmenin kabul koşulu |
 | --- | --- | --- |
 | Kısa duvar | `vision._rooms` için 1000 × 400 piksel kapalı çevre kur. Düşey çizgiyi (200, 50) ile (200, 400), yatayı (200, 100) ile (1000, 100) arasına koy. `_joins(line, line, bridge)` aynı çizgiyi sınadığı için iki oda çıkıyor. | 55 piksel bağlama sınırında komşu çizgiyle karşılaştır. Oda hesabında üç oda bulunmalı, özgün boşluk düzenlenebilir kalmalı. |
 | Dolap | `adviser._apply` ile `floor=0, room=3, op=item, kind=cabinet, rotation=0, rect=[7.57,7.22,0.65,0.52]` işlemini öner. Nesne sayısı 23’ten 24’e çıkıyor. `inspect` ve `validate_tour` geçiyor. | `draw_path` zamanlaması ve dolap ölçüleriyle hesaplanan 269–276. karelerde kamera dolabın içinde. Çakışmayı bildir ve yeni rota doğrulanana kadar çekimi durdur. |

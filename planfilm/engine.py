@@ -11,6 +11,8 @@ import uuid
 from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, require, validate
+from .showcase import FRAMES as SHOWCASE_FRAMES
+from .showcase import events as showcase_events
 from .tour import validate_tour
 
 
@@ -210,9 +212,13 @@ def tour_options(plan, quality="draft"):
     return TOUR_QUALITIES[quality]
 
 
-def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None, exterior=False):
+def render_tour(
+    plan, folder, quality="draft", *, blender=None, onstage=None, exterior=False, showcase=False
+):
     """Render and verify a native Blender tour before publishing its MP4."""
     require(type(exterior) is bool, "Bahçe çekimi seçimi geçersiz.")
+    require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
+    require(not (showcase and exterior), "Bahçe çekimi ve sunum turu aynı anda seçilemez.")
     width, samples = tour_options(plan, quality)
     exe = blender or find_blender()
     require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
@@ -220,6 +226,8 @@ def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None, ex
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     kind, frames = ("exterior", 120) if exterior else ("tour", 360)
+    if showcase:
+        kind, frames = "showcase", SHOWCASE_FRAMES
     uid = f"kat-1-{kind}-{uuid.uuid4().hex[:10]}"
     output = folder / f"{uid}.mp4"
     log_path = folder / f"{uid}.log"
@@ -250,6 +258,8 @@ def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None, ex
         ]
         if exterior:
             cmd.append("--exterior")
+        elif showcase:
+            cmd.append("--showcase")
         with log_path.open("w", encoding="utf-8") as log:
             try:
                 result = subprocess.run(
@@ -278,6 +288,7 @@ def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None, ex
         "size": size,
         "frames": frames,
         "fps": 24,
+        **({"events": showcase_events(plan)} if showcase else {}),
         "seconds": round(time.monotonic() - started, 2),
     }
 
