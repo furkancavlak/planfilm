@@ -19,6 +19,7 @@ from .engine import find_blender, render, render_options, render_tour, tour_opti
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
+TOUR_VARIANTS = ("exterior", "showcase", "explore")
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
@@ -26,6 +27,13 @@ STATIC = {
     "/plan.js": "plan.js",
     "/studio.css": "studio.css",
 }
+
+
+def tour_mode(record):
+    """Resolve the single selected variant, including legacy unflagged tours."""
+    if not record.get("tour"):
+        return None
+    return next((key for key in TOUR_VARIANTS if record.get(key)), "tour")
 
 
 def local_models():
@@ -130,14 +138,9 @@ class Workspace:
                     (rec["floor"], rec["view"]),
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
-                if rec.get("tour"):
-                    kind = "tour"
-                    if rec.get("showcase"):
-                        kind = "showcase"
-                        if rec.get("events"):
-                            o["showcaseEvents"] = rec["events"]
-                    elif rec.get("exterior"):
-                        kind = "exterior"
+                if kind := tour_mode(rec):
+                    if kind in ("showcase", "explore"):
+                        o[kind + "Events"] = rec.get("events", [])
                     o[kind + "Quality"] = rec["quality"]
                     o[kind] = prefix + ".mp4"
                 elif rec.get("assembly"):
@@ -300,23 +303,18 @@ class Workspace:
         )
         tour = body.get("tour", False)
         require(type(tour) is bool, "Tur seçimi geçersiz.")
-        exterior = body.get("exterior", False)
+        variants = [body.get(key, False) for key in TOUR_VARIANTS]
+        require(all(type(v) is bool for v in variants), "Tur türü geçersiz.")
         require(
-            type(exterior) is bool and (not exterior or tour),
-            "Dış çekim için villa turunu seçin.",
-        )
-        showcase = body.get("showcase", False)
-        require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
-        require(
-            not showcase or (tour and not exterior and not assembly),
-            "25 saniyelik sunum turunu tek başına seçin.",
+            not any(variants) or (tour and sum(variants) == 1 and not assembly),
+            "Her çekim için tek bir tur türü seçin.",
         )
         if tour:
             require(
                 movie and type(args[0]) is int and args[:2] == (0, "interior") and not assembly,
                 "Tur için zemin kat iç mekân klibini seçin.",
             )
-            tour_options(plan, args[2])
+            tour_options(plan, args[2], presentation=tour_mode(body) in ("showcase", "explore"))
         else:
             render_options(plan, *args, movie=movie)
         with self.lock:
@@ -330,20 +328,18 @@ class Workspace:
             self.stage = "render"
             threading.Thread(
                 target=self._work,
-                args=(copy.deepcopy(plan), args, movie, assembly, tour, exterior, showcase),
+                args=(copy.deepcopy(plan), args, movie, assembly, tour_mode(body)),
                 daemon=True,
             ).start()
             return self.state()
 
-    def _work(self, plan, args, movie, assembly, tour=False, exterior=False, showcase=False):
+    def _work(self, plan, args, movie, assembly, mode=None):
         def onstage(stage):
             self.stage = stage
 
         try:
-            if tour:
-                options = {"exterior": True} if exterior else {}
-                if showcase:
-                    options["showcase"] = True
+            if mode:
+                options = {mode: True} if mode in TOUR_VARIANTS else {}
                 result = render_tour(
                     plan, self.root, args[2], blender=self.exe, onstage=onstage, **options
                 )
@@ -355,8 +351,7 @@ class Workspace:
                     view="interior",
                     movie=True,
                     tour=True,
-                    exterior=exterior,
-                    showcase=showcase,
+                    **options,
                 )
             else:
                 meta = render(
@@ -377,9 +372,7 @@ class Workspace:
                         and r["view"] == args[1]
                         and bool(r.get("movie")) == movie
                         and bool(r.get("assembly")) == assembly
-                        and bool(r.get("tour")) == tour
-                        and bool(r.get("exterior")) == exterior
-                        and bool(r.get("showcase")) == showcase
+                        and tour_mode(r) == mode
                     )
 
                 if not movie and args[1] == "interior":

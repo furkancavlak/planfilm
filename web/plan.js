@@ -56,7 +56,8 @@ function motif({kind,rect:[x,y,rw,rh],rotation=0}) {
 }
 
 export function draw(svg,f,ui){
-  const width=svg.clientWidth,height=svg.clientHeight,narrow=width<=720
+  const width=ui.width||svg.clientWidth,height=ui.height||svg.clientHeight,narrow=width<=720
+  const prefix=ui.patternPrefix||''
   const [x,y,w,h]=ui.bounds, top=narrow?51:69,bottom=narrow?108:69,left=narrow?0:56
   const scale=ui.zoom*Math.min((width-left-(narrow?64:134))/w,(height-top-bottom-(narrow?48:72))/h)
   const tx=(width+left-w*scale)/2-x*scale+ui.dx,ty=(height+top-bottom-h*scale)/2-y*scale+ui.dy
@@ -92,7 +93,7 @@ export function draw(svg,f,ui){
     areas.set(name,part)
   })
   f.rooms.forEach(({rect:[a,b,c,d],kind,name},i)=>{
-    content+=group('rooms',i,rect(a,b,c,d,surfaces[kind]||'#f1ede5',0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,kind==='bath'?'url(#tile)':'url(#wood)',0,'pointer-events="none"'))
+    content+=group('rooms',i,rect(a,b,c,d,surfaces[kind]||'#f1ede5',0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,'url(#'+prefix+(kind==='bath'?'tile':'wood')+')',0,'pointer-events="none"'))
     if(selected('rooms',i)) selection+=rect(a,b,c,d,highlight,0,'fill-opacity=".12"')
     if(!ui.labels || c*scale<38 || d*scale<21 || areas.get(name).index!==i) return
     const font=Math.max(9,Math.min(14,scale*.36)), area=d*scale>font*3.2 && c*scale>55
@@ -126,8 +127,8 @@ export function draw(svg,f,ui){
   })
   if(ui.sketch)selection+=ui.sketch
   svg.innerHTML=`<defs>
-    <pattern id="wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
-    <pattern id="tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>
+    <pattern id="${prefix}wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
+    <pattern id="${prefix}tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>
   </defs><g transform="translate(${tx} ${ty}) scale(${scale})">${content}
   <g pointer-events="none" fill="none" stroke="${highlight}" stroke-width="${2.2/scale}">${selection}</g></g>
   <g text-anchor="middle" pointer-events="none">${marks}${labels}</g>`

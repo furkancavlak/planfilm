@@ -66,16 +66,22 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,23vw,365px);mi
 .chapters button{height:32px;white-space:nowrap;font-size:13px;color:var(--dim);padding:0 10px}
 .chapters button[aria-current=step]{background:var(--teal);color:white}
 .chapters button:hover{background:var(--tint);color:var(--ink)}
+.explore-chapters{display:grid;grid-template-columns:36px minmax(0,1fr) auto 36px;align-items:center;width:min(100%,540px);gap:6px;padding:4px;border-radius:11px;background:var(--paper);box-shadow:var(--shadow);overflow:visible}
+.explore-chapters select{cursor:pointer;background:var(--tint);border-color:transparent;color:var(--teal);font-weight:600;text-overflow:ellipsis}
+.explore-chapters span{padding:0 3px;font-size:12px;color:var(--dim);white-space:nowrap}
+.explore-chapters button{height:36px;padding:0;color:var(--teal)}
+.explore-chapters button svg{width:20px;height:20px}
 #preview img{display:block;object-fit:contain;width:100%;height:100%;min-height:0;cursor:zoom-in}
 #preview video{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
 #preview .media-select{position:absolute;top:18px;right:20px;box-shadow:var(--shadow);background:#fbfcfa}
 #preview .media-select .on{background:var(--teal);color:white}
 #preview:not([hidden]):has(.media-select button:nth-child(3))~.floors{max-width:calc(100% - 296px)}
-#motion,#assembly,#exterior,#tourChoices button{width:100%;margin-top:9px;height:33px;font-size:12px;color:var(--teal)}
-#tourChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#motion,#assembly,#tourChoices button{width:100%;height:33px;font-size:12px;color:var(--teal)}
+#motion,#assembly,#tourChoices{margin-top:9px}
+#tourChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 7px}
 #tourChoices button{padding:0 4px}
-#tourChoices #showcase{border-color:#b9d9cf;background:var(--tint)}
-#tourChoices #showcase:hover{border-color:var(--teal)}
+#tourChoices #explore{border-color:#b9d9cf;background:var(--tint);gap:5px}
+#tourChoices #explore:hover{border-color:var(--teal)}
 #preview.full{position:fixed;inset:0;z-index:4;background:#171d1c;padding:12px}
 #preview.full img{cursor:zoom-out}
 #preview .downloads{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:5px;background:white;width:fit-content;max-width:100%;overflow:auto;border-radius:11px;box-shadow:var(--shadow);margin:auto}
@@ -134,6 +140,7 @@ input:focus,select:focus{background:white}
 #preview:not([hidden]):has(.media-select button:nth-child(4))~.floors{max-width:calc(100% - 360px)}
 #preview:not([hidden]):has(.media-select button:nth-child(5))~.floors{max-width:calc(100% - 425px)}
 #preview:not([hidden]):has(.media-select button:nth-child(6))~.floors{max-width:calc(100% - 460px)}
+#preview:not([hidden]):has(.media-select button:nth-child(7))~.floors{max-width:calc(100% - 490px)}
 #quality{margin-bottom:14px}
 #quality button{height:30px;padding:0 6px;font-size:13px}
 #cinemaInfo{margin:-6px 0 12px;font-size:12px;line-height:1.45}
@@ -163,6 +170,22 @@ footer i,footer svg,footer i svg,.project i,.project i svg{width:14px;height:14p
 #status.busy:before{background:#c08439}
 #status.bad:before{background:var(--rust)}
 dialog{color:inherit;border:none;border-radius:17px;width:min(425px,95vw);padding:26px;box-shadow:0 20px 100px #11221b2e}
+#tourMap{width:min(890px,96vw);max-height:94dvh;padding:clamp(14px,3vw,25px)}
+#tourMap h2{margin:0 0 8px}
+#tourMap p{color:var(--dim);margin:12px 0 8px}
+#tourDrawing{display:block;width:100%;height:clamp(180px,42vh,422px);background:#f8f7f2;border-radius:10px}
+#tourDrawing .map-pin{cursor:pointer;fill:var(--teal)}
+#tourDrawing .map-pin circle{stroke:white;stroke-width:1.3}
+#tourDrawing .map-pin text{fill:white;text-anchor:middle;font-weight:650}
+#tourDrawing .map-pin:hover,#tourDrawing .map-pin[aria-current=step]{fill:var(--rust)}
+#tourLevels,#tourLinks{display:flex;gap:6px;flex-wrap:wrap}
+#tourLevels{padding:0 0 10px}
+#tourLinks{margin-top:12px}
+#tourLinks button,#tourLevels button{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;background:var(--tint);color:var(--teal)}
+#tourLevels button[aria-pressed=true],#tourLevels button:hover,#tourLinks button:hover{background:var(--teal);color:white}
+#tourLinks button[aria-current=step]{background:var(--rust);color:white}
+#preview .downloads:has(button[aria-haspopup=dialog]){flex-wrap:wrap}
+@media(max-width:720px){#preview .downloads:has(button[aria-haspopup=dialog])>*{font-size:12px;padding:0 6px}#tourDrawing{height:clamp(155px,46vw,300px)}}
 dialog::backdrop{background:#10211d55;backdrop-filter:blur(4px)}
 dialog h2{font-size:19px}
 #drop{position:relative;border:1.5px dashed #92aca3;background:#f3f9f5;border-radius:11px;padding:28px 14px;text-align:center;justify-items:center;cursor:pointer;margin:20px 0}
@@ -183,6 +206,7 @@ dialog h2{font-size:19px}
   h2,.stats{margin-bottom:11px}
   #views button{height:73px}
   #tools button{height:32px}
+  #preview:has(.chapters){gap:8px;padding-bottom:12px}
 }
 @media(max-width:1120px){
   header{gap:12px;padding:0 16px}.project{padding-left:12px}.project input{width:135px}
@@ -225,6 +249,7 @@ dialog h2{font-size:19px}
   .float button{height:31px;min-width:31px}
   #hint{max-width:95%;bottom:108px;width:max-content;font-size:12px}
   #preview{padding:65px 9px 13px}
+  #preview:has(.chapters){gap:8px}
   #preview .media-select{top:8px;right:8px;padding:3px}
   #preview:not([hidden]):has(.media-select button:nth-child(3))~.floors{max-width:calc(100% - 234px)}
   #preview a,#preview button{font-size:12px;padding:0 8px}
@@ -248,4 +273,7 @@ dialog h2{font-size:19px}
   #preview:not([hidden]):has(.media-select button:nth-child(3))~.floors{max-width:calc(100% - 16px)}
   #preview:has(.media-select button:nth-child(6)):not(.full){padding-top:139px}
   #preview:not(.full) .media-select:has(button:nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr)}
+  #preview:not(.full) .media-select:has(button:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}
+  #preview .explore-chapters{gap:3px}
+  #preview .explore-chapters select{font-size:12px;padding:8px 4px}
 }

@@ -307,6 +307,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--exterior", action="store_true", help="Five-second garden camera arc")
     modes.add_argument("--showcase", action="store_true", help="25-second architectural film")
+    modes.add_argument("--explore", action="store_true", help="Room-by-room villa walkthrough")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.dusk and not (args.frames or args.exterior):
@@ -322,7 +323,7 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model()
-    if args.showcase:
+    if args.showcase or args.explore:
         import blend_showcase_build
         import blend_showcase_camera
         import blend_showcase_room
@@ -337,13 +338,17 @@ def main():
         from blend_dusk import dusk
 
         dusk(scene, model, plan["floors"], entry)
-    if args.exterior:
+    end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
+    if args.explore:
+        import blend_explore
+
+        end_frame = blend_explore.draw_path(scene, model, plan, args)
+    elif args.exterior:
         exterior_path(scene, plan, height)
     elif args.showcase:
         blend_showcase_camera.draw_path(scene, plan, entry, height)
     else:
         draw_path(scene, plan, entry, height)
-    end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
     scene.frame_end = end_frame
     scene.frame_set(361 if args.exterior else 1)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -351,8 +356,11 @@ def main():
     scene.render.resolution_y = round(args.width * 9 / 32) * 2
     scene.cycles.adaptive_min_samples = min(args.samples, 8)
     # Retain the thin dimension and furniture lines while looking down at the plan.
-    for t, denoise in [(1, False), (showcase.PLAN_END + 1 if args.showcase else 46, True)]:
-        key(scene.cycles, "use_denoising", denoise, t)
+    if args.explore:
+        scene.cycles.use_denoising = True
+    else:
+        for t, denoise in [(1, False), (showcase.PLAN_END + 1 if args.showcase else 46, True)]:
+            key(scene.cycles, "use_denoising", denoise, t)
     if args.showcase and args.samples < 32:
         key(scene.cycles, "samples", 32, 1)
         key(scene.cycles, "samples", 32, showcase.PLAN_END)

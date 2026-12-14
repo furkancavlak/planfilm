@@ -4,6 +4,7 @@ import math
 import random
 
 import bpy
+import explore_site
 from blend_materials import transmission
 from mathutils import Matrix, Vector
 
@@ -330,17 +331,17 @@ def _pool(model, x, y, w, d):
         b(x, -y + sign * (d - 0.24) / 2, LAWN_Z, w - 0.48, 0.24, 0.139, "estate_stone", 0.007)
 
 
-def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
+def _approach(model, planting, rng, site, path_start):
     """Mix perennials, irregular stones and fresh grass beside a clear entry axis."""
-    min_x, min_y, max_x, front = bounds
+    min_x, _, max_x, front = site.bounds
+    path_x, path_width = site.path_x, site.path_width
     grass = []
     blooms = []
     pond = None
-    pond_width = min(path_x - min_x - 3.45, 6.65)
-    if pond_width > 2.5:
-        right = path_x - path_width / 2 - 0.61
+    if site.pool is not None:
+        right, center_y, pond_width, depth = site.pool
         pond = (right - pond_width - 0.03, right + 0.03)
-        _pool(model, right - pond_width / 2, front + 2.47, pond_width, 3.22)
+        _pool(model, right - pond_width / 2, center_y, pond_width, depth)
         for k in range(36):
             x = right - pond_width * rng.uniform(0.03, 1.05)
             grass.append((x, front + rng.uniform(-0.09, 0.67)))
@@ -358,13 +359,13 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
             _bollard(model, path_x - path_width / 2 - 0.24, path_start + 0.73 + 1.83 * i)
     for side in (-1, 1):
         near = path_x + side * (path_width / 2 + 0.19)
-        if side > 0 or pond_width <= 2.5:
+        if side > 0 or pond is None:
             for step in (1.22, 3.82, 6.31):
                 _bollard(model, near, path_start + step)
         # Sweeping beds of varying depth leave the approach itself unobstructed.
         for i in range(13):
             y = front + 0.3 + i * 0.57 + rng.uniform(-0.11, 0.11)
-            if side < 0 and pond_width > 2.5 and i < 8:
+            if side < 0 and pond is not None and i < 8:
                 continue
             count = 2 + round(1.5 * math.sin(0.8 * i))
             for j in range(count):
@@ -380,7 +381,7 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
             x = edge + rng.uniform(-1.72, 1.67)
             y = front + rng.uniform(0.4, 4.43)
             if abs(x - path_x) < path_width / 2 + 0.75 or (
-                x < path_x and pond_width > 2.5 and x > right - pond_width - 0.37
+                x < path_x and pond is not None and x > right - pond_width - 0.37
             ):
                 continue
             planting.shrub(
@@ -434,33 +435,14 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
 
 def exterior(model, levels, entrance, *, blade_scale=1.0):
     """Place the forecourt beyond the ground-floor landing in plan metres."""
-    if not levels or entrance is None:
+    site = explore_site.forecourt(levels, entrance)
+    if site is None:
         return
-    entrance_x, entrance_y, door_width, _ = entrance
     rooms = [room["rect"] for room in levels[0]["rooms"]]
-    if not rooms:
-        return
-    min_x = min(x for x, _, _, _ in rooms)
-    max_x = max(x + w for x, _, w, _ in rooms)
-    min_y = min(y for _, y, _, _ in rooms)
-    front = max(y + d for _, y, _, d in rooms)
-    landing = next(
-        (
-            r["rect"]
-            for r in levels[0]["rooms"]
-            if r["kind"] == "terrace"
-            and abs(r["rect"][1] - entrance_y) < 0.2
-            and r["rect"][0] <= entrance_x <= r["rect"][0] + r["rect"][2]
-        ),
-        None,
-    )
-    if landing:
-        landing_x, landing_y, landing_width, landing_depth = landing
-        step_start = landing_y + landing_depth
-        path_x = landing_x + landing_width / 2
-        step_width = landing_width
-    else:
-        step_start, path_x, step_width = front, entrance_x, max(1.65, door_width + 0.28)
+    bounds = site.bounds
+    min_x, min_y, max_x, front = bounds
+    step_start, step_width = site.step_start, site.step_width
+    path_x, path_width = site.path_x, site.path_width
 
     model.collection("09 | Entry forecourt & landscape")
     model.datum = Matrix.Identity(4)
@@ -496,7 +478,6 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
 
     path_start = step_start + 2 * step_run
     path_end = max(front + 9.5, path_start + 7)
-    path_width = step_width + 0.18
     model.box(
         path_x,
         -(path_start + path_end) / 2,
@@ -532,10 +513,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
         0.005,
     )
 
-    bounds = (min_x, min_y, max_x, front)
-    grass_positions, blooms, pond = _approach(
-        model, planting, rng, bounds, path_x, path_width, path_start
-    )
+    grass_positions, blooms, pond = _approach(model, planting, rng, site, path_start)
     from blend_grove import grove
 
     grove(model, bounds, path_x)

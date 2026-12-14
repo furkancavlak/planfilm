@@ -71,6 +71,7 @@ class StudioTourTests(unittest.TestCase):
                 ("/api/analyze?width=12", b"stale"),
                 ("/api/render", dict(self.body, tour=False)),
                 ("/api/motion", dict(self.body, showcase=True)),
+                ("/api/motion", dict(self.body, explore=True)),
                 ("/api/advise", dict(plan=self.plan, model="local")),
             ):
                 with self.subTest(url=url):
@@ -171,7 +172,11 @@ class StudioTourTests(unittest.TestCase):
 
     def test_preflight_rejects_bad_options_and_paths_before_saving(self):
         second = dict(self.plan, floors=self.plan["floors"] * 2)
+        no_tour = self.plan.copy()
+        del no_tour["tour"]
         bad_path = dict(self.plan, tour=dict(self.plan["tour"], entry=0))
+        floor = self.plan["floors"][0]
+        empty = dict(self.plan, floors=[floor, dict(floor, rooms=[])])
         invalid = dict(self.plan, tour=dict(self.plan["tour"], target=[False, 1, 1]))
         for options in (
             dict(tour=1),
@@ -198,6 +203,21 @@ class StudioTourTests(unittest.TestCase):
             dict(showcase=True, view="iso"),
             dict(showcase=True, quality="cinema"),
             dict(showcase=True, plan=bad_path),
+            dict(showcase=True, plan=empty),
+            dict(explore=True, plan=empty),
+            dict(explore=1),
+            dict(explore=0),
+            dict(explore=None),
+            dict(explore="true"),
+            dict(explore=True, tour=False),
+            dict(explore=True, exterior=True),
+            dict(explore=True, showcase=True),
+            dict(explore=True, assembly=True),
+            dict(explore=True, plan=second, floor=1),
+            dict(explore=True, view="iso"),
+            dict(explore=True, quality="cinema"),
+            dict(explore=True, plan=bad_path),
+            dict(explore=True, plan=no_tour),
             dict(assembly=True),
             dict(assembly=0),
             dict(floor=False),
@@ -218,11 +238,81 @@ class StudioTourTests(unittest.TestCase):
         self.assertEqual(self.request("/api/render", showcase)[0], 400)
         del showcase["tour"]
         self.assertEqual(self.request("/api/motion", showcase)[0], 400)
+        explore = dict(self.body, explore=True)
+        self.assertEqual(self.request("/api/render", explore)[0], 400)
+        del explore["tour"]
+        self.assertEqual(self.request("/api/motion", explore)[0], 400)
         self.assertFalse(self.ws.busy)
         self.assertFalse(self.ws.state_file.exists())
         self.assertEqual(self.ws.data["plan"], self.plan)
         self.tour.assert_not_called()
         self.render.assert_not_called()
+
+    def test_explore_has_independent_dynamic_shots_quality_and_revision(self):
+        revision = digest(self.plan)
+        shots = [
+            dict(name="pool", object="shot", start=1, end=72, label="Havuz"),
+            dict(name="room-0-1", object="shot", start=73, end=144, label="Zemin · Salon"),
+            dict(name="upper", object="shot", start=145, end=216, label="Üst kat · Teras"),
+        ]
+        shared = dict(floor=0, view="interior", revision=revision, quality="final", movie=True)
+        self.ws.data["outputs"] = [
+            dict(shared, file="sunum", tour=True, showcase=True, events=events(self.plan)),
+            dict(shared, file="garden", tour=True, exterior=True),
+            dict(shared, file="legacy", tour=True),
+            dict(shared, file="camera"),
+        ]
+
+        def make_tour(plan, folder, quality, *, blender, onstage, **options):
+            self.assertEqual(digest(plan), revision)
+            explore = options.get("explore")
+            name = ("explore" if explore else "showcase") + f"-{quality}.mp4"
+            (folder / name).write_bytes(b"0123456789")
+            return dict(
+                file=name,
+                quality=quality,
+                revision=revision,
+                fps=24,
+                frames=shots[-1]["end"] if explore else 600,
+                events=shots if explore else events(plan),
+            )
+
+        self.tour.side_effect = make_tour
+        result = self.submit(revision=revision, explore=True)
+        self.assertIsNone(result["error"])
+        self.assertIs(self.tour.call_args.kwargs["explore"], True)
+        self.assertNotIn("showcase", self.tour.call_args.kwargs)
+        self.assertNotIn("exterior", self.tour.call_args.kwargs)
+        (first,) = result["outputs"]
+        self.assertEqual(first["explore"], "/files/explore-draft.mp4")
+        self.assertEqual(first["exploreQuality"], "draft")
+        self.assertEqual(first["exploreEvents"], shots)
+        self.assertEqual(first["showcaseEvents"], events(self.plan))
+        self.assertEqual(first["showcase"], "/files/sunum.mp4")
+        self.assertEqual(self.request(first["explore"], Range="bytes=2-5"), (206, b"2345"))
+        self.assertEqual(self.ws.data["outputs"][0]["frames"], 216)
+
+        (updated,) = self.submit(showcase=True, explore=False)["outputs"]
+        self.assertNotIn("explore", self.tour.call_args.kwargs)
+        self.assertEqual(updated["explore"], first["explore"])
+        self.assertEqual(updated["exploreEvents"], shots)
+        (final,) = self.submit(explore=True, quality="final")["outputs"]
+        self.assertEqual(final["exploreQuality"], "final")
+        self.assertEqual(final["showcaseQuality"], "draft")
+        self.assertEqual(final["showcaseEvents"], events(self.plan))
+        self.assertEqual(final["tour"], "/files/legacy.mp4")
+        self.assertEqual(final["exterior"], "/files/garden.mp4")
+        self.assertEqual(final["movie"], "/files/camera.mp4")
+        self.assertEqual(Workspace(self.ws.root).state()["outputs"], [final])
+        self.assertEqual(len(self.ws.data["outputs"]), 5)
+        self.assertEqual(self.request(first["explore"])[0], 404)
+        self.tour.side_effect = ValueError("Invalid explore clip")
+        failed = self.submit(explore=True)
+        self.assertEqual(failed["outputs"], [final])
+        self.assertEqual(failed["error"], "Invalid explore clip")
+        self.assertEqual(failed["revision"], revision)
+        self.ws.save(dict(self.plan, name="Edited"))
+        self.assertEqual(self.request(final["explore"])[0], 404)
 
     def test_showcase_survives_other_tours_reload_and_failed_replacement(self):
         revision = digest(self.plan)

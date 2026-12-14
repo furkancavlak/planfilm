@@ -5,6 +5,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/check_showcase.py -- 
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,7 +23,7 @@ import showcase
 from tour import validate_tour
 
 
-def build(plan):
+def build(plan, *, exploration=False):
     entry = validate_tour(plan)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -43,7 +44,12 @@ def build(plan):
         motion=True,
     )
     blend_tour.lighting(scene, model, args.levels[0], args, presentation=plan)
-    blend_showcase_camera.draw_path(scene, plan, entry, height)
+    if exploration:
+        import blend_explore
+
+        scene.frame_end = blend_explore.draw_path(scene, model, plan, args)
+    else:
+        blend_showcase_camera.draw_path(scene, plan, entry, height)
     return scene, furniture
 
 
@@ -138,16 +144,60 @@ def check_hold(scene):
             raise AssertionError(f"Camera or exposure drift at frame {frame}")
 
 
+def check_explore(scene, plan):
+    import explore
+
+    moves = explore.shots(plan)
+    cues = explore.events(plan)
+    last = cues[-1]["end"]
+    if scene.frame_end != last:
+        raise AssertionError("Chapter duration does not match Blender")
+    camera = scene.camera
+    door = scene.objects.get("Entry | hinge")
+    west = bpy.data.lights["West light"]
+    for shot, event in zip(moves, cues):
+        for i in range(shot.frames):
+            frame = event["start"] + i
+            scene.frame_set(frame)
+            eye, target = shot.sample(i / (shot.frames - 1))
+            pos = Vector((eye[0], -eye[1], eye[2]))
+            aim = Vector((target[0], -target[1], target[2]))
+            axis = camera.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+            if (camera.matrix_world.translation - pos).length > 0.0002 or axis.dot(
+                (aim - pos).normalized()
+            ) < 0.9999:
+                raise AssertionError(f"Explore camera mismatch at frame {frame}")
+            expected = [
+                (camera.data.lens, shot.lens),
+                (camera.data.dof.focus_distance, (aim - pos).length * 0.93),
+                (scene.cycles.film_exposure, shot.exposure),
+                (west.energy, shot.sun),
+            ]
+            if door:
+                expected.append(
+                    (door.rotation_euler.z, -math.pi / 2 if shot.name == "entrance" else 0)
+                )
+            if any(abs(a - b) > 0.0002 for a, b in expected):
+                raise AssertionError(f"Explore cut state mismatch at frame {frame}")
+    print(f"Exploration OK - {len(moves)} chapters, {last} frames")
+
+
 if __name__ == "__main__":
     if not bpy.app.background:
         raise RuntimeError("Run this check in a fresh background Blender process")
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--explore", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-    scene, furniture = build(plan)
-    check_roof(scene)
-    check_garden(scene)
-    check_furniture(scene, furniture, plan)
-    check_hold(scene)
-    print(f"Showcase OK — roof, garden, {len(furniture)} furniture meshes, 72-frame camera hold")
+    scene, furniture = build(plan, exploration=args.explore)
+    if args.explore:
+        check_explore(scene, plan)
+    else:
+        check_roof(scene)
+        check_garden(scene)
+        check_furniture(scene, furniture, plan)
+        check_hold(scene)
+        print(
+            f"Showcase OK — roof, garden, {len(furniture)} furniture meshes, 72-frame camera hold"
+        )

@@ -148,5 +148,5 @@ class ShowcaseTests(unittest.TestCase):
             with patch.object(sys, "argv", argv + ["--revision", digest(self.plan)]):
                 cli()
             render.assert_called_once_with(
-                self.plan, Path("unused"), "draft", exterior=False, showcase=True
+                self.plan, Path("unused"), "draft", exterior=False, showcase=True, explore=False
             )

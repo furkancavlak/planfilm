@@ -68,11 +68,12 @@
       <button class="primary" id="start"><i data-icon="cube"></i><span>Render al</span></button>
       <button class="plain" id="motion" title="İzometrik ve iç mekân görünümünde kullanılabilir"><i data-icon="motion"></i><span>6 sn kamera hareketi</span></button>
       <button class="plain" id="assembly" hidden><i data-icon="layers"></i><span>6 sn kurulum animasyonu</span></button>
-      <div id="tourChoices" role="group" aria-label="Plandan salona" hidden>
+      <div id="tourChoices" role="group" aria-label="Villa çekimleri" hidden>
         <button class="plain" id="tour" aria-describedby="tourInfo">15 sn villa turu</button>
         <button class="plain" id="showcase" aria-describedby="tourInfo">25 sn sunum turu</button>
+        <button class="plain" id="exterior" aria-describedby="tourInfo">5 sn bahçe çekimi</button>
+        <button class="plain" id="explore" aria-describedby="tourInfo"><i data-icon="compass"></i><span>Keşif turu</span></button>
       </div>
-      <button class="plain" id="exterior" aria-describedby="tourInfo" hidden><i data-icon="garden"></i><span>5 sn bahçe çekimi</span></button>
       <p id="tourInfo" hidden></p>
       <details id="textures" hidden>
         <summary id="textureStatus"></summary>
@@ -120,6 +121,13 @@
     <div id="photoHint" role="status"></div>
     <div id="photoZoomHint" hidden>Ayrıntıyı görmek için görüntüyü sürükle.</div>
   </div>
+</dialog>
+<dialog id="tourMap" aria-labelledby="tourMapTitle">
+  <h2 id="tourMapTitle">Plandan seç <button type="button" id="tourMapClose" title="Kapat" aria-label="Kapat"><i data-icon="close"></i></button></h2>
+  <p>Numaraya veya oda adına tıklayarak o bölümden izle.</p>
+  <div id="tourLevels" role="group" aria-label="Kat seçimi"></div>
+  <svg id="tourDrawing" aria-hidden="true"></svg>
+  <div id="tourLinks" role="group" aria-label="Plandaki çekimler"></div>
 </dialog>
 <dialog id="importer">
   <form id="importForm">

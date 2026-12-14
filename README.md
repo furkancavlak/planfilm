@@ -48,19 +48,29 @@ Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` de
 
 Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
 
+## Bahçeden üst kata keşif turu
+
+Zemin katta **İç mekân → Keşif turu** seçin. Çekim bittikten sonra videonun altındaki menüden doğrudan bir odaya geçebilirsiniz. **Plandan seç** düğmesiyle katı açıp plandaki bir çekim numarasına tıklayabilirsiniz. Oklarla komşu bölümleri seçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını JSON olarak indirir.
+
+Keşif turu evi tamamlanmış haliyle gösterir. Kamera girişte plandaki rotayı izler. Her odada kısa bir kaydırma yapar, konum değiştirirken yeni bir çekime keser. Bahçe, cephe ve varsa yansıma havuzu aynı 3B ortamda üretilir. Havuz, giriş yolunun yanına yeterli alan olduğunda eklenen bir peyzaj önerisidir. Planda ölçülmüş bir yüzme havuzunu temsil etmez.
+
+Çekim sayısı plana göre değişir. Motor en fazla 24 çekimi katlar arasında paylaştırır. Örnek Avlu planı 9 bölüm ve 25,5 saniyedir. Aynı katta aynı isim ve türdeki hücrelerin en büyüğünü kullanır. Dar geçitler, 6 m² altındaki odalar, kısa kenarı 2,1 m altındaki alanlar, küvetsiz banyolar ve güvenli bir kamera kaydırması bulunamayan alanlar atlanabilir. Bağımsız çekimlerde duvarlar ve bazı yüksek eşyalar kontrol edilir. Yeni bir çizimde önce taslak alın ve her bölümün başı ile sonunu gözden geçirin.
+
 ## Plandan salona 25 saniyelik sunum
 
 Örnek projede zemin katı ve **İç mekân** görünümünü seçin. Önce **Taslak** kalitede **25 sn sunum turu** düğmesine basın. Çekim bitince videonun altındaki bölüm adlarıyla istediğiniz ana atlayabilir, **Zaman çizelgesi** ile hareketlerin kare numaralarını indirebilirsiniz.
 
 | Studio seçimi | Komut seçeneği | Kayıt bağlantısının sonu | Kare |
 | --- | --- | --- | ---: |
+| Keşif turu | `--explore` | `#1/interior/explore` | Plana göre |
 | 25 sn sunum turu | `--showcase` | `#1/interior/showcase` | 600 |
 | 15 sn villa turu | Varsayılan | `#1/interior/tour` | 360 |
 | 5 sn bahçe çekimi | `--exterior` | `#1/interior/exterior` | 120 |
 
-Üç çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
+Dört çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
 
 ```sh
+python -m planfilm tour examples/avlu.json --explore --quality draft --out local/out
 python -m planfilm tour examples/avlu.json --showcase --quality draft --out local/out
 python -m planfilm tour examples/avlu.json --quality draft --out local/out
 python -m planfilm tour examples/avlu.json --exterior --quality draft --out local/out
@@ -70,7 +80,7 @@ Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşy
 
 Her çekim 24 kare/sn, sessiz H.264 MP4 olarak üretilir. Taslak 960 × 540, yüksek kalite 1920 × 1080 çözünürlüktedir. Motor her kareyi okuyup boyutu ve görüntü içeriğini denetler.
 
-Üç çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
+Dört çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
 
 Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
 

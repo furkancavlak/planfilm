@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id), svg=$('drawing')
 const paths={
   split:'M12 3v18M8 8l-4 4 4 4m8-8 4 4-4 4',
   motion:'M2 5h14v14H2zM16 10l6-4v12l-6-4z',
-  garden:'M3 21h18M8 21v-7m0 2-3-3m3 1 3-3M6 17a5 5 0 0 1-2-9 4 4 0 0 1 8 0 5 5 0 0 1-2 9m6-8a3 3 0 0 1 4 3 4 4 0 0 1-3 7m0-4v6',
+  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 7l-3 7-7 3 3-7z',
+  previous:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',
   upload:'M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5',download:'M4 15v5h16v-5M12 3v13m-5-5 5 5 5-5',
   edit:'M14 6l4 4M3 21l5-1L21 7l-4-4L4 16z',cube:'M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10',
   plan:'M10 21H3V3h18v18h-6M3 10h6m3 0h3m0-7v12m0-5h6',layers:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
@@ -44,9 +45,9 @@ const copy=o=>JSON.parse(JSON.stringify(o))
 const snapshot=()=>({plan:copy(plan),floor:ui.floor})
 const busy=()=>locked||state.busy||!!proposal
 const canTour=()=>ui.floor===0&&ui.view==='interior'&&!!plan?.tour
-const tourModes=['tour','showcase','exterior']
-const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',exterior:'Bahçe çekimi'}
-const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',exterior:'5 saniyelik bahçe çekimi'}
+const tourModes=['tour','showcase','explore','exterior']
+const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',explore:'Keşif turu',exterior:'Bahçe çekimi'}
+const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',explore:'Keşif turu',exterior:'5 saniyelik bahçe çekimi'}
 function checkPlan(value){
   // Only numeric geometry may enter SVG attributes. Text is escaped on display.
   const numeric=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isFinite)
@@ -112,15 +113,16 @@ function status(){
   $('assembly').hidden=ui.view!=='iso'
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
   $('assembly').querySelector('span').textContent=making==='assembly'?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
-  $('exterior').hidden=$('tourChoices').hidden=$('tourInfo').hidden=!canTour()
+  $('tourChoices').hidden=$('tourInfo').hidden=!canTour()
   const routeIssue=dirty?null:state.routeIssue
   for(const k of tourModes)$(k).disabled=!!routeIssue||loading||!state.blender||!canTour()||ui.quality==='cinema'
   $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
   $('showcase').textContent=making==='showcase'?'Hazırlanıyor…':'25 sn sunum turu'
-  $('exterior').querySelector('span').textContent=making==='exterior'?'Bahçe çekimi hazırlanıyor…':'5 sn bahçe çekimi'
+  $('exterior').textContent=making==='exterior'?'Hazırlanıyor…':'5 sn bahçe çekimi'
+  $('explore').querySelector('span').textContent=making==='explore'?'Hazırlanıyor…':'Keşif turu'
   $('tourInfo').classList.toggle('danger',!!routeIssue)
   $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
-    (ui.quality==='draft'?'540p':'1080p')+' · İki tur da plandan salona ilerler. Sunum turunda son 5 saniyeyi tamamlanmış salonda geçirirsin. Cephe ve peyzaj temsilidir.'
+    (ui.quality==='draft'?'540p':'1080p')+' · Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir. Cephe ve peyzaj temsilidir.'
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'
   showTextures(state.textures)
@@ -171,7 +173,7 @@ function poll(){
           ui.view=made.view
           // A reload during rendering loses activeRender. Find the new file in the merged row.
           const old=previous?.find(o=>o.floor===made.floor&&o.view===made.view)
-          const fields={still:'url',clip:'movie',assembly:'assembly',tour:'tour',showcase:'showcase',exterior:'exterior'}
+          const fields={still:'url',clip:'movie',assembly:'assembly',...Object.fromEntries(tourModes.map(k=>[k,k]))}
           ui.media=made.media||Object.keys(fields).find(k=>made[fields[k]]&&made[fields[k]]!==old?.[fields[k]])||'still'
           ui.bounds=bbox(floor())
           ui.mode='render'
@@ -410,29 +412,152 @@ $('photoDialog').onclose=()=>{
   if(photoURL)URL.revokeObjectURL(photoURL)
   photoURL=''
 }
-function addChapters(box,events){
+function chapterTime(shot){
+  const seconds=Math.floor((shot.start-1)/24)
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+function exploreMap(box,shots,video,seek){
+  const marked=shots.map((shot,i)=>({shot,i})).filter(({shot:s})=>
+    Number.isInteger(s.floor)&&Number.isInteger(s.room)&&plan.floors[s.floor]?.rooms[s.room])
+  if(!marked.length)return
+  const dialog=$('tourMap'),map=$('tourDrawing'),levels=$('tourLevels'),links=$('tourLinks')
+  const open=document.createElement('button')
+  open.innerHTML=icon('layers')+'Plandan seç'
+  open.setAttribute('aria-haspopup','dialog')
+  box.querySelector('.downloads').prepend(open)
+  open.onclick=()=>{
+    video.pause()
+    const current=shots.findIndex(s=>s.end>video.currentTime*24)
+    const floors=[...new Set(marked.map(m=>m.shot.floor))]
+    let active=floors.includes(shots[current]?.floor)?shots[current].floor:floors[0]
+    const go=i=>{
+      dialog.close()
+      seek(i)
+      video.play().catch(()=>{})
+    }
+    function paintMap(){
+      const level=plan.floors[active]
+      const rows=marked.filter(({shot:s})=>s.floor===active)
+      const opts={zoom:1,dx:0,dy:0,bounds:bbox(level),width:1000,height:660,patternPrefix:'map-'}
+      // Use a fixed drawing viewport. Small phones can have less height than the editor margins.
+      draw(map,level,opts)
+      const {tx,ty,scale}=opts.camera
+      const [x,y,w,h]=opts.bounds
+      map.setAttribute('viewBox',[tx+(x-.5)*scale,ty+(y-.5)*scale,(w+1)*scale,(h+1)*scale].join(' '))
+      links.replaceChildren()
+      const centers=new Map()
+      for(const {shot,i} of rows){
+        const button=document.createElement('button')
+        const number=String(i+1).padStart(2,'0')
+        const name=shot.label||shot.name
+        button.textContent=number+'  '+name
+        button.title=chapterTime(shot)+' · '+name
+        button.setAttribute('aria-current',current===i?'step':'false')
+        button.onclick=()=>go(i)
+        links.append(button)
+        const [a,b,c,d]=level.rooms[shot.room].rect
+        const here=centers.get(shot.room)||0
+        centers.set(shot.room,here+1)
+        const count=rows.filter(m=>m.shot.room===shot.room).length
+        const nx=tx+(a+c*.5)*scale
+        const ny=ty+(b+d*(here+1)/(count+1))*scale
+        const ns=map.namespaceURI
+        const dot=document.createElementNS(ns,'g')
+        dot.setAttribute('transform','translate('+nx+' '+ny+')')
+        dot.setAttribute('class','map-pin')
+        dot.setAttribute('aria-current',current===i?'step':'false')
+        const tip=document.createElementNS(ns,'title')
+        tip.textContent=name
+        const r=scale*Math.min(.51,c*.31,d/(count+1)*.44)
+        const disc=document.createElementNS(ns,'circle')
+        disc.setAttribute('r',r)
+        const text=document.createElementNS(ns,'text')
+        text.setAttribute('y',r*.31)
+        text.setAttribute('font-size',r*.86)
+        text.textContent=number
+        dot.append(tip,disc,text)
+        dot.onclick=()=>go(i)
+        map.append(dot)
+      }
+      for(const b of levels.children)b.setAttribute('aria-pressed',Number(b.dataset.level)===active?'true':'false')
+    }
+    levels.replaceChildren()
+    for(const i of floors){
+      const button=document.createElement('button')
+      button.textContent=plan.floors[i].name
+      button.dataset.level=i
+      button.onclick=()=>{active=i;paintMap()}
+      levels.append(button)
+    }
+    dialog.showModal()
+    paintMap()
+  }
+}
+$('tourMapClose').onclick=()=>$('tourMap').close()
+function explorePicker(strip,shots,seek){
+  strip.classList.add('explore-chapters')
+  const menu=document.createElement('select')
+  menu.setAttribute('aria-label','Keşif bölümü')
+  shots.forEach((shot,i)=>menu.add(new Option(chapterTime(shot)+' · '+(shot.label||shot.name),String(i))))
+  const position=document.createElement('span')
+  function step(amount,label){
+    const button=document.createElement('button')
+    button.innerHTML=icon(amount<0?'previous':'next')
+    button.title=label
+    button.setAttribute('aria-label',label)
+    button.onclick=()=>seek(menu.selectedIndex+amount)
+    return button
+  }
+  const previous=step(-1,'Önceki bölüm'),next=step(1,'Sonraki bölüm')
+  menu.onchange=()=>seek(menu.selectedIndex)
+  strip.append(previous,menu,position,next)
+  return index=>{
+    menu.selectedIndex=index
+    menu.title=menu.options[index].text
+    position.textContent=(index+1)+' / '+shots.length
+    previous.disabled=index===0
+    next.disabled=index===shots.length-1
+  }
+}
+function addChapters(box,events,kind){
   const video=box.querySelector('video')
-  const shots=events.filter(e=>e.object==='shot')
+  const shots=events.filter(e=>e.object==='shot'&&Number.isInteger(e.start)&&e.start>=1&&e.end>=e.start)
+    .sort((a,b)=>a.start-b.start)
   if(!video||!shots.length)return
-  const names={plan:'Plan',structure:'Katlar',roof:'Çatı',garden:'Bahçe',approach:'Yaklaşma',
-               entrance:'Giriş',placement:'Yerleşim',living:'Salon'}
+  const explore=kind==='explore'
   const strip=document.createElement('nav')
   strip.className='chapters'
-  strip.setAttribute('aria-label','Sunum bölümleri')
-  for(const shot of shots){
-    const button=document.createElement('button')
-    const time=(shot.start-1)/24
-    button.textContent=names[shot.name]||shot.name
-    button.title='0:'+String(Math.floor(time)).padStart(2,'0')+' · '+button.textContent
-    button.onclick=()=>{video.currentTime=time}
-    strip.append(button)
+  strip.setAttribute('aria-label',explore?'Keşif bölümleri':'Sunum bölümleri')
+  function seek(index){
+    if(!shots[index])return
+    video.currentTime=(shots[index].start-1)/24
+    mark()
   }
+  let select
+  if(explore){
+    select=explorePicker(strip,shots,seek)
+    exploreMap(box,shots,video,seek)
+  }
+  else{
+    const names={plan:'Plan',structure:'Katlar',roof:'Çatı',garden:'Bahçe',approach:'Yaklaşma',
+                 entrance:'Giriş',placement:'Yerleşim',living:'Salon'}
+    shots.forEach((shot,i)=>{
+      const button=document.createElement('button')
+      button.textContent=names[shot.name]||shot.name
+      button.title=chapterTime(shot)+' · '+button.textContent
+      button.onclick=()=>seek(i)
+      strip.append(button)
+    })
+    select=index=>shots.forEach((_,i)=>strip.children[i].setAttribute('aria-current',index===i?'step':'false'))
+  }
+  let current=-1
   function mark(){
     const frame=Math.min(shots.at(-1).end,1+Math.floor(video.currentTime*24+0.0001))
-    shots.forEach((s,i)=>{
-      const active=frame>=s.start&&frame<=s.end
-      strip.children[i].setAttribute('aria-current',active?'step':'false')
-    })
+    const index=shots.findIndex(s=>frame>=s.start&&frame<=s.end)
+    if(index>=0&&index!==current){
+      current=index
+      select(index)
+    }
   }
   video.after(strip)
   video.addEventListener('timeupdate',mark)
@@ -441,7 +566,7 @@ function addChapters(box,events){
   const download=document.createElement('a')
   const timings={fps:24,revision:state.revision,events}
   download.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(timings,null,2))
-  download.download='sunum-olaylari.json'
+  download.download=explore?'kesif-olaylari.json':'sunum-olaylari.json'
   download.textContent='Zaman çizelgesi'
   box.querySelector('.downloads').append(download)
 }
@@ -456,7 +581,8 @@ function preview(){
       {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
       {id:'tour',label:'Tur',url:out.tour},
-      {id:'showcase',label:'Sunum',url:out.showcase},
+      {id:'showcase',label:'Sunum',url:out.showcase,events:out.showcaseEvents},
+      {id:'explore',label:'Keşif',url:out.explore,events:out.exploreEvents},
       {id:'exterior',label:'Bahçe',url:out.exterior},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
@@ -469,7 +595,7 @@ function preview(){
     const media=movie?`<video src="${esc(selected.url)}" aria-label="${movie}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
     const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:out.glb]].filter(p=>p[1])
     box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
-    if(selected.id==='showcase'&&out.showcaseEvents?.length)addChapters(box,out.showcaseEvents)
+    if(selected.events?.length)addChapters(box,selected.events,selected.id)
     if(selected.id==='still'&&out.url&&ui.view==='interior'){
       for(const before of out.before?[false,true]:[false]){
         const button=document.createElement('button')
@@ -885,8 +1011,9 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 new ResizeObserver(paint).observe($('stage'))
 // Open a reviewed view without modifying the plan or launching a render.
 function openSavedView(){
+  if($('tourMap').open)$('tourMap').close()
   if(!plan||busy()||dirty)return
-  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|exterior|photo|compare|detail))?$/.exec(location.hash)
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|explore|exterior|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match
   const index=Number(number)-1

@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, require, validate
+from .explore import events as explore_events
 from .showcase import FRAMES as SHOWCASE_FRAMES
 from .showcase import events as showcase_events
 from .tour import validate_tour
@@ -197,11 +198,16 @@ def render(
 TOUR_QUALITIES = {"draft": (960, 12), "final": (1920, 48)}
 
 
-def tour_options(plan, quality="draft"):
+def tour_options(plan, quality="draft", *, presentation=False):
     """Reject invalid jobs before the studio saves a plan or launches Blender."""
     render_options(plan, 0, "interior", quality)
     require(quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
     validate_tour(plan)
+    if presentation:
+        require(
+            all(f["rooms"] for f in plan["floors"]),
+            "Sunum ve keşif için her kata en az bir oda ekleyin.",
+        )
     require(
         sum(
             room["rect"][2] * room["rect"][3] for level in plan["floors"] for room in level["rooms"]
@@ -213,21 +219,35 @@ def tour_options(plan, quality="draft"):
 
 
 def render_tour(
-    plan, folder, quality="draft", *, blender=None, onstage=None, exterior=False, showcase=False
+    plan,
+    folder,
+    quality="draft",
+    *,
+    blender=None,
+    onstage=None,
+    exterior=False,
+    showcase=False,
+    explore=False,
 ):
     """Render and verify a native Blender tour before publishing its MP4."""
     require(type(exterior) is bool, "Bahçe çekimi seçimi geçersiz.")
     require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
-    require(not (showcase and exterior), "Bahçe çekimi ve sunum turu aynı anda seçilemez.")
-    width, samples = tour_options(plan, quality)
+    require(type(explore) is bool, "Keşif turu seçimi geçersiz.")
+    require(sum((showcase, exterior, explore)) <= 1, "Birden çok tur aynı anda seçilemez.")
+    width, samples = tour_options(plan, quality, presentation=showcase or explore)
     exe = blender or find_blender()
     require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     kind, frames = ("exterior", 120) if exterior else ("tour", 360)
+    events = None
     if showcase:
         kind, frames = "showcase", SHOWCASE_FRAMES
+        events = showcase_events(plan)
+    elif explore:
+        events = explore_events(plan)
+        kind, frames = "explore", events[-1]["end"]
     uid = f"kat-1-{kind}-{uuid.uuid4().hex[:10]}"
     output = folder / f"{uid}.mp4"
     log_path = folder / f"{uid}.log"
@@ -260,6 +280,8 @@ def render_tour(
             cmd.append("--exterior")
         elif showcase:
             cmd.append("--showcase")
+        elif explore:
+            cmd.append("--explore")
         with log_path.open("w", encoding="utf-8") as log:
             try:
                 result = subprocess.run(
@@ -288,7 +310,7 @@ def render_tour(
         "size": size,
         "frames": frames,
         "fps": 24,
-        **({"events": showcase_events(plan)} if showcase else {}),
+        **({"events": events} if events is not None else {}),
         "seconds": round(time.monotonic() - started, 2),
     }
 
