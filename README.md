@@ -67,6 +67,10 @@ Kendi planınızda `examples/avlu.json` içindeki `tour` alanını örnek alın.
 
 Duvar ve açıklık kontrolü kamera merkezini izler. Mobilya, hareketli kapı ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
 
+## Geliştirme planı
+
+[25 saniyelik turun yapım planı](docs/tur-yapim.md) çekim sırasını, iki bilgisayardaki denemeleri ve kabul ölçütlerini anlatır. Bu sürümde sunulan villa turu 15 saniye, bahçe çekimi 5 saniyedir.
+
 ## Komut satırı
 
 Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile render veya motion komutuna verirseniz plan değiştiğinde üretim durur. Kamera turu için `--assembly` seçeneğini kaldırın.
