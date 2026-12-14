@@ -388,7 +388,9 @@ def setup(scene, model, level, args, holes):
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.55 if interior else 0.23
     if interior:
-        blend_lighting.interior(model, level, scene, key, args.cinema)
+        blend_lighting.interior(
+            model, level, scene, key, args.cinema, landscape=getattr(args, "landscape", False)
+        )
     scene.render.resolution_x = args.width
     scene.render.resolution_y = round(args.width / aspect)
     scene.render.resolution_percentage = 100

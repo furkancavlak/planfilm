@@ -15,8 +15,10 @@ import blend_assembly
 import blend_blueprint
 import blend_estate
 import blend_facade
+import blend_landscape
 import blend_motion
 import blender_scene as studio
+import site_layout
 from tour import validate_tour
 
 
@@ -47,7 +49,7 @@ def group(scene, objects, name, start, end, base=0, slide=0):
     return root
 
 
-def assemble(scene, model, plan, entry):
+def assemble(scene, model, plan, entry, *, dusk=False):
     levels = plan["floors"]
     ground = levels[0]
     opening = ground["openings"][plan["tour"]["entry"]]
@@ -119,6 +121,7 @@ def assemble(scene, model, plan, entry):
             scale = max(0.0001, ease(t, 115 + i * 5, 146 + i * 5))
             key(tree, "scale", (scale,) * 3, t)
     group(scene, {p for p in garden - soil - trees if not p.parent}, "Garden", 108, 149, 0, -1.08)
+    blend_landscape.surround(model, levels, dusk=dusk)
     model.collection("11 | Foundations")
     # Ground formation below the wall footings.
     for room in ground["rooms"]:
@@ -151,6 +154,9 @@ def lighting(scene, model, ground, args):
     before = set(scene.objects)
     studio.setup(scene, model, ground, args, [])
     for obj in set(scene.objects) - before:
+        if obj.type == "LIGHT" and obj.data.type == "AREA":
+            # Ceiling fill simulates bounced light. Keep its disk out of the glass.
+            obj.visible_glossy = False
         if obj.type != "CAMERA" and obj.name != "Afternoon":
             if obj.name != "Sun filter" and len(args.levels) > 1:
                 obj.location.z -= 0.183
@@ -158,14 +164,21 @@ def lighting(scene, model, ground, args):
             key(obj, "hide_render", True, roof_frame - 1)
             key(obj, "hide_render", False, roof_frame)
     sun = bpy.data.lights.new("West light", "SUN")
-    sun.color = (1, 0.8, 0.58)
-    sun.angle = 0.038
+    sun.color = (1, 0.84, 0.66)
+    sun.angle = 0.028
     obj = bpy.data.objects.new(sun.name, sun)
     scene.collection.objects.link(obj)
-    studio.look(obj, (-8, -6, 6), (0, 0, 0))
-    for t, power in ((168, 5.4), (224, 0.0)):
+    studio.look(obj, (-8, -7, 8.9), (0, 0, 0))
+    for t, power in ((168, 7.35), (224, 0.0)):
         key(sun, "energy", power, t)
-    for t, strength in ((39, 0.85), (78, 0.28), (183, 0.28), (239, 0.97), (262, 1.0)):
+    for t, strength in (
+        (39, 0.85),
+        (78, 0.21),
+        (143, 0.255),
+        (183, 0.255),
+        (239, 1.00),
+        (279, 1.1),
+    ):
         key(scene.cycles, "film_exposure", strength, t)
 
 
@@ -175,16 +188,11 @@ def draw_path(scene, plan, entry, height):
     cam.data.clip_end = 350
     ground = plan["floors"][0]
     tour = plan["tour"]
-    bounds = [
-        (x, y)
-        for r in ground["rooms"]
-        for u, v, w, d in [r["rect"]]
-        for x, y in ((u, v), (u + w, v + d))
-    ]
-    xs, ys = zip(*bounds)
-    cx = (min(xs) + max(xs)) / 2
-    cy = (min(ys) + max(ys)) / 2
-    span = max(max(xs) - min(xs) + 3.4, (max(ys) - min(ys) + 3) * 16 / 9)
+    site = site_layout.bounds([ground])
+    left, rear, right, front = site
+    cx = (left + right) / 2
+    cy = (rear + front) / 2
+    span = site_layout.camera_span(site)
     x, y, _, _ = entry
     path = [Vector((u, -v, z)) for u, v, z in tour["path"]]
     target = tour.get("target", ground.get("camera", {}).get("target", [cx, cy, 1.18]))
@@ -238,6 +246,33 @@ def draw_path(scene, plan, entry, height):
         cam.data.keyframe_insert(data_path="dof.focus_distance", frame=t)
 
 
+def exterior_path(scene, plan, height):
+    """Five seconds around the completed house. Use the settled, fully furnished scene."""
+    site = site_layout.bounds(plan["floors"])
+    cam = scene.camera
+    cam.data.clip_end = 350
+    cam.data.clip_start = 0.035
+    scene.frame_set(360)
+    # Hold daylight, planted geometry and a closed entrance beyond the assembly keys.
+    key(scene.cycles, "film_exposure", 0.255, 361)
+    west = next(o for o in scene.objects if o.name == "West light")
+    if west.data.animation_data:
+        key(west.data, "energy", 7.35, 361)
+    door = scene.objects.get("Entry | hinge")
+    if door:
+        key(door, "rotation_euler", (0, 0, 0), 361)
+    for frame in range(361, 481):
+        t = (frame - 361) / 119
+        u = 0.64 * t + 0.36 * ease(t, 0, 1)
+        (a, b, c), (x, y, z), lens = site_layout.garden_camera(site, height, u)
+        focus, eye = Vector((x, -y, z)), Vector((a, -b, c))
+        studio.look(cam, eye, focus)
+        cam.keyframe_insert(data_path="location", frame=frame)
+        cam.keyframe_insert(data_path="rotation_euler", frame=frame)
+        key(cam.data, "lens", lens, frame)
+        key(cam.data.dof, "focus_distance", (eye - focus).length, frame)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
@@ -247,28 +282,33 @@ def main():
     parser.add_argument(
         "--dusk", action="store_true", help="Twilight exterior lighting for frame studies"
     )
+    parser.add_argument("--exterior", action="store_true", help="Five-second garden camera arc")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    if args.dusk and not args.frames:
-        parser.error("--dusk requires --frames")
+    if args.dusk and not (args.frames or args.exterior):
+        parser.error("--dusk requires --frames or --exterior")
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     entry = validate_tour(plan)
     args.levels = plan["floors"]
     args.view = "interior"
     args.cinema = True
+    args.landscape = True
     args.motion = args.out
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.world = bpy.data.worlds.new("Autumn")
+    scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model()
-    height = assemble(scene, model, plan, entry)
+    height = assemble(scene, model, plan, entry, dusk=args.dusk)
     lighting(scene, model, plan["floors"][0], args)
     if args.dusk:
         from blend_dusk import dusk
 
         dusk(scene, model, plan["floors"], entry)
-    draw_path(scene, plan, entry, height)
-    scene.frame_set(1)
+    if args.exterior:
+        exterior_path(scene, plan, height)
+    else:
+        draw_path(scene, plan, entry, height)
+    scene.frame_set(361 if args.exterior else 1)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scene.render.use_persistent_data = True
     scene.render.resolution_y = round(args.width * 9 / 32) * 2
@@ -280,12 +320,27 @@ def main():
         scene.cycles.adaptive_threshold = 0.042
     if args.frames:
         for frame in map(int, args.frames.split(",")):
-            scene.frame_set(frame)
+            scene.frame_set(frame + (360 if args.exterior else 0))
             scene.render.filepath = str(args.out.resolve().with_suffix(f".{frame:03}.png"))
             bpy.ops.render.render(write_still=True)
     else:
-        blend_motion.configure_movie(scene, args, 360)
-        bpy.ops.render.render(animation=True)
+        blend_motion.configure_movie(scene, args, 480 if args.exterior else 360)
+        if args.exterior:
+            scene.frame_start = 361
+
+        def progress(scene, *_):
+            if scene.frame_current % 12 == 0:
+                offset = scene.frame_start - 1
+                print(
+                    f"PlanFilm: {scene.frame_current - offset} / {scene.frame_end - offset}",
+                    flush=True,
+                )
+
+        bpy.app.handlers.render_write.append(progress)
+        try:
+            bpy.ops.render.render(animation=True)
+        finally:
+            bpy.app.handlers.render_write.remove(progress)
 
 
 if __name__ == "__main__":

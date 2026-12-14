@@ -57,6 +57,16 @@ class StudioTourTests(unittest.TestCase):
             dict(tour=1),
             dict(tour="true"),
             dict(tour=None),
+            dict(exterior=1),
+            dict(exterior=0),
+            dict(exterior="true"),
+            dict(exterior=None),
+            dict(exterior=True, tour=False),
+            dict(exterior=True, assembly=True),
+            dict(exterior=True, plan=second, floor=1),
+            dict(exterior=True, view="iso"),
+            dict(exterior=True, quality="cinema"),
+            dict(exterior=True, plan=bad_path),
             dict(assembly=True),
             dict(assembly=0),
             dict(floor=False),
@@ -69,11 +79,67 @@ class StudioTourTests(unittest.TestCase):
             with self.subTest(options=options):
                 self.assertEqual(self.request("/api/motion", dict(self.body, **options))[0], 400)
         self.assertEqual(self.request("/api/render", self.body)[0], 400)
+        outside = dict(self.body, exterior=True, plan=dict(self.plan, name="Changed"))
+        self.assertEqual(self.request("/api/render", outside)[0], 400)
+        del outside["tour"]
+        self.assertEqual(self.request("/api/motion", outside)[0], 400)
         self.assertFalse(self.ws.busy)
         self.assertFalse(self.ws.state_file.exists())
         self.assertEqual(self.ws.data["plan"], self.plan)
         self.tour.assert_not_called()
         self.render.assert_not_called()
+
+    def test_exterior_and_indoor_movies_remain_independent(self):
+        shared = dict(floor=0, view="interior", revision=digest(self.plan), movie=True)
+        # A previous version saved tours without an exterior flag.
+        self.ws.data["outputs"] = [
+            dict(shared, file="legacy", quality="final", tour=True),
+            dict(shared, file="camera", quality="final"),
+        ]
+
+        def make_tour(plan, folder, quality, *, blender, onstage, exterior=False):
+            name = ("garden" if exterior else "home") + f"-{quality}.mp4"
+            (folder / name).write_bytes(b"0123456789")
+            return dict(
+                file=name, quality=quality, revision=digest(plan), frames=120 if exterior else 360
+            )
+
+        self.tour.side_effect = make_tour
+        state = self.submit(exterior=True)
+        self.assertIsNone(state["error"])
+        self.assertIs(self.tour.call_args.kwargs["exterior"], True)
+        self.render.assert_not_called()
+        (first,) = state["outputs"]
+        self.assertEqual(first["exterior"], "/files/garden-draft.mp4")
+        self.assertEqual(first["exteriorQuality"], "draft")
+        self.assertEqual(first["tour"], "/files/legacy.mp4")
+        self.assertEqual(first["tourQuality"], "final")
+        self.assertEqual(first["movie"], "/files/camera.mp4")
+        self.assertEqual(self.request(first["exterior"], Range="bytes=2-5"), (206, b"2345"))
+        (self.ws.root / "garden-draft.blend").write_bytes(b"unrelated")
+        self.assertEqual(self.request("/files/garden-draft.blend")[0], 404)
+
+        (full,) = self.submit(exterior=False)["outputs"]
+        self.assertNotIn("exterior", self.tour.call_args.kwargs)
+        self.assertEqual(full["tour"], "/files/home-draft.mp4")
+        self.assertEqual(full["exterior"], first["exterior"])
+        self.assertEqual(len(self.ws.data["outputs"]), 3)
+        self.render.return_value = dict(shared, file="new", quality="draft")
+        (clip,) = self.submit(tour=False)["outputs"]
+        self.assertEqual(clip["movie"], "/files/new.mp4")
+        self.assertEqual(clip["exterior"], first["exterior"])
+        self.assertEqual(clip["tour"], full["tour"])
+        (final,) = self.submit(exterior=True, quality="final")["outputs"]
+        self.assertEqual(final["exteriorQuality"], "final")
+        self.assertEqual(final["exterior"], "/files/garden-final.mp4")
+        self.assertEqual(final["tour"], full["tour"])
+        self.assertEqual(final["movie"], clip["movie"])
+        self.assertEqual(self.request(first["exterior"])[0], 404)
+        self.assertEqual(Workspace(self.ws.root).state()["outputs"], [final])
+        self.tour.side_effect = ValueError("Bad preview")
+        self.assertEqual(self.submit(exterior=True)["outputs"], [final])
+        self.ws.save(dict(self.plan, name="Changed"))
+        self.assertEqual(self.request(final["exterior"])[0], 404)
 
     def test_tour_and_ordinary_media_survive_independent_rerenders(self):
         shared = dict(floor=0, view="interior", revision=digest(self.plan))

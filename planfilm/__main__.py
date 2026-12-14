@@ -28,6 +28,7 @@ def cli():
     tour.add_argument("plan", type=Path)
     tour.add_argument("--out", type=Path, required=True)
     tour.add_argument("--quality", choices=TOUR_QUALITIES, default="draft")
+    tour.add_argument("--exterior", action="store_true", help="Bitmiş evin çevresinde 5 sn çekim")
     for name in ("inspect", "advise", "render", "motion"):
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
@@ -84,7 +85,7 @@ def cli():
     if a.command == "inspect":
         return inspect(plan)
     if a.command == "tour":
-        return render_tour(plan, a.out, a.quality)
+        return render_tour(plan, a.out, a.quality, exterior=a.exterior)
     if a.command == "advise":
         from .adviser import propose
 

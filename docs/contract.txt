@@ -14,4 +14,8 @@ The Studio shows a tour button on the ground-floor interior view if the plan has
 
 For a lighting study, pass --frames 157,172,185 to blend_tour.py inside Blender with --plan examples/avlu.json --out local/study.mp4 --width 960 --samples 16. It writes study.157.png and the other requested stills instead of an animation. Add --dusk for exterior lighting studies.
 
-The command produces one 360-frame MP4 at 24 fps. draft uses 960×540 and 12 samples. final uses 1920×1080 and 48 samples. The JSON result gives the MP4 filename and plan revision.
+The default tour produces one 360-frame MP4 at 24 fps. draft uses 960×540 and 12 samples. final uses 1920×1080 and 48 samples. The JSON result gives the MP4 filename and plan revision.
+
+Pass --exterior to the tour command for a 120-frame, 24 fps camera arc around the finished house. The same input, path validation and quality options apply. The corresponding Studio request uses tour=true and exterior=true. The output row includes exterior and exteriorQuality, independently of tour and tourQuality. Direct Blender frame studies for --exterior use local frame numbers 1–120. The Blender script also accepts --dusk for that arc.
+
+The tour and garden arc share a deterministic spring landscape relative to the union of floor bounds. Positive plan Y points towards the front walk. The world shader provides the sky. The terrain, trunks, foliage and foreground plantings are real meshes. Standalone interior photography may still use an optional HDR environment.

@@ -54,6 +54,7 @@ def dusk(scene, model, levels, entry):
                 model, (u + w / 2, -v - d / 2, z + level["height"] - 0.36), min(w, d) * 0.55, power
             )
             model.group.objects[-1].data.color = (1, 0.61, 0.33)
+            model.group.objects[-1].visible_glossy = False
         z += level["height"]
 
     def wash(x, y, height, dx, dy, watt, spread):

@@ -1,0 +1,192 @@
+"""Reusable deciduous trees for the middle and far ground of the villa tour."""
+
+import math
+import random
+
+import bpy
+from mathutils import Matrix, Vector
+
+UP = Vector((0, 0, 1))
+
+
+def _direction(angle, rise=0):
+    return Vector((math.cos(angle), math.sin(angle), rise))
+
+
+def _surface(model, name, low, high, leaves=False):
+    mat = bpy.data.materials.new(name)
+    model.materials[name] = mat
+    mat.use_nodes = True
+    mat.diffuse_color = (*high, 1)
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    shader = nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = 0.65 if leaves else 0.94
+    shader.inputs["Specular IOR Level"].default_value = 0.23
+    ramp = nodes.new("ShaderNodeValToRGB")
+    for stop, value, color in zip(ramp.color_ramp.elements, (0.19, 0.82), (low, high)):
+        stop.position = value
+        stop.color = (*color, 1)
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Detail"].default_value = 2.5
+    coords = nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    tone = noise.outputs["Fac"]
+    if leaves:
+        # Keep spring flushes clustered, with smaller differences between individual blades.
+        noise.inputs["Scale"].default_value = 0.88
+        island = nodes.new("ShaderNodeNewGeometry").outputs["Random Per Island"]
+        variation = nodes.new("ShaderNodeMixRGB")
+        variation.inputs[0].default_value = 0.31
+        links.new(tone, variation.inputs[1])
+        links.new(island, variation.inputs[2])
+        tone = variation.outputs[0]
+        transmitted = nodes.new("ShaderNodeBsdfTranslucent")
+        links.new(ramp.outputs[0], transmitted.inputs["Color"])
+        mix = nodes.new("ShaderNodeMixShader")
+        mix.inputs[0].default_value = 0.27
+        links.new(shader.outputs[0], mix.inputs[1])
+        links.new(transmitted.outputs[0], mix.inputs[2])
+        links.new(mix.outputs[0], nodes.get("Material Output").inputs["Surface"])
+    else:
+        grain = nodes.new("ShaderNodeVectorMath")
+        grain.operation = "MULTIPLY"
+        grain.inputs[1].default_value = (23.0, 23.0, 3.2)
+        links.new(coords, grain.inputs[0])
+        coords = grain.outputs[0]
+        noise.inputs["Scale"].default_value = 1.0
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.45
+        bump.inputs["Distance"].default_value = 0.024
+        links.new(tone, bump.inputs["Height"])
+        links.new(bump.outputs[0], shader.inputs["Normal"])
+    links.new(coords, noise.inputs["Vector"])
+    links.new(tone, ramp.inputs["Fac"])
+    links.new(ramp.outputs[0], shader.inputs["Base Color"])
+
+
+def _point(path, t):
+    u = t * (len(path) - 1)
+    i = min(int(u), len(path) - 2)
+    return path[i].lerp(path[i + 1], u - i)
+
+
+class _Tree:
+    def __init__(self, seed):
+        self.rand = random.Random(seed).uniform
+        self.wood, self.rings = [], []
+        self.blades, self.folds = [], []
+
+    def branch(self, path, radii, sides):
+        """Connect rings along a bent stem, sharing vertices at each elbow."""
+        axis = (path[-1] - path[0]).normalized()
+        x = axis.orthogonal().normalized()
+        y = axis.cross(x)
+        offsets = []
+        for j in range(sides):
+            a = math.tau * j / sides
+            offsets.append(x * math.cos(a) + y * math.sin(a))
+        for i, (origin, radius) in enumerate(zip(path, radii)):
+            base = len(self.wood)
+            self.wood.extend(origin + r * radius for r in offsets)
+            if i:
+                for j in range(sides):
+                    a = base + j
+                    b = base + (j + 1) % sides
+                    self.rings.append((a - sides, b - sides, b, a))
+
+    def spray(self, tip, angle, size):
+        """Each blade has two angled faces meeting on its midrib."""
+        rand = self.rand
+        tilt = rand(-0.53, 0.48)
+        for j in range(22):
+            u = (j + rand(0.15, 1.0)) / 22
+            base = _point(tip, 0.08 + 0.92 * u)
+            yaw = angle + (-1 if j % 2 else 1) * rand(0.5, 1.8)
+            length = size * rand(0.61, 1.22) * (1.15 - 0.27 * u)
+            axis = _direction(yaw, tilt + rand(-0.65, 0.72)).normalized()
+            across = _direction(yaw + math.pi / 2, rand(-0.7, 0.7)).normalized()
+            width = across * (length * rand(0.24, 0.36))
+            middle = base + (axis * 0.44 + axis.cross(across) * rand(0.06, 0.13)) * length
+            i = len(self.blades)
+            self.blades.extend((base, middle - width, base + axis * length, middle + width))
+            self.folds.extend(((i, i + 1, i + 2), (i, i + 2, i + 3)))
+
+    def shoots(self, branch, heading, size):
+        rand = self.rand
+        for j in range(9):
+            start = _point(branch, (j + rand(1.2, 1.95)) / 10)
+            angle = heading + (-1 if j % 2 else 1) * rand(0.31, 1.62)
+            length = rand(0.35, 0.83)
+            rise = rand(-0.65, 1.15)
+            elbow = start + _direction(angle, rise) * (length * 0.52)
+            end = elbow + _direction(angle + rand(-0.53, 0.53), rise + 0.34) * (length * 0.48)
+            twig = [start, elbow, end]
+            self.branch(twig, (0.006, 0.0031, 0.0008), 3)
+            self.spray(twig, angle, size)
+
+    def crown(self, fork, width, habit):
+        rand = self.rand
+        lean = _direction(rand(0, math.tau)) * rand(0.34, 0.94)
+        trunk = [Vector((0, 0, 0))]
+        radii = [0.34]
+        for i in range(1, 17):
+            t = i / 16
+            trunk.append(UP * (9.1 * t) + lean * t + _direction(i * 1.62) * rand(0.04, 0.14))
+            radii.append(0.013 + 0.22 * (1 - t) ** 0.85)
+        self.branch(trunk, radii, 10)
+        twist = rand(0, math.tau)
+        for i in range(21):
+            t = (i + rand(0.02, 0.95)) / 21
+            angle = twist + i * 2.39996 + rand(-0.36, 0.36)
+            start = _point(trunk, fork + (1 - fork) * t)
+            reach = width * rand(0.71, 1.15) * (1 - 0.82 * t**2.6)
+            lift = (habit + rand(-0.16, 0.2)) * (1 - t) + 0.25
+            limb = [start]
+            for k in range(4):
+                direction = _direction(angle + rand(-0.4, 0.4), lift + rand(-0.38, 0.38))
+                limb.append(limb[-1] + direction * (0.25 * reach))
+            self.branch(limb, [r * (1 - t * 0.74) for r in (0.11, 0.078, 0.05, 0.029, 0.011)], 6)
+            for k in range(8):
+                base = _point(limb, 0.22 + (k + rand(0, 0.98)) * 0.097)
+                heading = angle + (-1 if k % 2 else 1) * rand(0.59, 1.52)
+                length = rand(0.58, 1.34) * (1 - 0.29 * t)
+                tilt = rand(-0.27, 0.92)
+                side = [base]
+                for _ in range(3):
+                    direction = _direction(heading + rand(-0.39, 0.39), tilt + rand(-0.31, 0.31))
+                    side.append(side[-1] + direction * (length / 3))
+                self.branch(side, (0.026, 0.018, 0.011, 0.003), 4)
+                self.shoots(side, heading, rand(0.155, 0.219))
+
+    def objects(self, model, name):
+        scale = 10.0 / max(p.z for p in self.blades)
+        for points in (self.wood, self.blades):
+            for v in points:
+                v *= scale
+        return [
+            model.mesh(
+                self.wood, self.rings, name + " | Bark", Matrix.Identity(4), "Bark", smooth=True
+            ),
+            model.mesh(self.blades, self.folds, name + " | Crown", Matrix.Identity(4), name),
+        ]
+
+
+def prototypes(model):
+    """Return three linked wood/foliage pairs with shared origins at the root flare."""
+    _surface(model, "Bark", (0.029, 0.02, 0.014), (0.19, 0.149, 0.107))
+    variants = (
+        ("Hornbeam", 82, 0.23, 2.53, 0.51, (0.022, 0.057, 0.011), (0.23, 0.36, 0.049)),
+        ("Beech", 317, 0.29, 2.87, 0.24, (0.014, 0.04, 0.011), (0.13, 0.249, 0.041)),
+        ("Linden", 204, 0.35, 2.36, 0.69, (0.032, 0.066, 0.018), (0.274, 0.392, 0.086)),
+    )
+    pairs = []
+    old_datum = model.datum
+    try:
+        model.datum = Matrix.Identity(4)
+        for name, seed, fork, width, habit, dark, light in variants:
+            _surface(model, name, dark, light, leaves=True)
+            tree = _Tree(seed)
+            tree.crown(fork, width, habit)
+            pairs.append(tree.objects(model, name))
+    finally:
+        model.datum = old_datum
+    return pairs

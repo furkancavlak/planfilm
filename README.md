@@ -50,13 +50,18 @@ Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü 
 
 ## Plandan salona 15 saniyelik tur
 
-Örnek projede zemin katı ve **İç mekân** görünümünü seçin. **Taslak** veya **Yüksek** kalitede **15 sn villa turu** düğmesine basın. Tur ve 6 saniyelik klip ayrı kaydedilir. Hazır turu görmek için stüdyo adresinin sonuna `#1/interior/tour` ekleyebilirsiniz.
+Örnek projede zemin katı ve **İç mekân** görünümünü seçin. **Taslak** veya **Yüksek** kalitede **15 sn villa turu** düğmesine basın. Yalnız bahçeyi incelemek için **5 sn bahçe çekimi** düğmesini kullanın. Bahçe çekimi, tam tur ve 6 saniyelik kamera klibi ayrı kaydedilir. Hazır turu görmek için stüdyo adresinin sonuna `#1/interior/tour` ekleyebilirsiniz.
 
 ```sh
 python -m planfilm tour examples/avlu.json --quality draft --out local/out
+python -m planfilm tour examples/avlu.json --exterior --quality draft --out local/out
 ```
 
 Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşyalardan üretir. Kamera yükselen katlardan bahçeye iner, girişten geçer ve eşyalar yerleşirken salona döner. Çıktı 15 saniye, 24 kare/sn, sessiz H.264 MP4'tür. Taslak 960 × 540, yüksek kalite 1920 × 1080 üretilir. 360 karenin tamamı okunup denetlenir. Bu tur, tek katlı veya iki katlı müstakil evlerde denendi.
+
+İki çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
+
+Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
 
 Kendi planınızda `examples/avlu.json` içindeki `tour` alanını örnek alın. `entry` zemin katın `openings` dizisindeki kapının sıfırdan başlayan sıra numarasıdır. `path` dışarıdan içeriye metre cinsinden [x, y, z] noktaları, `target` son bakış noktasıdır. Yatay giriş duvarına planın altından yaklaşın. Rota elle verilir. JPG/PNG taraması otomatik rota çizmez. Rota eklendikten sonra JSON dosyasını stüdyoya yükleyebilirsiniz.
 

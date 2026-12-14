@@ -127,8 +127,9 @@ class Workspace:
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
                 if rec.get("tour"):
-                    o["tourQuality"] = rec["quality"]
-                    o["tour"] = prefix + ".mp4"
+                    kind = "exterior" if rec.get("exterior") else "tour"
+                    o[kind + "Quality"] = rec["quality"]
+                    o[kind] = prefix + ".mp4"
                 elif rec.get("assembly"):
                     o["assemblyQuality"] = rec["quality"]
                     o["assembly"] = prefix + ".mp4"
@@ -261,6 +262,11 @@ class Workspace:
         )
         tour = body.get("tour", False)
         require(type(tour) is bool, "Tur seçimi geçersiz.")
+        exterior = body.get("exterior", False)
+        require(
+            type(exterior) is bool and (not exterior or tour),
+            "Dış çekim için villa turunu seçin.",
+        )
         if tour:
             require(
                 movie and type(args[0]) is int and args[:2] == (0, "interior") and not assembly,
@@ -276,18 +282,21 @@ class Workspace:
             self.stage = "render"
             threading.Thread(
                 target=self._work,
-                args=(copy.deepcopy(plan), args, movie, assembly, tour),
+                args=(copy.deepcopy(plan), args, movie, assembly, tour, exterior),
                 daemon=True,
             ).start()
             return self.state()
 
-    def _work(self, plan, args, movie, assembly, tour=False):
+    def _work(self, plan, args, movie, assembly, tour=False, exterior=False):
         def onstage(stage):
             self.stage = stage
 
         try:
             if tour:
-                result = render_tour(plan, self.root, args[2], blender=self.exe, onstage=onstage)
+                options = {"exterior": True} if exterior else {}
+                result = render_tour(
+                    plan, self.root, args[2], blender=self.exe, onstage=onstage, **options
+                )
                 # The tour CLI returns a filename. Session records use extensionless stems.
                 meta = dict(
                     result,
@@ -296,6 +305,7 @@ class Workspace:
                     view="interior",
                     movie=True,
                     tour=True,
+                    exterior=exterior,
                 )
             else:
                 meta = render(
@@ -317,6 +327,7 @@ class Workspace:
                         and bool(r.get("movie")) == movie
                         and bool(r.get("assembly")) == assembly
                         and bool(r.get("tour")) == tour
+                        and bool(r.get("exterior")) == exterior
                     )
 
                 if not movie and args[1] == "interior":

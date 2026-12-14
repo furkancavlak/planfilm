@@ -157,15 +157,15 @@ def grove(model, bounds, path_x):
     _material(model, "grove bark", (0.053, 0.035, 0.021), (0.169, 0.113, 0.069), 14, 0.94)
     trees = (
         (
-            "Copper serviceberry",
+            "June serviceberry",
             max(max_x - 2.28, path_x + 3.0),
             front + 2.3,
             4.6,
             0.23,
             0.196,
             92,
-            (0.108, 0.037, 0.014),
-            (0.45, 0.165, 0.048),
+            (0.045, 0.126, 0.017),
+            (0.252, 0.364, 0.067),
         ),
         (
             "Olive specimen",
@@ -175,8 +175,8 @@ def grove(model, bounds, path_x):
             0.28,
             0.151,
             162,
-            (0.045, 0.072, 0.027),
-            (0.175, 0.224, 0.097),
+            (0.048, 0.098, 0.042),
+            (0.201, 0.292, 0.156),
         ),
         (
             "Rear garden tree",

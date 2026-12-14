@@ -134,6 +134,25 @@ class RenderTourTests(unittest.TestCase):
                 self.assertEqual((folder / result["file"]).read_bytes(), b"mp4")
                 self.assertEqual(list(folder.glob("work-*")), [])
 
+    def test_exterior_is_a_separate_five_second_clip(self):
+        def simulate(cmd, **kwargs):
+            args = cmd[cmd.index("--") + 1 :]
+            self.assertIn("--exterior", args)
+            output = Path(args[args.index("--out") + 1])
+            self.assertTrue(output.name.startswith("kat-1-exterior-"))
+            output.write_bytes(b"MP4")
+            return SimpleNamespace(returncode=0)
+
+        with (
+            tempfile.TemporaryDirectory() as td,
+            patch("planfilm.engine.subprocess.run", side_effect=simulate),
+            patch("planfilm.engine.check_motion", return_value=[960, 540]) as verify,
+        ):
+            result = render_tour(make_plan(), td, "draft", blender="fake-blender", exterior=True)
+            self.assertEqual(verify.call_args.kwargs, {"frames": 120})
+            self.assertEqual((result["frames"], result["fps"]), (120, 24))
+            self.assertEqual((Path(td) / result["file"]).read_bytes(), b"MP4")
+
     def test_invalid_target_is_rejected_before_launching_blender(self):
         plan = make_plan()
         plan["tour"]["target"] = [False, 1, 2]

@@ -210,15 +210,17 @@ def tour_options(plan, quality="draft"):
     return TOUR_QUALITIES[quality]
 
 
-def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None):
+def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None, exterior=False):
     """Render and verify a native Blender tour before publishing its MP4."""
+    require(type(exterior) is bool, "Bahçe çekimi seçimi geçersiz.")
     width, samples = tour_options(plan, quality)
     exe = blender or find_blender()
     require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    uid = f"kat-1-tour-{uuid.uuid4().hex[:10]}"
+    kind, frames = ("exterior", 120) if exterior else ("tour", 360)
+    uid = f"kat-1-{kind}-{uuid.uuid4().hex[:10]}"
     output = folder / f"{uid}.mp4"
     log_path = folder / f"{uid}.log"
     with tempfile.TemporaryDirectory(dir=folder, prefix="work-") as td:
@@ -246,6 +248,8 @@ def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None):
             "--samples",
             str(samples),
         ]
+        if exterior:
+            cmd.append("--exterior")
         with log_path.open("w", encoding="utf-8") as log:
             try:
                 result = subprocess.run(
@@ -265,14 +269,14 @@ def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None):
             raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
         if onstage:
             onstage("qa")
-        size = check_motion(clip, width, frames=360)
+        size = check_motion(clip, width, frames=frames)
         os.replace(clip, output)
     return {
         "file": output.name,
         "revision": digest(plan),
         "quality": quality,
         "size": size,
-        "frames": 360,
+        "frames": frames,
         "fps": 24,
         "seconds": round(time.monotonic() - started, 2),
     }

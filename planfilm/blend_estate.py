@@ -4,6 +4,7 @@ import math
 import random
 
 import bpy
+from blend_materials import transmission
 from mathutils import Matrix, Vector
 
 LAWN_Z = -0.43
@@ -36,31 +37,45 @@ def _material(model, key, low, high=None, frequency=1.0, roughness=0.82, emissio
     model.materials[key] = material
 
 
-def _site_palette(model):
-    _material(model, "estate_lawn", (0.055, 0.074, 0.020), (0.135, 0.152, 0.051), 23)
-    # Ease the lawn into the photographed ground at the tree line.
+def _turf(model):
+    """Opaque grass, with broad growth variation beneath fine blade texture."""
+    _material(model, "estate_lawn", (0.034, 0.074, 0.018), (0.122, 0.196, 0.054), 0.85, 0.93)
     mat = model.materials["estate_lawn"]
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    tex = nodes.get("Texture Coordinate")
-    dist = nodes.new("ShaderNodeVectorMath")
-    dist.operation = "LENGTH"
-    links.new(tex.outputs["Object"], dist.inputs[0])
-    fade = nodes.new("ShaderNodeMapRange")
-    fade.inputs[1].default_value = 14
-    fade.inputs[2].default_value = 25
-    fade.inputs[3].default_value = 1
-    fade.inputs[4].default_value = 0
-    links.new(dist.outputs["Value"], fade.inputs[0])
-    links.new(fade.outputs[0], nodes.get("Principled BSDF").inputs["Alpha"])
+    shader = nodes.get("Principled BSDF")
+    flecks = nodes.new("ShaderNodeTexNoise")
+    flecks.inputs["Scale"].default_value = 58
+    flecks.inputs["Detail"].default_value = 2
+    links.new(nodes["Texture Coordinate"].outputs["Object"], flecks.inputs["Vector"])
+    mix = nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MULTIPLY"
+    mix.inputs[0].default_value = 0.68
+    links.new(shader.inputs["Base Color"].links[0].from_socket, mix.inputs[1])
+    links.new(flecks.outputs["Fac"], mix.inputs[2])
+    links.new(mix.outputs[0], shader.inputs["Base Color"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.46
+    bump.inputs["Distance"].default_value = 0.026
+    links.new(flecks.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs[0], shader.inputs["Normal"])
+
+
+def _site_palette(model):
+    _turf(model)
+    _material(model, "estate_mulch", (0.026, 0.014, 0.009), (0.092, 0.065, 0.026), 32)
+    _material(model, "estate_sward", (0.030, 0.069, 0.013), (0.15, 0.245, 0.047), 9)
+    _material(model, "estate_floret", (0.61, 0.59, 0.37), (0.91, 0.89, 0.74), 27)
     _material(model, "estate_stone", (0.33, 0.30, 0.25), (0.57, 0.53, 0.44), 12)
     _material(model, "estate_paver", (0.24, 0.23, 0.20), (0.39, 0.37, 0.31), 12)
     _material(model, "estate_grout", (0.098, 0.096, 0.076))
     _material(model, "estate_metal", (0.031, 0.031, 0.026), roughness=0.45)
     _material(model, "estate_light", (1.0, 0.62, 0.25), emission=3.0)
     _material(model, "estate_bark", (0.095, 0.061, 0.033), (0.18, 0.12, 0.065), 9)
-    _material(model, "estate_shrub", (0.045, 0.083, 0.023), (0.135, 0.202, 0.063), 17)
-    _material(model, "estate_sage", (0.054, 0.103, 0.063), (0.17, 0.243, 0.143), 13)
-    _material(model, "estate_grass", (0.113, 0.15, 0.031), (0.49, 0.32, 0.112), 11)
+    _material(model, "estate_shrub", (0.025, 0.071, 0.013), (0.145, 0.262, 0.044), 5)
+    _material(model, "estate_sage", (0.056, 0.115, 0.059), (0.201, 0.287, 0.156), 8)
+    _material(model, "estate_grass", (0.067, 0.138, 0.019), (0.304, 0.421, 0.106), 6)
+    for leaf in ("estate_shrub", "estate_grass", "estate_sage"):
+        transmission(model.materials[leaf], 0.22)
 
 
 def _bollard(model, x, y):
@@ -82,6 +97,7 @@ class Planting:
 
     def __init__(self, rng):
         self.rng = rng
+        self.roots = []
         self.parts = {key: ([], []) for key in ("estate_bark", "estate_shrub", "estate_sage")}
 
     def branch(self, start, end, base, tip):
@@ -136,7 +152,8 @@ class Planting:
             )
 
     def shrub(self, x, y, radius, material):
-        root = Vector((x, -y, LAWN_Z + 0.023))
+        self.roots.append((x, y, radius))
+        root = Vector((x, -y, LAWN_Z - 0.008))
         for index in range(9):
             angle = index * 2.39996 + self.rng.uniform(-0.30, 0.30)
             outward = Vector((math.cos(angle), math.sin(angle), 0))
@@ -173,12 +190,12 @@ def _grasses(model, rng, positions):
             start = len(points)
             for t in (0, 0.42, 0.78):
                 cx, cy = x + dx * outward * t**1.5, -y + dy * outward * t**1.5
-                z = LAWN_Z + 0.04 + height * (2 * t - t * t)
+                z = LAWN_Z - 0.004 + height * (2 * t - t * t)
                 points.extend(
                     (cx + sign * dy * width * (1 - t), cy - sign * dx * width * (1 - t), z)
                     for sign in (-1, 1)
                 )
-            points.append((x + dx * outward, -y + dy * outward, LAWN_Z + 0.04 + height * 0.9))
+            points.append((x + dx * outward, -y + dy * outward, LAWN_Z + height * 0.9))
             faces.extend(
                 (
                     (start, start + 1, start + 3, start + 2),
@@ -190,6 +207,100 @@ def _grasses(model, rng, positions):
         model.mesh(
             points, faces, "Feather grass | planting bands", Matrix.Identity(4), "estate_grass"
         )
+
+
+def _beds(model, rng, roots):
+    """Merge overlapping low hummocks visually into a scalloped mulch edge."""
+    points, faces = [], []
+    for x, y, radius in roots:
+        top = rng.uniform(0.052, 0.102)
+        center = len(points)
+        points.append((x, -y, LAWN_Z + top))
+        for k in range(14):
+            angle = math.tau * k / 14
+            reach = radius * rng.uniform(0.94, 1.28)
+            u, v = math.cos(angle) * reach, math.sin(angle) * reach
+            for d, z in ((0.65, top * 0.63), (1.0, -0.016)):
+                points.append((x + u * d, -y + v * d, LAWN_Z + z))
+            a = center + 1 + 2 * k
+            b = center + 1 + 2 * ((k + 1) % 14)
+            faces.extend(((center, a, b), (a, a + 1, b + 1, b)))
+    model.mesh(
+        points, faces, "Landscape | mulch beds", Matrix.Identity(4), "estate_mulch", smooth=True
+    )
+
+
+def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond):
+    """Spend most of the geometry budget in grazing views along the walk."""
+    min_x, _, max_x, front = bounds
+    points, faces = [], []
+    for index in range(30000):
+        if index % 3 == 0:
+            edge = path_width / 2 + rng.uniform(0.02, 1.4)
+            x = path_x + rng.choice((-edge, edge))
+        else:
+            x = rng.uniform(min_x - 2.5, max_x + 2.5)
+        y = rng.uniform(front + 0.07, path_end - 0.04)
+        if abs(x - path_x) < path_width / 2 + 0.02:
+            continue
+        if pond and pond[0] < x < pond[1] and 0.83 < y - front < 4.11:
+            continue
+        height = rng.uniform(0.016, 0.042)
+        for i in range(4):
+            a = rng.uniform(0, math.tau)
+            dx, dy = math.cos(a), math.sin(a)
+            w = rng.uniform(0.003, 0.007)
+            h = height * rng.uniform(0.68, 1.03)
+            root_x, root_y = x + dx * 0.008, -y + dy * 0.008
+            p = len(points)
+            points.extend(
+                (
+                    (root_x - dy * w, root_y + dx * w, LAWN_Z - 0.003),
+                    (root_x + dy * w, root_y - dx * w, LAWN_Z - 0.003),
+                    (root_x + dx * h * 0.52, root_y + dy * h * 0.52, LAWN_Z + h),
+                )
+            )
+            faces.append((p, p + 1, p + 2))
+    if faces:
+        model.mesh(points, faces, "Landscape | lawn blades", Matrix.Identity(4), "estate_sward")
+
+
+def _blooms(model, rng, positions):
+    """Small drifts of ivory flowers at the tops of slender green stems."""
+    stems, stalk_faces, petals, faces = [], [], [], []
+    for x, y in positions:
+        for _ in range(rng.randint(4, 9)):
+            a = rng.uniform(0, math.tau)
+            r = rng.uniform(0.06, 0.26)
+            cx, cy = x + r * math.cos(a), -y + r * math.sin(a)
+            z = LAWN_Z + rng.uniform(0.35, 0.66)
+            first = len(stems)
+            for u, v, h in ((x, -y, LAWN_Z - 0.01), (cx, cy, z)):
+                stems.extend(((u - 0.003, v, h), (u + 0.003, v, h), (u, v + 0.003, h)))
+            for k in range(3):
+                b = first + (k + 1) % 3
+                stalk_faces.append((first + k, b, b + 3, first + k + 3))
+            reach = rng.uniform(0.045, 0.087)
+            for i in range(19):
+                a = i * 2.39996
+                r = reach * math.sqrt(i / 19)
+                u, v = cx + r * math.cos(a), cy + r * math.sin(a)
+                h = z + 0.42 * (reach - r) + rng.uniform(-0.009, 0.009)
+                first = len(petals)
+                petals.append((u, v, h))
+                for j in range(4):
+                    direction = a + math.pi / 2 * j
+                    petals.append(
+                        (
+                            u + math.cos(direction) * 0.017,
+                            v + math.sin(direction) * 0.017,
+                            h + 0.008,
+                        )
+                    )
+                    faces.append((first, first + 1 + j, first + 1 + (j + 1) % 4))
+    if faces:
+        model.mesh(stems, stalk_faces, "Landscape | stems", Matrix.Identity(4), "estate_shrub")
+        model.mesh(petals, faces, "Landscape | spring blooms", Matrix.Identity(4), "estate_floret")
 
 
 def _pool(model, x, y, w, d):
@@ -220,12 +331,15 @@ def _pool(model, x, y, w, d):
 
 
 def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
-    """Mix perennials, irregular stones and tawny grass beside a clear entry axis."""
+    """Mix perennials, irregular stones and fresh grass beside a clear entry axis."""
     min_x, min_y, max_x, front = bounds
     grass = []
+    blooms = []
+    pond = None
     pond_width = min(path_x - min_x - 3.45, 6.65)
     if pond_width > 2.5:
         right = path_x - path_width / 2 - 0.61
+        pond = (right - pond_width - 0.03, right + 0.03)
         _pool(model, right - pond_width / 2, front + 2.47, pond_width, 3.22)
         for k in range(36):
             x = right - pond_width * rng.uniform(0.03, 1.05)
@@ -235,10 +349,11 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
         for k in range(10):
             planting.shrub(
                 right - rng.uniform(0.3, pond_width),
-                front - rng.uniform(0.12, 0.68),
+                front + rng.uniform(0.09, 0.27),
                 rng.uniform(0.23, 0.62),
                 "estate_sage" if k % 4 else "estate_shrub",
             )
+        blooms.extend(((right - pond_width * 0.81, front + 4.38), (right - 0.61, front + 4.42)))
         for i in range(4):
             _bollard(model, path_x - path_width / 2 - 0.24, path_start + 0.73 + 1.83 * i)
     for side in (-1, 1):
@@ -248,7 +363,7 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
                 _bollard(model, near, path_start + step)
         # Sweeping beds of varying depth leave the approach itself unobstructed.
         for i in range(13):
-            y = front + 0.3 + i * 0.57
+            y = front + 0.3 + i * 0.57 + rng.uniform(-0.11, 0.11)
             if side < 0 and pond_width > 2.5 and i < 8:
                 continue
             count = 2 + round(1.5 * math.sin(0.8 * i))
@@ -256,6 +371,8 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
                 x = near + side * (0.58 + 0.52 * j + rng.uniform(-0.13, 0.13))
                 radius = rng.uniform(0.24, 0.59)
                 planting.shrub(x, y, radius, "estate_sage" if i % 6 < 2 else "estate_shrub")
+                if j == 0 and i in (1, 2, 7, 9, 10):
+                    blooms.append((x - 0.21 * side, y + 0.16))
                 for _ in range(3):
                     grass.append((x + rng.uniform(-0.35, 0.28), y + rng.uniform(-0.29, 0.48)))
         edge = max_x - 0.6 if side > 0 else min_x + 0.65
@@ -308,7 +425,11 @@ def _approach(model, planting, rng, bounds, path_x, path_width, path_start):
                 x, y, rng.uniform(0.24, 0.54), "estate_sage" if j % 4 == 1 else "estate_shrub"
             )
             grass.append((x + rng.uniform(-0.4, 0.32), y + 0.25))
-    return grass
+    blooms.extend(
+        (path_x + path_width / 2 + dx, front + dy)
+        for dx, dy in ((3.3, 4.2), (4.5, 2.2), (5.2, 3.5))
+    )
+    return grass, blooms, pond
 
 
 def exterior(model, levels, entrance):
@@ -412,18 +533,26 @@ def exterior(model, levels, entrance):
     )
 
     bounds = (min_x, min_y, max_x, front)
-    grass_positions = _approach(model, planting, rng, bounds, path_x, path_width, path_start)
+    grass_positions, blooms, pond = _approach(
+        model, planting, rng, bounds, path_x, path_width, path_start
+    )
     from blend_grove import grove
 
     grove(model, bounds, path_x)
+    model.collection("09 | Perennial borders")
     for side in (-1, 1):
         for k in range(16):
-            x = path_x + side * (1.77 + k * 0.51)
+            x = path_x + side * (1.77 + k * 0.51 + rng.uniform(-0.14, 0.14))
             ys = [v + d for u, v, w, d in rooms if u < x < u + w]
-            if ys:
-                y = max(ys) + rng.uniform(0.52, 0.9)
+            if ys and k not in (4, 11, 12):
+                y = max(ys) + rng.uniform(0.58, 1.01)
+                if pond and pond[0] < x < pond[1]:
+                    y = min(y, front + 0.16)
                 planting.shrub(
-                    x, y, rng.uniform(0.32, 0.73), "estate_sage" if k % 4 == 0 else "estate_shrub"
+                    x,
+                    y,
+                    rng.uniform(0.32, 0.73),
+                    "estate_sage" if k in (3, 5, 6, 13, 14) else "estate_shrub",
                 )
                 grass_positions.append((x, y + 0.5))
     # Plant a broken border beyond the terraces.
@@ -445,4 +574,7 @@ def exterior(model, levels, entrance):
             )
     planting.build(model)
     _grasses(model, rng, grass_positions)
+    _beds(model, rng, planting.roots)
+    _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond)
+    _blooms(model, rng, blooms)
     model.datum = Matrix.Identity(4)

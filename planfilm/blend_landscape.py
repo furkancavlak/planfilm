@@ -1,0 +1,88 @@
+"""A camera-independent spring landscape built for the continuous camera move."""
+
+import math
+
+import bpy
+import site_layout
+from blend_estate import LAWN_Z
+from blend_woodland import prototypes
+from mathutils import Matrix
+
+
+def _landform(model, site):
+    x1, y1, x2, y2 = site
+    width, depth = x2 - x1 + 154, y2 - y1 + 168
+    nx, ny = min(220, math.ceil(width)), min(220, math.ceil(depth))
+    points, faces = [], []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x, y = x1 - 77 + i * width / nx, y1 - 77 + j * depth / ny
+            points.append((x, -y, LAWN_Z - 0.034 + site_layout.rise(site, x, y)))
+            if i and j:
+                k = len(points) - 1
+                faces.append((k, k - nx - 1, k - nx - 2, k - 1))
+    return model.mesh(
+        points, faces, "Woodland floor", Matrix.Identity(4), "estate_lawn", smooth=True
+    )
+
+
+def surround(model, levels, *, dusk=False):
+    """Place linked tree meshes once. Their shadows, silhouettes and reflections agree."""
+    site = site_layout.bounds(levels)
+    model.collection("13 | Spring woodland")
+    model.datum = Matrix.Identity(4)
+    root = bpy.data.objects.new("Forest reveal", None)
+    model.group.objects.link(root)
+    _landform(model, site).parent = root
+    models = prototypes(model)
+    used = set()
+    for x, y, h, width, yaw, species in site_layout.planting(site):
+        z = LAWN_Z + site_layout.rise(site, x, y) - 0.21
+        for source in models[species]:
+            obj = source
+            if species in used:
+                obj = source.copy()
+                model.group.objects.link(obj)
+            obj.parent = root
+            obj.location = x, -y, z
+            obj.rotation_euler.z = yaw
+            obj.scale = (width / 10, width / 10, h / 10)
+        used.add(species)
+    # A hint of blue scattered daylight separates successive layers of trees.
+    # The distance comes from the actual mesh hit, including in reflections.
+    for material in {obj.active_material for parts in models for obj in parts}:
+        tree = material.node_tree
+        distance = tree.nodes.new("ShaderNodeCameraData")
+        haze = tree.nodes.new("ShaderNodeMapRange")
+        haze.inputs["From Min"].default_value = 8
+        haze.inputs["From Max"].default_value = 65
+        haze.inputs["To Max"].default_value = 0.026 if dusk else 0.145
+        if hasattr(material, "cycles"):
+            material.cycles.emission_sampling = "NONE"
+        bsdf = tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Emission Color"].default_value = (0.61, 0.76, 0.89, 1)
+        tree.links.new(distance.outputs["View Distance"], haze.inputs["Value"])
+        tree.links.new(haze.outputs["Result"], bsdf.inputs["Emission Strength"])
+    # Rise from beneath the opaque lawn as the plans give way to the finished site.
+    for frame, z in ((103, -40), (139, 0)):
+        root.location.z = z
+        root.keyframe_insert(data_path="location", frame=frame)
+
+
+def sky(scene, bg, sun):
+    """A clear daylight gradient with a luminous horizon. Only modeled geometry forms the land."""
+    tree = scene.world.node_tree
+    coords = tree.nodes.new("ShaderNodeTexCoord")
+    axes = tree.nodes.new("ShaderNodeSeparateXYZ")
+    tree.links.new(coords.outputs["Generated"], axes.inputs[0])
+    gradient = tree.nodes.new("ShaderNodeValToRGB")
+    stops = gradient.color_ramp.elements
+    stops[0].color = (1.25, 1.49, 1.68, 1)
+    stops.new(0.26).color = (0.54, 0.89, 1.4, 1)
+    stops[1].color = (0.34, 0.65, 1.20, 1)
+    tree.links.new(axes.outputs["Z"], gradient.inputs["Fac"])
+    tree.links.new(gradient.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 2.55
+    sun.data.energy = 12.3
+    sun.data.color = (1, 0.811, 0.583)
+    scene.view_settings.exposure = 0.43

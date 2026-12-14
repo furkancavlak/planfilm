@@ -202,8 +202,7 @@ def canopy(model, level, ray):
     obj.visible_transmission = obj.visible_volume_scatter = False
 
 
-def interior(model, level, scene, key, cinema=False):
-    model.collection("05 | Interior lighting")
+def environment_path(cinema):
     root = Path(__file__).resolve().parent
     default = root.parent / "local" / "materials"
     folder = Path(
@@ -215,7 +214,13 @@ def interior(model, level, scene, key, cinema=False):
     woods = folder / "daylight" / "autumn_forest_04.hdr"
     if cinema and woods.is_file():
         environment = woods
-    natural = environment.is_file()
+    return environment if environment.is_file() else None
+
+
+def interior(model, level, scene, key, cinema=False, *, landscape=False):
+    model.collection("05 | Interior lighting")
+    environment = None if landscape else environment_path(cinema)
+    natural = landscape or environment is not None
     ceiling = level["height"] - 0.026
     for room in level["rooms"]:
         if room["kind"] == "terrace":
@@ -225,7 +230,8 @@ def interior(model, level, scene, key, cinema=False):
         model.box(a, b, ceiling, w, d, 0.042, "wall", 0)
         if min(w, d) < 1.25:
             continue
-        area(model, (a, b, ceiling - 0.072), min(w, d) * 0.82, (0.28 if natural else 3.1) * w * d)
+        power = 1.02 if landscape else 0.28 if natural else 3.1
+        area(model, (a, b, ceiling - 0.072), min(w, d) * 0.82, power * w * d)
         for u in (-1, 1):
             for v in (-1, 1):
                 cx, cy = a + u * w * 0.312, b + v * d * 0.312
@@ -257,7 +263,11 @@ def interior(model, level, scene, key, cinema=False):
     world = scene.world.node_tree
     bg = world.nodes.get("Background")
     bg.inputs[1].default_value = 2.75
-    if natural:
+    if landscape:
+        from blend_landscape import sky
+
+        sky(scene, bg, key)
+    elif natural:
         outdoor_lighting(scene, environment, bg, key)
     else:
         skyline(world, bg)
