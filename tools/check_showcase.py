@@ -104,6 +104,25 @@ def check_furniture(scene, furniture, plan):
                 raise AssertionError(f"Incorrect initial offset at frame {frame}: {root.name}")
 
 
+def check_garden(scene):
+    """The neutral drafting sheet must cover the lawn until trees appear."""
+    sheet = scene.objects["Blueprint | Paper"]
+    fade = sheet.active_material.node_tree.nodes["Garden reveal"].inputs[0]
+    previous = 0.0
+    for frame in range(showcase.FLOORS_END - 14, showcase.GARDEN_END - 43):
+        scene.frame_set(frame)
+        if abs(sheet.location.x) + abs(sheet.location.y) > 1e-5:
+            raise AssertionError(f"Paper slid sideways at frame {frame}")
+        if frame <= showcase.ROOF_END and (sheet.hide_render or fade.default_value > 1e-6):
+            raise AssertionError(f"Lawn visible during roof assembly at frame {frame}")
+        value = 1.0 if sheet.hide_render else fade.default_value
+        if not -1e-6 <= value - previous <= 0.05:
+            raise AssertionError(f"Discontinuous ground transition at frame {frame}")
+        previous = value
+    if not sheet.hide_render:
+        raise AssertionError("Paper still covers the finished garden")
+
+
 def check_hold(scene):
     cam = scene.camera
     dof = cam.data.dof
@@ -128,6 +147,7 @@ if __name__ == "__main__":
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     scene, furniture = build(plan)
     check_roof(scene)
+    check_garden(scene)
     check_furniture(scene, furniture, plan)
     check_hold(scene)
-    print(f"Showcase OK — roof, {len(furniture)} furniture meshes, 72-frame camera hold")
+    print(f"Showcase OK — roof, garden, {len(furniture)} furniture meshes, 72-frame camera hold")

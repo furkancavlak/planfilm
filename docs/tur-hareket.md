@@ -19,7 +19,7 @@
 | 1–48 | 2 sn | Planda 36 mm ile yavaşça yaklaş. Taslakta çizgiler için 32 örnek kullan. |
 | 49–144 | 4 sn | Duvarları yükselt. Kamera çapraza geçerken katları ve açıklıkları sırayla göster. |
 | 145–192 | 2 sn | Çatıyı bahçeden girişe doğru kapat. Çatı kenarı kadrajdayken 30 mm’ye ulaş. |
-| 193–288 | 4 sn | Cephe ile bahçeyi birlikte göster. Kamerayı giriş eksenine döndür. |
+| 193–288 | 4 sn | Ağaçlar ve çalılar belirirken zemin kâğıdını yavaşça saydamlaştır. Kamerayı giriş eksenine döndür. |
 | 289–384 | 4 sn | Göz hizasına in. Kapıya yaklaşırken 23 mm’ye geç ve kanadı aç. |
 | 385–432 | 2 sn | Eşikten doğrulanmış rota boyunca geç. Bakışı kademeli olarak salona çevir. |
 | 433–480 | 2 sn | Koltukları, sehpayı ve bitkiyi sırayla yerlerine oturt. |
@@ -34,6 +34,10 @@ Bu örnekler yöntem kaynağıdır. Uygulama mevcut Blender araçlarıyla yapıl
 [Yapı üreticisi](../planfilm/blend_showcase_build.py) her katı kendi kotunda kurar. [Avlu](../examples/avlu.json) için 49–132 arasında duvarlar yükselir. Doğramalar ve camlar 133–144 arasında oturur. İki katlı örnekte zemin kat 49–96, üst kat 97–144 aralığında kurulur. Alt kat tavanı ve üst kat döşemesi aynı çizgiyi izler. Merdiven boşluğu korunur.
 
 [Çatı](../planfilm/blend_facade.py) bitişik odaların üzerini örter ve açık terasları dışarıda bırakır. Blender’da şekil anahtarı (Shape Key) her levhanın yalnızca ön kenarını ilerletir. Arka kenar sabit kalır. Ana levha 145–186 boyunca kapanır. Saçaklar altı kare gecikmeyle 192’ye kadar gelir. Spotlar tavan altına gelince görünür ve aydınlatma on karede hedef güce ulaşır.
+
+## Zeminden bahçeye geçiş
+
+Çatı tamamlanıncaya kadar çizim kâğıdı evin altında sabit kalır. Duvarlar yükselirken zemin gün ışığını ve gölgeleri almaya başlar. Ağaçlar ve çalılar görünürken 201–236 arasında kâğıt saydamlaşır. 236. karede kâğıt sahneden kalkar. Zemini yana taşıma hareketi yoktur. Bu değişiklik yalnızca 25 saniyelik sunumda uygulanır.
 
 ## Kamera, kapı ve salon
 
@@ -50,7 +54,7 @@ Aşağıdaki komut örnek sahneyi bellekte kurar. Görüntü üretmez ve açık 
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/check_showcase.py -- --plan examples/avlu.json
 ```
 
-[Kontrol](../tools/check_showcase.py) hareket edebilen salon eşyaları bulunan örnekler içindir. 144–192 aralığında her levhanın alanını ve görünürlük anahtarını inceler. Tek karede kapanan alanın oranı Avlu’da en çok %3,66, iki katlı denemede %4,13 ölçüldü. Mobilya ölçeği ve konumu seçili karelerde, kamera ve pozlama son 72 karenin tamamında kontrol edilir. Kadraj ve kapı teması için görüntüyü ayrıca izleyin.
+[Kontrol](../tools/check_showcase.py) hareket edebilen salon eşyaları bulunan örnekler içindir. 144–192 aralığında her levhanın alanını ve görünürlük anahtarını inceler. Tek karede kapanan alanın oranı Avlu’da en çok %3,66, iki katlı denemede %4,13 ölçüldü. Kâğıdın kaymadığı, çatı aşamasında çimi örttüğü ve bahçeyi kademeli gösterdiği kontrol edilir. Mobilya ölçeği ve konumu seçili karelerde, kamera ve pozlama son 72 karenin tamamında kontrol edilir. Kadraj ve kapı teması için görüntüyü ayrıca izleyin.
 
 ## Kabul ve geri dönüş
 

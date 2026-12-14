@@ -154,14 +154,32 @@ def _blueprint(model, ground, opening):
     for obj in ink:
         _key(obj, "hide_render", False, PLAN_END + 9)
         _key(obj, "hide_render", True, PLAN_END + 10)
-    bottom = min(v.co.y for v in sheet.data.vertices)
-    ys = [p for r in ground["rooms"] for _, y, _, d in [r["rect"]] for p in (y, y + d)]
-    # Bring the leading edge into view from beyond the approach, then expose the lawn.
-    start, end = FLOORS_END - 12, ROOF_END + 16
-    for t, y in ((start - 1, 0), (start, -max(ys) - 20 - bottom), (end, -min(ys) + 60 - bottom)):
-        _key(sheet, "location", (0, y, -0.24), t)
-    _key(sheet, "hide_render", False, end)
-    _key(sheet, "hide_render", True, end + 1)
+    # Keep the paper still under the construction. As the walls rise, let
+    # the same surface receive daylight and contact shadows. Its camera-only
+    # visibility keeps the paper out of reflections and indirect lighting.
+    start, end = ROOF_END + 9, GARDEN_END - 52
+    _key(sheet, "location", (0, 0, -0.24), ROOF_END)
+    _key(sheet, "location", (0, 0, blend_estate.LAWN_Z - 0.014), start + 12)
+    tree = sheet.active_material.node_tree
+    output = next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL")
+    paper = output.inputs["Surface"].links[0].from_socket
+    surface = tree.nodes.new("ShaderNodeBsdfDiffuse")
+    surface.inputs["Color"].default_value = (0.46, 0.425, 0.38, 1)
+    shade = tree.nodes.new("ShaderNodeMixShader")
+    tree.links.new(paper, shade.inputs[1])
+    tree.links.new(surface.outputs[0], shade.inputs[2])
+    _key(shade.inputs[0], "default_value", 0.0, 92)
+    _key(shade.inputs[0], "default_value", 0.74, FLOORS_END)
+    fade = tree.nodes.new("ShaderNodeMixShader")
+    fade.name = "Garden reveal"
+    clear = tree.nodes.new("ShaderNodeBsdfTransparent")
+    tree.links.new(shade.outputs[0], fade.inputs[1])
+    tree.links.new(clear.outputs[0], fade.inputs[2])
+    tree.links.new(fade.outputs[0], output.inputs["Surface"])
+    for frame in range(start, end + 1):
+        _key(fade.inputs[0], "default_value", _ease(frame, start, end), frame)
+    _key(sheet, "hide_render", False, end - 1)
+    _key(sheet, "hide_render", True, end)
 
 
 def _garden(scene, model, levels, entry):
