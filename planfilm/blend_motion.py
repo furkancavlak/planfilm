@@ -6,10 +6,9 @@ import bpy
 from mathutils import Euler, Vector
 
 
-def animate(scene, args):
-    cam = scene.camera
+def configure_movie(scene, args, frames):
     scene.frame_start = 1
-    scene.frame_end = 144
+    scene.frame_end = frames
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2
@@ -27,6 +26,12 @@ def animate(scene, args):
     r.ffmpeg.constant_rate_factor = "PERC_LOSSLESS" if args.cinema else "HIGH"
     r.ffmpeg.audio_codec = "NONE"
     r.filepath = str(args.motion.resolve())
+
+
+def animate(scene, args):
+    cam = scene.camera
+    configure_movie(scene, args, 144)
+    r = scene.render
     base = cam.location.copy()
     orient = cam.rotation_euler.to_matrix()
     if cam.data.type == "ORTHO":

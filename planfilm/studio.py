@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .agents import ROOT, inspect, read_plan, require, trace, validate
-from .engine import find_blender, render, render_options, write
+from .engine import find_blender, render, render_options, render_tour, tour_options, write
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
@@ -101,6 +101,9 @@ class Workspace:
         if self.data["source"]:
             allow.add(self.data["source"])
         for item in self.data["outputs"]:
+            if item.get("tour"):
+                allow.add(item["file"] + ".mp4")
+                continue
             for kind in COMPANIONS:
                 if name := self.companion(item, kind):
                     allow.add(name)
@@ -123,7 +126,10 @@ class Workspace:
                     (rec["floor"], rec["view"]),
                     dict(floor=rec["floor"], view=rec["view"], quality=rec["quality"]),
                 )
-                if rec.get("assembly"):
+                if rec.get("tour"):
+                    o["tourQuality"] = rec["quality"]
+                    o["tour"] = prefix + ".mp4"
+                elif rec.get("assembly"):
                     o["assemblyQuality"] = rec["quality"]
                     o["assembly"] = prefix + ".mp4"
                     o["assemblyBlend"] = prefix + ".blend"
@@ -248,33 +254,59 @@ class Workspace:
     def submit(self, body, movie=False):
         plan = body.get("plan")
         args = (body.get("floor"), body.get("view"), body.get("quality"))
-        render_options(plan, *args, movie=movie)
         assembly = body.get("assembly", False)
         require(
             type(assembly) is bool and (not assembly or (movie and args[1] == "iso")),
             "Kurulum animasyonu için izometrik klip seçin.",
         )
+        tour = body.get("tour", False)
+        require(type(tour) is bool, "Tur seçimi geçersiz.")
+        if tour:
+            require(
+                movie and type(args[0]) is int and args[:2] == (0, "interior") and not assembly,
+                "Tur için zemin kat iç mekân klibini seçin.",
+            )
+            tour_options(plan, args[2])
+        else:
+            render_options(plan, *args, movie=movie)
         with self.lock:
             require(self.exe, "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
             self.busy = True
             self.stage = "render"
             threading.Thread(
-                target=self._work, args=(copy.deepcopy(plan), args, movie, assembly), daemon=True
+                target=self._work,
+                args=(copy.deepcopy(plan), args, movie, assembly, tour),
+                daemon=True,
             ).start()
             return self.state()
 
-    def _work(self, plan, args, movie, assembly):
+    def _work(self, plan, args, movie, assembly, tour=False):
+        def onstage(stage):
+            self.stage = stage
+
         try:
-            meta = render(
-                plan,
-                self.root,
-                *args,
-                blender=self.exe,
-                movie=movie,
-                assembly=assembly,
-                onstage=lambda x: setattr(self, "stage", x),
-            )
+            if tour:
+                result = render_tour(plan, self.root, args[2], blender=self.exe, onstage=onstage)
+                # The tour CLI returns a filename. Session records use extensionless stems.
+                meta = dict(
+                    result,
+                    file=result["file"].removesuffix(".mp4"),
+                    floor=0,
+                    view="interior",
+                    movie=True,
+                    tour=True,
+                )
+            else:
+                meta = render(
+                    plan,
+                    self.root,
+                    *args,
+                    blender=self.exe,
+                    movie=movie,
+                    assembly=assembly,
+                    onstage=onstage,
+                )
             with self.lock:
                 old = self.data["outputs"]
 
@@ -284,6 +316,7 @@ class Workspace:
                         and r["view"] == args[1]
                         and bool(r.get("movie")) == movie
                         and bool(r.get("assembly")) == assembly
+                        and bool(r.get("tour")) == tour
                     )
 
                 if not movie and args[1] == "interior":

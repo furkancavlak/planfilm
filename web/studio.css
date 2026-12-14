@@ -66,7 +66,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,23vw,365px);mi
 #preview .media-select{position:absolute;top:18px;right:20px;box-shadow:var(--shadow);background:#fbfcfa}
 #preview .media-select .on{background:var(--teal);color:white}
 #preview:not([hidden]):has(.media-select button:nth-child(3))~.floors{max-width:calc(100% - 296px)}
-#motion,#assembly{width:100%;margin-top:9px;height:33px;font-size:12px;color:var(--teal)}
+#motion,#assembly,#tour{width:100%;margin-top:9px;height:33px;font-size:12px;color:var(--teal)}
 #preview.full{position:fixed;inset:0;z-index:4;background:#171d1c;padding:12px}
 #preview.full img{cursor:zoom-out}
 #preview .downloads{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:5px;background:white;width:fit-content;max-width:100%;overflow:auto;border-radius:11px;box-shadow:var(--shadow);margin:auto}
@@ -120,6 +120,9 @@ input:focus,select:focus{background:white}
 #views button svg{width:58px;height:46px}
 #views .on{background:#f0f8f5;color:var(--teal);border-color:var(--teal);box-shadow:0 0 0 .4px var(--teal)}
 #views button.ready:after{content:"";display:block;width:6px;height:6px;background:#15957d;position:absolute;top:7px;right:7px;border-radius:50%}
+#tourInfo{margin:6px 0 0;color:var(--dim);font-size:11px;line-height:1.5}
+#preview:not([hidden]):has(.media-select button:nth-child(4))~.floors{max-width:calc(100% - 360px)}
+@media (max-width:900px){#preview:not([hidden]):has(.media-select button:nth-child(4))~.floors{max-width:calc(100% - 16px)}}
 #quality{margin-bottom:14px}
 #quality button{height:30px;padding:0 6px;font-size:13px}
 #cinemaInfo{margin:-6px 0 12px;font-size:12px;line-height:1.45}

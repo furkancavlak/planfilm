@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, inspect, read_plan, require, trace
-from .engine import QUALITIES, find_blender, render, write
+from .engine import QUALITIES, TOUR_QUALITIES, find_blender, render, render_tour, write
 
 
 def cli():
@@ -24,6 +24,10 @@ def cli():
         "--width", type=float, required=True, help="En geniş katın metre cinsinden eni"
     )
     scan.add_argument("--out", type=Path, required=True)
+    tour = sub.add_parser("tour", help="Plan kurulumundan iç mekâna tek kamera turu üret")
+    tour.add_argument("plan", type=Path)
+    tour.add_argument("--out", type=Path, required=True)
+    tour.add_argument("--quality", choices=TOUR_QUALITIES, default="draft")
     for name in ("inspect", "advise", "render", "motion"):
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
@@ -79,6 +83,8 @@ def cli():
     plan = read_plan(a.plan)
     if a.command == "inspect":
         return inspect(plan)
+    if a.command == "tour":
+        return render_tour(plan, a.out, a.quality)
     if a.command == "advise":
         from .adviser import propose
 

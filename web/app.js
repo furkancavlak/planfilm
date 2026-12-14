@@ -99,10 +99,16 @@ function status(){
   const moving=state.busy&&activeRender?.motion
   $('start').querySelector('span').textContent=state.busy&&!adviceStopping&&!moving?'Render hazırlanıyor…':'Render al'
   $('motion').disabled=loading||!state.blender||ui.view==='top'
-  $('motion').querySelector('span').textContent=moving&&!activeRender.assembly?'Klip hazırlanıyor…':ui.view==='top'?'Klip için izometrik veya iç mekân seç':'6 sn kamera hareketi'
+  $('motion').querySelector('span').textContent=moving&&!activeRender.assembly&&!activeRender.tour?'Klip hazırlanıyor…':ui.view==='top'?'Klip için izometrik veya iç mekân seç':'6 sn kamera hareketi'
   $('assembly').hidden=ui.view!=='iso'
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
   $('assembly').querySelector('span').textContent=moving&&activeRender.assembly?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
+  const canTour=ui.floor===0&&ui.view==='interior'&&!!plan?.tour
+  $('tour').hidden=$('tourInfo').hidden=!canTour
+  $('tour').disabled=loading||!state.blender||!canTour||ui.quality==='cinema'
+  $('tour').querySelector('span').textContent=moving&&activeRender.tour?'Tur hazırlanıyor…':'15 sn villa turu'
+  $('tourInfo').textContent=ui.quality==='cinema'?'Tur için Taslak veya Yüksek seç.':
+    (ui.quality==='draft'?'540p':'1080p')+' · Plandan salona · Cephe ve peyzaj temsilidir.'
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'
   showTextures(state.textures)
@@ -136,10 +142,10 @@ function poll(){
           const made=activeRender||state.outputs[0]
           ui.floor=made.floor
           ui.view=made.view
-          ui.media=made.assembly?'assembly':made.motion||made.movie?'clip':'still'
+          ui.media=made.tour?'tour':made.assembly?'assembly':made.motion||made.movie?'clip':'still'
           ui.bounds=bbox(floor())
           ui.mode='render'
-          message(ui.media==='assembly'?'Kurulum animasyonu hazır.':ui.media==='clip'?'Kamera klibi hazır.':'Render hazır.')
+          message(ui.media==='tour'?'Villa turu hazır.':ui.media==='assembly'?'Kurulum animasyonu hazır.':ui.media==='clip'?'Kamera klibi hazır.':'Render hazır.')
         }
         activeRender=null
         adviceStopping=false
@@ -372,16 +378,17 @@ function preview(){
       {id:'still',label:'Görsel',url:out.url,blend:out.blend},
       {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
+      {id:'tour',label:'Tur',url:out.tour},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
-    const movie=['clip','assembly'].includes(selected.id)
+    const movie=['clip','assembly','tour'].includes(selected.id)
     const quality=out[selected.id+'Quality']||out.quality
     const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]
     $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
     const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
-    const media=movie?`<video src="${esc(selected.url)}" aria-label="${selected.id==='assembly'?'Kurulum animasyonu':'Kamera hareketi'}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
-    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'?null:out.glb]].filter(p=>p[1])
+    const media=movie?`<video src="${esc(selected.url)}" aria-label="${selected.id==='tour'?'15 saniyelik villa turu':selected.id==='assembly'?'Kurulum animasyonu':'Kamera hareketi'}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',['detail','tour'].includes(selected.id)?null:out.glb]].filter(p=>p[1])
     box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
     if(selected.id==='still'&&out.url&&ui.view==='interior'){
       for(const before of out.before?[false,true]:[false]){
@@ -401,7 +408,7 @@ function preview(){
       box.querySelector('[data-media].on')?.focus()
     })
   }else{
-    const waiting=activeRender?.assembly?'Kurulum hazırlanıyor…':activeRender?.motion?'Klip hazırlanıyor…':'Render hazırlanıyor…'
+    const waiting=activeRender?.tour?'Villa turu hazırlanıyor…':activeRender?.assembly?'Kurulum hazırlanıyor…':activeRender?.motion?'Klip hazırlanıyor…':'Render hazırlanıyor…'
     box.innerHTML=`<div class="empty"><i>${icon('cube')}</i><h3>${state.busy?waiting:'Bu açı için render yok'}</h3><p>${state.busy?'Bu işlem birkaç dakika sürebilir. Bu sırada kat planına göz atabilirsin.':'Kamera açısını ve kaliteyi seçip “Render al” düğmesine bas.'}</p><button data-back>Kat planına dön</button></div>`
   }
   box.querySelector('[data-back]').onclick=()=>mode('plan')
@@ -462,11 +469,17 @@ function remove(){
   const s=ui.selected
   if(!s||busy())return
   const before=snapshot(),f=floor()
+  const entry=ui.floor===0&&plan.tour?f.openings[plan.tour.entry]:null
   f[s.type].splice(s.index,1)
   if(s.type==='walls'){
     f.openings=f.openings.filter(o=>o.wall!==s.index)
     f.openings.forEach(o=>{if(o.wall>s.index)o.wall--})
     if(Array.isArray(f.parapets))f.parapets=f.parapets.filter(i=>i!==s.index).map(i=>i>s.index?i-1:i)
+  }
+  if(entry){
+    const index=f.openings.indexOf(entry)
+    if(index<0)delete plan.tour
+    else plan.tour.entry=index
   }
   ui.selected=null
   changed(before)
@@ -765,17 +778,19 @@ $('reject').onclick=()=>{
 $('start').onclick=()=>produce(false)
 $('motion').onclick=()=>produce(true)
 $('assembly').onclick=()=>produce(true,true)
-async function produce(motion,assembly=false){
+$('tour').onclick=()=>produce(true,false,true)
+async function produce(motion,assembly=false,tour=false){
   if(!plan||busy()||(motion&&ui.view==='top')||(assembly&&ui.view!=='iso'))return
   locked=true;status()
   const data={plan,floor:ui.floor,view:ui.view,quality:ui.quality}
   if(assembly)data.assembly=true
+  if(tour)data.tour=true
   try{
     clearTimeout(saveTimer)
     await saveJob
     state=await api(motion?'motion':'render',data)
-    activeRender={floor:data.floor,view:data.view,motion,assembly}
-    ui.media=assembly?'assembly':motion?'clip':'still'
+    activeRender={floor:data.floor,view:data.view,motion,assembly,tour}
+    ui.media=tour?'tour':assembly?'assembly':motion?'clip':'still'
     dirty=false
     ui.mode='render';ui.selected=null;refresh()
     poll()
@@ -787,7 +802,7 @@ new ResizeObserver(paint).observe($('stage'))
 // Open a reviewed view without modifying the plan or launching a render.
 function openSavedView(){
   if(!plan||busy()||dirty)return
-  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|photo|compare|detail))?$/.exec(location.hash)
+  const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match
   const index=Number(number)-1

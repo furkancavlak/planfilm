@@ -445,29 +445,7 @@ def export_glb(model, path):
             tree.links.new(source, target)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--plan", type=Path, required=True)
-    parser.add_argument("--floor", type=int, default=0)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--view", choices=["top", "iso", "interior"], default="iso")
-    parser.add_argument("--width", type=int, default=1600)
-    parser.add_argument("--samples", type=int, default=12)
-    parser.add_argument("--blend", type=Path)
-    parser.add_argument("--glb", type=Path)
-    parser.add_argument("--motion", type=Path)
-    parser.add_argument("--assembly", action="store_true")
-    parser.add_argument("--cinema", action="store_true")
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    floors = json.loads(args.plan.read_text(encoding="utf-8-sig"))["floors"]
-    level = floors[args.floor]
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.world = bpy.data.worlds.new("Daylight")
-    model = Model()
-    holes = blend_stairs.build(model, level, frame, floors[args.floor - 1] if args.floor else None)
-    model.floors(level, holes)
-    model.walls(level, args.view)
+def furnish(model, level):
     model.collection("03 | Furniture")
     for index, it in enumerate(level.get("items", [])):
         if it["kind"] == "stairs":
@@ -492,14 +470,44 @@ def main():
     if hasattr(model, "item_id"):
         del model.item_id
     model.datum = IDENTITY
-    if args.glb:
-        export_glb(model, args.glb)
+
+
+def cycles_materials(model):
     # GLB keeps the portable translucent material. Cycles uses view-dependent reflection.
     blend_materials.glazing(model.materials["glass"])
     blend_materials.opal(model.materials["opal"])
     blend_materials.transmission(model.materials["drapery"], 0.29)
     for leaf in ("leaf", "leaf2", "leaf3"):
         blend_materials.transmission(model.materials[leaf], 0.24)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--floor", type=int, default=0)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--view", choices=["top", "iso", "interior"], default="iso")
+    parser.add_argument("--width", type=int, default=1600)
+    parser.add_argument("--samples", type=int, default=12)
+    parser.add_argument("--blend", type=Path)
+    parser.add_argument("--glb", type=Path)
+    parser.add_argument("--motion", type=Path)
+    parser.add_argument("--assembly", action="store_true")
+    parser.add_argument("--cinema", action="store_true")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    floors = json.loads(args.plan.read_text(encoding="utf-8-sig"))["floors"]
+    level = floors[args.floor]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.world = bpy.data.worlds.new("Daylight")
+    model = Model()
+    holes = blend_stairs.build(model, level, frame, floors[args.floor - 1] if args.floor else None)
+    model.floors(level, holes)
+    model.walls(level, args.view)
+    furnish(model, level)
+    if args.glb:
+        export_glb(model, args.glb)
+    cycles_materials(model)
     setup(scene, model, level, args, holes)
     if args.motion:
         import blend_motion

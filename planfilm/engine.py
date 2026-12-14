@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, require, validate
+from .tour import validate_tour
 
 
 def find_blender():
@@ -191,19 +192,105 @@ def render(
     return meta
 
 
-def check_motion(path, width=None):
+TOUR_QUALITIES = {"draft": (960, 12), "final": (1920, 48)}
+
+
+def tour_options(plan, quality="draft"):
+    """Reject invalid jobs before the studio saves a plan or launches Blender."""
+    render_options(plan, 0, "interior", quality)
+    require(quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
+    validate_tour(plan)
+    require(
+        sum(
+            room["rect"][2] * room["rect"][3] for level in plan["floors"] for room in level["rooms"]
+        )
+        <= 2500,
+        "Tur için tüm katların toplam alanı 2500 m² ile sınırlı.",
+    )
+    return TOUR_QUALITIES[quality]
+
+
+def render_tour(plan, folder, quality="draft", *, blender=None, onstage=None):
+    """Render and verify a native Blender tour before publishing its MP4."""
+    width, samples = tour_options(plan, quality)
+    exe = blender or find_blender()
+    require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
+    folder = Path(folder).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    uid = f"kat-1-tour-{uuid.uuid4().hex[:10]}"
+    output = folder / f"{uid}.mp4"
+    log_path = folder / f"{uid}.log"
+    with tempfile.TemporaryDirectory(dir=folder, prefix="work-") as td:
+        work = Path(td)
+        source = work / "plan.json"
+        clip = work / output.name
+        write(source, plan)
+        cmd = [
+            str(exe),
+            "--background",
+            "--quiet",
+            "--factory-startup",
+            "--disable-autoexec",
+            "--python-exit-code",
+            "1",
+            "--python",
+            str(ROOT / "planfilm/blend_tour.py"),
+            "--",
+            "--plan",
+            str(source),
+            "--out",
+            str(clip),
+            "--width",
+            str(width),
+            "--samples",
+            str(samples),
+        ]
+        with log_path.open("w", encoding="utf-8") as log:
+            try:
+                result = subprocess.run(
+                    cmd,
+                    cwd=td,
+                    check=False,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    timeout=21600,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except subprocess.TimeoutExpired as error:
+                raise ValueError(
+                    f"Blender turu zaman aşımına uğradı. Yerel kayıt {log_path.name}"
+                ) from error
+        if result.returncode:
+            raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+        if onstage:
+            onstage("qa")
+        size = check_motion(clip, width, frames=360)
+        os.replace(clip, output)
+    return {
+        "file": output.name,
+        "revision": digest(plan),
+        "quality": quality,
+        "size": size,
+        "frames": 360,
+        "fps": 24,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
+def check_motion(path, width=None, *, frames=144):
     import cv2
 
     clip = cv2.VideoCapture(str(path))
     try:
         require(
             clip.isOpened()
-            and int(clip.get(cv2.CAP_PROP_FRAME_COUNT)) == 144
+            and int(clip.get(cv2.CAP_PROP_FRAME_COUNT)) == frames
             and abs(clip.get(cv2.CAP_PROP_FPS) - 24) < 0.01,
             "Kamera klibi eksik veya bozuk.",
         )
         first = None
-        for i in range(144):
+        for i in range(frames):
             ok, bgr = clip.read()
             require(ok, f"Klipte {i + 1}. kare okunamadı.")
             if width is not None:

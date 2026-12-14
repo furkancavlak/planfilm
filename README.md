@@ -48,6 +48,20 @@ Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` de
 
 Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
 
+## Plandan salona 15 saniyelik tur
+
+Örnek projede zemin katı ve **İç mekân** görünümünü seçin. **Taslak** veya **Yüksek** kalitede **15 sn villa turu** düğmesine basın. Tur ve 6 saniyelik klip ayrı kaydedilir. Hazır turu görmek için stüdyo adresinin sonuna `#1/interior/tour` ekleyebilirsiniz.
+
+```sh
+python -m planfilm tour examples/avlu.json --quality draft --out local/out
+```
+
+Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşyalardan üretir. Kamera yükselen katlardan bahçeye iner, girişten geçer ve eşyalar yerleşirken salona döner. Çıktı 15 saniye, 24 kare/sn, sessiz H.264 MP4'tür. Taslak 960 × 540, yüksek kalite 1920 × 1080 üretilir. 360 karenin tamamı okunup denetlenir. Bu tur, tek katlı veya iki katlı müstakil evlerde denendi.
+
+Kendi planınızda `examples/avlu.json` içindeki `tour` alanını örnek alın. `entry` zemin katın `openings` dizisindeki kapının sıfırdan başlayan sıra numarasıdır. `path` dışarıdan içeriye metre cinsinden [x, y, z] noktaları, `target` son bakış noktasıdır. Yatay giriş duvarına planın altından yaklaşın. Rota elle verilir. JPG/PNG taraması otomatik rota çizmez. Rota eklendikten sonra JSON dosyasını stüdyoya yükleyebilirsiniz.
+
+Duvar ve açıklık kontrolü kamera merkezini izler. Mobilya, hareketli kapı ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
+
 ## Komut satırı
 
 Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile render veya motion komutuna verirseniz plan değiştiğinde üretim durur. Kamera turu için `--assembly` seçeneğini kaldırın.
