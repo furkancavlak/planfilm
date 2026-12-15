@@ -20,12 +20,35 @@ from .walk import validate_walk
 
 
 def find_blender():
-    explicit = os.getenv("PLANFILM_BLENDER")
-    if explicit:
-        return Path(explicit) if Path(explicit).is_file() else None
+    """Prefer an explicit override, then the local install, PATH and system locations."""
+
+    def usable(path):
+        try:
+            return (
+                path.is_absolute()
+                and path.name.lower() in {"blender", "blender.exe"}
+                and path.is_file()
+                and os.access(path, os.X_OK)
+            )
+        except (OSError, ValueError):
+            return False
+
+    explicit = Path(os.getenv("PLANFILM_BLENDER", "").strip())
+    if usable(explicit):
+        return explicit
+    try:
+        saved = (ROOT / "local/blender-path.txt").read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeError):
+        saved = ""
+    local = Path(saved)
+    if usable(local):
+        return local
     path = shutil.which("blender")
     if path:
-        return Path(path)
+        # Blender runs in a temporary work directory, so PATH entries must be absolute.
+        found = Path(path).absolute()
+        if usable(found):
+            return found
     bases = [
         Path(os.environ.get("PROGRAMFILES", "C:/Program Files")),
         Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
@@ -35,7 +58,7 @@ def find_blender():
         candidates.extend(
             sorted(base.glob("Blender Foundation/Blender */blender.exe"), reverse=True)
         )
-    return next((p for p in candidates if p.is_file()), None)
+    return next((p for p in candidates if usable(p)), None)
 
 
 def write(path, data):

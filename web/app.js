@@ -1,4 +1,6 @@
 import {draw,bbox,length,rooms,items,openings,fmt,escape as esc} from './plan.js'
+import {openRoute} from './route.js'
+import {openDesign} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
 const paths={
   split:'M12 3v18M8 8l-4 4 4 4m8-8 4 4-4 4',
@@ -116,9 +118,20 @@ function status(){
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
   $('assembly').querySelector('span').textContent=making==='assembly'?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
   $('tourChoices').hidden=$('tourInfo').hidden=!canTour()
-  $('walk').hidden=!canTour('walk')
+  const hasWalk=Array.isArray(plan?.tour?.walk)&&!!plan.tour.walk.length
+  $('walk').hidden=!hasWalk
   const routeIssue=dirty?null:state.routeIssue
   for(const k of tourModes)$(k).disabled=!!routeIssue||loading||!state.blender||!canTour(k)||ui.quality==='cinema'
+  const walkIssue=routeIssue||(!dirty&&state.walkIssue)
+  $('walk').disabled=!!walkIssue||loading||!state.blender||!hasWalk||ui.quality==='cinema'
+  $('routeButton').disabled=$('design').disabled=loading||!plan
+  $('connect').disabled=locked||!!proposal||!plan
+  connectionStatus()
+  const seconds=hasWalk&&!walkIssue?(684+plan.tour.walk.reduce((n,p)=>n+(Number(p?.frames)||0),0))/24:0
+  $('routeHint').textContent=walkIssue||(hasWalk?
+    (ui.quality==='cinema'?'Yürüyüş için Taslak veya Yüksek seç.':fmt(seconds)+' sn · '+(dirty?'Rota denetleniyor…':'Yürüyüş hazır.')):
+    'Zemin katta giriş kapısını ve durakları seç.')
+  $('routeHint').classList.toggle('danger',!!walkIssue)
   $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
   $('showcase').textContent=making==='showcase'?'Hazırlanıyor…':'25 sn sunum turu'
   $('exterior').textContent=making==='exterior'?'Hazırlanıyor…':'5 sn bahçe çekimi'
@@ -145,7 +158,7 @@ function status(){
   $('badge').hidden=!state.outputs?.length
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('ready',!!output(b.dataset.view)))
   $('cinemaInfo').hidden=ui.quality!=='cinema'
-  $('cinemaInfo').textContent='2304 × 1440 · Klip 720p / 24 kare/sn. '+(state.textures?.woodland?'4K orman manzarası temsilidir.':'Varsayılan çevre. Orman için py -3 tools/fetch_materials.py --install cinema')
+  $('cinemaInfo').textContent='2304 × 1440 · Klip 720p / 24 kare/sn. '+(plan?.environment?'Seçtiğin 3B çevre kullanılır.':state.textures?.woodland?'4K orman manzarası temsilidir.':'Mobilya ve çevre bölümünden bahçe seçebilirsin.')
   $('agents').innerHTML=(state.agents||[]).map(a=>{
     const statusText={done:'Tamam',running:'Çalışıyor',waiting:'Bekliyor',error:'Hata'}[a.status]||a.status
     const cls=/done|ok|ready|hazır|bitti|tamam|başar/i.test(a.status)?'good':/error|fail|hata/i.test(a.status)?'bad':/run|işle|çalış/i.test(a.status)?'wait':''
@@ -671,7 +684,7 @@ function reset(s,show=true){
   ui.media='still'
   ui.url=s.source
   ui.source=!!s.source
-  ui.view=state.outputs?.find(o=>o.floor===0)?.view||'iso'
+  ui.view=state.outputs?.find(o=>o.floor===0)?.view||(plan.tour?.walk?.length?'interior':'iso')
   ui.mode='plan'
   fit()
   mode(show&&output()?'render':'plan')
@@ -684,6 +697,13 @@ function remove(){
   const before=snapshot(),f=floor()
   const entry=ui.floor===0&&plan.tour?f.openings[plan.tour.entry]:null
   f[s.type].splice(s.index,1)
+  if(s.type==='rooms'&&Array.isArray(plan.tour?.walk)){
+    for(const stop of plan.tour.walk){
+      if(stop?.floor!==ui.floor)continue
+      if(stop.room===s.index){delete stop.room;delete stop.floor}
+      else if(stop.room>s.index)stop.room--
+    }
+  }
   if(s.type==='walls'){
     f.openings=f.openings.filter(o=>o.wall!==s.index)
     f.openings.forEach(o=>{if(o.wall>s.index)o.wall--})
@@ -993,7 +1013,13 @@ $('reject').onclick=()=>{
 $('start').onclick=()=>produce('still')
 $('motion').onclick=()=>produce('clip')
 $('assembly').onclick=()=>produce('assembly')
-for(const k of tourModes)$(k).onclick=()=>produce(k)
+for(const k of tourModes)$(k).onclick=()=>{
+  if(k==='walk'){
+    ui.floor=0;ui.view='interior';ui.bounds=bbox(floor());ui.selected=null
+    refresh()
+  }
+  produce(k)
+}
 async function produce(media){
   const motion=media!=='still',tour=tourModes.includes(media)
   if(!plan||busy()||(motion&&ui.view==='top')||(media==='assembly'&&ui.view!=='iso'))return
@@ -1043,3 +1069,140 @@ function openSavedView(){
 }
 window.addEventListener('hashchange',openSavedView)
 api('state').then(s=>{reset(s);openSavedView()}).catch(e=>{state.error=e.message;status()})
+
+$('design').onclick=async()=>{
+  if(!plan||busy())return
+  locked=true;status()
+  try{
+    await flushSave()
+    const catalog=await api('catalog')
+    openDesign({catalog,api,plan,revision:state.revision,floor:ui.floor,
+      room:ui.selected?.type==='rooms'?ui.selected.index:0,
+      apply:async(candidate,parent)=>{
+        checkPlan(candidate)
+        const saved=await api('plan',candidate,undefined,parent)
+        remember(snapshot())
+        plan=candidate;state=saved;ui.source=false
+        fit();mode('plan')
+        message('Seçimler kaydedildi. Yeni görünüm için render alabilirsin.')
+      }
+    })
+  }catch(e){message(e.message)}
+  finally{locked=false;status()}
+}
+
+async function editRoute(review=false){
+  if(!plan||busy())return
+  locked=true;status()
+  try{
+    await flushSave()
+    const revision=state.revision
+    const pending=review?await api('connection',{action:'review'}):null
+    if(pending)checkPlan(pending.proposal)
+    $('agentDialog').close()
+    openRoute({plan,revision,api,pending,
+      reject:async()=>{
+        state.connection=await api('connection',{action:'reject'},undefined,revision)
+        connectionStatus()
+        message('Öneri reddedildi. Plan korundu.')
+      },
+      apply:async({proposal,parent})=>{
+        const updated=checkPlan(proposal)
+        const saved=await api('plan',updated,undefined,parent)
+        remember(snapshot())
+        state=saved;plan=updated
+        ui.floor=0;ui.view='interior';ui.media='still'
+        if(ui.quality==='cinema')ui.quality='draft'
+        fit();mode('plan')
+        message('Rota kaydedildi. “Plandan yürüyüşe” ile filmi başlatabilirsin.')
+      }
+    })
+  }catch(e){message(e.message)}
+  finally{locked=false;status()}
+}
+$('routeButton').onclick=()=>editRoute()
+
+const agentDialog=$('agentDialog')
+let connecting=false
+function connectionStatus(){
+  const c=state.connection||{}
+  $('connect').textContent=c.enabled?'Ajan · Açık':'Ajan bağla'
+  $('pendingRoute').hidden=!c.pending
+  $('pendingRoute').disabled=busy()
+  $('connect').classList.toggle('active',!!c.enabled)
+  if(!agentDialog.open)return
+  $('agentSwitch').textContent=c.enabled?'Erişimi kapat':'Erişimi aç'
+  $('agentReview').hidden=!c.pending
+  $('agentApprove').hidden=!c.enabled||c.pending
+  $('agentApprove').textContent=c.approved?'Render iznini kaldır':'Bir rendera izin ver'
+  $('agentFeedback').textContent=!c.enabled?'Erişim kapalı.':c.pending?'Yeni rota önerisi var. Kaydetmeden önce haritada incele.':
+    c.busy?'Studio çalışıyor…':c.approved?'Bu sürüm için bir render izni verildi.':
+    'Ajan planı okuyabilir ve rota önerebilir. Render izni bekleniyor.'
+  for(const id of ['agentReview','agentApprove','agentSwitch'])
+    $(id).disabled=connecting||(id!=='agentSwitch'&&(busy()||!state.blender&&id==='agentApprove'))
+}
+async function controlAgent(action){
+  if(connecting)return
+  connecting=true;connectionStatus()
+  let error
+  try{
+    await flushSave()
+    const result=await api('connection',{action})
+    state.connection=result
+    if(action==='setup'){
+      const config=JSON.stringify({mcpServers:{planfilm:result.config}},null,2)
+      const command=[result.config.command,...result.config.args].map(x=>JSON.stringify(x).replaceAll('\\\\','\\')).join(' ')
+      $('agentSetup').hidden=false
+      $('agentConfig').textContent=config
+      $('agentInstall').hidden=result.ready
+      $('agentSettings').open=!result.enabled&&result.ready
+      for(const [id,text] of [['copyConfig',config],['copyCommand',command]]){
+        $(id).onclick=async()=>{
+          try{await navigator.clipboard.writeText(text);$(id).textContent='Kopyalandı'}
+          catch{$('agentFeedback').textContent='Yukarıdaki ayarları seçip kopyala.'}
+        }
+      }
+    }
+  }catch(e){error=e.message}
+  finally{
+    connecting=false;connectionStatus()
+    if(error)$('agentFeedback').textContent=error
+  }
+}
+$('connect').onclick=()=>{
+  if(!plan||dirty&&!saveTimer&&state.error)return message('Önce plandaki kayıt hatasını düzelt.')
+  $('copyConfig').textContent='MCP ayarını kopyala'
+  $('copyCommand').textContent='Komutu kopyala'
+  agentDialog.showModal()
+  controlAgent('setup')
+}
+$('agentClose').onclick=()=>agentDialog.close()
+$('agentSwitch').onclick=()=>controlAgent(state.connection.enabled?'disable':'enable')
+$('agentApprove').onclick=()=>controlAgent(state.connection.approved?'revoke':'approve')
+$('agentReview').onclick=()=>editRoute(true)
+$('pendingRoute').onclick=()=>editRoute(true)
+
+// Only observe the small status resource while the user has opted in.
+// Never replace a plan under edit with one from another tab.
+let watching=false
+setInterval(async()=>{
+  const idle=()=>!connecting&&!busy()&&!dirty&&!drag&&plan&&
+    (agentDialog.open||state.connection?.enabled)&&!$('routeEditor').open
+  if(watching||!idle())return
+  watching=true
+  try{
+    const c=await api('connection')
+    if(!idle())return
+    const launched=state.connection?.approved&&!c.approved
+    state.connection=c
+    connectionStatus()
+    if(c.busy||launched){
+      const next=await api('state')
+      if(!idle()||next.revision!==state.revision)return
+      state=next
+      if(next.busy){agentDialog.close();poll()}
+      refresh()
+    }
+  }catch{ /* A disconnected Studio is retried on the next tick. */ }
+  finally{watching=false}
+},1400)

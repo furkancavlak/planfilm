@@ -27,3 +27,4 @@ output/
 *.dwg
 *.ifc
 !docs/example-*.png
+!web/catalog/*.webp

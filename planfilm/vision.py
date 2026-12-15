@@ -307,7 +307,7 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     notes = [
         "Ölçek en geniş katın duvar eksenlerinden hesaplandı. Genişliği ve kat sırasını doğrulayın.",
         "Yalnızca yatay ve dikey duvarlar okundu. Duvarları ve oda sınırlarını çizimle karşılaştırın.",
-        "Kapı, pencere ve eşyaları elle ekleyin.",
+        "Kapıları Rota çiz ile, eşyaları Oda takımı ile ekleyebilirsiniz. Pencereleri kontrol edin.",
     ]
     for index, (bounds, lines) in enumerate(panels):
         x0, y0 = _origin(bounds, panels)

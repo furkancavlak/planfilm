@@ -19,7 +19,7 @@ SOURCE = ROOT / "examples" / "avlu.json"
 
 
 def walking_plan():
-    """The same public two-stop living room walk used by the Studio HTTP tests."""
+    """A short two-stop walk for testing timing and malformed routes."""
     plan = read_plan(SOURCE)
     plan["tour"]["walk"] = [
         dict(
@@ -34,6 +34,28 @@ def walking_plan():
         dict(frames=60, eye=[6.4, 5.8, 1.46], yaw=-65, pitch=-7),
     ]
     return plan
+
+
+class AvluWalkTests(unittest.TestCase):
+    def test_example_map_seeks_directly_inside_each_labelled_room(self):
+        plan = read_plan(SOURCE)
+        walk.validate_walk(plan)
+        poses = list(walk.poses(plan))
+        shots = walk.events(plan)
+        self.assertEqual(len(poses), 50 * 24)
+        self.assertEqual(shots[-1]["end"], len(poses))
+        pins = [(i, s) for i, s in enumerate(shots, 1) if "room" in s]
+        self.assertEqual(
+            [(i, s["label"], s["start"]) for i, s in pins],
+            [(7, "Salon", 685), (8, "Açık mutfak", 865), (9, "Yatak odası", 1105)],
+        )
+        for _, shot in pins:
+            with self.subTest(room=shot["label"]):
+                room = plan["floors"][shot["floor"]]["rooms"][shot["room"]]
+                self.assertEqual(room["name"], shot["label"])
+                x, y, width, depth = room["rect"]
+                eye = poses[shot["start"] - 1].eye
+                self.assertTrue(x < eye[0] < x + width and y < eye[1] < y + depth, eye)
 
 
 class WalkTests(unittest.TestCase):

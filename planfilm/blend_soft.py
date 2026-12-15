@@ -1,9 +1,58 @@
 """Furniture construction in metres. All stitches and folds are physical geometry."""
 
+from dataclasses import dataclass
 from math import cos, exp, pi, sin
 
 from mathutils import Euler, Matrix, Vector
 from mathutils.noise import noise
+
+
+@dataclass(frozen=True)
+class SofaDesign:
+    support: str = "turned"
+    arm_width: float = 0.168
+    arm_height: float = 0.434
+    arm_rounding: float = 1.0
+    back_rise: float = 0.0
+    seat_pitch: float | None = 0.754
+    pillows: int = 3
+
+
+SOFA_DESIGNS = {
+    "avlu": SofaDesign(),
+    "japandi": SofaDesign("panel", 0.148, 0.32, 1.35, -0.075, None, 1),
+    "iskandinav": SofaDesign("splayed", 0.112, 0.365, 0.9, -0.02, 0.83, 2),
+    "endustriyel": SofaDesign("sled", 0.133, 0.345, 0.5, -0.025, 0.93, 1),
+    "retro": SofaDesign("splayed", 0.157, 0.337, 1.55, -0.058, 0.61, 2),
+    "akdeniz": SofaDesign("plinth", 0.233, 0.4, 1.65, -0.032, 1.08, 3),
+    "rustik": SofaDesign("panel", 0.216, 0.45, 0.75, 0.042, 0.78, 2),
+    "art-deco": SofaDesign("brass", 0.199, 0.49, 1.35, 0.064, 0.69, 2),
+    "minimal": SofaDesign("plinth", 0.122, 0.36, 0.58, -0.055, None, 0),
+    "klasik": SofaDesign("bun", 0.228, 0.43, 1.8, 0.095, 0.87, 3),
+}
+
+
+@dataclass(frozen=True)
+class TableDesign:
+    support: str
+    top_material: str
+    coffee_material: str
+    coffee_rounding: float
+    top_rounding: float
+    thickness: float
+
+
+TABLE_DESIGNS = {
+    "japandi": TableDesign("panel", "ash", "ash", 0.71, 0.56, 0.038),
+    "iskandinav": TableDesign("splayed", "ash", "ash", 0.99, 0.58, 0.034),
+    "endustriyel": TableDesign("sled", "walnut", "walnut", 0.21, 0.18, 0.043),
+    "retro": TableDesign("pedestal", "walnut", "walnut", 1.0, 0.72, 0.039),
+    "akdeniz": TableDesign("drums", "marble", "marble", 0.79, 0.47, 0.053),
+    "rustik": TableDesign("panel", "walnut", "walnut", 0.29, 0.22, 0.066),
+    "art-deco": TableDesign("brass", "marble", "marble", 0.56, 0.50, 0.045),
+    "minimal": TableDesign("plinth", "marble", "marble", 0.16, 0.16, 0.028),
+    "klasik": TableDesign("turned", "walnut", "marble", 0.74, 0.38, 0.057),
+}
 
 
 def pose(center, angles=(0, 0, 0)):
@@ -104,12 +153,12 @@ def pillow(m, center, w, h, depth, mat, angles):
     )
 
 
-def pad(m, center, w, d, h, mat, angles=(0, 0, 0), kind="seat"):
+def pad(m, center, w, d, h, mat, angles=(0, 0, 0), kind="seat", rounding=1.0):
     """Box cushion with crowned faces, a compressed centre and sewn side boxing."""
     points, faces = [], []
     transform = pose(center, angles)
     phase = m.rng.uniform(0, 6.28)
-    radius = min(w * 0.13, d * 0.16, h * 0.23, 0.039)
+    radius = min(w * 0.13, d * 0.16, h * 0.23, 0.039) * rounding
     n = {"seat": 32, "back": 36, "arm": 18, "dining": 10}[kind]
 
     def face(u, v, s, scale=1, height=1):
@@ -200,16 +249,61 @@ def feet(m, w, d, h, inset, r, splay=0.035, mat="walnut"):
             )
 
 
+def sled(m, w, d, height):
+    """Two square metal frames with a rail along the floor."""
+    section = min(w * 0.08, d * 0.08, 0.031)
+    for s in (-1, 1):
+        x = s * w * 0.37
+        for z in (0, height - section):
+            m.box(x, 0, z, section, d * 0.81, section, "black", 0.005)
+        for v in (-1, 1):
+            m.box(x, v * (d * 0.405 - section / 2), 0, section, section, height, "black", 0.005)
+
+
+def sofa_support(m, w, d, support):
+    if support == "turned":
+        feet(m, w, d, 0.168, 0.122, 0.035)
+    elif support == "splayed":
+        feet(m, w, d, 0.178, min(w * 0.2, d * 0.2, 0.124), 0.029, 0.054, "ash")
+    elif support == "sled":
+        sled(m, w, d, 0.171)
+    elif support == "plinth":
+        m.box(0, 0, 0, w * 0.86, d * 0.68, 0.171, "walnut", 0.026)
+    elif support == "panel":
+        for s in (-1, 1):
+            m.box(s * w * 0.33, 0, 0, min(0.086, w * 0.13), d * 0.72, 0.171, "walnut", 0.013)
+    else:
+        mat = "brass" if support == "brass" else "walnut"
+        radius = min(w * 0.058, d * 0.085, 0.053)
+        for s in (-1, 1):
+            for v in (-1, 1):
+                profile = [(0.67, 0), (0.72, 0.018), (1.0, 0.068), (0.91, 0.111), (0.63, 0.171)]
+                lathe(m, s * w * 0.38, v * d * 0.34, 0, [(radius * r, z) for r, z in profile], mat)
+
+
 def sofa(m, w, d):
     a, half_depth = w / 2, d / 2
-    feet(m, w, d, 0.168, 0.122, 0.035)
+    default = SOFA_DESIGNS["avlu"]
+    design = SOFA_DESIGNS.get(getattr(m, "furnishing", "avlu"), default)
+    arm_width = design.arm_width if design is default else min(w * 0.24, design.arm_width)
+    sofa_support(m, w, d, design.support)
     m.box(0, 0, 0.122, w - 0.116, d - 0.103, 0.068, "walnut", 0.021)
     m.box(0, 0.013, 0.169, w - 0.015, d - 0.029, 0.153, "linen", 0.042)
-    m.box(0, half_depth - 0.08, 0.262, w - 0.02, 0.146, 0.486, "linen", 0.061)
+    m.box(0, half_depth - 0.08, 0.262, w - 0.02, 0.146, 0.486 + design.back_rise, "linen", 0.061)
     for s in (-1, 1):
-        pad(m, (s * (a - 0.085), 0, 0.398), 0.168, d - 0.021, 0.434, "linen", kind="arm")
-    count = max(1, round((w - 0.27) / 0.754))
-    width = (w - 0.335) / count
+        pad(
+            m,
+            (s * (a - arm_width / 2 - 0.001), 0, 0.181 + design.arm_height / 2),
+            arm_width,
+            d - 0.021,
+            design.arm_height,
+            "linen",
+            kind="arm",
+            rounding=design.arm_rounding,
+        )
+    count = 1 if design.seat_pitch is None else max(1, round((w - 0.27) / design.seat_pitch))
+    inside = w - 0.335 if design is default else w - 2 * arm_width
+    width = inside / count
     for i in range(count):
         x = (i + 0.5 - count / 2) * width
         pad(
@@ -223,15 +317,15 @@ def sofa(m, w, d):
         )
         pad(
             m,
-            (x, half_depth - 0.243, 0.641),
+            (x, half_depth - 0.243, 0.641 + design.back_rise / 2),
             width - 0.012,
-            0.464,
+            0.464 + design.back_rise,
             0.199,
             "linen",
             (1.339, m.rng.uniform(-0.025, 0.025), m.rng.uniform(-0.02, 0.02)),
             "back",
         )
-    for s, mat in zip((-1, 1), ("velvet", "rust")):
+    for s, mat in ((-1, "velvet"), (1, "rust"))[: design.pillows]:
         if w < 1.27 and s == 1:
             break
         pillow(
@@ -243,7 +337,7 @@ def sofa(m, w, d):
             mat,
             (1.23, s * m.rng.uniform(0.15, 0.31), s * 0.401),
         )
-    if w > 1.62:
+    if design.pillows == 3 and w > 1.62:
         pillow(
             m,
             (-a + 0.665, -0.222, 0.568),
@@ -379,7 +473,50 @@ def slab(m, w, d, top, t, mat, power):
     m.mesh(points, faces, "Table", pose((0, 0, top)), mat, smooth=True)
 
 
+def table_support(m, w, d, height, design):
+    support = design.support
+    mat = design.top_material
+    if support == "sled":
+        sled(m, w, d, height)
+    elif support == "plinth":
+        m.box(0, 0, 0, w * 0.46, d * 0.43, height, "walnut", 0.012)
+    elif support == "panel":
+        thick = min(w * 0.11, d * 0.14, design.thickness * 1.44)
+        for s in (-1, 1):
+            m.box(s * w * 0.31, 0, 0, thick, d * 0.65, height, mat, 0.012)
+        m.box(0, 0, 0.34 * height, w * 0.62, thick, thick, mat, 0.01)
+    elif support in ("splayed", "turned"):
+        radius = min(w * 0.055, d * 0.07, 0.032 if support == "splayed" else 0.045)
+        splay = min(w * 0.075, d * 0.075, 0.052) if support == "splayed" else 0
+        for s in (-1, 1):
+            for v in (-1, 1):
+                leg(m, s * w * 0.32, v * d * 0.30, height, radius, s * splay, v * splay, mat)
+    elif support == "pedestal":
+        radius = min(w, d) * 0.30
+        profile = [(0.95, 0), (1, 0.045), (0.51, 0.14), (0.4, 0.23), (0.4, 0.95), (0.57, 1)]
+        lathe(m, 0, 0, 0, [(r * radius, z * height) for r, z in profile], mat, n=40)
+    else:
+        radius = min(w * 0.155, d * 0.235)
+        for s in (-1, 1):
+            x = s * 0.196 * w
+            if support == "brass":
+                collar = [(radius * 0.89, 0), (radius, 0.02), (radius, 0.036)]
+                lathe(m, x, 0, 0, collar, "brass", n=40)
+                shaft = [(radius * 0.82, 0), (radius * 0.83, height - 0.031)]
+                lathe(m, x, 0, 0.032, shaft, "walnut", n=64, fluting=min(radius * 0.08, 0.005))
+            else:
+                profile = [(0.87, 0), (0.97, 0.06), (1, 0.24), (0.9, 0.87), (0.75, 1)]
+                lathe(m, x, 0, 0, [(r * radius, z * height) for r, z in profile], "marble", n=48)
+
+
 def table(m, w, d, top, coffee):
+    design = TABLE_DESIGNS.get(getattr(m, "furnishing", "avlu"))
+    if design:
+        mat = design.coffee_material if coffee else design.top_material
+        power = design.coffee_rounding if coffee else design.top_rounding
+        slab(m, w, d, top, design.thickness, mat, power)
+        table_support(m, w, d, top - design.thickness + 0.002, design)
+        return
     if coffee:
         slab(m, w, d, top, 0.039, "marble", 0.68)
         # Fluted twin pedestals with a recessed foot.
@@ -416,8 +553,21 @@ def table(m, w, d, top, coffee):
 
 def dining_chair(m, w, d):
     """Scandinavian dining chair, open back with bentwood yoke."""
-    feet(m, w, d, 0.427, 0.079, 0.023, 0.038)
-    slab(m, w - 0.01, d, 0.425, 0.046, "walnut", 0.449)
+    style = getattr(m, "furnishing", "avlu")
+    mat = "ash" if style in ("japandi", "iskandinav") else "walnut"
+    curve = 0.088
+    rise = 0.0
+    if style == "endustriyel":
+        sled(m, w, d, 0.427)
+        curve = 0.023
+        mat = "black"
+    else:
+        feet(m, w, d, 0.427, 0.079, 0.023, 0.038, mat)
+        if style == "retro":
+            curve = 0.124
+        elif style == "klasik":
+            rise = 0.065
+    slab(m, w - 0.01, d, 0.425, 0.046, mat, 0.449)
     pad(m, (0, -0.029, 0.451), w - 0.033, d - 0.077, 0.064, "seat", kind="dining")
     for s in (-1, 1):
         m.round(
@@ -426,23 +576,23 @@ def dining_chair(m, w, d):
             0.392,
             0.033,
             0.033,
-            0.388,
-            "walnut",
+            0.388 + rise,
+            mat,
             (-0.13, 0, 0),
         )
     vs, fs = [], []
     for i in range(21):
         t = i / 10 - 1
         x = t * (w / 2 - 0.006)
-        y = d / 2 - 0.044 - 0.088 * t * t
-        top = 0.815 - 0.035 * t * t
-        bottom = 0.661 - 0.048 * t * t + 0.016 * t**6
+        y = d / 2 - 0.044 - curve * t * t
+        top = 0.815 + rise - 0.035 * t * t
+        bottom = 0.661 + rise - 0.048 * t * t + 0.016 * t**6
         for v, h in ((-0.026, bottom), (0.011, bottom), (0.032, top), (-0.01, top)):
             vs.append((x, y + v, h))
         if i:
             fs.extend(links(range(4 * i - 4, 4 * i), range(4 * i, 4 * i + 4)))
     fs.extend([(3, 2, 1, 0), tuple(range(len(vs) - 4, len(vs)))])
-    m.mesh(vs, fs, "Bentwood back", Matrix.Identity(4), "walnut", 0.009)
+    m.mesh(vs, fs, "Bentwood back", Matrix.Identity(4), mat, 0.009)
 
 
 def place_setting(m, x, y, h, side):

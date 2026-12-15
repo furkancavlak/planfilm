@@ -59,8 +59,20 @@
       </div>
     </section>
     <section id="properties"></section>
-    <div id="assistant"><button id="suggest" class="plain"><i data-icon="agent"></i>AI ile yerleşim öner</button></div>
+    <div id="assistant">
+      <button id="design" class="plain" aria-haspopup="dialog"><i data-icon="layers"></i>Mobilya ve çevre</button>
+      <div class="actions">
+        <button id="suggest" class="plain" title="AI ile yerleşim öner"><i data-icon="agent"></i>Yerleşim öner</button>
+        <button id="connect" class="plain" aria-haspopup="dialog">Ajan bağla</button>
+      </div>
+      <button id="pendingRoute" class="plain" aria-haspopup="dialog" hidden>Rotayı incele</button>
+    </div>
     <section id="render">
+      <div id="routeChoices">
+        <button class="plain" id="routeButton" aria-haspopup="dialog"><i data-icon="compass"></i>Rota çiz</button>
+        <button class="plain" id="walk" aria-describedby="tourInfo" hidden><i data-icon="walk"></i><span>Plandan yürüyüşe</span></button>
+      </div>
+      <p id="routeHint"></p>
       <h2>Render ayarları <small id="renderedQuality"></small></h2>
       <div id="views"></div>
       <div class="seg" id="quality"><button data-quality="draft" class="on">Taslak</button><button data-quality="final">Yüksek</button><button data-quality="cinema" hidden>Sinematik</button></div>
@@ -73,7 +85,6 @@
         <button class="plain" id="showcase" aria-describedby="tourInfo">25 sn sunum turu</button>
         <button class="plain" id="exterior" aria-describedby="tourInfo">5 sn bahçe çekimi</button>
         <button class="plain" id="explore" aria-describedby="tourInfo"><i data-icon="compass"></i><span>Keşif turu</span></button>
-        <button class="plain" id="walk" aria-describedby="tourInfo" hidden><i data-icon="walk"></i><span>Plandan yürüyüşe</span></button>
       </div>
       <p id="tourInfo" hidden></p>
       <details id="textures" hidden>
@@ -129,6 +140,60 @@
   <div id="tourLevels" role="group" aria-label="Kat seçimi"></div>
   <svg id="tourDrawing" aria-hidden="true"></svg>
   <div id="tourLinks" role="group" aria-label="Plandaki çekimler"></div>
+</dialog>
+<dialog id="routeEditor" aria-labelledby="routeTitle">
+  <h2><span id="routeTitle">Yürüyüş rotası</span><button id="routeClose" aria-label="Kapat"><i data-icon="close"></i></button></h2>
+  <div class="routeBar">
+    <strong id="routeStep"></strong><small id="routeCount"></small>
+    <button id="routeDoor" class="plain">Kapı ekle</button>
+    <button id="routeUndo" title="Son işlemi geri al"><i data-icon="undo"></i>Geri al</button>
+    <button id="routeReset">Baştan çiz</button>
+  </div>
+  <p id="routeHelp"></p>
+  <svg id="routeMap" role="application" aria-label="Zemin katta giriş ve durak seçimi" aria-describedby="routeHelp"></svg>
+  <div class="routeBar routeBottom">
+    <div id="routeFeedback" role="status"></div>
+    <button class="plain" id="routeReject" hidden>Öneriyi reddet</button>
+    <button class="primary" id="routeCheck">Rotayı kontrol et</button>
+    <button class="primary" id="routeSave" hidden>Rotayı kaydet</button>
+  </div>
+</dialog>
+<dialog id="designDialog" aria-labelledby="designTitle">
+  <h2 id="designTitle">Mobilya ve çevre <button id="designClose" aria-label="Kapat"><i data-icon="close"></i></button></h2>
+  <div id="designTabs" class="seg" role="group" aria-label="Katalog">
+    <button data-category="furnishing">Mobilya stili</button>
+    <button data-category="environment">Çevre</button>
+    <button data-category="groups">Oda takımı</button>
+  </div>
+  <p id="designHelp"></p>
+  <div id="roomChoice" hidden>
+    <label>Oda seç <select id="designRoom"></select></label>
+    <svg id="roomMap" aria-label="Seçilen katın yerleşim önizlemesi"></svg>
+  </div>
+  <div id="catalog"></div>
+  <div class="routeBar routeBottom">
+    <div id="designResult" role="status"></div>
+    <button id="designCancel" class="plain">Vazgeç</button>
+    <button id="designApply" class="primary">Seçimi uygula</button>
+  </div>
+</dialog>
+<dialog id="agentDialog" aria-labelledby="agentTitle">
+  <h2 id="agentTitle">Yerel ajan bağlantısı <button id="agentClose" aria-label="Kapat"><i data-icon="close"></i></button></h2>
+  <p>Güvendiğin bir MCP istemcisiyle kullan. Erişim açıkken bu bilgisayardaki ajanlar kayıtlı planı okuyabilir ve rota önerebilir. Seçtiğin ajan verileri kendi model hizmetine gönderebilir.</p>
+  <div id="agentSetup" hidden>
+    <p id="agentInstall" hidden>Önce PlanFilm klasöründeki <b>setup-mcp.cmd</b> dosyasını çalıştır. Kurulumdan sonra Studio’yu <b>start.cmd</b> ile yeniden aç. Diğer sistemler için kurulum kılavuzuna bak.</p>
+    <details id="agentSettings">
+      <summary>İstemci ayarları · MCP / stdio</summary>
+      <p>Ajanının MCP ayarlarında yeni yerel sunucu olarak ekle. Bu bilgisayara özgü ayarları paylaşma.</p>
+      <pre id="agentConfig"></pre>
+      <div class="actions"><button id="copyConfig" class="plain">MCP ayarını kopyala</button><button id="copyCommand" class="plain">Komutu kopyala</button></div>
+    </details>
+  </div>
+  <p id="agentFeedback" role="status"></p>
+  <button id="agentReview" class="primary" hidden>Rotayı incele</button>
+  <button id="agentApprove" class="primary" hidden>Bir rendera izin ver</button>
+  <button id="agentSwitch" class="plain">Erişimi aç</button>
+  <small>İzin yalnızca kayıtlı sürüm için geçerli. Plan değişirse veya ilk iş başlarsa izin sona erer. Erişimi kapatmak devam eden renderı durdurmaz.</small>
 </dialog>
 <dialog id="importer">
   <form id="importForm">

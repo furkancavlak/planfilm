@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import socket
+import sys
 import tempfile
 import threading
 from http.client import HTTPConnection, HTTPException
@@ -16,6 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
+from .environments import ENVIRONMENTS
+from .furnishings import FURNISHINGS
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
@@ -26,6 +29,8 @@ STATIC = {
     "/index.html": "index.html",
     "/app.js": "app.js",
     "/plan.js": "plan.js",
+    "/route.js": "route.js",
+    "/design.js": "design.js",
     "/studio.css": "studio.css",
 }
 
@@ -81,6 +86,10 @@ class RevisionConflict(ValueError):
     """A guarded request no longer applies to the active plan."""
 
 
+class AgentDisabled(ValueError):
+    """The Studio user has not enabled the requested action."""
+
+
 class Workspace:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -92,6 +101,11 @@ class Workspace:
         self.busy = False
         self.stage = "idle"
         self.error = None
+        self.connected = False
+        self.approval = None
+        self.pending = None
+        self.connection_id = 0
+        self.walk_check = (None, None)
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
         if self.state_file.exists():
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
@@ -162,7 +176,19 @@ class Workspace:
             n = sum(f["walls"] for f in floors)
             missing = report["review"]
             route_issue = report["routeIssue"]
+            walk_issue = None
+            plan = self.data["plan"]
+            if not route_issue and "walk" in plan.get("tour", {}):
+                if self.walk_check[0] != report["revision"]:
+                    try:
+                        tour_options(plan, "draft", presentation=True, walk=True)
+                    except ValueError as exc:
+                        walk_issue = str(exc)
+                    self.walk_check = report["revision"], walk_issue
+                walk_issue = self.walk_check[1]
             geometry = [issue for issue in missing if issue != route_issue]
+            if walk_issue:
+                missing.append(walk_issue)
             done = "done" if outputs else "waiting"
             running = self.stage in ("render", "qa")
             agents = [
@@ -205,8 +231,9 @@ class Workspace:
                     3,
                     dict(
                         name="Kamera ve rota",
-                        status="error" if route_issue else "done",
+                        status="error" if route_issue or walk_issue else "done",
                         detail=route_issue
+                        or walk_issue
                         or f"{len(self.data['plan']['tour']['path'])} nokta · Duvar, açıklık ve dolap denetimi geçti",
                     ),
                 )
@@ -231,6 +258,7 @@ class Workspace:
             )
             return dict(
                 plan=self.data["plan"],
+                connection=self.connection(),
                 source=("/files/" + self.data["source"] if self.data["source"] else None),
                 textures=dict(
                     active=active,
@@ -246,6 +274,7 @@ class Workspace:
                 error=self.error,
                 review=missing,
                 routeIssue=route_issue,
+                walkIssue=walk_issue,
                 revision=report["revision"],
             )
 
@@ -264,6 +293,8 @@ class Workspace:
             self._check_revision(expected)
             require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
             validate(plan)
+            if self.pending and plan == self.pending["proposal"]:
+                self.pending = None
             fresh = plan != self.data["plan"] or source is not False
             if fresh:
                 data = dict(
@@ -271,6 +302,10 @@ class Workspace:
                 )
                 write(self.state_file, data)
                 self.data = data
+                self.approval = self.pending = None
+                self.connection_id += 1
+                if source is not False:
+                    self.connected = False
             self.error = None
             return self.state()
 
@@ -325,6 +360,7 @@ class Workspace:
             self._check_revision(expected, plan)
             require(self.exe, "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
+            self.approval = None
             # JSON round trips in a browser can turn 1.0 into 1. Render the saved
             # representation so the artifact always carries the workspace digest.
             plan = self.data["plan"]
@@ -399,6 +435,137 @@ class Workspace:
             with self.lock:
                 self.stage = "idle"
                 self.busy = False
+
+    def connection(self):
+        with self.lock:
+            return dict(
+                enabled=self.connected,
+                approved=bool(self.approval),
+                pending=bool(self.pending),
+                busy=self.busy,
+            )
+
+    def control(self, action, expected):
+        with self.lock:
+            require(expected, "Plan sürümü gerekli.")
+            self._check_revision(expected)
+            if action == "disable":
+                self.connected = False
+                self.pending = self.approval = None
+                self.connection_id += 1
+            elif action == "enable":
+                self.connected = True
+            elif action == "approve":
+                require(
+                    self.connected and not self.busy and not self.pending,
+                    "Önce bağlantıyı açın ve bekleyen öneriyi inceleyin.",
+                )
+                require(self.exe, "Blender kurulumunu kontrol edin.")
+                self.approval = expected
+            elif action == "revoke":
+                self.approval = None
+            elif action == "reject":
+                self.pending = None
+            elif action == "review":
+                require(self.pending, "Bekleyen rota yok.")
+                return self.pending
+            else:
+                require(action == "setup", "Bilinmeyen bağlantı işlemi.")
+            return self.connection()
+
+    def _agent_guard(self):
+        if not self.connected:
+            raise AgentDisabled("Studio’da Ajan bağla bölümünden erişimi açın.")
+
+    def agent_state(self):
+        with self.lock:
+            self._agent_guard()
+            state = self.state()
+            result = {
+                k: state[k]
+                for k in (
+                    "plan",
+                    "revision",
+                    "busy",
+                    "error",
+                    "outputs",
+                    "blender",
+                    "review",
+                    "routeIssue",
+                )
+            }
+            return dict(result, pending=bool(self.pending), approved=bool(self.approval))
+
+    def agent_route(self, body, expected):
+        with self.lock:
+            self._agent_guard()
+            session = self.connection_id
+        args = {k: body.get(k) for k in ("entry", "points", "doors")}
+        preview = self.route_preview(args, expected=expected)
+        with self.lock:
+            self._agent_guard()
+            self._check_revision(expected)
+            require(
+                session == self.connection_id and not self.busy, "Oturum değişti, tekrar deneyin."
+            )
+            require(not self.pending, "Önce bekleyen rotayı Studio’da inceleyin.")
+            self.approval = None
+            self.pending = dict(args=args, **preview)
+            return {k: preview[k] for k in ("frames", "events", "parent")}
+
+    def agent_render(self, body, expected):
+        with self.lock:
+            self._agent_guard()
+            self._check_revision(expected)
+            if not expected or self.approval != expected:
+                raise AgentDisabled("Studio’da bu plan sürümü için bir rendera izin verin.")
+            kind = body.get("kind")
+            require(
+                kind in ("still", "clip", "assembly", "tour", *TOUR_VARIANTS),
+                "Çıktı türü geçersiz.",
+            )
+            require(
+                set(body) <= {"kind", "floor", "view", "quality"},
+                "Yalnız kayıtlı plan kullanılabilir.",
+            )
+            job = dict(
+                plan=self.data["plan"],
+                floor=body.get("floor", 0),
+                view=body.get("view", "iso" if kind == "assembly" else "interior"),
+                quality=body.get("quality", "draft"),
+                assembly=kind == "assembly",
+                tour=kind in ("tour", *TOUR_VARIANTS),
+            )
+            if kind in TOUR_VARIANTS:
+                job[kind] = True
+            state = self.submit(job, kind != "still", expected=expected)
+            return {k: state[k] for k in ("revision", "busy", "outputs")}
+
+    def room_preview(self, body, expected):
+        from .rooms import furnish_room
+
+        with self.lock:
+            require(expected and not self.busy, "Planı açın ve işlemin bitmesini bekleyin.")
+            self._check_revision(expected)
+            current = self.data["plan"]
+        candidate = furnish_room(current, body.get("floor"), body.get("room"), body.get("group"))
+        return dict(parent=expected, proposal=candidate)
+
+    def route_preview(self, body, *, expected=None):
+        """Prepare a walk for review without changing the workspace or its outputs."""
+        from .route import build_route
+        from .walk import events
+
+        with self.lock:
+            require(expected is not None, "Önce güncel planı açın.")
+            self._check_revision(expected)
+            require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
+            current = self.data["plan"]
+        proposal = build_route(current, body.get("entry"), body.get("points"), body.get("doors"))
+        timeline = events(proposal)
+        with self.lock:
+            self._check_revision(expected)
+        return dict(parent=expected, proposal=proposal, frames=timeline[-1]["end"], events=timeline)
 
     def advise(self, body, *, expected=None):
         from .adviser import propose
@@ -506,6 +673,27 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(request.query)
         p = request.path
         if not post:
+            if p == "/api/catalog":
+                from .rooms import ROOM_GROUPS
+
+                return self.reply(
+                    200, dict(environment=ENVIRONMENTS, furnishing=FURNISHINGS, groups=ROOM_GROUPS)
+                )
+            if p.startswith("/catalog/"):
+                name = p.removeprefix("/catalog/")
+                if any(
+                    name == f"{prefix}-{key}.webp"
+                    for prefix, catalog in (
+                        ("environment", ENVIRONMENTS),
+                        ("furnishing", FURNISHINGS),
+                    )
+                    for key in catalog
+                ):
+                    return self.reply(200, path=ROOT / "web" / "catalog" / name)
+            if p == "/api/agent":
+                return self.reply(200, ws.agent_state())
+            if p == "/api/connection":
+                return self.reply(200, ws.connection())
             if p == "/api/state":
                 return self.reply(200, ws.state())
             if p == "/api/example":
@@ -534,11 +722,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/connection":
+                if self.headers.get("Origin") != "http://" + host:
+                    raise AgentDisabled("Ajan izinlerini Studio’dan yönetin.")
+                action = body.get("action")
+                result = ws.control(action, expected)
+                if action == "setup":
+                    from importlib.util import find_spec
+
+                    result.update(
+                        ready=find_spec("mcp") is not None,
+                        config=dict(
+                            command=sys.executable,
+                            args=[str(ROOT / "run_mcp.py"), "--port", str(self.server.server_port)],
+                        ),
+                    )
+                return self.reply(200, result)
+            if p == "/api/agent/route":
+                return self.reply(200, ws.agent_route(body, expected))
+            if p == "/api/agent/render":
+                return self.reply(202, ws.agent_render(body, expected))
             if p == "/api/plan":
                 source = None if q.get("reset") == ["1"] else False
                 return self.reply(200, ws.save(body, source, expected=expected))
             if p in ("/api/render", "/api/motion"):
                 return self.reply(202, ws.submit(body, p == "/api/motion", expected=expected))
+            if p == "/api/room":
+                return self.reply(200, ws.room_preview(body, expected))
+            if p == "/api/route":
+                return self.reply(200, ws.route_preview(body, expected=expected))
             if p == "/api/advise":
                 return self.reply(200, ws.advise(body, expected=expected))
         self.reply(404, {"error": "Bulunamadı."})
@@ -550,6 +762,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         except RevisionConflict as error:
             self.reply(412, {"error": str(error)})
+        except AgentDisabled as error:
+            self.reply(403, {"error": str(error)})
         except (
             ValueError,
             TypeError,

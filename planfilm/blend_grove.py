@@ -4,6 +4,8 @@ import math
 import random
 
 import bpy
+from blend_woodland import specimen
+from environments import GARDENS, environment, tones
 from mathutils import Matrix, Vector
 
 GROUND = -0.43
@@ -150,9 +152,10 @@ class Specimen:
                     self.foliage(start, spray_end, leaf_size, spray_angle)
 
 
-def grove(model, bounds, path_x):
+def grove(model, site):
     """Build three collections, each with a boundary-level animation pivot."""
-    min_x, min_y, max_x, front = bounds
+    min_x, min_y, max_x, front = site.bounds
+    path_x = site.path_x
     model.datum = Matrix.Identity(4)
     _material(model, "grove bark", (0.053, 0.035, 0.021), (0.169, 0.113, 0.069), 14, 0.94)
     trees = (
@@ -190,12 +193,31 @@ def grove(model, bounds, path_x):
             (0.195, 0.276, 0.082),
         ),
     )
+    key = environment(model)
+    garden = GARDENS[key]
     for index, (name, x, y, height, spread, size, seed, dark, light) in enumerate(trees, 1):
+        shape = garden.trees[index - 1]
+        if key != "avlu":
+            name = f"{garden.name} | {shape} {index}"
+            dark, light = tones(garden.foliage[index - 1], 0.42, 1.65)
+            clearance = site.path_width / 2 + 2.4
+            if index == 1:
+                x = max(x, path_x + clearance)
+            if index == 2:
+                x = min(x, path_x - clearance)
+                if site.pool:
+                    x = min(x, site.pool.right - site.pool.width - 0.72)
+            height *= 1.12 if shape != "broadleaf" else min(1, garden.height)
+            spread *= garden.spread
         model.collection(f"Grove {index:02d} | {name}")
         root = bpy.data.objects.new(name, None)
         model.group.objects.link(root)
         root.location = (x, -y, GROUND)
         _material(model, name, dark, light, 9.5, 0.81, foliage=True)
+        if shape != "broadleaf":
+            for part in specimen(model, name, seed, shape, height, "grove bark"):
+                part.parent = root
+            continue
         tree = Specimen(seed)
         tree.crown(height, spread, size)
         for part, vertices, faces, material in (

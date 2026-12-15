@@ -9,6 +9,8 @@ import json
 import math
 from pathlib import Path
 
+from .environments import ENVIRONMENTS
+from .furnishings import FURNISHINGS
 from .tour import validate_tour
 
 ROOMS = set(
@@ -47,6 +49,9 @@ def validate(plan):
         isinstance(plan, dict) and plan.get("version") == 1 and short(plan.get("name")),
         "Geçerli bir PlanFilm v1 projesi ve proje adı gerekli.",
     )
+    for key, catalog in (("environment", ENVIRONMENTS), ("furnishing", FURNISHINGS)):
+        value = plan.get(key, "avlu")
+        require(isinstance(value, str) and value in catalog, "Mobilya veya çevre seçimi geçersiz.")
     floors = plan.get("floors")
     require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")
     notes = plan.get("notes", [])

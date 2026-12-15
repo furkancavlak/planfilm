@@ -6,12 +6,32 @@ import random
 import bpy
 import explore_site
 from blend_materials import transmission
+from environments import GARDENS, borders, environment, paving, tones
 from mathutils import Matrix, Vector
 
 LAWN_Z = -0.43
 
 
 def _material(model, key, low, high=None, frequency=1.0, roughness=0.82, emission=0):
+    preset = environment(model)
+    if preset != "avlu":
+        garden = GARDENS[preset]
+        color = {
+            "estate_lawn": garden.ground,
+            "estate_sward": garden.ground,
+            "estate_floret": garden.flowers,
+            "estate_stone": garden.stone,
+            "estate_paver": garden.stone,
+            "estate_grass": garden.foliage[1] if preset == "vaha" else garden.ground,
+        }.get(key)
+        if color:
+            low, high = tones(color, 0.62, 1.32)
+        if key == "pond":
+            low = tones(garden.water, 1)[0]
+        if key == "estate_mulch" and not garden.grass:
+            low, high = tones(garden.ground, 0.58, 0.95)
+        if key == "estate_shrub" and preset in {"ege", "lavanta", "sonbahar", "modern", "koru"}:
+            low, high = tones(garden.foliage[1], 0.27, 0.9)
     material = bpy.data.materials.new(key)
     material.diffuse_color = (*low, 1)
     material.use_nodes = True
@@ -80,10 +100,27 @@ def _site_palette(model):
 
 
 def _bollard(model, x, y):
-    model.box(x, -y, LAWN_Z, 0.15, 0.15, 0.047, "estate_stone", 0.008)
-    model.box(x, -y, LAWN_Z + 0.04, 0.08, 0.08, 0.57, "estate_metal", 0.004)
-    model.box(x, -y, LAWN_Z + 0.61, 0.067, 0.067, 0.066, "estate_light", 0.004)
-    model.box(x, -y, LAWN_Z + 0.674, 0.11, 0.11, 0.025, "estate_metal", 0.004)
+    if environment(model) == "japon":
+        # The wider cap still sits outside the path, 19 cm from its edge.
+        for z, width, height in (
+            (0, 0.29, 0.09),
+            (0.09, 0.13, 0.42),
+            (0.51, 0.27, 0.05),
+            (0.74, 0.34, 0.05),
+            (0.79, 0.24, 0.04),
+            (0.83, 0.14, 0.035),
+        ):
+            model.box(x, -y, LAWN_Z + z, width, width, height, "estate_stone", 0.01)
+        model.box(x, -y, LAWN_Z + 0.56, 0.16, 0.16, 0.18, "estate_light")
+        for dx in (-0.09, 0.09):
+            for dy in (-0.09, 0.09):
+                model.box(x + dx, -y + dy, LAWN_Z + 0.56, 0.04, 0.04, 0.18, "estate_stone")
+        model.round(x, -y, LAWN_Z + 0.86, 0.092, 0.092, 0.105, "estate_stone", ball=True)
+    else:
+        model.box(x, -y, LAWN_Z, 0.15, 0.15, 0.047, "estate_stone", 0.008)
+        model.box(x, -y, LAWN_Z + 0.04, 0.08, 0.08, 0.57, "estate_metal", 0.004)
+        model.box(x, -y, LAWN_Z + 0.61, 0.067, 0.067, 0.066, "estate_light", 0.004)
+        model.box(x, -y, LAWN_Z + 0.674, 0.11, 0.11, 0.025, "estate_metal", 0.004)
     light = bpy.data.lights.new("Entry bollard | amber", "POINT")
     light.energy = 13
     light.color = (1.0, 0.67, 0.36)
@@ -96,8 +133,10 @@ def _bollard(model, x, y):
 class Planting:
     """Batch tapered twigs and folded leaf silhouettes by material."""
 
-    def __init__(self, rng):
+    def __init__(self, rng, density=1.0):
         self.rng = rng
+        self.density = density
+        self.selection = random.Random(981)
         self.roots = []
         self.parts = {key: ([], []) for key in ("estate_bark", "estate_shrub", "estate_sage")}
 
@@ -153,6 +192,8 @@ class Planting:
             )
 
     def shrub(self, x, y, radius, material):
+        if self.density < 1 and self.selection.random() >= self.density:
+            return
         self.roots.append((x, y, radius))
         root = Vector((x, -y, LAWN_Z - 0.008))
         for index in range(9):
@@ -235,7 +276,8 @@ def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_s
     """Spend most of the geometry budget in grazing views along the walk."""
     min_x, _, max_x, front = bounds
     points, faces = [], []
-    for index in range(30000):
+    cover = GARDENS[environment(model)].grass
+    for index in range(round(30000 * min(cover, 1))):
         if index % 3 == 0:
             edge = path_width / 2 + rng.uniform(0.02, 1.4)
             x = path_x + rng.choice((-edge, edge))
@@ -246,7 +288,7 @@ def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_s
             continue
         if pond and pond[0] < x < pond[1] and 0.83 < y - front < 4.11:
             continue
-        height = rng.uniform(0.016, 0.042)
+        height = rng.uniform(0.016, 0.042) * max(1.0, cover * cover)
         for i in range(4):
             a = rng.uniform(0, math.tau)
             dx, dy = math.cos(a), math.sin(a)
@@ -326,6 +368,22 @@ def _pool(model, x, y, w, d):
     b = model.box
     b(x, -y, LAWN_Z - 0.01, w, d, 0.075, "estate_metal")
     b(x, -y, LAWN_Z + 0.063, w - 0.24, d - 0.24, 0.041, "pond", 0)
+    key = environment(model)
+    if key != "avlu":
+        # Tile the original footprint without moving the exploration camera's pool edge.
+        tile = GARDENS[key].course
+        material = "boardwalk" if key == "koru" else "estate_stone"
+        for span, offset, side in ((w - 0.48, d, False), (d, w, True)):
+            count = math.ceil(span / tile)
+            step = span / count
+            for i in range(count):
+                u = -span / 2 + (i + 0.5) * step
+                for sign in (-1, 1):
+                    v = sign * (offset - 0.24) / 2
+                    dx, dy = (v, u) if side else (u, v)
+                    a, c = (0.24, step - 0.008) if side else (step - 0.008, 0.24)
+                    b(x + dx, -y + dy, LAWN_Z, a, c, 0.139, material, 0.007)
+        return
     for sign in (-1, 1):
         b(x + sign * (w - 0.24) / 2, -y, LAWN_Z, 0.24, d, 0.139, "estate_stone", 0.007)
         b(x, -y + sign * (d - 0.24) / 2, LAWN_Z, w - 0.48, 0.24, 0.139, "estate_stone", 0.007)
@@ -398,6 +456,8 @@ def _approach(model, planting, rng, site, path_start):
         (4.8, 2.55, 0.39),
         (4.3, 2.15, 0.42),
     ]:
+        if environment(model) == "alpin":
+            r *= 1.43
         x = path_x + path_width / 2 + px
         y = front + py
         boulder = model.round(
@@ -433,6 +493,70 @@ def _approach(model, planting, rng, site, path_start):
     return grass, blooms, pond
 
 
+def _borders(model, key, site):
+    """Batch folded leaves, spikes and fern pinnae rather than spawning individual objects."""
+    rng = random.Random(3392)
+    leaf, head = ([], []), ([], [])
+    up = Vector((0, 0, 1))
+
+    def blade(batch, base, mid, tip, across):
+        points, faces = batch
+        i = len(points)
+        points.extend((base, mid + across, tip, mid - across))
+        faces.extend(((i, i + 1, i + 2), (i + 2, i + 3, i)))
+
+    for x, y in borders(key, site):
+        if key == "modern":
+            model.box(x, -y, LAWN_Z, 0.83, 1.54, 0.2, "estate_metal", 0.017)
+            model.box(x, -y, LAWN_Z + 0.16, 0.79, 1.48, 0.46, "estate_shrub", 0.085)
+            continue
+        root = Vector((x, -y, LAWN_Z))
+        count = {"vaha": 27, "lavanta": 32, "koru": 11, "sonbahar": 56}[key]
+        for i in range(count):
+            angle = i * 2.39996 + rng.uniform(-0.23, 0.23)
+            out = Vector((math.cos(angle), math.sin(angle), 0))
+            side = up.cross(out)
+            if key == "vaha":
+                t = i / count
+                reach = rng.uniform(0.41, 0.62) * (1 - 0.86 * t)
+                height = rng.uniform(0.4, 0.59) * (0.43 + t)
+                mid = root + out * (0.55 * reach) + up * (height * 0.38)
+                blade(leaf, root, mid, root + out * reach + up * height, side * (0.093 - t * 0.06))
+            elif key == "sonbahar":
+                base = root + out * rng.uniform(0, 0.5) + up * rng.uniform(0.012, 0.04)
+                size = rng.uniform(0.064, 0.135)
+                blade(
+                    head,
+                    base,
+                    base + out * size * 0.45,
+                    base + out * size,
+                    side * size * 0.3 + up * 0.009,
+                )
+            elif key == "lavanta":
+                tip = root + out * rng.uniform(0.05, 0.29) + up * rng.uniform(0.43, 0.68)
+                blade(leaf, root, root.lerp(tip, 0.48), tip, side * 0.015)
+                for j in range(6):
+                    base = tip - up * (0.022 * j)
+                    blade(
+                        head, base, base + up * 0.018, base + up * 0.045, side * (0.014 + j * 0.002)
+                    )
+            elif key == "koru":
+                reach = rng.uniform(0.26, 0.54)
+                tip = root + out * reach + up * rng.uniform(0.15, 0.43)
+                last = root
+                for j in range(1, 17):
+                    t = j / 16
+                    base = root.lerp(tip, t) + up * (0.15 * math.sin(math.pi * t))
+                    blade(leaf, last, last.lerp(base, 0.5), base, side * 0.006)
+                    for sign in (-1, 1):
+                        end = base + side * (sign * 0.096 * (1 - t)) + out * 0.045
+                        blade(leaf, base, base.lerp(end, 0.4), end, out * 0.017 + up * 0.006)
+                    last = base
+    for (points, faces), mat in ((leaf, "estate_sage"), (head, "estate_floret")):
+        if faces:
+            model.mesh(points, faces, f"Border | {key} | {mat}", Matrix.Identity(4), mat)
+
+
 def exterior(model, levels, entrance, *, blade_scale=1.0):
     """Place the forecourt beyond the ground-floor landing in plan metres."""
     site = explore_site.forecourt(levels, entrance)
@@ -447,8 +571,12 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
     model.collection("09 | Entry forecourt & landscape")
     model.datum = Matrix.Identity(4)
     rng = random.Random(8043)
-    planting = Planting(rng)
+    key = environment(model)
+    garden = GARDENS[key]
+    planting = Planting(rng, garden.shrubs)
     _site_palette(model)
+    if key == "koru":
+        _material(model, "boardwalk", (0.11, 0.051, 0.018), (0.43, 0.22, 0.071), 8)
     ground_mid_y = (min_y + front) / 2
     model.box(
         (min_x + max_x) / 2,
@@ -488,18 +616,15 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
         "estate_grout",
         0.004,
     )
-    courses = math.ceil((path_end - path_start) / 0.975)
-    course = (path_end - path_start) / courses
-    for index in range(courses):
-        y = path_start + (index + 0.5) * course
+    for x, y, w, d in paving(key, path_x, path_width, path_start, path_end):
         model.box(
-            path_x,
+            x,
             -y,
             LAWN_Z + 0.006,
-            path_width - 0.03,
-            course - 0.065,
+            w,
+            d,
             0.068,
-            "estate_stone",
+            "boardwalk" if key == "koru" else "estate_stone",
             0.006,
         )
     model.box(
@@ -516,7 +641,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
     grass_positions, blooms, pond = _approach(model, planting, rng, site, path_start)
     from blend_grove import grove
 
-    grove(model, bounds, path_x)
+    grove(model, site)
     model.collection("09 | Perennial borders")
     for side in (-1, 1):
         for k in range(16):
@@ -551,8 +676,15 @@ def exterior(model, levels, entrance, *, blade_scale=1.0):
                 "estate_shrub" if j % 2 else "estate_sage",
             )
     planting.build(model)
+    if key != "avlu" and garden.grass < 1:
+        pick = random.Random(502)
+        grass_positions = [point for point in grass_positions if pick.random() < garden.grass]
     _grasses(model, rng, grass_positions)
     _beds(model, rng, planting.roots)
     _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale)
-    _blooms(model, rng, blooms)
+    _borders(model, key, site)
+    if key == "kir":
+        blooms.extend(grass_positions[::6])
+    if key not in {"modern", "vaha", "lavanta"}:
+        _blooms(model, rng, blooms)
     model.datum = Matrix.Identity(4)

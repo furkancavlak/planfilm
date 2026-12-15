@@ -285,3 +285,62 @@ dialog h2{font-size:19px}
   #preview:not(.full) .media-select:has(button:nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr)}
   #preview:not(.full) .media-select:has(button:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* Workspace actions and the shared plan review dialogs */
+#assistant .actions,#routeChoices{display:flex;gap:7px;margin-top:8px}
+#routeChoices{margin:0}
+#assistant button,#routeChoices button{flex:auto;width:auto;padding:0 7px;gap:5px;font-size:12px;color:var(--teal)}
+#assistant #design{width:100%;font-size:13px;background:var(--stone)}
+#assistant #pendingRoute{margin-top:9px;width:100%;background:var(--tint);border-color:#b9d9cf}
+#routeChoices #walk,#connect.active{background:var(--tint);border-color:#b9d9cf}
+#routeHint,#routeHelp,#designHelp,#agentDialog p{color:var(--dim);font-size:13px}
+#routeHint{margin:6px 0 17px;font-size:12px}
+#agentDialog{width:min(490px,96vw)}
+#agentSettings{border:1px solid var(--line);border-radius:9px;padding:10px;font-size:13px}
+#agentSettings summary{font-weight:600;cursor:pointer;color:var(--teal)}
+#agentSettings pre{overflow:auto;white-space:pre-wrap;word-break:break-all;padding:10px;background:var(--stone)}
+#agentSettings .actions{flex-wrap:wrap}
+#agentDialog>button{margin-bottom:10px;width:100%}
+#agentDialog #agentFeedback{color:var(--teal);font-weight:600}
+#routeEditor,#designDialog{width:min(1080px,96vw);max-height:94dvh;padding:clamp(14px,2.5vw,24px)}
+#routeMap,#roomMap{display:block;width:100%;height:clamp(185px,54dvh,570px);background:var(--stone);border-radius:12px;user-select:none;cursor:crosshair}
+#routeMap [data-entry],#routeMap [data-type="walls"]{cursor:pointer}
+#routeMap [data-entry]:hover circle{fill:var(--rust)}
+#routeMap [data-type="walls"]:hover path:first-child{stroke:var(--teal)}
+.routeBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.routeBar strong{color:var(--teal)}
+.routeBar small{margin-right:auto}
+.routeBar .primary{width:auto;padding:0 22px}
+.routeBottom{margin-top:15px}
+#routeFeedback,#designResult{flex:1;color:var(--teal);font-size:13px;min-width:160px}
+#routeEditor .danger,#render .danger,#designDialog .danger{color:var(--rust)}
+#catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#catalog button{display:flex;align-items:stretch;justify-content:start;overflow:hidden;position:relative;flex-direction:column;gap:0;height:auto;text-align:left;white-space:normal;border:1px solid var(--line);padding:0 0 10px;border-radius:10px}
+#catalog img{aspect-ratio:16/9;width:100%;object-fit:cover;background:var(--stone)}
+#catalog b{padding:9px 10px 4px;display:flex;justify-content:space-between;align-items:center;gap:3px}
+#catalog small{padding:0 10px;line-height:1.35}
+#catalog span{display:flex}
+#catalog i{width:13px;height:13px;margin-left:-2px;border:1px solid white;border-radius:50%}
+#catalog button[aria-pressed=true]{box-shadow:0 0 0 1px var(--teal);border-color:var(--teal);background:var(--tint);color:var(--teal)}
+#catalog button[aria-pressed=true]:has(img):before{content:'✓';position:absolute;top:8px;right:8px;color:white;background:var(--teal);border:1px solid white;border-radius:100%;width:20px;line-height:20px;text-align:center}
+#designTabs{max-width:440px}
+#roomChoice{display:flex;align-items:center;gap:18px;margin:14px 0}
+#roomChoice label{width:30%;min-width:115px}
+#roomMap{height:clamp(150px,30dvh,290px);cursor:default;min-width:0}
+#roomMap [data-type="rooms"]{cursor:pointer}
+#roomMap [data-type="items"]{pointer-events:none}
+#designDialog .routeBottom{position:sticky;bottom:-24px;padding:12px 0 16px;background:white;margin-bottom:-16px}
+@media(max-width:900px){
+  #catalog{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  #catalog{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #catalog b{font-size:12px}
+  #designTabs button,.routeBar button{font-size:12px;padding:0 7px}
+  #roomChoice{display:block}
+  #roomChoice label{width:100%;margin-bottom:8px}
+  #routeMap{height:37dvh}
+  #routeFeedback,#designResult{min-width:100%}
+  #designDialog .routeBottom{bottom:-14px}
+  #routeCount{width:100%}
+}

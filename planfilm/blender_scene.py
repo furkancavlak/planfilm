@@ -42,7 +42,10 @@ def finish(name, color, rough=0.64, pattern=None, metallic=0):
     return mat
 
 
-def palette():
+def palette(style="avlu"):
+    from furnishings import palette_overrides
+
+    overrides = palette_overrides(style)
     colors = {
         "wall": "f3eee5",
         "cap": "645e54",
@@ -62,7 +65,7 @@ def palette():
         "sky": "95b4bc",
         "floor": "f6f4ef",
     }
-    materials = {k: finish(k, v) for k, v in colors.items()}
+    materials = {k: finish(k, overrides.get(k, v)) for k, v in colors.items()}
     for pattern, options in {
         "wood": {
             "oak": "ac7951",
@@ -87,6 +90,7 @@ def palette():
         },
     }.items():
         for k, v in options.items():
+            v = overrides.get(k, v)
             materials[k] = finish(k, v, 0.84 if pattern == "weave" else 0.53, pattern)
             if k in ("ash", "oak", "walnut"):
                 for suffix in ("_rail", "_rail_y"):
@@ -116,8 +120,10 @@ faces = [
 
 
 class Model:
-    def __init__(self):
-        self.materials = palette()
+    def __init__(self, plan=None):
+        self.furnishing = (plan or {}).get("furnishing", "avlu")
+        self.environment = (plan or {}).get("environment", "avlu")
+        self.materials = palette(self.furnishing)
         self.rng = random.Random(91)
         self.group = bpy.context.scene.collection
         self.datum = IDENTITY
@@ -483,6 +489,16 @@ def cycles_materials(model):
         blend_materials.transmission(model.materials[leaf], 0.24)
 
 
+def window_landscape(model, plan, view, floor):
+    """Keep legacy interiors on their original HDR and add gardens only when selected."""
+    if view != "interior" or "environment" not in plan:
+        return False
+    import blend_landscape
+
+    blend_landscape.window_view(model, plan["floors"], floor)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
@@ -497,12 +513,13 @@ def main():
     parser.add_argument("--assembly", action="store_true")
     parser.add_argument("--cinema", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    floors = json.loads(args.plan.read_text(encoding="utf-8-sig"))["floors"]
+    plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+    floors = plan["floors"]
     level = floors[args.floor]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Daylight")
-    model = Model()
+    model = Model(plan)
     holes = blend_stairs.build(model, level, frame, floors[args.floor - 1] if args.floor else None)
     model.floors(level, holes)
     model.walls(level, args.view)
@@ -510,6 +527,7 @@ def main():
     if args.glb:
         export_glb(model, args.glb)
     cycles_materials(model)
+    args.landscape = window_landscape(model, plan, args.view, args.floor)
     setup(scene, model, level, args, holes)
     if args.motion:
         import blend_motion

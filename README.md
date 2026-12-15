@@ -10,7 +10,7 @@ PlanFilm bir kat planını tarayıcıda düzeltip Blender ile görselleştirmeye
 
 ## İlk çalıştırma
 
-Python 3.11 veya üzeri ve render için Blender 4.5 LTS gerekir. Blender komut satırından bulunamıyorsa `PLANFILM_BLENDER` ortam değişkenine çalıştırılabilir dosyanın tam yolunu yazın. Windows'ta `start.cmd` bağımlılıkları kontrol edip stüdyoyu açar. Diğer sistemlerde veya sanal ortamda şu komutları proje kökünde çalıştırın.
+Python 3.11 veya üzeri ve render için Blender 4.5 LTS gerekir. Blender komut satırından bulunamıyorsa `PLANFILM_BLENDER` ortam değişkenine çalıştırılabilir dosyanın tam yolunu yazın. Windows’ta `start.cmd` proje klasörüne ayrı bir Python ortamı kurar ve Studio’yu açar. Sistem Blender’ı bulamazsa çalıştırılabilir dosyanın tam yolunu tek satır olarak `local/blender-path.txt` dosyasına da yazabilirsiniz. Diğer sistemlerde veya sanal ortamda şu komutları proje kökünde çalıştırın.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -52,30 +52,40 @@ Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü 
 
 **Yürüyüş** tek kamerayla çekilir. İlk 48 karede zemin kat planını görürsünüz. Katlar yükselir, çatı kapanır ve kamera bahçeden giriş kapısına yaklaşır. Kamera `tour.path` boyunca içeri girip 684. karede (28,5 saniye) giriş yolunu tamamlar. Ardından sizin belirlediğiniz noktalar arasında kesintisiz ilerler.
 
-Denemek için [Avlu planını](examples/avlu.json) `local/avlu-walk.json` adıyla kopyalayın. Kopyadaki `tour` nesnesinde `entry`, `path` ve `target` alanlarını koruyun. Aynı nesneye `walk` alanını ekleyip aşağıdaki listeyi bu alana atayın.
+### Hazır örnek
 
-```json
-[
-  {"frames": 72, "eye": [6.34, 6.76, 1.5], "yaw": -58, "pitch": -4, "label": "Salon", "floor": 0, "room": 1},
-  {"frames": 60, "eye": [6.4, 5.8, 1.46], "yaw": -65, "pitch": -7}
-]
-```
+Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Yeni çalışma alanında **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
 
-İlk `eye`, giriş yolunun son noktasıyla aynı olmalı. Burada kamera önce 72 kare boyunca yerinde yön değiştirir, sonra 60 karede salonda ilerler. Çekim 24 kare/sn hızında toplam **816 kare, 34 saniye** sürer.
+[Avlu örneğinde](examples/avlu.json) **Taslak → Plandan yürüyüşe** ile sessiz, 50 saniyelik bir MP4 üretin. Salon 28,5, açık mutfak 36 ve yatak odası 46. saniyede başlar. **Plandan seç** ile doğrudan bir odaya geçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını indirir. Render süresi donanıma bağlıdır.
 
-**Studio’da** düzenlediğiniz JSON’u yükleyin. Zemin katta **İç mekân → Taslak → Plandan yürüyüşe** seçin. Düğme yalnızca `tour.walk` listesi doluysa görünür. Birden çok çıktı varsa **Yürüyüş** sekmesini açın. Videonun altındaki **Plandan seç** düğmesine basıp kat planında salonun numarasına dokunun. Menü ve oklarla diğer bölümlere geçin. **Zaman çizelgesi** bölüm aralıklarını JSON olarak indirir.
+### Kendi çiziminiz
 
-**Komut satırında** aynı kopyadan sessiz MP4 üretmek için proje kökünde çalıştırın.
+1. **Plan yükle** ile JPG veya PNG seçip gerçek genişliği girin. Algılanan duvarları ve oda zeminlerini inceleyin. Her katta en az bir oda olmalı. Eksik pencereleri **Kapı / pencere** aracıyla ekleyin.
+2. **Rota çiz** ile zemin katta, planda aşağıdan yukarı girilen yatay dış duvarı bulun. Yeşil kapıya dokunun. Kapı yoksa duvara tıklayın. Studio, 95 cm genişliğinde bir kapı önerir.
+3. Geçilecek noktaları sırayla tıklayın. **Kapı ekle** ile iç duvarlara yeni geçişler ekleyebilirsiniz. Dönüşlerde ara duraklar bırakın. **Geri al** son işlemi geri alır.
+4. **Rotayı kontrol et** ile süreyi ve varışları görün. Duvar ya da eşya çakışması varsa belirtilen durağı düzeltin. **Rotayı kaydet** ile onaylayın. **Plandan yürüyüşe** ile çekimi başlatın. Stüdyo, taranan plandan kapı veya yürüyüş rotası tahmin etmez.
+
+Bu editör zemin katta 1–99 durak alır. Katlar arası kesintisiz yürüyüş için [gelişmiş rota biçimi](docs/contract.txt) gerekir. Çok katlı projeler için aşağıdaki **Keşif turu** odalar arasında kesmelerle ilerler. Kamera denetimi tüm mobilya kenarlarını ve kapı kanatlarını garanti etmez. Yüksek kaliteden önce taslağı izleyin.
+
+Komut satırında aynı örneği çalıştırmak için şu komutu kullanabilirsiniz.
 
 ```sh
-python -m planfilm tour local/avlu-walk.json --walk --quality draft --out local/out
+python -m planfilm tour examples/avlu.json --walk --quality draft --out local/out
 ```
 
-Kendi rotanızı hazırlarken şu kuralları izleyin.
+## Mobilya ve çevre
 
-- Her katta en az bir oda bulunmalı. Yürüyüş için 2–200 nokta girin. `frames` o noktaya ulaşmak için ayrılan 4–480 kareyi belirtir. Açılıştan sonraki adımların toplamı en fazla 5760 kare (4 dakika) olabilir.
-- `eye` metre cinsinden [x, y, z] konumudur. Yüksekliği zemin katın tabanından ölçün. `yaw` yatay dönüşü, `pitch` yukarı veya aşağı bakışı derece cinsinden belirler. İlk noktaya ve her yeni bölümün başına `label` ekleyin. Planda seçilebilen bir bölüm için aynı noktaya sıfırdan başlayan `floor` ve `room` numaralarını birlikte yazın.
-- Kamerayı odalar arasında açık kapı veya geçitten yönlendirin. Üst kata çıkarken basamakları izleyin. Ara döşemeyi geçerken üst kat planında `stairs` olarak işaretlenen merdiven boşluğunu kullanın. Sahanlığa ve dönüşlere ara noktalar ekleyin. Motor yürüyüş boyunca kamera merkezinin duvarlara, pencere ve kapı kasalarına, döşemelere, dolaplara ve bazı yüksek eşyalara göre konumunu denetler. Bu kontrol tüm hareket boyunca çarpışmasız geçişi garanti etmez. Taslakta özellikle kapı kanadını, merdiven tavanını ve mobilya kenarlarını kontrol edin.
+**Mobilya ve çevre** bölümünde üç ayrı seçim yapabilirsiniz. Önizlemeler örnek Avlu projesinin Blender kareleridir. Doku paketi ve ışık, kendi projenizdeki sonucu etkiler.
+
+- **Mobilya stili** ile 10 seçenek arasından döşeme, ahşap, koltuk ve masa biçimini belirleyin. Plan ölçüleri korunur.
+- **Çevre** ile 10 farklı üç boyutlu bahçeden birini seçin. Turlar ve bahçe klibi bu seçimi kullanır. Tek kare ve kısa iç mekân kliplerinde pencerelerden seçilen arazi ve ağaçlar görünür. Havuz ve yakın peyzaj tur sahnesinde kalır. Seçim yapmadığınızda bağımsız iç mekân çekimleri eski ışık ayarlarınızı korur.
+- **Oda takımı** ile seçili kattaki boş bir odaya hazır eşya grubu ekleyin. 10 seçenek bulunur. Öneriyi planda kontrol edip **Seçimi uygula** ile kaydedin. Başka bir oda için işlemi tekrarlayın. Sığmayan veya kapıyı kapatan bir grup reddedilebilir.
+
+Değişiklikler planın yeni bir sürümünü oluşturur. Eski çıktılar listeden kalkar. Yeniden render almadan önce gereken dosyaları indirin.
+
+## Kendi ajanınızla çalışma
+
+[Ajan bağlantısı kılavuzu](docs/mcp.md) yerel MCP kurulumunu anlatır. Windows’ta önce `setup-mcp.cmd`, ardından `start.cmd` çalıştırın. **Ajan bağla** bölümünden ayarı kopyalayıp MCP istemcinize ekleyin. Erişimi açınca ajan kayıtlı planı okuyabilir ve haritada incelemeniz için rota önerebilir. **Bir rendera izin ver** ile güncel sürüm için tek iş başlatabilir. Yeni plan yüklediğinizde erişim kapanır. Bağlı istemci bulut kullanıyorsa plan verilerini sağlayıcısına iletebilir.
 
 ## Bahçeden üst kata keşif turu
 
@@ -114,7 +124,7 @@ Beş çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçları
 
 Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
 
-Kendi planınızda `examples/avlu.json` içindeki `tour` alanını örnek alın. `entry` zemin katın `openings` dizisindeki kapının sıfırdan başlayan sıra numarasıdır. `path` dışarıdan içeriye metre cinsinden [x, y, z] noktaları, `target` son bakış noktasıdır. Yatay giriş duvarına planın altından yaklaşın. Rota elle verilir. JPG/PNG taraması otomatik rota çizmez. Rota eklendikten sonra JSON dosyasını stüdyoya yükleyebilirsiniz.
+Studio’da kaydettiğiniz rotayı proje dosyasıyla birlikte indirebilirsiniz. Özel kamera çalışmaları için giriş, bakış ve kare bilgileri [plan biçiminde](docs/contract.txt) açıklanır.
 
 Duvar, açıklık ve dolap denetimi kamera merkezini izler. Diğer mobilyaları, kapı kanadını, objektifin görüş alanını ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
 
@@ -141,3 +151,7 @@ python -m planfilm advise local/draft.json --image local/example.jpg --model qwe
 ```
 
 [Plan biçimi](docs/contract.txt) metre kullanır. Yerel çalışma dosyalarını `local/` altında tutun. Testleri `python -m unittest discover -s tests -v` ile çalıştırın.
+
+## Lisans
+
+[PlanFilm lisansı](LICENSE) MIT metnine ek bir kaynak gösterme koşulu içerir. Herkese açık tanıtım ve dağıtımlarda PlanFilm, Furkan Cavlak ve [depo bağlantısını](https://github.com/furkancavlak/planfilm) birlikte belirtin.

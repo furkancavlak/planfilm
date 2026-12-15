@@ -1,0 +1,2 @@
+# Optional local stdio bridge. Studio itself does not need the SDK.
+mcp>=1.23,<2

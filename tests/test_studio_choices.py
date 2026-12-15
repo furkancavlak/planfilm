@@ -1,0 +1,115 @@
+"""Studio review, catalogue and single-use approval over real loopback HTTP."""
+
+import json
+import threading
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from planfilm.agents import validate
+from planfilm.studio import make_server
+
+
+class StudioChoicesTests(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("blender")))
+        server = self.enterContext(make_server(folder, 0))
+        self.ws = server.workspace
+        self.rev = self.ws.state()["revision"]
+        self.port = server.server_port
+        threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(server.shutdown)
+
+    def request(self, path, body=None, *, status=200, rev=True, origin=True):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        headers = {}
+        if rev:
+            headers["If-Match"] = f'"{self.rev}"'
+        if origin:
+            headers["Origin"] = f"http://127.0.0.1:{self.port}"
+        try:
+            if body is None:
+                conn.request("GET", path, headers=headers)
+            else:
+                conn.request("POST", path, json.dumps(body), headers)
+            reply = conn.getresponse()
+            data = reply.read()
+            self.assertEqual(reply.status, status, data[:150])
+            return (
+                data if reply.getheader("Content-Type").startswith("image/") else json.loads(data)
+            )
+        finally:
+            conn.close()
+
+    def test_catalogue_matches_packaged_images_and_validated_keys(self):
+        catalog = self.request("/api/catalog")
+        self.assertEqual(set(catalog), {"groups", "environment", "furnishing"})
+        for name, options in catalog.items():
+            self.assertEqual(len(options), 10)
+            if name == "groups":
+                continue
+            for key, item in options.items():
+                self.assertEqual(len(item["colors"]), 3)
+                validate({**self.ws.data["plan"], name: key})
+                data = self.request(f"/catalog/{name}-{key}.webp")
+                self.assertEqual(data[8:12], b"WEBP")
+            for invalid in (None, {}, 1, "../../local", "unknown"):
+                with self.assertRaises(ValueError):
+                    validate({**self.ws.data["plan"], name: invalid})
+        self.request("/catalog/../local/session.json", status=404)
+
+    def test_previews_are_read_only_and_protected_by_revision(self):
+        before = self.ws.state()
+        route = dict(entry=4, points=[[7.95, 6.45], [6.42, 6.45]])
+        self.request("/api/route", route, rev=False, status=400)
+        preview = self.request("/api/route", route)
+        self.assertEqual(preview["parent"], self.rev)
+        self.assertEqual(preview["events"][-1]["end"], preview["frames"])
+        self.assertEqual(self.ws.state(), before)
+        self.assertFalse(self.ws.state_file.exists())
+        empty = dict(before["plan"])
+        empty.pop("tour")
+        empty["floors"] = [dict(empty["floors"][0], items=[])]
+        result = self.request("/api/plan", empty)
+        self.request("/api/route", route, status=412)
+        self.request("/api/plan", preview["proposal"], status=412)
+        self.rev = result["revision"]
+        proposal = self.request("/api/room", dict(room=1, floor=0, group="salon"))
+        self.assertEqual(proposal["parent"], self.rev)
+        self.assertTrue(proposal["proposal"]["floors"][0]["items"])
+        self.assertFalse(self.ws.state()["plan"]["floors"][0]["items"])
+        self.assertEqual(self.ws.state()["revision"], self.rev)
+
+    def test_walk_status_is_invalidated_after_geometry_changes(self):
+        state = self.ws.state()
+        self.assertIsNone(state["walkIssue"])
+        plan = state["plan"]
+        invalid = dict(plan, tour=dict(plan["tour"], walk=[]))
+        state = self.request("/api/plan", invalid)
+        self.assertIn(state["walkIssue"], state["review"])
+        self.assertIsNone(state["routeIssue"])
+        self.rev = state["revision"]
+        self.assertIsNone(self.request("/api/plan", plan)["walkIssue"])
+
+    def test_agent_cannot_authorize_itself_and_access_stops_on_upload(self):
+        self.request("/api/connection", dict(action="enable"), origin=False, status=403)
+        self.request("/api/connection", dict(action="enable"))
+        self.request("/api/connection", dict(action="approve"))
+        self.assertTrue(self.request("/api/agent")["approved"])
+        self.request("/api/agent/render", dict(kind="still", plan={}), status=400)
+        edited = dict(self.ws.state()["plan"], environment="koru")
+        state = self.request("/api/plan", edited)
+        self.assertFalse(state["connection"]["approved"])
+        self.rev = state["revision"]
+        self.request("/api/agent/render", dict(kind="still"), status=403)
+        self.request("/api/agent/route", dict(entry=4, points=[[7.95, 6.45]]))
+        self.assertTrue(self.request("/api/connection")["pending"])
+        self.request("/api/connection", dict(action="approve"), status=400)
+        self.request("/api/connection", dict(action="reject"))
+        self.assertFalse(self.request("/api/connection")["pending"])
+        self.request("/api/plan?reset=1", edited)
+        self.request("/api/agent", status=403)

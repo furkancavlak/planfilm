@@ -1,9 +1,10 @@
-"""Reusable deciduous trees for the middle and far ground of the villa tour."""
+"""Reusable deciduous trees, conifers and palms for the villa tour."""
 
 import math
 import random
 
 import bpy
+from environments import GARDENS, environment, tones
 from mathutils import Matrix, Vector
 
 UP = Vector((0, 0, 1))
@@ -157,17 +158,79 @@ class _Tree:
                 self.branch(side, (0.026, 0.018, 0.011, 0.003), 4)
                 self.shoots(side, heading, rand(0.155, 0.219))
 
-    def objects(self, model, name):
-        scale = 10.0 / max(p.z for p in self.blades)
+    def conifer(self, narrow):
+        """Whorled boughs with drooping tips on spruce and upright fans on cypress."""
+        trunk = [UP * n for n in range(11)]
+        self.branch(trunk, [0.025 + 0.019 * (10 - n) for n in range(11)], 9)
+        for tier in range(19):
+            t = tier / 19
+            root = UP * (1.1 + 8.55 * t)
+            radius = 0.91 * (1 - t**4) if narrow else 2.9 * (1 - t) ** 0.86
+            for i in range(8):
+                angle = i * math.tau / 8 + 1.91 * tier + self.rand(-0.19, 0.19)
+                out = _direction(angle)
+                reach = radius * self.rand(0.76, 1.04)
+                tip = root + out * reach + UP * (reach * (0.82 if narrow else -0.15))
+                elbow = root.lerp(tip, 0.58) - UP * (0.12 * reach)
+                limb = [root, elbow, tip]
+                self.branch(limb, (0.036, 0.017, 0.002), 4)
+                for j in range(8):
+                    base = _point(limb, 0.12 + 0.11 * j)
+                    yaw = angle + (-1 if j % 2 else 1) * self.rand(0.55, 1.28)
+                    size = min(0.72, reach * 0.55) * (1 - 0.06 * j)
+                    end = base + _direction(yaw, 1.6 if narrow else -0.35) * size
+                    twig = [base, base.lerp(end, 0.5), end]
+                    self.branch(twig, (0.006, 0.003, 0.001), 3)
+                    self.spray(twig, yaw, 0.22 if narrow else 0.29)
+
+    def palm(self):
+        """A leaning trunk, arching fronds and individually folded, tapered leaflets."""
+        lean = _direction(self.rand(0, math.tau)) * 0.43
+        trunk = [UP * (7.1 * t / 32) + lean * math.sin(t * 0.076) for t in range(33)]
+        self.branch(trunk, [0.19 + 0.035 * (i % 2) + 0.06 * (i / 32) ** 5 for i in range(33)], 9)
+        for i in range(27):
+            t = i / 27
+            angle = i * 2.39996
+            out, side = _direction(angle), _direction(angle + math.pi / 2)
+            length = (2.95 - 1.6 * t**3) * self.rand(0.85, 1.06)
+            frond = []
+            for k in range(13):
+                u = k / 12
+                z = (1.1 + 2.9 * t) * u - (2.8 - 1.5 * t) * u * u
+                frond.append(trunk[-1] + out * (length * u) + UP * z)
+            self.branch(frond, [0.044 - k * 0.0034 for k in range(13)], 5)
+            for k in range(31):
+                u = 0.105 + k * 0.029
+                root = _point(frond, u)
+                reach = (0.17 + 0.53 * math.sin(u * math.pi)) * self.rand(0.86, 1.04)
+                for sign in (-1, 1):
+                    offset = (side * sign + out * 0.55) * reach
+                    mid = root + offset * 0.46 - UP * (0.15 * reach)
+                    tip = root + offset - UP * (0.76 * reach)
+                    a = len(self.blades)
+                    self.blades.extend((root, mid - out * 0.045, tip, mid + out * 0.045))
+                    self.folds.extend(((a, a + 1, a + 2), (a, a + 2, a + 3)))
+
+    def objects(self, model, name, height=10.0, bark="Bark"):
+        scale = height / max(p.z for p in self.blades)
         for points in (self.wood, self.blades):
             for v in points:
                 v *= scale
         return [
             model.mesh(
-                self.wood, self.rings, name + " | Bark", Matrix.Identity(4), "Bark", smooth=True
+                self.wood, self.rings, name + " | Bark", Matrix.Identity(4), bark, smooth=True
             ),
             model.mesh(self.blades, self.folds, name + " | Crown", Matrix.Identity(4), name),
         ]
+
+
+def specimen(model, name, seed, shape, height=10, bark="Bark"):
+    tree = _Tree(seed)
+    if shape == "palm":
+        tree.palm()
+    else:
+        tree.conifer(narrow=shape == "cypress")
+    return tree.objects(model, name, height, bark)
 
 
 def prototypes(model):
@@ -182,8 +245,18 @@ def prototypes(model):
     old_datum = model.datum
     try:
         model.datum = Matrix.Identity(4)
-        for name, seed, fork, width, habit, dark, light in variants:
+        key = environment(model)
+        garden = GARDENS[key]
+        for index, (name, seed, fork, width, habit, dark, light) in enumerate(variants):
+            shape = garden.trees[index]
+            if key != "avlu":
+                dark, light = tones(garden.foliage[index], 0.3, 1.55)
+            if shape != "broadleaf":
+                name = f"{shape.title()} {index + 1}"
             _surface(model, name, dark, light, leaves=True)
+            if shape != "broadleaf":
+                pairs.append(specimen(model, name, seed, shape))
+                continue
             tree = _Tree(seed)
             tree.crown(fork, width, habit)
             pairs.append(tree.objects(model, name))

@@ -266,6 +266,8 @@ class StudioTourTests(unittest.TestCase):
 
     def test_walk_requires_a_directed_route_and_an_exclusive_movie_request(self):
         plan = self.walking_plan()
+        no_walk = dict(plan, tour=plan["tour"].copy())
+        del no_walk["tour"]["walk"]
         wrong_start = self.walking_plan()
         wrong_start["tour"]["walk"][0]["eye"] = [0, 0, 0]
         body = dict(self.body, walk=True, plan=plan)
@@ -283,7 +285,7 @@ class StudioTourTests(unittest.TestCase):
             dict(view="top"),
             dict(floor=1, plan=dict(plan, floors=plan["floors"] * 2)),
             dict(quality="cinema"),
-            dict(plan=self.plan),
+            dict(plan=no_walk),
             dict(plan=wrong_start),
             dict(plan=dict(plan, tour=dict(plan["tour"], walk=[]))),
             dict(plan=dict(plan, tour=dict(plan["tour"], walk="Salon"))),

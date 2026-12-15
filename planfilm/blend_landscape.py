@@ -1,15 +1,16 @@
-"""A camera-independent spring landscape built for the continuous camera move."""
+"""A camera-independent landscape built for the continuous camera move."""
 
 import math
 
 import bpy
 import site_layout
-from blend_estate import LAWN_Z
+from blend_estate import LAWN_Z, _turf
 from blend_woodland import prototypes
+from environments import GARDENS, environment, woodland
 from mathutils import Matrix
 
 
-def _landform(model, site):
+def _landform(model, site, slope):
     x1, y1, x2, y2 = site
     width, depth = x2 - x1 + 154, y2 - y1 + 168
     nx, ny = min(220, math.ceil(width)), min(220, math.ceil(depth))
@@ -17,7 +18,7 @@ def _landform(model, site):
     for j in range(ny + 1):
         for i in range(nx + 1):
             x, y = x1 - 77 + i * width / nx, y1 - 77 + j * depth / ny
-            points.append((x, -y, LAWN_Z - 0.034 + site_layout.rise(site, x, y)))
+            points.append((x, -y, LAWN_Z - 0.034 + slope * site_layout.rise(site, x, y)))
             if i and j:
                 k = len(points) - 1
                 faces.append((k, k - nx - 1, k - nx - 2, k - 1))
@@ -26,18 +27,28 @@ def _landform(model, site):
     )
 
 
+def window_view(model, levels, floor):
+    """Use linked tree meshes and terrain only, without the tour's close-up forecourt."""
+    _turf(model)
+    root = surround(model, levels, reveal=None)
+    # A standalone floor is built at z=0 even when it is upstairs.
+    root.location.z = -sum(level["height"] for level in levels[:floor])
+
+
 def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     """Place linked tree meshes once. Their shadows, silhouettes and reflections agree."""
     site = site_layout.bounds(levels)
-    model.collection("13 | Spring woodland")
+    key = environment(model)
+    slope = GARDENS[key].slope
+    model.collection("13 | Spring woodland" if key == "avlu" else f"13 | {GARDENS[key].name}")
     model.datum = Matrix.Identity(4)
-    root = bpy.data.objects.new("Forest reveal", None)
+    root = bpy.data.objects.new("Window landscape" if reveal is None else "Forest reveal", None)
     model.group.objects.link(root)
-    _landform(model, site).parent = root
+    _landform(model, site, slope).parent = root
     models = prototypes(model)
     used = set()
-    for x, y, h, width, yaw, species in site_layout.planting(site):
-        z = LAWN_Z + site_layout.rise(site, x, y) - 0.21
+    for x, y, h, width, yaw, species in woodland(key, site_layout.planting(site)):
+        z = LAWN_Z + slope * site_layout.rise(site, x, y) - 0.21
         for source in models[species]:
             obj = source
             if species in used:
@@ -63,6 +74,8 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
         bsdf.inputs["Emission Color"].default_value = (0.61, 0.76, 0.89, 1)
         tree.links.new(distance.outputs["View Distance"], haze.inputs["Value"])
         tree.links.new(haze.outputs["Result"], bsdf.inputs["Emission Strength"])
+    if reveal is None:
+        return root
     # Rise from beneath the opaque lawn as the plans give way to the finished site.
     for frame, z in ((reveal[0], -40), (reveal[1], 0)):
         root.location.z = z

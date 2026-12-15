@@ -23,3 +23,7 @@ jobs:
       - run: python -m compileall -q planfilm tools
       - run: node --input-type=module --check < web/app.js
       - run: node --input-type=module --check < web/plan.js
+      - run: node --input-type=module --check < web/route.js
+      - run: node --input-type=module --check < web/design.js
+      - run: python -m pip install -r requirements-mcp.txt
+      - run: python -m unittest discover -s tests -p test_mcp.py -v
