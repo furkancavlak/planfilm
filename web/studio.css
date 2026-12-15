@@ -195,6 +195,50 @@ dialog h2{font-size:19px}
 #drop strong{font-size:14px;color:var(--teal);overflow-wrap:anywhere}
 #drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 #drop:focus-within{outline:2px solid var(--teal)}
+#importer{width:min(595px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:clamp(16px,4vw,26px)}
+#importer h2{margin-bottom:10px;padding-block:3px;background:white;position:sticky;top:0;z-index:2}
+#importer #drop{margin:12px 0;padding:16px 14px}
+#importer #drop.dragging{border-color:var(--teal);background:var(--tint)}
+#scale{margin-bottom:10px}
+#width[readonly]{background:var(--stone);color:var(--dim)}
+.import-panel{border:1px solid #d5e6df;border-radius:10px;background:#f5faf8;padding:11px 13px;margin:10px 0}
+.import-panel p,.import-note,#importOverview,#importFeedback,.import-room-names{color:var(--dim);font-size:13px;margin:7px 0 0}
+.import-note{margin:12px 0 10px}
+#importError{font-size:13px;color:#9e392c;background:#fff2eb;border-radius:8px;padding:9px 11px;margin:8px 0}
+.import-check{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:650}
+.import-check input{width:16px;height:16px;accent-color:var(--teal);flex:none;margin:0}
+#importPreview{border-top:1px solid var(--line);margin-top:13px;padding-top:11px}
+#importPreview h3{font-size:15px;margin:0}
+.import-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.import-stats div{background:var(--stone);border-radius:8px;display:flex;flex-direction:column-reverse;padding:6px 8px;gap:1px}
+.import-stats dt{font-size:11px;color:var(--dim)}
+.import-stats dd{font-size:17px;line-height:1.2;font-weight:700;margin:0}
+#importFloorField{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+#importFloorField select{width:auto;max-width:65%;padding-inline:7px;min-height:32px}
+#importDrawing{display:block;width:100%;max-height:29dvh;background:#f8f7f2;border-radius:8px}
+#importer:has(#importPreview:not([hidden])) #drop{padding:8px 12px}
+#importer:has(#importPreview:not([hidden])) #importConfirm{padding:5px 0 9px;background:white}
+#importConfirm #importOptions{margin:4px 0 7px}
+#importer:has(#importPreview:not([hidden])) #importPreview{margin:0;padding:0;border:0}
+#importPreviewTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#importRoute{color:var(--teal);margin:6px 0 0;font-size:13px;font-weight:600}
+.import-actions{display:flex;align-items:center;gap:9px}
+#importer #importBack{width:auto;padding:0 18px}
+#importer #applyImport{flex:1}
+@media(min-width:580px){
+  #importer:has(#importPreview:not([hidden])){padding:16px 22px}
+  #importer:has(#importPreview:not([hidden])) h2{margin:0}
+  #importConfirm{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+  #importConfirm>*{grid-column:1 / -1}
+  #importConfirm .import-panel{margin:7px 0;padding:9px 10px}
+  #importConfirm:has(#importWindowOptions:not([hidden])):has(#importOptions:not([hidden])) .import-panel{grid-column:auto}
+  #importConfirm .import-check{font-size:13px}
+  #importConfirm .import-panel p{font-size:12px}
+  #importConfirm .import-note{margin:6px 0}
+}
+#importRemember{margin:12px 0 0}
+#rememberDrawing{background:white;color:var(--teal)}
+#rememberDrawing:hover{background:var(--tint)}
 #example{width:100%;margin-top:9px}
 #properties{border-bottom:0}
 #assistant{padding:0 22px 19px;border-bottom:1px solid var(--line)}
@@ -344,3 +388,9 @@ dialog h2{font-size:19px}
   #designDialog .routeBottom{bottom:-14px}
   #routeCount{width:100%}
 }
+
+.import-tools{display:flex;justify-content:space-between;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-bottom:7px}
+.import-tools #importFloorField{margin:0}
+.import-tools #importFloorField select{max-width:170px}
+.import-tools .import-check{font-size:12px;font-weight:500}
+#importCheck{margin:6px 0 0;font-size:12px;color:#87451b}

@@ -10,11 +10,14 @@ import socket
 import sys
 import tempfile
 import threading
+import time
+from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import daylight, reuse
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .environments import ENVIRONMENTS
@@ -24,6 +27,9 @@ EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
 PRESENTATION_TOURS = ("showcase", "explore", "walk")
 TOUR_VARIANTS = ("exterior", *PRESENTATION_TOURS)
+UPLOAD_PREVIEW_LIMIT = 8
+UPLOAD_PREVIEW_SECONDS = 15 * 60
+RAW_UPLOAD_ROUTES = ("/api/analyze", "/api/match", "/api/preview")
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
@@ -90,6 +96,20 @@ class AgentDisabled(ValueError):
     """The Studio user has not enabled the requested action."""
 
 
+@dataclass(frozen=True)
+class UploadPreview:
+    revision: str
+    source: str | None
+    sha256: str
+    suffix: str
+    width: float
+    source_width: float
+    plan: dict
+    bare: dict
+    windows: list
+    expires: float
+
+
 class Workspace:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -106,6 +126,7 @@ class Workspace:
         self.pending = None
         self.connection_id = 0
         self.walk_check = (None, None)
+        self.upload_previews = {}
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
         if self.state_file.exists():
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
@@ -288,7 +309,7 @@ class Workspace:
                 "Plan sürümü değişti. Düzenlemelerinizi JSON olarak indirip sayfayı yenileyin."
             )
 
-    def save(self, plan, source=False, *, expected=None):
+    def save(self, plan, source=False, *, expected=None, source_width=None):
         with self.lock:
             self._check_revision(expected)
             require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
@@ -300,6 +321,9 @@ class Workspace:
                 data = dict(
                     plan=plan, outputs=[], source=self.data["source"] if source is False else source
                 )
+                width = self.data.get("sourceWidth") if source is False else source_width
+                if width is not None:
+                    data["sourceWidth"] = width
                 write(self.state_file, data)
                 self.data = data
                 self.approval = self.pending = None
@@ -309,25 +333,137 @@ class Workspace:
             self.error = None
             return self.state()
 
-    def upload(self, raw, width, *, expected=None):
-        from PIL import Image
+    def _source_path(self):
+        name = self.data["source"]
+        if name and Path(name).name == name:
+            path = self.root / name
+            if path.is_file() and not path.is_symlink():
+                return path
+
+    def remember(self, expected):
+        with self.lock:
+            self._check_revision(expected)
+            source = self._source_path()
+            require(source is not None, "Kaydetmek için kaynak çizimi yükleyin.")
+            return reuse.register(
+                self.root, source, self.data["plan"], self.data.get("sourceWidth")
+            )
+
+    def match_upload(self, raw, width=None):
+        return reuse.summary(reuse.approved(self.root, reuse.source_key(raw), width))
+
+    def _trace_upload(self, raw, width):
+        with tempfile.TemporaryDirectory(dir=self.root) as folder:
+            path = Path(folder) / "source"
+            path.write_bytes(raw)
+            return trace(path, width)
+
+    def preview_upload(self, raw, width, *, try_reuse, expected=None):
+        from .autolayout import suggest_layout
 
         with self.lock:
             self._check_revision(expected)
             require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
-        path = self.root / ("plan-" + os.urandom(8).hex())
-        path.write_bytes(raw)
+            revision, source = digest(self.data["plan"]), self.data["source"]
+        key = reuse.source_key(raw)
+        reuse.check_width(width)
+        suffix = reuse.image_suffix(raw)
+        record = reuse.approved(self.root, key, width) if try_reuse else None
+        if record is None:
+            bare = self._trace_upload(raw, width)
+            plan = suggest_layout(bare)
+            validate(plan)
+        else:
+            plan = bare = record["plan"]
+        windows = daylight.suggest_windows(plan) if record is None else []
+        token = os.urandom(24).hex()
+        with self.lock:
+            self._check_revision(revision)
+            if self.data["source"] != source:
+                raise RevisionConflict("Kaynak çizim değişti. Önizlemeyi yeniden hazırlayın.")
+            now = time.monotonic()
+            self.upload_previews = {
+                old_token: preview
+                for old_token, preview in self.upload_previews.items()
+                if preview.expires > now
+            }
+            if len(self.upload_previews) >= UPLOAD_PREVIEW_LIMIT:
+                del self.upload_previews[next(iter(self.upload_previews))]
+            self.upload_previews[token] = UploadPreview(
+                revision=revision,
+                source=source,
+                sha256=key,
+                suffix=suffix,
+                width=width,
+                source_width=record["width"] if record else width,
+                plan=plan,
+                bare=bare,
+                windows=windows,
+                expires=now + UPLOAD_PREVIEW_SECONDS,
+            )
+        return dict(
+            token=token,
+            plan=copy.deepcopy(plan),
+            reused=record is not None,
+            suggested=plan != bare,
+            windowProposals=copy.deepcopy(windows),
+            barePlan=copy.deepcopy(bare) if plan != bare else None,
+        )
+
+    def _install_upload(self, raw, plan, width, suffix, *, expected=None):
+        path = self.root / ("plan-" + os.urandom(8).hex() + suffix)
         try:
-            p = trace(path, width)
-            with Image.open(path) as im:
-                require(im.format in ("PNG", "JPEG"), "PNG veya JPEG seçin.")
-                suffix = ".png" if im.format == "PNG" else ".jpg"
-            path = path.rename(path.with_suffix(suffix))
-            # Another tab may have saved a different plan while tracing the image.
-            return self.save(p, path.name, expected=expected)
+            path.write_bytes(raw)
+            return self.save(plan, path.name, expected=expected, source_width=width)
         except Exception:
-            path.unlink(missing_ok=True)
+            with self.lock:
+                if self.data["source"] != path.name:
+                    path.unlink(missing_ok=True)
             raise
+
+    def apply_upload(self, raw, width, token, *, bare, windows=False, expected=None):
+        reuse.check_width(width)
+        key = reuse.source_key(raw)
+        with self.lock:
+            self._check_revision(expected)
+            require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
+            preview = self.upload_previews.get(token)
+            require(
+                preview is not None and preview.expires > time.monotonic(),
+                "Önizleme oturumu bulunamadı. Çizimi yeniden önizleyin.",
+            )
+            self._check_revision(preview.revision)
+            if self.data["source"] != preview.source:
+                raise RevisionConflict("Kaynak çizim değişti. Önizlemeyi yeniden hazırlayın.")
+            require(preview.sha256 == key, "Önizlemedeki kaynak çizimi yeniden seçin.")
+            require(preview.width == width, "Önizleme genişliği değişti.")
+            plan = preview.bare if bare else preview.plan
+            if windows:
+                require(any(preview.windows), "Bu önizlemede pencere önerisi yok.")
+                plan = daylight.with_windows(plan, preview.windows)
+            source = self._source_path() if plan == self.data["plan"] else None
+            if source is not None:
+                with source.open("rb") as stream:
+                    saved_raw = stream.read(reuse.IMAGE_LIMIT + 1)
+                if saved_raw == raw:
+                    # Keep the active revision and every existing render for it.
+                    result = self.save(self.data["plan"], expected=preview.revision)
+                    del self.upload_previews[token]
+                    return result
+            result = self._install_upload(
+                raw, plan, preview.source_width, preview.suffix, expected=preview.revision
+            )
+            del self.upload_previews[token]
+            return result
+
+    def upload(self, raw, width, *, expected=None):
+        with self.lock:
+            self._check_revision(expected)
+            require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
+        plan = self._trace_upload(raw, width)
+        suffix = reuse.image_suffix(raw)
+        # Another tab may have saved a different plan while tracing the image.
+        return self._install_upload(raw, plan, width, suffix, expected=expected)
 
     def submit(self, body, movie=False, *, expected=None):
         plan = body.get("plan")
@@ -670,7 +806,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "Yalnızca yerel istekler kabul edilir."})
         ws = self.server.workspace
         request = urlsplit(self.path)
-        q = parse_qs(request.query)
+        q = parse_qs(request.query, keep_blank_values=True)
         p = request.path
         if not post:
             if p == "/api/catalog":
@@ -707,21 +843,59 @@ class Handler(BaseHTTPRequestHandler):
         else:
             size = int(self.headers.get("Content-Length", 0))
             require(
-                0 < size <= (24 * 1024**2 if p == "/api/analyze" else 3_000_000),
+                0 < size <= (reuse.IMAGE_LIMIT if p in RAW_UPLOAD_ROUTES else 3_000_000),
                 "Dosya boyutunu kontrol edin.",
             )
             raw = self.rfile.read(size)
+            require(len(raw) == size, "Dosya tamamlanamadı. Yeniden yükleyin.")
             expected = self.headers.get("If-Match")
             if expected is not None:
                 match = re.fullmatch(r'"([0-9a-f]{64})"', expected.strip())
                 if not match or len(self.headers.get_all("If-Match")) != 1:
                     raise RevisionConflict("Plan sürümü geçersiz. Sayfayı yenileyin.")
                 expected = match[1]
+            if p == "/api/match":
+                width = float(q["width"][0]) if "width" in q else None
+                return self.reply(200, ws.match_upload(raw, width))
+            if p == "/api/preview":
+                width = float(q.get("width", ["12"])[0])
+                find_approved = q.get("reuse", ["1"])
+                require(find_approved in (["0"], ["1"]), "Planı yeniden kullanma seçimi geçersiz.")
+                return self.reply(
+                    200,
+                    ws.preview_upload(
+                        raw, width, try_reuse=find_approved == ["1"], expected=expected
+                    ),
+                )
             if p == "/api/analyze":
                 width = float(q.get("width", ["12"])[0])
+                if "token" in q:
+                    token = q["token"]
+                    bare = q.get("bare", ["0"])
+                    windows = q.get("windows", ["0"])
+                    require(windows in (["0"], ["1"]), "Pencere seçimi geçersiz.")
+                    require(
+                        len(token) == 1 and re.fullmatch(r"[0-9a-f]{48}", token[0]),
+                        "Önizleme geçersiz.",
+                    )
+                    require(bare in (["0"], ["1"]), "Yerleşim seçimi geçersiz.")
+                    return self.reply(
+                        200,
+                        ws.apply_upload(
+                            raw,
+                            width,
+                            token[0],
+                            bare=bare == ["1"],
+                            windows=windows == ["1"],
+                            expected=expected,
+                        ),
+                    )
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/remember":
+                require(not body, "Yalnızca Studio'da kayıtlı çizim ve plan saklanabilir.")
+                return self.reply(200, ws.remember(expected))
             if p == "/api/connection":
                 if self.headers.get("Origin") != "http://" + host:
                     raise AgentDisabled("Ajan izinlerini Studio’dan yönetin.")

@@ -34,11 +34,24 @@ python tools/fetch_materials.py --check
 
 ## Çizimden sunuma
 
-1. JPG veya PNG yükleyin. Ölçek için en geniş katın gerçek enini metre olarak girin. Hazır PlanFilm JSON da kullanılabilir.
-2. Kaynak çizimi açıp duvarları, açıklıkları, odaları ve merdivenleri kat kat karşılaştırın. Tarayıcı yatay ve dikey duvarları arar. Ölçü çizgileri ve mobilyalar duvar sanılabilir. Otomatik sonuç bir taslaktır.
+1. **Plan yükle** ile JPG veya PNG seçin. Ölçek için teraslar dahil en geniş katın toplam enini metre olarak girin. **Planı önizle** ile katları ayrı ayrı inceleyin. Hazır PlanFilm JSON da açabilirsiniz.
+2. **Çizimle karşılaştır** ile duvarları orijinal çizimin üzerinde kontrol edin. Özellikle giriş kapısına, merdiven boşluğuna, kat sırasına ve belirsiz alanlara bakın. Yerleşim ve cephe önerilerini ayrı ayrı seçin. **Planı uygula** seçtiğiniz taslağı etkin projenin yerine kaydeder.
 3. İsterseniz yerel Ollama üzerinden yerleşim önerisi alın. Öneri mevcut planı ve varsa kaynak görseli yerel model servisine iletir. Oda türü ve adı, eşya ve kamera önerilerini inceleyip kabul veya reddedin. Duvar ve açıklık değişikliklerini siz yaparsınız.
 4. Üstten, izometrik veya iç mekân görünümünü seçin. Önce taslakla kadrajı kontrol edin. Yüksek kalite 1920 piksel genişliğinde çıktı verir. Sinematik iç mekân görüntüsü 2304 × 1440 piksel ve en fazla 128 örnektir. BLEND sahnesi dokuları saklar. GLB sadeleştirilmiş malzemelerle taşınabilir önizleme verir.
 5. Kamera hareketini veya izometrik kurulum animasyonunu seçin. Yüksek ve Sinematik kalitede MP4 klip 6 saniye, 24 kare/sn ve 1280 × 720 boyutundadır. Sinematik klipte kare başına örnek sayısı 8’den 32’ye çıkar. Kurulum sırası görsel sunum içindir.
+
+### Neler otomatik okunur?
+
+- Okuyucu aynı sayfadaki katları, yatay ve düşey duvarları, kapı yaylarını ve cam çizgilerini arar. Sık basamaklar merdiveni, düzenli döşeme çizgileri ve korkuluklar yan terasları bulmaya yardımcı olur. Düz, okunaklı, ölçeği katlar arasında değişmeyen çizimler en iyi sonucu verir. Ölçü çizgileri, taramalar ve ince duvarlar hata kaynağıdır.
+- Oda yazıları için yerel Tesseract kullanılabilir. Türkçe ve İngilizce dil verilerini destekler. Windows’ta Tesseract yoksa sistemin OCR özelliği denenir. OCR olmadan geometri okunabilir. Yazısı çözülemeyen alanlar numaralandırılır.
+- **Yerleşim önerisi** oda adı, boş alan, kapı ve geçişlere göre gruplar seçer. Masa çevresindeki sandalye çizgileri ve yan yana iki yatak da seçime yardımcı olur. Tek tek eşyaların modeli, sayısı ve konumu değişebilir. Giriş ve geçişler doğrulanabiliyorsa zemin katta bir yürüyüş rotası eklenir. Bu aşama Blender çalıştırmaz.
+- **Cephe pencereleri** isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
+
+### Aynı çizimle devam etme
+
+Düzenlenmiş projeyi daha sonra aynı JPG veya PNG ile açmak için **Plan yükle → Bu çizimi yerelde hatırla** seçeneğini kullanın. Kayıt yalnızca seçilen çalışma klasörünün `approved-plans/` dizininde tutulur. Aynı dosyayı seçtiğinizde kayıtlı genişlik ve proje gelir. Yeni bir tarama için **Kayıtlı projeyi kullan** seçimini kaldırın. Dosya adı değişebilir. Görseli yeniden sıkıştırmak, kırpmak veya dönüştürmek eşleşmeyi kaldırır.
+
+Kayıt planı, yerleşimi ve varsa rotayı içerir. Render dosyalarını yedeklemez. Etkin proje ve kaynak aynı kalırsa mevcut çıktılar korunur. Özel planlarınızı, görselleri, kayıtları ve çıktı dizinlerini herkese açık depolara yüklemeyin.
 
 ![Aynı dairenin izometrik görünümü](docs/example-iso.png)
 

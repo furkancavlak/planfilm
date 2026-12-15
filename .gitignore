@@ -28,3 +28,5 @@ output/
 *.ifc
 !docs/example-*.png
 !web/catalog/*.webp
+approved-plans/
+session.json

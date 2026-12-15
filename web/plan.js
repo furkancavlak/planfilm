@@ -58,8 +58,9 @@ function motif({kind,rect:[x,y,rw,rh],rotation=0}) {
 export function draw(svg,f,ui){
   const width=ui.width||svg.clientWidth,height=ui.height||svg.clientHeight,narrow=width<=720
   const prefix=ui.patternPrefix||''
-  const [x,y,w,h]=ui.bounds, top=narrow?51:69,bottom=narrow?108:69,left=narrow?0:56
-  const scale=ui.zoom*Math.min((width-left-(narrow?64:134))/w,(height-top-bottom-(narrow?48:72))/h)
+  const [x,y,w,h]=ui.bounds,compact=ui.compact
+  const top=compact?12:narrow?51:69,bottom=compact?12:narrow?108:69,left=compact||narrow?0:56
+  const scale=ui.zoom*Math.min((width-left-(compact?24:narrow?64:134))/w,(height-top-bottom-(compact?12:narrow?48:72))/h)
   const tx=(width+left-w*scale)/2-x*scale+ui.dx,ty=(height+top-bottom-h*scale)/2-y*scale+ui.dy
   ui.camera={tx,ty,scale}
   const selected=(type,i)=>ui.selected?.type===type && ui.selected.index===i
@@ -77,7 +78,7 @@ export function draw(svg,f,ui){
   }
   if(ui.source && ui.url && f.source_box && f.px_per_m){
     const [sx,sy,sw,sh]=f.source_box
-    content+=`<g transform="scale(${1/f.px_per_m})"><clipPath id="panel">${rect(-.4*f.px_per_m,-.4*f.px_per_m,sw+.8*f.px_per_m,sh+.8*f.px_per_m,'black')}</clipPath><image href="${escape(ui.url)}" clip-path="url(#panel)" x="${-sx}" y="${-sy}" opacity=".82" pointer-events="none"/></g>`
+    content+=`<g transform="scale(${1/f.px_per_m})"><clipPath id="${prefix}panel">${rect(-.4*f.px_per_m,-.4*f.px_per_m,sw+.8*f.px_per_m,sh+.8*f.px_per_m,'black')}</clipPath><image href="${escape(ui.url)}" clip-path="url(#${prefix}panel)" x="${-sx}" y="${-sy}" opacity=".82" pointer-events="none"/></g>`
   }
   if(ui.lower && ui.underlay){
     for(const [a,b,c,d,t] of ui.underlay.walls){
@@ -116,12 +117,12 @@ export function draw(svg,f,ui){
     const color=f.parapets?.includes(i)?'#72817c':edge
     content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
   })
-  f.openings.forEach(({wall,kind,width:u,offset},i)=>{
+  f.openings.forEach(({wall,kind,width:u,offset,origin},i)=>{
     const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:edge
     const transform=`translate(${a} ${b}) rotate(${Math.atan2(d-b,c-a)*180/Math.PI}) translate(${offset-u/2} 0)`
     let body=rect(0,-t/2-.01,u,t+.02,paper)
     if(kind==='door')body+=path(`M0 0v${u}A${u} ${u} 0 0 0 ${u} 0`,'fill="none"')+path(`M0 0v${u}`,'stroke-width=".055"')
-    if(kind==='window')body+=rect(0,-t*.35,u,t*.7,'#cce8e9')+path(`M0 0h${u}`)
+    if(kind==='window')body+=rect(0,-t*.35,u,t*.7,origin==='concept'?'#ed9251':'#cce8e9')+path(`M0 0h${u}`)
     content+=group('openings',i,`<g transform="${transform}" stroke="${col}" stroke-width=".022">${body}${rect(0,-.15,u,.3,'transparent',0,'stroke="none"')}</g>`)
     if(selected('openings',i))selection+=rect(0,-t/2,u,t,'none',0,`transform="${transform}"`)
   })

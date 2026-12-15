@@ -129,7 +129,7 @@ function status(){
   connectionStatus()
   const seconds=hasWalk&&!walkIssue?(684+plan.tour.walk.reduce((n,p)=>n+(Number(p?.frames)||0),0))/24:0
   $('routeHint').textContent=walkIssue||(hasWalk?
-    (ui.quality==='cinema'?'Yürüyüş için Taslak veya Yüksek seç.':fmt(seconds)+' sn · '+(dirty?'Rota denetleniyor…':'Yürüyüş hazır.')):
+    (ui.quality==='cinema'?'Yürüyüş için Taslak veya Yüksek seç.':fmt(seconds)+' sn · '+(dirty?'Rota denetleniyor…':state.outputs?.some(o=>o.walk)?'Yürüyüş filmi hazır.':'Rota hazır. Filmi oluşturabilirsin.')):
     'Zemin katta giriş kapısını ve durakları seç.')
   $('routeHint').classList.toggle('danger',!!walkIssue)
   $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
@@ -905,42 +905,261 @@ $('save').onclick=()=>{
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-$('load').onclick=()=>{
-  $('importForm').reset();$('importError').hidden=true
-  fileChanged();$('importer').showModal()
+const importFile=()=>$('file').files[0]
+const importJSON=file=>!!file&&/\.json$/i.test(file.name)
+let matchingImport=null, readingImport=null, savedImport=null, importReview=null, writingImport=false
+
+function importText(id,text=''){
+  $(id).textContent=text
+  $(id).hidden=!text
 }
-$('close').onclick=()=>$('importer').close()
-function fileChanged(){
-  const f=$('file').files[0]
-  const json=f&&/\.json$/i.test(f.name)
-  $('filename').textContent=f?.name||'Dosya seç veya buraya sürükle'
-  $('scale').hidden=$('width').disabled=!!json
-  $('submit').disabled=!f
-  $('submit').textContent=json?'Planı aç':'Planı analiz et'
+function syncImporter(){
+  const file=importFile(), json=importJSON(file), waiting=!!matchingImport||!!readingImport
+  $('filename').textContent=file?.name||'Dosya seç veya buraya sürükle'
+  $('file').disabled=writingImport
+  $('width').disabled=json||writingImport||!!matchingImport
+  $('width').readOnly=!!savedImport&&$('importReuse').checked
+  $('importMatch').hidden=!savedImport||!!importReview
+  $('drop').hidden=!!importReview
+  $('scale').hidden=json||!!importReview
+  $('importBack').hidden=!importReview
+  $('importBack').disabled=writingImport
+  $('importTitle').textContent=importReview?(importReview.reused?'Kayıtlı proje':'Çizimden çıkan taslak'):'Plan yükle'
+  $('importReuse').disabled=writingImport
+  $('importSuggestions').disabled=writingImport
+  $('importWindows').disabled=writingImport
+  $('importWindowOptions').hidden=!importReview?.windowProposals?.some(floor=>floor.length)
+  $('submit').hidden=!!importReview
+  $('submit').disabled=!file||waiting||writingImport
+  $('submit').textContent=json?'Planı aç':readingImport?'Çizim okunuyor…':'Planı önizle'
+  $('importPreview').hidden=!importReview
+  $('importOptions').hidden=!importReview||importReview.reused||!importReview.suggested
+  $('applyImport').hidden=!importReview
+  $('applyImport').disabled=writingImport
+  $('applyImport').textContent=writingImport?'Plan uygulanıyor…':'Planı uygula'
+  $('example').hidden=!!importReview
+  $('example').disabled=waiting||writingImport||busy()
+  $('close').disabled=writingImport
+  $('importRemember').hidden=!state.source||!!importReview
+  $('rememberDrawing').disabled=waiting||writingImport||busy()
 }
-$('file').onchange=fileChanged
-async function replacePlan(example){
-  if(busy())return
-  locked=true;status();$('submit').disabled=true
+function clearImportReview(){
+  readingImport?.abort()
+  readingImport=null
+  if(importReview?.url)URL.revokeObjectURL(importReview.url)
+  importReview=null
+  importText('importError')
+  importText('importFeedback')
+}
+
+async function fileChanged(){
+  matchingImport?.abort()
+  matchingImport=null
+  clearImportReview()
+  savedImport=null
+  $('importReuse').checked=false
+  $('width').value=''
+  const file=importFile()
+  if(!file||importJSON(file)){syncImporter();return}
+  const request=new AbortController()
+  matchingImport=request
+  importText('importFeedback','Yerel kayıt aranıyor…')
+  syncImporter()
+  try{
+    const match=await api('match',file,request.signal)
+    if(matchingImport!==request)return
+    if(match.found){
+      savedImport=match
+      $('width').value=match.width
+      $('importReuse').checked=true
+      $('importMatchNote').textContent=`“${match.name}” bu bilgisayarda kayıtlı. Seçiliyse kayıtlı plan aynen geri açılır. Çizimi yeniden okumak için işareti kaldır.`
+    }
+    importText('importFeedback')
+  }catch(e){
+    if(matchingImport!==request)return
+    importText('importFeedback','Yerel kayıt kontrol edilemedi. Çizimi yeniden okuyabilirsin.')
+  }finally{
+    if(matchingImport===request){matchingImport=null;syncImporter()}
+  }
+}
+
+function drawImportFloor(){
+  if(!importReview)return
+  const index=+$('importFloor').value
+  const current=importReview.barePlan&&!$('importSuggestions').checked?importReview.barePlan:importReview.plan
+  const floor=current.floors[index]
+  $('importRoute').hidden=!$('importSuggestions').checked||!$('importRoute').textContent
+  const additions=$('importWindows').checked?importReview.windowProposals[index]||[]:[]
+  const stats=$('importCounts').querySelectorAll('dd')
+  const opened=current.floors.reduce((n,f)=>n+f.openings.length,0)
+  const extra=$('importWindows').checked?importReview.windowProposals.flat().length:0
+  stats[2].textContent=extra?opened+' + '+extra:opened
+  stats[3].textContent=current.floors.reduce((n,f)=>n+f.items.length,0)
+  $('importSourceField').hidden=!floor.source_box||!floor.px_per_m
+  const compare=$('importSource').checked&&!$('importSourceField').hidden
+  draw($('importDrawing'),{...floor,items:compare?[]:floor.items,openings:[...floor.openings,...additions]},{
+    width:560,height:250,bounds:bbox(floor),zoom:1,dx:0,dy:0,labels:!compare,compact:true,patternPrefix:'import-',
+    source:compare,url:importReview.url,
+  })
+  const unknown=[...new Set(floor.rooms.filter(r=>r.kind==='other').map(r=>r.name))]
+  importText('importCheck',unknown.length?'İşlevi belirsiz alanlar · '+unknown.join(', '):'')
+  const names=[...new Set(floor.rooms.map(room=>room.name))]
+  $('importRooms').textContent=names.length?names.join(' · '):'Bu katta oda alanı bulunamadı.'
+}
+function showImportReview(result){
+  const floors=result.plan.floors
+  const tally=key=>floors.reduce((sum,floor)=>sum+floor[key].length,0)
+  $('importCounts').replaceChildren(...[
+    ['Kat',floors.length],['Duvar',tally('walls')],['Açıklık',tally('openings')],['Eşya',tally('items')],
+  ].map(([name,count])=>{
+    const cell=document.createElement('div'), term=document.createElement('dt'), value=document.createElement('dd')
+    term.textContent=name;value.textContent=count;cell.append(term,value)
+    return cell
+  }))
+  const route=!!result.plan.tour?.walk?.length
+  const additions=route?'Mobilyalar ve yürüyüş rotası öneridir.':'Yerleşim bir öneridir.'
+  $('importOverview').textContent=result.reused
+    ?'Yerel kayıt bulundu. Plan, ölçek ve düzenlemeler aynen geri açılır.'
+    :'Çizimden çıkarılan duvar ve açıklıkları kontrol et.'+(result.suggested?` ${additions}`:'')
+  const stops=result.plan.tour?.walk?.filter(s=>Number.isInteger(s.room)&&s.label).map(s=>s.label)||[]
+  importText('importRoute',!result.reused&&stops.length?'Yürüyüş · '+stops.join(' → '):'')
+  $('importSource').checked=false
+  $('importWindows').checked=false
+  $('importWindowLabel').textContent=`Cepheye ${result.windowProposals.flat().length} pencere ekle`
+  $('importFloor').replaceChildren(...floors.map((floor,i)=>new Option(floor.name,i)))
+  $('importFloorField').hidden=floors.length<2
+  $('importSuggestions').checked=true
+  $('importSuggestionsLabel').textContent=route?'Mobilya ve rota önerisini ekle':'Yerleşim önerisini ekle'
+  drawImportFloor()
+}
+
+async function readImport(){
+  const file=importFile()
+  if(!file||matchingImport||readingImport||writingImport||busy())return
+  if(importJSON(file)){replacePlan(false);return}
+  if(importReview)return
+  const width=$('width').value, reuse=!!savedImport&&$('importReuse').checked
+  const request=new AbortController()
+  readingImport=request
+  importText('importError')
+  importText('importFeedback','Çizim okunuyor…')
+  syncImporter()
   try{
     await flushSave()
-    const f=$('file').files[0]
+    if(readingImport!==request)return
+    const revision=state.revision
+    const query=new URLSearchParams({width,reuse:reuse?'1':'0'})
+    const result=await api('preview?'+query,file,request.signal,revision)
+    if(readingImport!==request)return
+    if(!result.token)throw new Error('Önizleme alınamadı. Tekrar dene.')
+    importReview={...result,plan:checkPlan(result.plan),barePlan:result.barePlan&&checkPlan(result.barePlan),file,width,revision,url:URL.createObjectURL(file)}
+    showImportReview(importReview)
+    importText('importFeedback')
+  }catch(e){
+    if(readingImport!==request)return
+    if(importReview?.url)URL.revokeObjectURL(importReview.url)
+    importReview=null
+    importText('importFeedback')
+    importText('importError',e.message)
+  }finally{
+    if(readingImport===request){
+      readingImport=null
+      syncImporter()
+      if(importReview){
+        const title=$('importPreviewTitle')
+        title.focus({preventScroll:true})
+        $('importer').scrollTop=0
+      }
+    }
+  }
+}
+
+async function replacePlan(example,review=null){
+  if(busy()||writingImport||matchingImport||readingImport)return
+  const file=importFile()
+  if(!example&&!importJSON(file)&&!review)return
+  writingImport=locked=true
+  status();syncImporter();importText('importError')
+  try{
+    await flushSave()
     let result
-    if(example||/\.json$/i.test(f.name)){
-      const data=example?await api('example'):JSON.parse(await f.text())
+    if(review){
+      if(review.revision!==state.revision||review!==importReview||file!==review.file){
+        throw new Error('Plan veya dosya değişti. Çizimi yeniden önizle.')
+      }
+      const bare=!review.reused&&review.suggested&&!$('importSuggestions').checked
+      const query=new URLSearchParams({width:review.width,token:review.token,bare:bare?'1':'0',windows:$('importWindows').checked?'1':'0'})
+      result=await api('analyze?'+query,review.file,undefined,review.revision)
+    }else{
+      const data=example?await api('example'):JSON.parse(await file.text())
       result=await api('plan?reset=1',checkPlan(data))
-    }else result=await api('analyze?width='+encodeURIComponent($('width').value),f)
+    }
     reset(result,false)
     $('importer').close()
   }catch(e){
-    $('importError').hidden=false
-    $('importError').textContent=e.message
+    if($('importer').open){
+      if(review)clearImportReview()
+      importText('importError',e.message)
+    }else message(e.message)
   }finally{
-    locked=false;status();fileChanged()
+    writingImport=locked=false
+    status();syncImporter()
   }
 }
-$('importForm').onsubmit=e=>{e.preventDefault();replacePlan(false)}
+
+$('load').onclick=()=>{
+  $('importForm').reset()
+  importText('importRememberStatus')
+  $('importer').showModal()
+  fileChanged()
+}
+$('close').onclick=()=>$('importer').close()
+$('importer').oncancel=e=>{if(writingImport)e.preventDefault()}
+$('importer').onclose=()=>{
+  matchingImport?.abort()
+  matchingImport=savedImport=null
+  clearImportReview()
+}
+$('file').onchange=fileChanged
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('dragging')}
+$('drop').ondragleave=()=>$('drop').classList.remove('dragging')
+$('drop').ondrop=e=>{
+  e.preventDefault();$('drop').classList.remove('dragging')
+  if(writingImport||!e.dataTransfer.files.length)return
+  const picked=new DataTransfer()
+  picked.items.add(e.dataTransfer.files[0])
+  $('file').files=picked.files
+  fileChanged()
+}
+$('width').oninput=()=>{clearImportReview();syncImporter()}
+$('importReuse').onchange=()=>{
+  if($('importReuse').checked&&savedImport)$('width').value=savedImport.width
+  clearImportReview();syncImporter()
+}
+$('importBack').onclick=()=>{
+  if(writingImport)return
+  clearImportReview();syncImporter()
+  $('importer').scrollTop=0
+  $('submit').focus({preventScroll:true})
+}
+$('importFloor').onchange=drawImportFloor
+$('importSource').onchange=drawImportFloor
+$('importSuggestions').onchange=drawImportFloor
+$('importWindows').onchange=drawImportFloor
+$('importForm').onsubmit=e=>{e.preventDefault();readImport()}
+$('applyImport').onclick=()=>{if(importReview)replacePlan(false,importReview)}
 $('example').onclick=()=>replacePlan(true)
+$('rememberDrawing').onclick=async()=>{
+  if(!state.source||busy()||writingImport||matchingImport||readingImport)return
+  writingImport=locked=true
+  status();syncImporter();importText('importRememberStatus','Yerel kayıt hazırlanıyor…')
+  try{
+    await flushSave()
+    const result=await api('remember',{})
+    importText('importRememberStatus',`“${result.name}” bu çizim için yerelde saklandı.`)
+  }catch(e){importText('importRememberStatus',e.message)}
+  finally{writingImport=locked=false;status();syncImporter()}
+}
 $('suggest').onclick=()=>{
   if(!plan||busy())return
   const models=state.models||[]

@@ -1,6 +1,5 @@
 """Local, axis-aligned floor plan tracing. All detection runs in source pixels."""
 
-from dataclasses import dataclass
 from pathlib import Path
 from struct import error as StructError
 
@@ -9,6 +8,11 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from .agents import validate
+from .apertures import detect_openings
+from .room_reader import read_rooms
+from .structure import Line as _Line
+from .structure import balconies, detail, expanded
+from .symbols import cues
 
 
 def _read_image(path, max_side):
@@ -57,24 +61,6 @@ def _mostly_diagonal(ink):
     lines = lines.reshape(-1, 4)
     dx, dy = np.abs(lines[:, :2] - lines[:, 2:]).T
     return np.mean(np.minimum(dx, dy) > 0.04 * np.maximum(dx, dy)) > 0.65
-
-
-@dataclass
-class _Line:
-    vertical: bool
-    axis: int
-    start: int
-    end: int
-    thickness: int
-
-    @property
-    def length(self):
-        return self.end - self.start
-
-    def coords(self):
-        if self.vertical:
-            return self.axis, self.start, self.axis, self.end
-        return self.start, self.axis, self.end, self.axis
 
 
 def _odd(n):
@@ -273,6 +259,31 @@ def _rooms(lines, bounds):
     return pieces, False
 
 
+def _compact(pieces):
+    """Retile stepped rooms around their full-height core, without changing area."""
+    by_label = {}
+    for piece in pieces:
+        by_label.setdefault(piece[0], []).append(piece)
+    result = []
+    for label, parts in by_label.items():
+        if len(parts) < 2 or any(a[4] != b[3] for a, b in zip(parts, parts[1:])):
+            result.extend(parts)
+            continue
+        left = max(r[1] for r in parts)
+        right = min(r[2] for r in parts)
+        top, bottom = parts[0][3], parts[-1][4]
+        if (right - left) * (bottom - top) <= max((b - a) * (d - c) for _, a, b, c, d in parts):
+            result.extend(parts)
+            continue
+        result.append([label, left, right, top, bottom])
+        for _, a, b, c, d in parts:
+            if a < left:
+                result.append([label, a, left, c, d])
+            if right < b:
+                result.append([label, right, b, c, d])
+    return result
+
+
 def _origin(bounds, panels):
     """Keep setbacks visible where plans share a row or column on paper."""
     offsets = []
@@ -298,21 +309,28 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     panels = list(_panels(ink)) or list(_panels(ink, fine=True))
     if not panels:
         raise ValueError("Duvarlar ayırt edilemedi. Net ve düz bir kat planı seçin.")
-    ppm = max(box[2] - box[0] for box, _ in panels) / width_m
+    if len(panels) > 12:
+        raise ValueError("Projede en fazla 12 kat olabilir.")
+    fine = list(_strips(ink, True, min(ink.shape), True))
+    decks = balconies(ink, panels, fine)
+    panels = [(expanded(box, deck), lines) for (box, lines), deck in zip(panels, decks)]
+    gray = 255 - ink
+    ppm = max(box[2] - _origin(box, panels)[0] for box, _ in panels) / width_m
 
     def metres(value):
         return round(value / ppm, 6)
 
     floors = []
     notes = [
-        "Ölçek en geniş katın duvar eksenlerinden hesaplandı. Genişliği ve kat sırasını doğrulayın.",
+        "Ölçek en geniş katın dış sınırlarından hesaplandı. Genişliği ve kat sırasını doğrulayın.",
         "Yalnızca yatay ve dikey duvarlar okundu. Duvarları ve oda sınırlarını çizimle karşılaştırın.",
-        "Kapıları Rota çiz ile, eşyaları Oda takımı ile ekleyebilirsiniz. Pencereleri kontrol edin.",
+        "Oda adları, merdiven, teras ve açıklıklar tahminidir. Özellikle giriş kapısını kontrol edin.",
     ]
     for index, (bounds, lines) in enumerate(panels):
         x0, y0 = _origin(bounds, panels)
         x1, y1 = bounds[2:]
         name = f"{index}. Kat" if index else "Zemin"
+        lines, virtual, zones, rails = detail(ink, bounds, lines, decks[index], ppm)
         walls = []
         for line in lines:
             a, b, c, d = line.coords()
@@ -325,7 +343,8 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
                     min(3, max(0.01, metres(line.thickness))),
                 ]
             )
-        pieces, approximate = _rooms(lines, bounds)
+        pieces, approximate = _rooms(lines + virtual, bounds)
+        pieces = _compact(pieces)
         if len(pieces) > 300:
             raise ValueError("Çok fazla alan bulundu. Tek bir katı kırpıp yeniden deneyin.")
         if approximate:
@@ -333,10 +352,18 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
         rooms, numbers = [], {}
         for label, a, b, c, d in pieces:
             number = numbers.setdefault(label, len(numbers) + 1)
+            zone = next(
+                (
+                    value
+                    for (left_x, t, r, bottom), value in zones.items()
+                    if left_x <= a and b <= r and t <= c and d <= bottom
+                ),
+                (f"Oda {number}", "other"),
+            )
             rooms.append(
                 {
-                    "name": f"Oda {number}",
-                    "kind": "other",
+                    "name": zone[0],
+                    "kind": zone[1],
                     "rect": [metres(a - x0), metres(c - y0), metres(b - a), metres(d - c)],
                 }
             )
@@ -352,6 +379,21 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
                 "source_box": [round(v / scale, 3) for v in (x0, y0, x1 - x0, y1 - y0)],
             }
         )
+        floor = floors[-1]
+        if rails:
+            floor["parapets"] = rails
+        scaled = dict(floor, px_per_m=ppm, source_box=[x0, y0, x1 - x0, y1 - y0])
+        if len(lines) > 3:
+            # Openings also occur on a single rectangular room.
+            floor["openings"] = scaled["openings"] = detect_openings(gray, scaled)
+            crop = ink[y0:y1, x0:x1]
+            # Suppress OCR on bare geometry. Small separated ink marks
+            # indicate lettering even on a simple four-wall plan.
+            count = cv2.connectedComponents((crop > 120).astype(np.uint8))[0]
+            if count > 4 or floor["openings"]:
+                floor["rooms"] = scaled["rooms"] = read_rooms(gray, scaled, index)
+                for cell, hint in cues(ink, scaled).items():
+                    floor["rooms"][cell]["layout_hint"] = hint
     result = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}
     validate(result)
     return result
