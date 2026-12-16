@@ -466,3 +466,5 @@ dialog h2{font-size:19px}
 .import-toggle:has(input:disabled){opacity:.5;cursor:default}
 .import-toggle:has(input:focus-visible){outline:2px solid #50ad9c;outline-offset:2px}
 #importPathNote{font-size:12px}
+
+a.logo{text-decoration:none;font-weight:700}

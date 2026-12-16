@@ -100,4 +100,15 @@ def animate(scene, args):
         args.blend.parent.mkdir(parents=True, exist_ok=True)
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()))
+    if getattr(args, "frames", None):
+        if hasattr(r.image_settings, "media_type"):
+            r.image_settings.media_type = "IMAGE"
+        r.image_settings.file_format = "PNG"
+        for frame in map(int, args.frames.split(",")):
+            if not 1 <= frame <= scene.frame_end:
+                raise ValueError("Preview frame outside the selected clip.")
+            scene.frame_set(frame)
+            r.filepath = str(args.out.resolve().with_suffix(f".{frame:03}.png"))
+            bpy.ops.render.render(write_still=True)
+        return
     bpy.ops.render.render(animation=True)

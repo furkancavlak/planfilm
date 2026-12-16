@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%230c695f%27 d=%27M1 9 16 1 31 9 16 17zM1 13l13 7v11L1 24zm17 7 13-7v7l-13 7z%27/%3E%3C/svg%3E">
+  <title>PlanFilm · Plandan filme</title>
+  <link rel="stylesheet" href="flow.css">
+  <script type="module" src="flow.js"></script>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><svg width="32" height="34" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 0l16 9-16 9zm0 3 8 4.5v15L1 27zm11 6 5 3 16-9v8l-13 7v7l-3 2-5-3z"/></svg>PlanFilm</a>
+  <nav aria-label="Üretim adımları">
+    <button data-step="1" aria-current="step"><b>1</b>Plan</button>
+    <button data-step="2" disabled><b>2</b>İstek</button>
+    <button data-step="3" disabled><b>3</b>Önizleme</button>
+    <button data-step="4" disabled><b>4</b>Çıktı</button>
+  </nav>
+  <a class="editor" href="/editor" target="_blank" rel="noopener">Editörü aç <i data-icon="external"></i></a>
+</header>
+<main>
+  <div class="workspace">
+    <section id="stage" aria-label="Görsel alanı">
+      <div id="visual"><img class="cover" src="example-interior.png" alt="Avlu örneğinin salonu ve mutfağı"></div>
+      <div id="tabs"></div>
+      <div id="caption"><small>Örnek proje</small><strong>Avlu <span> / </span> İç mekân</strong></div>
+      <div id="frames"></div>
+      <div id="loading" role="status" hidden></div>
+    </section>
+    <div class="panel">
+      <section id="plan">
+        <small>01 &nbsp; / &nbsp; Kaynak</small>
+        <h1 tabindex="-1">Planını yükle</h1>
+        <p>Kat planından bir görsel veya mimari film oluştur.</p>
+        <input type="file" accept=".png,.jpg,.jpeg,.json" id="file" hidden>
+        <button id="drop">
+          <i data-icon="upload"></i>
+          <strong id="filename">Dosyayı buraya sürükle</strong>
+          <span id="format">JPG, PNG veya PlanFilm JSON</span>
+          <span class="pick">Dosya seç</span>
+        </button>
+        <label id="scale" hidden>Teraslar dahil en geniş katın eni (m)
+          <input type="number" min="1" max="100" step="any" inputmode="decimal" placeholder="Örn. 12,5" id="width">
+        </label>
+        <p id="match" hidden></p>
+        <button class="primary" id="next" hidden>Devam et <i data-icon="right"></i></button>
+        <div id="alternate"><span>veya</span></div>
+        <button id="sample" class="sample"><img src="example-iso.png" alt=""><span>Avlu örneğini dene<em>Hazır planla başla</em></span><i data-icon="right"></i></button>
+        <button id="resume" class="link" hidden>Mevcut planla devam et</button>
+        <button id="recent" class="link" hidden>Son çıktıları aç</button>
+      </section>
+      <section id="request" hidden>
+        <small>02 &nbsp; / &nbsp; İstek</small>
+        <h1 tabindex="-1">Nasıl görünsün?</h1>
+        <p id="summary"></p>
+        <label for="prompt">İstediğin sahneyi anlat</label>
+        <textarea rows="4" id="prompt" placeholder="Örneğin, Japandi mobilyalar ve Ege bahçesiyle plandan başlayıp evi gezdir." maxlength="1200"></textarea>
+        <div id="suggestions">
+          <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
+        </div>
+        <details id="prefs">
+          <summary>Çekim ve stil seçenekleri</summary>
+          <div class="choices">
+            <label>Çıktı<select id="kind"></select></label>
+            <label>Kalite<select id="quality"></select></label>
+            <label>Mobilya<select id="furnishing"></select></label>
+            <label>Çevre<select id="environment"></select></label>
+            <label>Kat<select id="floor"></select></label>
+          </div>
+          <div id="extras"></div>
+        </details>
+        <p class="hint">Çekim, oda ve tarz yazdıklarından seçilir. Elle yaptığın seçimler önceliklidir.</p>
+        <button class="primary" id="preview">Önizlemeyi hazırla <i data-icon="right"></i></button>
+        <button class="link" data-back="1">Planı değiştir</button>
+      </section>
+      <section id="review" hidden>
+        <small>03 &nbsp; / &nbsp; Önizleme</small>
+        <h1 tabindex="-1">Sahneyi kontrol et</h1>
+        <p id="description"></p>
+        <div id="styles"></div>
+        <dl id="specs"></dl>
+        <div id="notices"></div>
+        <p class="hint" id="impact"></p>
+        <button id="finish" class="primary"></button>
+        <button class="link" data-back="2">İsteği değiştir</button>
+        <button class="link secondary" id="edit">Planı uygula ve editörde aç <i data-icon="external"></i></button>
+      </section>
+      <section id="result" hidden>
+        <small>04 &nbsp; / &nbsp; Çıktı</small>
+        <h1 tabindex="-1" id="resultTitle">Çıktı hazırlanıyor</h1>
+        <p id="info" role="status"></p>
+        <div id="downloads"></div>
+        <button class="link" id="again">Bu planla yeni çekim</button>
+        <a class="link secondary" href="/">Yeni plan yükle</a>
+      </section>
+      <div id="status" role="status" hidden></div>
+      <div id="error" role="alert" hidden></div>
+    </div>
+  </div>
+  <footer><span><i data-icon="lock"></i> Planın bu bilgisayarda işlenir.</span><span id="engine"></span></footer>
+</main>
+</body>
+</html>

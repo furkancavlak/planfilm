@@ -510,6 +510,7 @@ def main():
     parser.add_argument("--blend", type=Path)
     parser.add_argument("--glb", type=Path)
     parser.add_argument("--motion", type=Path)
+    parser.add_argument("--frames", help="Comma-separated sample frames for a motion preview")
     parser.add_argument("--assembly", action="store_true")
     parser.add_argument("--cinema", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])

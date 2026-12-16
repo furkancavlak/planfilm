@@ -21,6 +21,7 @@ from . import access, daylight, reuse
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .environments import ENVIRONMENTS
+from .flow import Flow
 from .furnishings import FURNISHINGS
 
 EXAMPLE = ROOT / "examples/avlu.json"
@@ -29,10 +30,14 @@ PRESENTATION_TOURS = ("showcase", "explore", "walk")
 TOUR_VARIANTS = ("exterior", *PRESENTATION_TOURS)
 UPLOAD_PREVIEW_LIMIT = 8
 UPLOAD_PREVIEW_SECONDS = 15 * 60
-RAW_UPLOAD_ROUTES = ("/api/analyze", "/api/match", "/api/preview")
+RAW_UPLOAD_ROUTES = ("/api/analyze", "/api/match", "/api/preview", "/api/flow/finish")
 STATIC = {
-    "/": "index.html",
-    "/index.html": "index.html",
+    "/": "flow.html",
+    "/index.html": "flow.html",
+    "/flow.js": "flow.js",
+    "/flow.css": "flow.css",
+    "/overlay.js": "overlay.js",
+    "/editor": "index.html",
     "/app.js": "app.js",
     "/plan.js": "plan.js",
     "/route.js": "route.js",
@@ -121,6 +126,7 @@ class Workspace:
         self.models = local_models()
         self.busy = False
         self.stage = "idle"
+        self.frame_log = None
         self.error = None
         self.connected = False
         self.approval = None
@@ -128,6 +134,7 @@ class Workspace:
         self.connection_id = 0
         self.walk_check = (None, None)
         self.upload_previews = {}
+        self.flow = Flow(self)
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
         if self.state_file.exists():
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
@@ -163,6 +170,20 @@ class Workspace:
             for p in allow
             if Path(p).name == p and not (self.root / p).is_symlink()
         }
+
+    def _progress(self):
+        """Read only the tail of the active Blender log, never expose log content."""
+        if self.stage != "render" or not self.frame_log:
+            return None
+        path, total, offset = self.frame_log
+        try:
+            with path.open("rb") as log:
+                log.seek(max(0, log.seek(0, 2) - 16384))
+                frames = re.findall(rb"(?:^|[\r\n])Fra:(\d{1,8})\b", log.read())
+        except OSError:
+            return None
+        if frames and 1 <= (frame := int(frames[-1]) - offset) <= total:
+            return dict(frame=frame, total=total)
 
     def state(self):
         with self.lock:
@@ -289,6 +310,8 @@ class Workspace:
                     woodland=(textures / "daylight" / "autumn_forest_04.hdr").is_file(),
                 ),
                 blender=bool(self.exe),
+                saved=self.state_file.exists(),
+                progress=self._progress(),
                 models=self.models,
                 outputs=outputs,
                 agents=agents,
@@ -519,8 +542,10 @@ class Workspace:
             return self.state()
 
     def _work(self, plan, args, movie, assembly, mode=None):
-        def onstage(stage):
-            self.stage = stage
+        def onstage(stage, log=None, frames=None, offset=0):
+            with self.lock:
+                self.frame_log = (log, frames, offset) if log else None
+                self.stage = stage
 
         try:
             if mode:
@@ -579,6 +604,7 @@ class Workspace:
         finally:
             with self.lock:
                 self.stage = "idle"
+                self.frame_log = None
                 self.busy = False
 
     def connection(self):
@@ -843,6 +869,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.state())
             if p == "/api/example":
                 return self.reply(200, read_plan(EXAMPLE))
+            if p in ("/example-interior.png", "/example-iso.png"):
+                return self.reply(200, path=ROOT / "docs" / p[1:])
             if p in STATIC:
                 return self.reply(200, path=ROOT / "web" / STATIC[p])
             with ws.lock:
@@ -863,6 +891,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not match or len(self.headers.get_all("If-Match")) != 1:
                     raise RevisionConflict("Plan sürümü geçersiz. Sayfayı yenileyin.")
                 expected = match[1]
+            if p == "/api/flow/finish":
+                edit = q.get("edit", ["0"])
+                require(edit in (["0"], ["1"]), "İşlem seçimini kontrol et.")
+                return self.reply(
+                    200 if edit == ["1"] else 202,
+                    ws.flow.finish(q.get("ticket", [""])[0], raw, expected, edit=edit == ["1"]),
+                )
             if p == "/api/match":
                 width = float(q["width"][0]) if "width" in q else None
                 return self.reply(200, ws.match_upload(raw, width))
@@ -905,6 +940,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/flow/preview":
+                return self.reply(200, ws.flow.preview(body, expected))
+            if p == "/api/flow/frames":
+                return self.reply(200, ws.flow.frames(body.get("ticket"), expected))
             if p == "/api/remember":
                 require(not body, "Yalnızca Studio'da kayıtlı çizim ve plan saklanabilir.")
                 return self.reply(200, ws.remember(expected))

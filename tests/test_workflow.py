@@ -123,6 +123,24 @@ class LocalHost(unittest.TestCase):
         self.assertEqual(
             self.call("/api/plan", b"{}", {"Origin": "https://example.invalid"})[0], 403
         )
+
+    def test_guided_studio_and_editor_are_separate(self):
+        self.assertIn(b"flow.js", self.call("/")[1])
+        self.assertIn(b"app.js", self.call("/editor")[1])
+        for asset in ("/flow.js", "/flow.css", "/overlay.js", "/example-iso.png"):
+            self.assertEqual(self.call(asset)[0], 200)
+        payload = json.dumps({"source": "example", "prompt": "Japandi izometrik"}).encode()
+        self.assertEqual(self.call("/api/flow/preview", payload)[0], 400)
+        headers = {"If-Match": '"' + self.server.workspace.state()["revision"] + '"'}
+        code, body = self.call("/api/flow/preview", payload, headers)
+        self.assertEqual(code, 200)
+        ticket = json.loads(body)["ticket"]
+        self.assertFalse(self.server.workspace.state_file.exists())
+        url = "/api/flow/finish?ticket=" + ticket + "&edit=1"
+        code, body = self.call(url, b"{}", headers)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body)["plan"]["furnishing"], "japandi")
+        self.assertFalse(self.server.workspace.busy)
         self.assertEqual(self.call("/files/../session.json")[0], 404)
         self.assertEqual(self.call("/local/")[0], 404)
         self.assertEqual(self.call("/api/analyze?width=9", b"jpg")[0], 400)

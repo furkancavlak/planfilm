@@ -32,7 +32,16 @@ python tools/fetch_materials.py --check
 
 **Sinematik** kalite iç mekânda yandan gelen güneşi, cam yansımalarını ve kamera hareketiyle değişen netliği kullanır. [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panoraması ışık ve yansımalar için temsili bir çevredir. Paketin eski sürümü kuruluysa `python tools/fetch_materials.py --install cinema` ile yalnızca 4K panoramayı ekleyin. Panorama yoksa mevcut gün ışığı ya da yerleşik gökyüzü kullanılır. Render sırasında dosya indirilmez.
 
-## Çizimden sunuma
+## Dört adımda çıktı
+
+1. **Plan** · JPG veya PNG yükleyin ve teraslar dahil en geniş katın toplam enini metre olarak yazın. PlanFilm JSON dosyasını, kayıtlı projeyi veya Avlu örneğini de açabilirsiniz.
+2. **İstek** · “Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.” gibi bir cümle yazın veya örneklerden birini seçin. Çevrimdışı yorumlayıcı Türkçe anahtar sözcükleri mevcut çekimlere, oda kameralarına, mobilya ve çevre seçeneklerine eşler. **Çekim ve stil seçenekleri** ile bunları değiştirebilir, çizimden gelen pencere ve geçiş önerilerini ayrı ayrı açabilirsiniz. Elle seçimler önceliklidir.
+3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekim için üç taslak kare hazırlanır. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
+4. **Çıktı** · **Filmi oluştur** veya **Görseli oluştur** onayınızla plan kaydedilir ve yerel üretim başlar. Çıktı ekranından MP4 veya PNG indirin. Görsellerle birlikte GLB ve BLEND dosyaları da gelir. Üretim sırasında Studio sunucusunu açık tutun.
+
+Yalnızca önizleme özetindeki seçenekler uygulanır. Özel süre, konuşma, müzik ve çizimde olmayan yeni yapılar serbest metinle üretilemez. Yürüyüş için doğrulanabilir bir zemin kat rotası gerekir. **Planı uygula ve editörde aç** ile önizlenen planı kaydedip rotayı kendiniz çizebilirsiniz. Üstteki **Editörü aç** doğrudan kayıtlı projeyi ayrı sekmede açar. Önceki bağlantılar da aynı editöre yönlenir.
+
+## Ayrıntılı editörde çizimden sunuma
 
 1. **Plan yükle** ile JPG veya PNG seçin. Ölçek için teraslar dahil en geniş katın toplam enini metre olarak girin. **Planı önizle** ile katları ayrı ayrı inceleyin. Hazır PlanFilm JSON da açabilirsiniz.
 2. **Çizimle karşılaştır** ile duvarları orijinal çizimin üzerinde kontrol edin. Özellikle giriş kapısına, merdiven boşluğuna, kat sırasına ve belirsiz alanlara bakın. Yerleşim ve cephe önerilerini ayrı ayrı seçin. **Planı uygula** seçtiğiniz taslağı etkin projenin yerine kaydeder.
@@ -72,7 +81,7 @@ Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü 
 
 ### Hazır örnek
 
-Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Yeni çalışma alanında **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
+Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Ana ekranda **Avlu örneğini dene** ve **Yürüyüş** ile ilerleyin. Ayrıntılı editörde **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
 
 [Avlu örneğinde](examples/avlu.json) **Taslak → Plandan yürüyüşe** ile sessiz, 50 saniyelik bir MP4 üretin. Salon 28,5, açık mutfak 36 ve yatak odası 46. saniyede başlar. **Plandan seç** ile doğrudan bir odaya geçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını indirir. Render süresi donanıma bağlıdır.
 

@@ -184,6 +184,8 @@ def render(
         if movie:
             cmd.extend(("--motion", str(tmp.with_suffix(".mp4"))))
         with base.with_suffix(".log").open("w", encoding="utf-8") as log:
+            if movie and onstage:
+                onstage("render", base.with_suffix(".log"), 144)
             result = subprocess.run(
                 cmd,
                 cwd=td,
@@ -319,6 +321,8 @@ def render_tour(
         elif walk:
             cmd.append("--walk")
         with log_path.open("w", encoding="utf-8") as log:
+            if onstage:
+                onstage("render", log_path, frames, 360 if exterior else 0)
             try:
                 result = subprocess.run(
                     cmd,
