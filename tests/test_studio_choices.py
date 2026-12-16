@@ -62,6 +62,52 @@ class StudioChoicesTests(unittest.TestCase):
                     validate({**self.ws.data["plan"], name: invalid})
         self.request("/catalog/../local/session.json", status=404)
 
+    def test_visual_picker_cards_are_distinct_decodable_renders(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        from tools.render_scene_cards import cards
+
+        rendered = list(cards(self.ws.data["plan"]))
+        self.assertEqual(len(rendered), 40)
+        samples = set()
+        for name, scene, cinema in rendered:
+            self.assertTrue(name.endswith("-" + scene["furnishing"]))
+            self.assertEqual(cinema, not name.startswith("light-day-"))
+            raw = self.request("/catalog/" + name + ".webp")
+            with Image.open(BytesIO(raw)) as frame:
+                frame.load()
+                self.assertEqual(frame.size, (864, 540))
+                self.assertGreater(len(set(frame.convert("L").resize((24, 24)).tobytes())), 24)
+            samples.add(raw)
+        self.assertEqual(len(samples), 40)
+        self.request("/catalog/detail-fake.webp", status=404)
+
+    def test_live_picker_is_read_only(self):
+        payload = dict(prompt="Sinematik salon, Japandi", defaults={"environment": "ege"})
+        choice = self.request("/api/flow/suggest", payload)
+        self.assertEqual(
+            choice,
+            dict(
+                kind="interior",
+                quality="cinema",
+                furnishing="japandi",
+                environment="ege",
+                gardenActive=True,
+            ),
+        )
+        self.assertEqual(self.rev, self.ws.state()["revision"])
+        self.assertFalse(self.ws.state_file.exists())
+        self.assertFalse(self.ws.flow.previews)
+        self.assertFalse(self.ws.busy)
+        for invalid in (
+            {"prompt": 12},
+            {"options": {"furnishing": "unknown"}},
+            {"defaults": {"environment": "bad"}},
+        ):
+            self.request("/api/flow/suggest", invalid, status=400)
+
     def test_previews_are_read_only_and_protected_by_revision(self):
         before = self.ws.state()
         route = dict(entry=4, points=[[7.95, 6.45], [6.42, 6.45]])

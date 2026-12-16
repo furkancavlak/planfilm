@@ -81,7 +81,7 @@ def output_kind(text):
         return "assembly"
     if mentions(text, "tur\\b|turu\\b|15 sn|15 saniye"):
         return "tour"
-    movie = mentions(text, "video|film|klip|hareket|6 sn|6 saniye")
+    movie = mentions(text, "video|film|kli[pb]|hareket|6 sn|6 saniye")
     if mentions(text, "izometrik|izo\\b|3d|kus bakisi"):
         return "orbit" if movie else "iso"
     if mentions(text, "ustten|tepeden"):
@@ -89,7 +89,7 @@ def output_kind(text):
     if mentions(text, "ic mekan|ic cekim|" + "|".join(ROOMS.values())):
         return "clip" if movie else "interior"
     if movie:
-        return "clip" if mentions(text, "klip|6 sn|6 saniye") else "showcase"
+        return "clip" if mentions(text, "kli[pb]|6 sn|6 saniye") else "showcase"
     return None
 
 
@@ -115,31 +115,34 @@ def camera(plan, text, preferred, warnings):
     return preferred or 0, None
 
 
-def prepare(base, prompt, options):
-    require(
-        isinstance(prompt, str) and 0 < len(prompt.strip()) <= 1200, "Kısaca ne istediğini yaz."
-    )
+def _match(plan, prompt, options):
+    require(isinstance(prompt, str) and len(prompt) <= 1200, "İsteği kontrol et.")
     require(isinstance(options, dict), "Seçimleri kontrol et.")
-    validate(base)
-    plan = copy.deepcopy(base)
     text = fold(prompt)
     warnings = []
-    if mentions(text, "istemiyo|olmasin|olmadan|ekleme|kaldir|degil|yapma\\b"):
+    if mentions(text, r"istemiyo|olmasin|olmadan|ekleme(?:yin)?\b|kaldir|degil|yapma\b"):
         warnings.append(
             "Olumsuz istekleri otomatik uygulamıyoruz. Çıktıyı ve tarzı seçeneklerden belirle."
         )
         text = ""
-    if mentions(text, "muzik|ses|anlatici|dublaj|altyazi|dikey|gece|havuz|drone|4k|logo|gunes bat"):
+    if mentions(
+        text,
+        r"muzik|ses\b|seslendir|anlatici|dublaj|altyazi|dikey|gece|havuz|drone|4k|logo|gunes bat",
+    ):
         warnings.append(
             "Özel ışık, yeni yapı, ses, yazı veya farklı görüntü formatları bu adımda eklenmez."
         )
     kind = options.get("kind") or output_kind(text)
+    if not kind and (mentions(text, "sinema") or options or not prompt.strip()):
+        kind = "interior"
+    if not kind and any(style(text, c, None, []) for c in (FURNISHINGS, ENVIRONMENTS)):
+        kind = "interior"
     if not kind:
         kind = "iso"
         warnings.append("Çıktı türü belirsiz. İzometrik görseli önerdik, istersen değiştir.")
     require(kind in TOURS | CLIPS | STILLS, "Geçersiz çıktı türü.")
     cinematic = mentions(text, "sinema")
-    if cinematic and kind not in {"interior", "clip"}:
+    if cinematic and not options.get("quality") and kind not in {"interior", "clip"}:
         warnings.append("Sinematik kalite yalnızca iç mekân görseli ve klibinde kullanılabilir.")
     quality = options.get("quality") or (
         "cinema"
@@ -148,10 +151,43 @@ def prepare(base, prompt, options):
         if cinematic or mentions(text, "yuksek|final|kaliteli|hd\\b")
         else "draft"
     )
+    require(quality in ("draft", "final", "cinema"), "Kaliteyi kontrol et.")
+    settings = dict(kind=kind, quality=quality)
     for name, catalog in (("furnishing", FURNISHINGS), ("environment", ENVIRONMENTS)):
         key = options.get(name) or style(text, catalog, plan.get(name, "avlu"), warnings)
         require(key in catalog, "Tarzı kontrol et.")
-        if key != plan.get(name, "avlu") or options.get(name):
+        settings[name] = key
+        if name == "environment":
+            settings["gardenActive"] = bool(
+                options.get(name) or style(text, catalog, None, []) or name in plan or kind in TOURS
+            )
+    return settings, text, warnings
+
+
+def suggest(body):
+    """Only match text and catalogue IDs. No plan data, rendering or saved state."""
+    require(isinstance(body, dict), "Seçimleri kontrol et.")
+    defaults = body.get("defaults", {})
+    require(isinstance(defaults, dict), "Tarzı kontrol et.")
+    return _match(defaults, body.get("prompt", ""), body.get("options", {}))[0]
+
+
+def prepare(base, prompt, options):
+    validate(base)
+    require(
+        isinstance(prompt, str) and (prompt.strip() or options),
+        "Kısaca ne istediğini yaz veya seçim yap.",
+    )
+    matched, text, warnings = _match(base, prompt, options)
+    kind, quality = matched["kind"], matched["quality"]
+    plan = copy.deepcopy(base)
+    for name in ("environment", "furnishing"):
+        key = matched[name]
+        if (
+            key != plan.get(name, "avlu")
+            or options.get(name)
+            or (name == "environment" and matched["gardenActive"] and kind not in TOURS)
+        ):
             plan[name] = key
     preferred = options.get("floor")
     if preferred is None and mentions(text, "ust kat|birinci kat|1 kat"):
@@ -201,6 +237,7 @@ def prepare(base, prompt, options):
         room=room,
         frames=frames,
         width=width,
+        gardenActive=matched["gardenActive"],
         furnishing=plan.get("furnishing", "avlu"),
         environment=plan.get("environment", "avlu"),
     )

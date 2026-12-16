@@ -22,7 +22,7 @@ Tarayıcıda `http://127.0.0.1:8848/` açılır. Her yeni proje için ayrı klas
 
 ## Dokular ve ışık
 
-İlk kurulumda yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 71 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
+Doku paketi kurulmadıysa yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 71 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
 
 ```sh
 python tools/fetch_materials.py --list
@@ -32,10 +32,18 @@ python tools/fetch_materials.py --check
 
 **Sinematik** kalite iç mekânda yandan gelen güneşi, cam yansımalarını ve kamera hareketiyle değişen netliği kullanır. [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panoraması ışık ve yansımalar için temsili bir çevredir. Paketin eski sürümü kuruluysa `python tools/fetch_materials.py --install cinema` ile yalnızca 4K panoramayı ekleyin. Panorama yoksa mevcut gün ışığı ya da yerleşik gökyüzü kullanılır. Render sırasında dosya indirilmez.
 
+## Sahne kartları
+
+**Mobilya** ve **Doku** aynı on tarzı iki mesafeden gösterir. Yakın plandaki kumaş ve ayak detayı, seçilen mobilya takımına aittir. Dokuyu seçmek o tarzı uygular. Bir odaya ayrıca takım yerleştirmek için ayrıntılı editörü açın.
+
+**Çevre** on bahçe seçeneğini gösterir. Bahçenin kadraja ne kadar gireceği pencereye ve kameraya bağlıdır. **Işık** sekmesinde gün ışığı ve sinematik ışık, aynı mobilya ve Ege bahçesiyle karşılaştırılır. Sinematik kalite iç mekân görseli ve klibinde seçilebilir. Turların kendi kamera ve ışık ayarları vardır.
+
+Kartlar örnek Avlu planındaki Blender modellerinden üretilir. Kendi projenizin sahnesi **Önizleme** aşamasında hesaplanır. Model ve ışık kartlarını yeniden üretmek için taranmış malzeme paketi, Blender ve FFmpeg kurulu bir bilgisayarda `python tools/render_scene_cards.py` çalıştırın. Bahçe ve editör kartları için `python tools/render_catalog.py` kullanın.
+
 ## Dört adımda çıktı
 
 1. **Plan** · JPG veya PNG yükleyin ve teraslar dahil en geniş katın toplam enini metre olarak yazın. PlanFilm JSON dosyasını, kayıtlı projeyi veya Avlu örneğini de açabilirsiniz.
-2. **İstek** · “Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.” gibi bir cümle yazın veya örneklerden birini seçin. Çevrimdışı yorumlayıcı Türkçe anahtar sözcükleri mevcut çekimlere, oda kameralarına, mobilya ve çevre seçeneklerine eşler. **Çekim ve stil seçenekleri** ile bunları değiştirebilir, çizimden gelen pencere ve geçiş önerilerini ayrı ayrı açabilirsiniz. Elle seçimler önceliklidir.
+2. **İstek** · “Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.” gibi bir cümle yazın veya örneklerden birini seçin. Çevrimdışı yorumlayıcı Türkçe anahtar sözcükleri mevcut çekimlere, oda kameralarına, mobilya ve çevre seçeneklerine eşler. Mobilya, Doku, Çevre ve iç çekimlerde Işık sekmelerinden seçim yapabilirsiniz. Kartlarla ilerlemek için yazı yazmanız gerekmez. Elle seçimler önceliklidir. **Metinden seç** ile bunları sıfırlayın. **Kat ve yerleşim** altında pencere ve geçiş önerilerini ayrı ayrı açabilirsiniz.
 3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekim için üç taslak kare hazırlanır. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
 4. **Çıktı** · **Filmi oluştur** veya **Görseli oluştur** onayınızla plan kaydedilir ve yerel üretim başlar. Çıktı ekranından MP4 veya PNG indirin. Görsellerle birlikte GLB ve BLEND dosyaları da gelir. Üretim sırasında Studio sunucusunu açık tutun.
 

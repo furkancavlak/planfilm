@@ -24,6 +24,15 @@
     <section id="stage" aria-label="Görsel alanı">
       <div id="visual"><img class="cover" src="example-interior.png" alt="Avlu örneğinin salonu ve mutfağı"></div>
       <div id="tabs"></div>
+      <div id="lookbook" hidden>
+        <div id="lookTabs" role="group" aria-label="Sahne örnekleri"></div>
+        <div id="hero"></div>
+        <div class="gallery">
+          <div id="lookHead"><strong id="lookName"></strong><span id="lookCount"></span></div>
+          <div id="swatches" role="group" aria-label="Sahne seçimi"></div>
+          <div id="lookText"></div>
+        </div>
+      </div>
       <div id="caption"><small>Örnek proje</small><strong>Avlu <span> / </span> İç mekân</strong></div>
       <div id="frames"></div>
       <div id="loading" role="status" hidden></div>
@@ -55,22 +64,25 @@
         <h1 tabindex="-1">Nasıl görünsün?</h1>
         <p id="summary"></p>
         <label for="prompt">İstediğin sahneyi anlat</label>
-        <textarea rows="4" id="prompt" placeholder="Örneğin, Japandi mobilyalar ve Ege bahçesiyle plandan başlayıp evi gezdir." maxlength="1200"></textarea>
+        <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
         <div id="suggestions">
           <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
         </div>
+        <div class="scene-head"><strong>Sahne</strong><button id="autoScene">Metinden seç</button></div>
+        <div class="scene-picks">
+          <button id="pickModel"></button><button id="pickGarden"></button>
+        </div>
+        <div class="choices" id="shot">
+          <label>Çekim<select id="kind"></select></label>
+          <label>Kalite<select id="quality"></select></label>
+        </div>
+        <div id="sceneHint" aria-live="polite"></div>
         <details id="prefs">
-          <summary>Çekim ve stil seçenekleri</summary>
-          <div class="choices">
-            <label>Çıktı<select id="kind"></select></label>
-            <label>Kalite<select id="quality"></select></label>
-            <label>Mobilya<select id="furnishing"></select></label>
-            <label>Çevre<select id="environment"></select></label>
-            <label>Kat<select id="floor"></select></label>
-          </div>
+          <summary>Kat ve yerleşim</summary>
+          <label>Kat<select id="floor"></select></label>
           <div id="extras"></div>
         </details>
-        <p class="hint">Çekim, oda ve tarz yazdıklarından seçilir. Elle yaptığın seçimler önceliklidir.</p>
+        <div id="pack" hidden></div>
         <button class="primary" id="preview">Önizlemeyi hazırla <i data-icon="right"></i></button>
         <button class="link" data-back="1">Planı değiştir</button>
       </section>

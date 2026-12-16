@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import access, daylight, reuse
+from . import access, brief, daylight, reuse
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .environments import ENVIRONMENTS
@@ -35,6 +35,7 @@ STATIC = {
     "/": "flow.html",
     "/index.html": "flow.html",
     "/flow.js": "flow.js",
+    "/scene.js": "scene.js",
     "/flow.css": "flow.css",
     "/overlay.js": "overlay.js",
     "/editor": "index.html",
@@ -857,6 +858,10 @@ class Handler(BaseHTTPRequestHandler):
                     for prefix, catalog in (
                         ("environment", ENVIRONMENTS),
                         ("furnishing", FURNISHINGS),
+                        ("model", FURNISHINGS),
+                        ("detail", FURNISHINGS),
+                        ("light-day", FURNISHINGS),
+                        ("light-cinema", FURNISHINGS),
                     )
                     for key in catalog
                 ):
@@ -940,6 +945,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/flow/suggest":
+                return self.reply(200, brief.suggest(body))
             if p == "/api/flow/preview":
                 return self.reply(200, ws.flow.preview(body, expected))
             if p == "/api/flow/frames":

@@ -46,6 +46,56 @@ class Brief(unittest.TestCase):
         with self.assertRaises(ValueError):
             brief.prepare(self.plan, "  ", {})
 
+    def test_picker_and_preview_use_identical_matches(self):
+        for text, options in [
+            ("Japandi, Ege bahçesi, sinematik salon", {}),
+            ("Endüstriyel, İskandinav tarzda salon videosu", {"furnishing": "retro"}),
+            ("Evi gezdir", {"environment": "avlu"}),
+            ("", {"furnishing": "art-deco", "quality": "cinema"}),
+            ("Lavanta bahçesi", {}),
+            ("sinema kalitesinde çekim", {}),
+            ("Ege bahçesi istemiyorum", {"furnishing": "minimal"}),
+        ]:
+            with self.subTest(text=text):
+                matched = brief.suggest(dict(prompt=text, options=options))
+                result = brief.prepare(self.plan, text, options)
+                self.assertEqual(matched, {k: result["settings"][k] for k in matched})
+
+    def test_style_without_text_is_a_real_interior(self):
+        options = {"furnishing": "endustriyel", "environment": "ege", "quality": "cinema"}
+        result = brief.prepare(self.plan, "", options)
+        self.assertEqual(result["settings"]["kind"], "interior")
+        self.assertEqual(result["settings"]["width"], 2304)
+        self.assertEqual(result["plan"]["environment"], "ege")
+        self.assertEqual(result["plan"]["furnishing"], "endustriyel")
+        self.assertNotIn("environment", self.plan)
+        self.assertEqual(brief.prepare(self.plan, "Japandi", {})["settings"]["kind"], "interior")
+
+    def test_turkish_positive_and_negative_garden_instructions(self):
+        result = brief.prepare(
+            self.plan, "Lavanta eklemeni istiyorum, sessiz iç mekân klibi olsun", {}
+        )
+        self.assertEqual(result["settings"]["kind"], "clip")
+        self.assertEqual(result["settings"]["environment"], "lavanta")
+        self.assertFalse(result["warnings"])
+        for verb in ("ekleme", "eklemeyin"):
+            result = brief.prepare(self.plan, "Lavanta " + verb, {})
+            self.assertNotEqual(result["settings"]["environment"], "lavanta")
+            self.assertTrue(result["warnings"])
+
+    def test_overrides_do_not_modify_text_or_geometry(self):
+        result = brief.prepare(
+            self.plan,
+            "Japandi, Ege, sinematik salon",
+            {"furnishing": "endustriyel", "environment": "lavanta", "quality": "draft"},
+        )
+        self.assertEqual(result["settings"]["furnishing"], "endustriyel")
+        self.assertEqual(result["settings"]["environment"], "lavanta")
+        self.assertEqual(result["settings"]["quality"], "draft")
+        self.assertFalse(result["warnings"])
+        for k in ["walls", "items", "openings", "rooms"]:
+            self.assertEqual(self.plan["floors"][0][k], result["plan"]["floors"][0][k])
+
     def test_modes_match_engine(self):
         for kind in brief.TOURS | brief.CLIPS | brief.STILLS:
             with self.subTest(kind=kind):

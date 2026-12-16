@@ -1,3 +1,4 @@
+import {scenePicker} from './scene.js'
 import {draw} from './plan.js'
 import {groundRoute, paintRoute, importBounds} from './overlay.js'
 
@@ -11,7 +12,7 @@ const node=(tag,text,cls)=>{
 const kinds={walk:'Plandan yürüyüşe',showcase:'Tanıtım filmi',explore:'Oda oda keşif',tour:'Mimari tur',exterior:'Bahçe çekimi',assembly:'Kurulum animasyonu',orbit:'İzometrik klip',clip:'İç mekân klibi',interior:'İç mekân görseli',iso:'İzometrik görsel',top:'Üstten görünüm'}
 const qualities={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}
 const prompts=['Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.','İskandinav tarzında, yüksek kaliteli bir salon görseli hazırla.','Minimal mobilyalarla 6 saniyelik bir kurulum animasyonu yap.','Akdeniz mobilyaları ve lavanta bahçesiyle 25 saniyelik bir tanıtım filmi hazırla.']
-const keys=['kind','quality','furnishing','environment','floor']
+let scene
 const pages=['plan','request','review','result']
 let state,catalog,step=1,locked=false,file,url,source,base,upload,draft,images=[],floor=0
 let matchingWidth=null, active=null
@@ -59,6 +60,7 @@ async function run(task,msg){
   finally{locked=false;note('status');controls()}
 }
 function show(n){
+  if(n!==2)scene?.close()
   step=n
   pages.forEach((p,i)=>$(p).hidden=i+1!==n)
   document.body.dataset.page=n
@@ -138,7 +140,6 @@ function begin(origin,plan,analysis){
   base=plan
   upload=analysis
   draft=null
-  for(const key of keys)$(key).value=''
   $('prompt').value=''
   $('prefs').open=false
   $('extras').replaceChildren()
@@ -159,12 +160,13 @@ function begin(origin,plan,analysis){
     const n=arr?.flat().length
     if(n)option(key,`${n} ${name} önerisini ekle`,false)
   }
-  requestPage()
+  return requestPage(true)
 }
-function requestPage(){
+async function requestPage(fresh=false){
   show(2)
   resetStage()
-  planView()
+  if(fresh)await scene.begin(base,!!upload)
+  else await scene.open()
 }
 function choose(f){
   run(async()=>{
@@ -205,25 +207,26 @@ $('next').onclick=()=>run(async()=>{
     try{plan=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}
     catch{throw Error('Geçerli bir PlanFilm JSON dosyası seç.')}
     const checked=await api('flow/preview',{source:'json',plan,prompt:'İzometrik görsel'})
-    begin('json',checked.plan)
+    await begin('json',checked.plan)
   }else{
     const width=$('width').valueAsNumber
     if(!(width>=1&&width<=100))throw Error('Ölçek için toplam genişliği 1–100 metre arasında yaz.')
     const analysis=await api('preview?width='+width+'&reuse='+(width===matchingWidth?1:0),file)
-    begin('upload',analysis.plan,analysis)
+    await begin('upload',analysis.plan,analysis)
   }
 },'Çizim okunuyor, katlar ve açıklıklar aranıyor…')
 $('sample').onclick=()=>run(async()=>begin('example',await api('example')))
-$('resume').onclick=()=>begin('current',state.plan)
+$('resume').onclick=()=>run(()=>begin('current',state.plan))
 $('again').onclick=$('resume').onclick
 for(const [i,b] of [...$('suggestions').children].entries()){
   b.onclick=()=>{
     $('prompt').value=prompts[i]
+    scene.refresh()
     $('prompt').focus()
   }
 }
 for(const b of document.querySelectorAll('[data-step],[data-back]')){
-  b.onclick=()=>{if(!locked)(Number(b.dataset.step||b.dataset.back)===1?home:requestPage)()}
+  b.onclick=()=>run(Number(b.dataset.step||b.dataset.back)===1?home:requestPage)
 }
 
 function review(){
@@ -232,12 +235,13 @@ function review(){
   resetStage()
   images=[]
   planView(s.floor,true)
-  $('description').textContent=$('prompt').value
+  $('description').textContent=$('prompt').value?'İlk isteğin · '+$('prompt').value:kinds[s.kind]
   $('styles').replaceChildren()
   for(const key of ['furnishing','environment']){
+    if(key==='environment'&&!s.gardenActive)continue
     const el=node('div'),label=node('span')
     label.append(node('em',key==='furnishing'?'Mobilya':'Çevre'),catalog[key][s[key]].name)
-    el.append(picture(`/catalog/${key}-${s[key]}.webp`,''),label)
+    el.append(picture(`/catalog/${key==='furnishing'?'model':key}-${s[key]}.webp`,''),label)
     $('styles').append(el)
   }
   $('specs').replaceChildren()
@@ -263,8 +267,8 @@ function review(){
 }
 $('preview').onclick=()=>run(async()=>{
   const prompt=$('prompt').value.trim()
-  if(!prompt)throw Error('İsteğini yaz veya bir örnek seç.')
-  const options=Object.fromEntries(keys.filter(k=>$(k).value).map(k=>[k,k==='floor'?Number($(k).value):$(k).value]))
+  const options=await scene.prepare()
+  if(!prompt&&!Object.keys(options).length)options.kind=$('kind').value
   draft=await api('flow/preview',{source,prompt,options,plan:source==='json'?base:undefined,token:upload?.token,
     bare:$('layout')&&!$('layout').checked,windows:$('windows')?.checked,passages:$('passages')?.checked})
   review()
@@ -386,9 +390,7 @@ async function init(){
   if(legacy())return
   window.addEventListener('hashchange',legacy)
   ;[state,catalog]=await Promise.all([api('state'),api('catalog')])
-  choices('kind',kinds)
-  choices('quality',qualities)
-  for(const key of ['furnishing','environment'])choices(key,catalog[key])
+  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures:state.textures,busy:()=>locked})
   $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
   $('engine').classList.toggle('online',state.blender)
   active=JSON.parse(sessionStorage.getItem(storageKey)||'null')

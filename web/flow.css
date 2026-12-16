@@ -166,3 +166,95 @@ footer svg{width:16px;height:16px}
 .import-route .stop circle{fill:#0b5f55;stroke:white;stroke-width:2}
 .import-route .stop text{fill:white;font-size:10.5px;font-weight:700;text-anchor:middle}
 .import-route .sight{stroke:#0b5f55;stroke-width:2;stroke-linecap:round}
+
+/* Scene gallery, separate from the current plan and actual render. */
+body[data-page="2"] main{margin-top:clamp(18px,3.2vh,42px)}
+body[data-page="2"] .panel{padding:clamp(23px,2vw,35px) clamp(26px,3vw,53px)}
+body[data-page="2"] #stage{background:#eeeee8;min-height:640px}
+#lookbook{display:flex;flex-direction:column;position:absolute;inset:0}
+#lookTabs{display:flex;gap:4px;padding:15px 3%;justify-content:center;align-items:center}
+#lookTabs button{border-radius:8px;color:var(--muted);font-weight:600;padding:8px clamp(10px,1vw,18px);font-size:14px}
+#lookTabs button:hover{background:#fff}
+#lookTabs .active,#lookTabs .active:hover{background:var(--teal);color:#fff}
+#lookbook.showPlan{bottom:auto}
+#lookbook.showPlan .gallery,#lookbook.showPlan #hero{display:none}
+body[data-page="2"] #tabs{top:70px}
+body[data-page="2"] #visual svg{margin-top:50px;height:calc(100% - 190px)}
+#hero{position:relative;min-height:0;flex:1;margin:0 3%;border-radius:13px;overflow:hidden;background:#d3d1c6}
+#hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hero div{position:absolute;inset:auto 0 0;padding:60px 4% 3%;color:white;background:linear-gradient(transparent,#171a15a6)}
+#hero small{font-size:10px;color:#fff;margin-bottom:4px}
+#hero strong{font-size:24px;letter-spacing:-.6px;font-weight:550}
+.gallery{margin:13px 3% 16px}
+#lookHead,.scene-head,.scene-picks button{display:flex;align-items:center;justify-content:space-between}
+#lookHead,.scene-head{font-size:14px;margin-bottom:8px}
+#lookCount,#lookText,#sceneHint,#pack{font-size:13px;color:#5e6962}
+#lookText{margin-top:9px;min-height:20px}
+#swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+#swatches.lights{grid-template-columns:repeat(2,minmax(0,1fr))}
+#swatches button{position:relative;overflow:hidden;background:white;border:2px solid transparent;border-radius:9px;font-size:12px;text-align:left;font-weight:550}
+#swatches img{width:100%;display:block;object-fit:cover;height:clamp(50px,6.5vh,76px)}
+#swatches.lights img{height:clamp(90px,13vh,150px)}
+#swatches span{display:block;padding:4px 6px;overflow-wrap:anywhere}
+#swatches button:hover{border-color:#83b5a7}
+#swatches .active{border-color:var(--teal);color:var(--teal)}
+#swatches .active:after{content:"✓";position:absolute;top:5px;right:5px;background:var(--teal);color:white;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;font-size:13px;border:1px solid #fff}
+#request h1{font-size:clamp(29px,2.4vw,39px)}
+#request small{margin-bottom:7px}
+#summary{margin:7px 0 15px;font-size:14px}
+#request label{margin-top:10px}
+#request textarea{resize:vertical;min-height:82px;margin-top:5px;padding:10px 12px;line-height:1.4}
+#request #suggestions{margin:9px 0 17px}
+#request #suggestions button{padding:5px 10px;font-size:12px}
+#autoScene{font-size:12px;color:var(--muted)}
+#autoScene.manual{color:var(--teal);font-weight:600}
+.scene-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.scene-picks button{border:1px solid var(--edge);border-radius:10px;overflow:hidden;text-align:left;justify-content:flex-start;gap:10px;padding:7px}
+.scene-picks button[aria-pressed="true"],.scene-picks button:hover{border-color:var(--teal);background:#f6faf8}
+.scene-picks button span{line-height:1.3;overflow-wrap:anywhere;font-size:14px}
+.scene-picks em{font-size:12px;margin:0 0 4px}
+.scene-picks img{width:38%;height:53px;object-fit:cover;border-radius:6px}
+#sceneHint{margin:4px 0 11px;min-height:37px}
+#pack{padding-top:8px}
+#request details{padding:9px 0}
+#request .primary{margin-top:13px}
+#request .link{margin-top:4px}
+@media(max-width:1100px){
+  #lookTabs{gap:1px}
+  #lookTabs button{padding:7px 9px;font-size:13px}
+  #swatches{gap:6px}
+  #swatches span{font-size:11px;padding:3px}
+  .scene-picks button{gap:6px}
+  .scene-picks button span{font-size:13px}
+}
+@media(max-width:820px){
+  body[data-page="2"] main{margin-top:14px}
+  body[data-page="2"] .panel{padding:18px}
+  body[data-page="2"] #stage{height:auto;min-height:0}
+  body[data-page="2"] #stage:has(.showPlan){min-height:300px}
+  body[data-page="2"] #tabs{top:52px}
+  body[data-page="2"] #visual svg{margin-top:36px;height:calc(100% - 112px)}
+  #lookbook{position:relative}
+  #lookTabs{padding:9px 5px;gap:0}
+  #lookTabs button{font-size:12px;padding:7px 8px}
+  #hero{flex:auto;aspect-ratio:1.85}
+  #hero strong{font-size:19px}
+  #hero small{font-size:9px}
+  .gallery{margin:9px 3% 12px}
+  #lookHead{margin-bottom:5px;font-size:13px}
+  #lookCount,#lookText{font-size:12px}
+  #lookText{margin-top:6px;min-height:34px}
+  #swatches:not(.lights){display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding-bottom:4px}
+  #swatches:not(.lights) button{flex:0 0 27%;scroll-snap-align:start}
+  #swatches img,#swatches.lights img{height:56px}
+  #swatches .active:after{height:16px;width:16px;line-height:16px}
+  #request textarea{min-height:70px}
+  #request h1{font-size:26px}
+  #request #suggestions button{padding:5px 8px}
+  .scene-picks img{height:46px}
+}
+@media(max-width:370px){
+  #lookTabs button{font-size:11px;padding:6px}
+  .scene-picks button{padding:5px}
+  .scene-picks img{height:38px}
+}
