@@ -271,6 +271,33 @@ def _doors(strip, center, half, ppm):
     return combined
 
 
+def _hatched(region):
+    """Diagonal wall hatch repeats with a row-to-row shift; glass rails do not."""
+    # At low resolution the hatch can collapse to an even grey core.
+    # Neither pale paper nor a distinct central mullion has this profile.
+    middle = len(region) // 2
+    core = region[middle - 1 : middle + 2]
+    if len(region) >= 7 and np.mean((core > 135) & (core < 213)) > 0.85:
+        return True
+    rows = region.astype(np.float32)
+    rows -= rows.mean(axis=1, keepdims=True)
+    if rows.shape[1] < 9:
+        return False
+    busy = rows.std(axis=1) >= 6
+    width = rows.shape[1] - 4
+
+    def match(upper, lower, shift):
+        a, b = upper[2 + shift : 2 + shift + width], lower[2 : 2 + width]
+        return float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-6))
+
+    votes = [
+        max(match(u, v, s) for s in (-2, -1, 1, 2)) > max(0.5, match(u, v, 0) + 0.25)
+        for u, v, keep in zip(rows[:-1], rows[1:], busy[:-1] & busy[1:])
+        if keep
+    ]
+    return len(votes) >= 2 and np.mean(votes) >= 0.6
+
+
 def _straight_openings(shade, strip, glazing, center, half, ppm, junctions):
     """Find framed gaps and glazing between distinguishable solid wall sections."""
     if half < 2:
@@ -335,11 +362,29 @@ def _straight_openings(shade, strip, glazing, center, half, ppm, junctions):
         glass_shade = shade[max(0, center - half) : center + half + 1, start + trim : end - trim]
         changes = np.abs(np.diff(glass_shade.astype(np.int16), axis=1))
         roughness = np.median(changes.mean(axis=1))
-        if roughness <= 13 and (changes > 26).mean() <= 0.20:
+        if roughness <= 13 and (changes > 26).mean() <= 0.20 and not _hatched(glass_shade):
             yield _Opening("window", int(start), min(size - 1, int(end)), 2)
 
 
-def detect_openings(gray, floor):
+def _adjacent_glass(shade, strip, center, half, ppm, junctions, openings):
+    """Recover short sidelights softened by JPEG, only along an established glass run."""
+    if len(openings) != 1 or openings[0].kind != "window":
+        return []
+    pane = openings[0]
+    if pane.end - pane.start < 1.5 * ppm:
+        return []
+    softened = (shade <= 116).astype(np.uint8)
+    result = []
+    for extra in _straight_openings(shade, strip, softened, center, half, ppm, junctions):
+        if extra.kind != "window" or extra.end - extra.start > 1.5 * ppm:
+            continue
+        gap = max(pane.start - extra.end, extra.start - pane.end)
+        if 0.08 * ppm <= gap <= 1.25 * ppm:
+            result.append(extra)
+    return result
+
+
+def detect_openings(gray, floor, *, resampled=False):
     """Return editable v1 openings indexed by each proposal's original wall."""
     if not floor.get("walls") or not floor.get("px_per_m") or "source_box" not in floor:
         return []
@@ -365,10 +410,16 @@ def detect_openings(gray, floor):
         openings = _doors(strip, center, half, ppm) + list(
             _straight_openings(shade, strip, glazing, center, half, ppm, junctions)
         )
+        if resampled:
+            openings.extend(_adjacent_glass(shade, strip, center, half, ppm, junctions, openings))
         for opening in openings:
             start = max(0, min(length, opening.start / ppm))
             end = max(0, min(length, opening.end / ppm))
             minimum = 0.55 if opening.kind == "door" else 0.05
+            # Short arcs in a cupboard symbol can resemble a door leaf.
+            # At this width require a clear quarter circle against the wall.
+            if opening.swing and end - start < 0.68 and opening.score < 4.35:
+                continue
             if end - start < minimum or any(
                 opening.start < left and opening.end > right for left, right in junctions
             ):

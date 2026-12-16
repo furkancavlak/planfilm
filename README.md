@@ -46,6 +46,11 @@ python tools/fetch_materials.py --check
 - Oda yazıları için yerel Tesseract kullanılabilir. Türkçe ve İngilizce dil verilerini destekler. Windows’ta Tesseract yoksa sistemin OCR özelliği denenir. OCR olmadan geometri okunabilir. Yazısı çözülemeyen alanlar numaralandırılır.
 - **Yerleşim önerisi** oda adı, boş alan, kapı ve geçişlere göre gruplar seçer. Masa çevresindeki sandalye çizgileri ve yan yana iki yatak da seçime yardımcı olur. Tek tek eşyaların modeli, sayısı ve konumu değişebilir. Giriş ve geçişler doğrulanabiliyorsa zemin katta bir yürüyüş rotası eklenir. Bu aşama Blender çalıştırmaz.
 - **Cephe pencereleri** isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
+- **Geçiş önerileri** ayrı bir seçimdir ve başlangıçta kapalıdır. Yeterli yer varsa geniş terasın mevcut camına bir kapı veya yatak odasıyla giyinme odası arasına bir geçiş önerilir. Bu öneriler turuncu görünür. Teras kapısı seçildiğinde tek cam üç açıklığa ayrılır. Bir kapı ve iki yan cam oluşur.
+
+**Planı önizle** ile kat seçip **Çizimle karşılaştır** seçeneğini açın. Taralı alanlara veya listedeki adlarına tıklayarak yerlerini kontrol edin. Bir oda birden fazla dikdörtgenden oluşabilir. Alan sayacı bu parçaları ayrı sayar. **Rota** zemin kattaki kamera yolunu ve numaralı durakları gösterir. Mobilya ve rota, cephe pencereleri ve geçişler birbirinden bağımsız seçilir. **Planı uygula** seçiminize kadar mevcut çalışma korunur.
+
+Küçültülmüş, yoğun çizimlerde okuyucu önce duvarları uygun ölçekte yeniden arar. Yazılar için kaynak çözünürlüğünü kullanır. Sıkıştırma yan yana camları birleştirebilir ve küçük yazıları silebilir. En iyi sonuç için orijinal görseli yükleyin. Çalışma alanındaki mevcut kaynak görseli tekrar okumak için Studio adresinin sonuna `#review` ekleyin. İçe aktarma ekranı kayıtlı çizimin ölçeğiyle yeni bir önizleme açar.
 
 ### Aynı çizimle devam etme
 

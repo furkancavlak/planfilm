@@ -40,6 +40,14 @@ def apartment(*, interior_door=True, entrance=True):
 
 
 class AutomaticLayoutTests(unittest.TestCase):
+    def test_unmarked_narrow_entrance_is_a_hall_only_in_the_proposal(self):
+        plan = apartment()
+        room = plan["floors"][0]["rooms"][1]
+        room.update(kind="other", name="Oda 2", rect=[1, 4, 2, 4])
+        result = suggest_layout(plan)
+        self.assertEqual(result["floors"][0]["rooms"][1]["kind"], "hall")
+        self.assertEqual(room["kind"], "other")
+
     def test_infers_a_named_room_and_walks_through_the_inner_door(self):
         plan = apartment()
         baseline = deepcopy(plan)

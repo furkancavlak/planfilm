@@ -66,7 +66,7 @@ export function draw(svg,f,ui){
   const selected=(type,i)=>ui.selected?.type===type && ui.selected.index===i
   const group=(type,i,body)=>`<g data-type="${type}" data-index="${i}">${body}</g>`
   const highlight='#008a7c', edge='#2e413f'
-  let content='',labels='',marks='',selection=''
+  let content='',labels='',marks='',selection='',focus=''
   if(ui.dims){
     const [ox,oy,ww,hh]=bbox(f)
     const ruler=(a,b,n,r)=>`<g transform="translate(${a} ${b}) rotate(${r})">`+
@@ -96,7 +96,18 @@ export function draw(svg,f,ui){
   f.rooms.forEach(({rect:[a,b,c,d],kind,name},i)=>{
     content+=group('rooms',i,rect(a,b,c,d,surfaces[kind]||'#f1ede5',0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,'url(#'+prefix+(kind==='bath'?'tile':'wood')+')',0,'pointer-events="none"'))
     if(selected('rooms',i)) selection+=rect(a,b,c,d,highlight,0,'fill-opacity=".12"')
+    // Optional review cues: flagged rooms get a warm hatch, marked rooms a teal fill and outline.
+    if(ui.flagged?.includes(i)) content+=rect(a,b,c,d,'url(#'+prefix+'flag)',0,`stroke="#bf6f2c" stroke-width="${1.3/scale}" stroke-dasharray="${5/scale} ${3.5/scale}" pointer-events="none"`)
+    if(ui.marked?.includes(i)){
+      content+=rect(a,b,c,d,highlight,0,'fill-opacity=".2" pointer-events="none"')
+      focus+=rect(a,b,c,d)
+    }
     if(!ui.labels || c*scale<38 || d*scale<21 || areas.get(name).index!==i) return
+    if(ui.flagged?.includes(i)&&c*scale<65){
+      const id=name.match(/^Oda (\d+)$/)?.[1]||'?'
+      labels+=`<g transform="translate(${tx+(a+c/2)*scale} ${ty+(b+d/2)*scale})"><circle r="10" fill="${ui.marked?.includes(i)?highlight:'#a45822'}"/><text y="4" font-weight="600" font-size="11" fill="white">${id}</text></g>`
+      return
+    }
     const font=Math.max(9,Math.min(14,scale*.36)), area=d*scale>font*3.2 && c*scale>55
     const max=Math.floor((c*scale-8)/font/.58),text=name.length>max ? name.slice(0,max-1)+'…' : name
     const bw=Math.min(c*scale-3,Math.max(area?60:25,text.length*font*.61+12)), bh=area?font*2.8:font*1.55
@@ -118,9 +129,9 @@ export function draw(svg,f,ui){
     content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
   })
   f.openings.forEach(({wall,kind,width:u,offset,origin},i)=>{
-    const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:edge
+    const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:origin==='concept'?'#a3460c':edge
     const transform=`translate(${a} ${b}) rotate(${Math.atan2(d-b,c-a)*180/Math.PI}) translate(${offset-u/2} 0)`
-    let body=rect(0,-t/2-.01,u,t+.02,paper)
+    let body=rect(0,-t/2-.01,u,t+.02,origin==='concept'?'#ed9251':paper)
     if(kind==='door')body+=path(`M0 0v${u}A${u} ${u} 0 0 0 ${u} 0`,'fill="none"')+path(`M0 0v${u}`,'stroke-width=".055"')
     if(kind==='window')body+=rect(0,-t*.35,u,t*.7,origin==='concept'?'#ed9251':'#cce8e9')+path(`M0 0h${u}`)
     content+=group('openings',i,`<g transform="${transform}" stroke="${col}" stroke-width=".022">${body}${rect(0,-.15,u,.3,'transparent',0,'stroke="none"')}</g>`)
@@ -130,7 +141,9 @@ export function draw(svg,f,ui){
   svg.innerHTML=`<defs>
     <pattern id="${prefix}wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
     <pattern id="${prefix}tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>
+    <pattern id="${prefix}flag" width=".3" height=".3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V.3" stroke="#c47a3a" opacity=".42" stroke-width=".045"/></pattern>
   </defs><g transform="translate(${tx} ${ty}) scale(${scale})">${content}
-  <g pointer-events="none" fill="none" stroke="${highlight}" stroke-width="${2.2/scale}">${selection}</g></g>
+  <g pointer-events="none" fill="none" stroke="${highlight}" stroke-width="${2.2/scale}">${selection}</g>${focus?`
+  <g pointer-events="none" fill="none" stroke-linejoin="round"><g stroke="#fffdf8" stroke-width="${6/scale}" opacity=".9">${focus}</g><g stroke="#0b5f55" stroke-width="${2.6/scale}">${focus}</g></g>`:''}</g>
   <g text-anchor="middle" pointer-events="none">${marks}${labels}</g>`
 }

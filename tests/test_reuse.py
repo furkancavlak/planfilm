@@ -160,6 +160,32 @@ class StudioReuseTests(unittest.TestCase):
         self.assertEqual(level["items"], [])
         self.assertEqual(level["openings"], preview["windowProposals"][0])
 
+    def test_access_is_independent_and_applies_only_the_reviewed_split(self):
+        for plan in (self.base, self.furnished):
+            level = plan["floors"][0]
+            level["rooms"] = [
+                dict(kind="living", name="Salon", rect=[0, 0, 12, 6]),
+                dict(kind="terrace", name="Teras", rect=[0, 6, 12, 4]),
+            ]
+            level["walls"].append([12, 6, 0, 6, 0.2])
+            level["openings"] = [dict(kind="window", wall=1, offset=5, width=3)]
+        preview = self.preview()
+        (change,) = preview["accessProposals"][0]
+        self.assertEqual(change["replace"], 0)
+        self.assertEqual(change["parts"][0]["kind"], "door")
+        self.assertTrue(all(o["origin"] == "concept" for o in change["parts"]))
+        self.assertAlmostEqual(sum(o["width"] for o in change["parts"]), 3)
+        url = f"/api/analyze?width=12&token={preview['token']}"
+        self.assertEqual(self.request(url + "&access=1&access=0", self.raw)[0], 400)
+        self.assertEqual(self.request(url, self.raw)[1]["plan"], self.furnished)
+        preview = self.preview()
+        url = f"/api/analyze?width=12&token={preview['token']}&access=1&windows=1&bare=1"
+        status, state = self.request(url, self.raw)
+        self.assertEqual(status, 200, state)
+        floor = state["plan"]["floors"][0]
+        self.assertEqual(floor["items"], [])
+        self.assertEqual(floor["openings"], change["parts"] + preview["windowProposals"][0])
+
     def test_reused_current_plan_keeps_outputs_and_bypasses_tracing(self):
         self.assertEqual(self.request("/api/remember", "{}")[0], 400)
         source = self.ws.root / "same-source.png"

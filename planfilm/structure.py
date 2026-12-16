@@ -232,11 +232,12 @@ def _joints(ink, lines, ppm):
                     matching = [
                         v.axis for v in lines if v.vertical and abs(v.axis - edge) < 0.12 * ppm
                     ]
-                    lines.append(
-                        Line(
-                            True, matching[0] if matching else edge, top, bottom, round(0.15 * ppm)
-                        )
-                    )
+                    aligned = matching[0] if matching else edge
+                    lines.append(Line(True, aligned, top, bottom, round(0.15 * ppm)))
+                    if h.start == x:
+                        h.start = aligned
+                    elif h.end == x:
+                        h.end = aligned
                     break
 
 
@@ -294,6 +295,19 @@ def _stairs(ink, lines, stair, ppm):
     if right.axis - left.axis < ppm:
         return
     for side in sides:
+        # A second stroke at the inside edge of the stair wall is its
+        # lining, not another room a few centimetres wide.
+        lines[:] = [
+            v
+            for v in lines
+            if v is side
+            or not (
+                v.vertical
+                and abs(v.axis - side.axis) < 0.2 * ppm
+                and abs(v.start - side.start) < 0.25 * ppm
+                and abs(v.end - end) < 0.2 * ppm
+            )
+        ]
         if side not in lines:
             lines.append(side)
         for h in lines:
@@ -385,6 +399,13 @@ def detail(ink, bounds, lines, decks, ppm):
     for u, v in zip(ends, ends[1:]):
         if not ppm < v.axis - u.axis < 4 * ppm:
             continue
+        if any(
+            not h.vertical and abs(h.axis - d) < 0.2 * ppm and h.start <= u.axis and v.axis <= h.end
+            for h in clean
+        ):
+            continue
+        if shaft and any(left_x < side.axis < r and side.start < end for side in (u, v)):
+            continue
         for h in clean:
             if (
                 not h.vertical
@@ -402,7 +423,7 @@ def detail(ink, bounds, lines, decks, ppm):
         virtual.extend(_partitions(clean, ppm))
         # Keep a return from a bedroom or study partition when its other
         # end lands on the same column as the stair enclosure.
-        for h in clean:
+        for h in list(clean):
             if not h.vertical and abs(h.end - r) < 0.25 * ppm and 0 < t - h.axis < 3 * ppm:
                 bottom = next(
                     (s.start for s in clean if s.vertical and s.axis == r and h.axis < s.start < t),
@@ -410,10 +431,27 @@ def detail(ink, bounds, lines, decks, ppm):
                 )
                 if bottom:
                     radius = max(1, round(0.12 * ppm))
-                    edges = (ink[h.axis : bottom, max(0, r - radius) : r + radius + 1] > 135).mean(
-                        axis=0
+                    edges = ink[h.axis : bottom, max(0, r - radius) : r + radius + 1]
+                    # A downsampled double stroke need not occupy a fixed column.
+                    paired = (
+                        radius >= 2
+                        and edges.shape[1] == 2 * radius + 1
+                        and all(
+                            np.mean(side.max(axis=1) > 100) >= 0.9
+                            for side in (edges[:, : radius - 1], edges[:, radius + 2 :])
+                        )
                     )
-                    if len(edges) and np.sum(edges > 0.85) >= 2:
+                    if paired or np.sum((edges > 135).mean(axis=0) > 0.85) >= 2:
+                        duplicates = [
+                            s
+                            for s in clean
+                            if s.vertical
+                            and abs(s.axis - r) < 0.12 * ppm
+                            and s.start == h.axis
+                            and s.end == bottom
+                        ]
+                        for duplicate in duplicates:
+                            clean.remove(duplicate)
                         h.end = r
                         next(
                             s for s in clean if s.vertical and s.axis == r and s.start == bottom

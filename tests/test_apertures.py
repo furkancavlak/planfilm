@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from planfilm.agents import validate
-from planfilm.apertures import detect_openings
+from planfilm.apertures import _adjacent_glass, _Opening, detect_openings
 
 
 def drawing():
@@ -40,6 +40,21 @@ def marked_drawing():
 
 
 class ApertureTests(unittest.TestCase):
+    def test_sidelight_retry_needs_a_confirmed_nearby_run(self):
+        image, draw = drawing()
+        draw.rectangle((40, 149, 576, 159), fill=0)
+        draw.rectangle((100, 149, 135, 159), fill=255)
+        for y in (151, 157):
+            draw.line((100, y, 135, y), fill=112)
+        shade = np.asarray(image)
+        strip = (shade <= 180).astype(np.uint8)
+        args = (shade, strip, 154, 5, 50, ())
+        self.assertEqual(_adjacent_glass(*args, []), [])
+        self.assertEqual(_adjacent_glass(*args, [_Opening("window", 300, 450, 2)]), [])
+        extra = _adjacent_glass(*args, [_Opening("window", 160, 310, 2)])
+        self.assertEqual(len(extra), 1)
+        self.assertAlmostEqual(extra[0].start, 100, delta=2)
+
     def test_recognizes_door_glass_and_clear_passage(self):
         level = floor()
         openings = detect_openings(marked_drawing(), level)
@@ -112,6 +127,30 @@ class ApertureTests(unittest.TestCase):
                     if item["kind"] == "window"
                 ]
                 self.assertEqual(len(windows), 1 if kind == "terrace" else 0)
+
+    def test_downsampled_diagonal_hatch_is_not_glazing(self):
+        image = Image.new("L", (2480, 1280), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((160, 596, 999, 639), fill=0)
+        draw.rectangle((1252, 596, 2307, 639), fill=0)
+        draw.line((1000, 598, 1251, 598), fill=0, width=6)
+        draw.line((1000, 637, 1251, 637), fill=0, width=6)
+        for x in range(940, 1260, 12):
+            draw.line((x, 639, x + 43, 596), fill=0, width=2)
+        small = np.asarray(image.resize((620, 320), Image.BOX))
+        kinds = [item["kind"] for item in detect_openings(small, floor())]
+        self.assertNotIn("window", kinds)
+
+    def test_double_glazing_between_four_rails_is_kept(self):
+        image, draw = drawing()
+        draw.rectangle((40, 149, 249, 159), fill=0)
+        draw.rectangle((313, 149, 576, 159), fill=0)
+        for y in (150, 153, 155, 158):
+            draw.line((250, y, 312, y), fill=0)
+        openings = detect_openings(np.asarray(image), floor())
+        (window,) = [item for item in openings if item["kind"] == "window"]
+        self.assertAlmostEqual(window["offset"], 4.82, delta=0.09)
+        self.assertAlmostEqual(window["width"], 1.24, delta=0.09)
 
     def test_narrow_swing_is_not_counted_as_a_single_door(self):
         image, draw = drawing()

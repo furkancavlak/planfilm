@@ -9,15 +9,29 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from planfilm.access import suggest_access, with_access
 from planfilm.agents import validate
 from planfilm.autolayout import suggest_layout
 from planfilm.daylight import suggest_windows, with_windows
 from planfilm.structure import Line, _stairwell, balconies
 from planfilm.symbols import _table, _twins, cues
-from planfilm.vision import _compact, analyze
+from planfilm.vision import _compact, _working_scale, analyze
 
 
 class SecondaryGeometryTests(unittest.TestCase):
+    def test_dense_sheet_retry_preserves_original_scale_and_rejects_changed_footprint(self):
+        ink = np.zeros((300, 600), np.uint8)
+        sheet = ([((30, 30, 570, 270), [None] * 11)], [{1: True}], 30)
+        enlarged = ([((41, 41, 779, 369), [None] * 11)], [{1: True}], 41)
+        with patch("planfilm.vision._sheet", side_effect=[sheet, enlarged]):
+            _, scale, result = _working_scale(ink, 1, 18)
+        self.assertAlmostEqual(result[-1] / scale, 30)
+        for bad in ((enlarged[0], [{}], 41), ([], [], 41), sheet):
+            with patch("planfilm.vision._sheet", side_effect=[sheet, bad]):
+                image, scale, result = _working_scale(ink, 1, 18)
+            self.assertIs(image, ink)
+            self.assertEqual((scale, result), (1, sheet))
+
     def test_rail_and_transverse_decking_but_not_dimension_strings(self):
         ink = np.zeros((850, 740), np.uint8)
         panels = []
@@ -114,6 +128,45 @@ class LayoutCueTests(unittest.TestCase):
         room["rect"] = [0, 0, 3, 4]
         self.assertLess(beds(), 2)
         self.assertEqual(floor["items"], [])
+
+
+class AccessTests(unittest.TestCase):
+    def setUp(self):
+        self.level = dict(
+            name="Kat",
+            height=3.0,
+            walls=[[4, 0, 4, 2, 0.2], [4, 4, 4, 2, 0.2]],
+            rooms=[
+                dict(kind="bedroom", name="Yatak odası", rect=[0, 0, 4, 4]),
+                dict(kind="closet", name="Giyinme", rect=[4, 0, 3, 4]),
+            ],
+            openings=[],
+            items=[],
+        )
+        self.plan = dict(name="Ev", version=1, floors=[self.level])
+
+    def test_closet_uses_unobstructed_wall_and_preserves_opening_indices(self):
+        self.level["items"] = [dict(kind="cabinet", rect=[4.25, 0, 0.5, 1.8])]
+        choices = suggest_access(self.plan, [[]])
+        floor = with_access(self.plan, choices)["floors"][0]
+        self.assertEqual(self.level["openings"], [])
+        (door,) = floor["openings"]
+        self.assertEqual((door["wall"], door["kind"]), (1, "passage"))
+        self.assertEqual(suggest_access({"floors": [floor]}, [[]]), [[]])
+        self.level["parapets"] = [1]
+        self.assertEqual(suggest_access(self.plan, [[]]), [[]])
+
+    def test_terraces_require_glazing_clearance_and_depth(self):
+        terrace = self.level["rooms"][1]
+        terrace["kind"] = "terrace"
+        self.assertEqual(suggest_access(self.plan, [[]]), [[]])
+        self.level["openings"] = [dict(kind="window", wall=0, offset=1, width=1.8)]
+        self.assertTrue(suggest_access(self.plan, [[]])[0])
+        terrace["rect"][2] = 1.4
+        self.assertEqual(suggest_access(self.plan, [[]]), [[]])
+        terrace["rect"][2] = 3
+        self.level["items"] = [dict(kind="sofa", rect=[3, 0, 0.75, 2])]
+        self.assertEqual(suggest_access(self.plan, [[]]), [[]])
 
 
 class ConceptWindowTests(unittest.TestCase):

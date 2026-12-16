@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import daylight, reuse
+from . import access, daylight, reuse
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .environments import ENVIRONMENTS
@@ -107,6 +107,7 @@ class UploadPreview:
     plan: dict
     bare: dict
     windows: list
+    passages: list
     expires: float
 
 
@@ -376,6 +377,7 @@ class Workspace:
         else:
             plan = bare = record["plan"]
         windows = daylight.suggest_windows(plan) if record is None else []
+        passages = access.suggest_access(plan, windows) if record is None else []
         token = os.urandom(24).hex()
         with self.lock:
             self._check_revision(revision)
@@ -399,6 +401,7 @@ class Workspace:
                 plan=plan,
                 bare=bare,
                 windows=windows,
+                passages=passages,
                 expires=now + UPLOAD_PREVIEW_SECONDS,
             )
         return dict(
@@ -407,6 +410,7 @@ class Workspace:
             reused=record is not None,
             suggested=plan != bare,
             windowProposals=copy.deepcopy(windows),
+            accessProposals=copy.deepcopy(passages),
             barePlan=copy.deepcopy(bare) if plan != bare else None,
         )
 
@@ -421,7 +425,9 @@ class Workspace:
                     path.unlink(missing_ok=True)
             raise
 
-    def apply_upload(self, raw, width, token, *, bare, windows=False, expected=None):
+    def apply_upload(
+        self, raw, width, token, *, bare, windows=False, passages=False, expected=None
+    ):
         reuse.check_width(width)
         key = reuse.source_key(raw)
         with self.lock:
@@ -438,6 +444,9 @@ class Workspace:
             require(preview.sha256 == key, "Önizlemedeki kaynak çizimi yeniden seçin.")
             require(preview.width == width, "Önizleme genişliği değişti.")
             plan = preview.bare if bare else preview.plan
+            if passages:
+                require(any(preview.passages), "Bu önizlemede geçiş önerisi yok.")
+                plan = access.with_access(plan, preview.passages)
             if windows:
                 require(any(preview.windows), "Bu önizlemede pencere önerisi yok.")
                 plan = daylight.with_windows(plan, preview.windows)
@@ -873,6 +882,8 @@ class Handler(BaseHTTPRequestHandler):
                     token = q["token"]
                     bare = q.get("bare", ["0"])
                     windows = q.get("windows", ["0"])
+                    passages = q.get("access", ["0"])
+                    require(passages in (["0"], ["1"]), "Geçiş seçimi geçersiz.")
                     require(windows in (["0"], ["1"]), "Pencere seçimi geçersiz.")
                     require(
                         len(token) == 1 and re.fullmatch(r"[0-9a-f]{48}", token[0]),
@@ -887,6 +898,7 @@ class Handler(BaseHTTPRequestHandler):
                             token[0],
                             bare=bare == ["1"],
                             windows=windows == ["1"],
+                            passages=passages == ["1"],
                             expected=expected,
                         ),
                     )

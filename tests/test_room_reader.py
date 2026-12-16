@@ -13,6 +13,17 @@ def room(name, rect, kind="other"):
     return {"name": name, "kind": kind, "rect": rect}
 
 
+def hatched(marks=True):
+    """A 90 px room at 30 px/m with gray tile hatching and two dark glyph strokes."""
+    crop = np.full((90, 90), 255, np.uint8)
+    crop[6::12, :] = 110
+    crop[:, 6::12] = 110
+    if marks:
+        crop[25:35, 34:36] = 0
+        crop[25:35, 46:48] = 0
+    return crop
+
+
 class RoomReaderTests(unittest.TestCase):
     def setUp(self):
         self.gray = np.full((600, 500), 255, dtype=np.uint8)
@@ -115,3 +126,124 @@ class RoomReaderTests(unittest.TestCase):
         lines = reader._tsv_lines(source)
         self.assertEqual([w.text for line in lines for w in line], ['"', "SALON"])
         self.assertEqual(lines[1][0].confidence, 86.1)
+
+    def test_zero_read_as_o_is_repaired_only_inside_words(self):
+        self.assertEqual(reader._tokens("H0L"), ["hol"])
+        self.assertEqual(reader._tokens("BANY0"), ["banyo"])
+        self.assertEqual(reader._tokens("1-06"), [])
+        self.assertEqual(reader._tokens("20m2"), ["m"])
+        tags = list(reader._labels([[reader._Word("H0L", 0, 0, 30, 10, 90)]], 0, 0, 1))
+        self.assertEqual([t.name for t in tags], ["Hol"])
+
+    def test_long_bath_title_wins_over_its_own_last_word(self):
+        generic = reader._Label("bath", "Banyo", 118, 121, 122)
+        detail = reader._Label("bath", "Ebeveyn banyosu", 116, 98, 122)
+        self.assertEqual(reader._pick([generic, detail]), detail)
+        self.assertIsNone(reader._pick([generic, reader._Label("hall", "Hol", 119, 98, 122)]))
+
+    def test_strict_short_tags_need_whole_confident_words(self):
+        glued = [[reader._Word("WC-ii", 0, 0, 40, 10, 90)]]
+        self.assertEqual([t.name for t in reader._labels(glued, 0, 0, 1)], ["WC"])
+        self.assertEqual(list(reader._labels(glued, 0, 0, 1, strict=True)), [])
+        weak = [[reader._Word("WC", 0, 0, 20, 10, 55)]]
+        self.assertEqual(list(reader._labels(weak, 0, 0, 1, strict=True)), [])
+        sure = [[reader._Word("W.C.", 0, 0, 24, 10, 88)]]
+        self.assertEqual([t.name for t in reader._labels(sure, 0, 0, 1, strict=True)], ["WC"])
+
+    def test_clean_tile_normalizes_scale_and_removes_hatching(self):
+        scale = reader._TILE_PPM / 30
+        self.assertIsNone(reader._clean_tile(hatched(False), scale, 30))
+        self.assertIsNone(reader._clean_tile(np.full((90, 90), 250, np.uint8), scale, 30))
+        tile = reader._clean_tile(hatched(), scale, 30)
+        self.assertEqual(tile.shape, (420, 420))
+        # Both glyph strokes survive, including where a hatch line crossed them.
+        self.assertGreater(np.mean(tile[120:160, 160:166] == 0), 0.9)
+        self.assertGreater(np.mean(tile[120:160, 216:222] == 0), 0.9)
+        self.assertEqual(tile[142, 163], 0)
+        # The hatch line itself is gone away from the strokes.
+        self.assertEqual(tile[142, 280], 255)
+        self.assertLess(np.mean(tile == 0), 0.02)
+
+    def test_sheet_words_stay_in_their_own_tile(self):
+        placed = [(0, 10, 20, 2.0, 64, 64, 200, 100), (1, 50, 60, 4.0, 328, 64, 200, 100)]
+        lines = [
+            [
+                reader._Word("BANYO", 80, 90, 60, 20, 88),
+                reader._Word("WC", 250, 90, 100, 20, 95),  # spans the gutter
+            ],
+            [reader._Word("WC", 400, 100, 30, 20, 50)],  # too weak for a tile read
+            [reader._Word("HOL", 340, 70, 40, 20, 91)],
+        ]
+        found = reader._sheet_labels(lines, placed, 0, 0)
+        self.assertEqual(
+            {room: [(t.name, t.x, t.y) for t in tags] for room, tags in found.items()},
+            {0: [("Banyo", 33, 38)], 1: [("Hol", 58, 64)]},
+        )
+
+    def test_mosaic_reads_text_rooms_in_one_call_and_skips_blank_rooms(self):
+        image = np.full((90, 240), 255, np.uint8)
+        image[:, :90] = hatched()
+        image[:, 120:210] = hatched(False)
+        boxes = {0: (0, 0, 90, 90), 1: (120, 0, 210, 90)}
+        sheets = []
+
+        def fake_ocr(sheet, psm=11):
+            sheets.append(sheet.copy())
+            ys, xs = np.nonzero(sheet < 128)
+            if not len(xs):
+                return []
+            box = xs.min(), ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+            return [[reader._Word("WC", *map(float, box), 92)]]
+
+        with patch.object(reader, "_ocr_lines", side_effect=fake_ocr):
+            found = reader._mosaic_labels(image, boxes, 0, 0, 30)
+        self.assertEqual(len(sheets), 1)
+        self.assertEqual(set(found), {0})
+        (tag,) = found[0]
+        self.assertEqual(tag.name, "WC")
+        self.assertAlmostEqual(tag.x, 41, delta=2)
+        self.assertAlmostEqual(tag.y, 30, delta=2)
+
+        blank = np.full((90, 240), 255, np.uint8)
+        blank[:, :90] = hatched(False)
+        blank[:, 120:210] = hatched(False)
+        sheets.clear()
+        with patch.object(reader, "_ocr_lines", side_effect=fake_ocr):
+            self.assertEqual(dict(reader._mosaic_labels(blank, boxes, 0, 0, 30)), {})
+        self.assertEqual(sheets, [])
+
+    def test_mosaic_ocr_calls_and_sheet_size_are_bounded(self):
+        image = np.full((200, 200), 255, np.uint8)
+        boxes = {i: (0, 0, 100, 100) for i in range(12)}
+        tile = np.zeros((900, 900), np.uint8)
+        with (
+            patch.object(reader, "_clean_tile", return_value=tile),
+            patch.object(reader, "_ocr_lines", return_value=[]) as ocr,
+        ):
+            reader._mosaic_labels(image, boxes, 0, 0, 30)
+        self.assertEqual(ocr.call_count, reader._SHEET_CALLS)
+        for call in ocr.call_args_list:
+            self.assertLessEqual(max(call.args[0].shape), reader._SHEET_SIDE)
+
+    def test_mosaic_hits_are_room_local_after_per_room_fallback(self):
+        rooms = [
+            room("Oda 1", [0, 0, 2, 2]),
+            room("Oda 2", [2, 0, 2, 2]),
+            room("Oda 3", [3, 1, 1, 2]),  # overlaps the lower right of Oda 2
+        ]
+        hits = {
+            0: [reader._Label("bath", "WC", 120, 140, 280)],
+            1: [reader._Label("living", "Salon", 130, 240, 300)],
+        }
+        with (
+            patch.object(reader, "_tesseract", return_value=("tesseract", "eng")),
+            patch.object(reader, "_mosaic_labels", return_value=hits) as mosaic,
+            patch.object(reader, "_room_crop", return_value=[]) as crop,
+        ):
+            result = self.read(rooms)
+        self.assertEqual(set(mosaic.call_args.args[1]), {0, 1, 2})
+        self.assertEqual(
+            [(r["kind"], r["name"]) for r in result],
+            [("bath", "WC"), ("other", "Oda 2"), ("other", "Oda 3")],
+        )
+        self.assertEqual(crop.call_count, 3)

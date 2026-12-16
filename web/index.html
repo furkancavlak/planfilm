@@ -197,7 +197,7 @@
 </dialog>
 <dialog id="importer" aria-labelledby="importTitle">
   <form id="importForm">
-    <h2><span id="importTitle">Plan yükle</span><button type="button" id="close" title="Kapat"><i data-icon="close"></i></button></h2>
+    <h2><span class="import-heading"><span id="importTitle">Plan yükle</span><span id="importKind" class="import-kind" hidden></span></span><button type="button" id="close" title="Kapat"><i data-icon="close"></i></button></h2>
     <label id="drop"><i data-icon="upload"></i><strong id="filename">Dosya seç veya buraya sürükle</strong>PNG, JPG veya PlanFilm JSON<input id="file" type="file" accept="image/png,image/jpeg,.json"></label>
     <label id="scale">En geniş katın toplam eni (m)<input id="width" type="number" min="1" max="100" step="any" inputmode="decimal" required placeholder="Örn. 21,5"></label>
     <div id="importMatch" class="import-panel" hidden>
@@ -206,27 +206,52 @@
     </div>
     <p id="importFeedback" role="status" hidden></p>
     <section id="importPreview" aria-labelledby="importPreviewTitle" hidden>
-      <h3 id="importPreviewTitle" tabindex="-1">Plan önizlemesi</h3>
-      <p id="importOverview"></p>
-      <dl class="import-stats" id="importCounts"></dl>
-      <div class="import-tools">
-        <label id="importFloorField">Kat<select id="importFloor"></select></label>
-        <label class="import-check" id="importSourceField"><input type="checkbox" id="importSource"> Çizimle karşılaştır</label>
+      <div class="import-sheet">
+        <div class="import-tools" role="toolbar" aria-label="Çizim görünümü">
+          <label id="importFloorField">Kat<select id="importFloor"></select></label>
+          <label class="import-toggle" id="importSourceField"><input type="checkbox" id="importSource"> Çizimle karşılaştır</label>
+          <label class="import-toggle" id="importPathField"><input type="checkbox" id="importPath" aria-describedby="importPathNote"> Rota</label>
+          <small id="importPathNote" hidden></small>
+        </div>
+        <div class="import-paper">
+          <svg id="importDrawing" viewBox="0 0 560 250" role="img" aria-label="Önizlenen katın çizimi"></svg>
+        </div>
+        <ul class="import-legend" id="importLegend" aria-label="Çizim açıklaması"></ul>
+        <p class="import-room-names" id="importRooms"></p>
       </div>
-      <svg id="importDrawing" viewBox="0 0 560 250" role="img" aria-label="Önizlenen katın çizimi"></svg>
-      <p class="import-room-names" id="importRooms"></p>
-      <p id="importCheck" hidden></p>
-      <p id="importRoute" hidden></p>
+      <div class="import-side">
+        <h3 id="importPreviewTitle" tabindex="-1">Plan önizlemesi</h3>
+        <p id="importOverview"></p>
+        <dl class="import-stats" id="importCounts"></dl>
+        <section class="import-group warn" id="importUnresolved" aria-labelledby="importUnresolvedTitle" hidden>
+          <h4 id="importUnresolvedTitle">İşlevi belirsiz alanlar <b id="importUnresolvedCount"></b></h4>
+          <p id="importCheck" hidden></p>
+          <div id="importChips"></div>
+        </section>
+        <section class="import-group" aria-labelledby="importOpeningsTitle">
+          <h4 id="importOpeningsTitle">Çizimde bulunan açıklıklar</h4>
+          <ul class="import-tally" id="importOpenings"></ul>
+          <div id="importWindowOptions" class="import-panel concept" hidden>
+            <label class="import-check"><input id="importWindows" type="checkbox" aria-describedby="importWindowsNote"><span id="importWindowLabel">Cephe pencereleri öner</span></label>
+            <p id="importWindowsNote">Turuncu pencereler tasarım önerisidir. Çizimde doğrulanmadı.</p>
+          </div>
+          <div id="importAccessOptions" class="import-panel concept" hidden>
+            <label class="import-check"><input id="importAccess" type="checkbox" aria-describedby="importAccessNote"><span id="importAccessLabel">Geçiş önerilerini ekle</span></label>
+            <p id="importAccessNote"></p>
+          </div>
+        </section>
+        <section class="import-group" id="importSuggestBlock" aria-labelledby="importSuggestTitle">
+          <h4 id="importSuggestTitle">Yerleşim önerileri</h4>
+          <div id="importOptions" class="import-panel" hidden>
+            <label class="import-check"><input id="importSuggestions" type="checkbox" checked aria-describedby="importSuggestionCount importSuggestionsNote"><span id="importSuggestionsLabel">Mobilya ve rota önerisini ekle</span></label>
+            <p id="importSuggestionCount" hidden></p>
+            <p id="importSuggestionsNote"></p>
+          </div>
+          <p id="importRoute" hidden></p>
+        </section>
+      </div>
     </section>
     <div id="importConfirm">
-      <div id="importOptions" class="import-panel" hidden>
-        <label class="import-check"><input id="importSuggestions" type="checkbox" checked aria-describedby="importSuggestionsNote"><span id="importSuggestionsLabel">Mobilya ve rota önerisini ekle</span></label>
-        <p id="importSuggestionsNote">İşareti kaldırırsan yalnızca çizimden okunan yerleşim kalır.</p>
-      </div>
-      <div id="importWindowOptions" class="import-panel" hidden>
-        <label class="import-check"><input id="importWindows" type="checkbox" aria-describedby="importWindowsNote"><span id="importWindowLabel">Cephe pencereleri öner</span></label>
-        <p id="importWindowsNote">Turuncu pencereler tasarım önerisidir. Çizimde doğrulanmadı.</p>
-      </div>
       <p class="import-note">Planı açtığında mevcut çalışmanın yerini alır. Geçerli çalışmayı saklamak için JSON indirebilirsin.</p>
       <p id="importError" role="alert" hidden></p>
       <button class="primary" id="submit" disabled>Planı önizle</button>

@@ -207,34 +207,101 @@ dialog h2{font-size:19px}
 #importError{font-size:13px;color:#9e392c;background:#fff2eb;border-radius:8px;padding:9px 11px;margin:8px 0}
 .import-check{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:650}
 .import-check input{width:16px;height:16px;accent-color:var(--teal);flex:none;margin:0}
-#importPreview{border-top:1px solid var(--line);margin-top:13px;padding-top:11px}
-#importPreview h3{font-size:15px;margin:0}
-.import-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
-.import-stats div{background:var(--stone);border-radius:8px;display:flex;flex-direction:column-reverse;padding:6px 8px;gap:1px}
-.import-stats dt{font-size:11px;color:var(--dim)}
-.import-stats dd{font-size:17px;line-height:1.2;font-weight:700;margin:0}
-#importFloorField{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
-#importFloorField select{width:auto;max-width:65%;padding-inline:7px;min-height:32px}
-#importDrawing{display:block;width:100%;max-height:29dvh;background:#f8f7f2;border-radius:8px}
-#importer:has(#importPreview:not([hidden])) #drop{padding:8px 12px}
-#importer:has(#importPreview:not([hidden])) #importConfirm{padding:5px 0 9px;background:white}
-#importConfirm #importOptions{margin:4px 0 7px}
-#importer:has(#importPreview:not([hidden])) #importPreview{margin:0;padding:0;border:0}
-#importPreviewTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#importRoute{color:var(--teal);margin:6px 0 0;font-size:13px;font-weight:600}
 .import-actions{display:flex;align-items:center;gap:9px}
 #importer #importBack{width:auto;padding:0 18px}
 #importer #applyImport{flex:1}
-@media(min-width:580px){
-  #importer:has(#importPreview:not([hidden])){padding:16px 22px}
-  #importer:has(#importPreview:not([hidden])) h2{margin:0}
-  #importConfirm{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
-  #importConfirm>*{grid-column:1 / -1}
-  #importConfirm .import-panel{margin:7px 0;padding:9px 10px}
-  #importConfirm:has(#importWindowOptions:not([hidden])):has(#importOptions:not([hidden])) .import-panel{grid-column:auto}
-  #importConfirm .import-check{font-size:13px}
-  #importConfirm .import-panel p{font-size:12px}
-  #importConfirm .import-note{margin:6px 0}
+
+/* Import review: a light table with the plan on the left and the decisions on the right */
+.import-heading{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.import-kind{font-size:11.5px;font-weight:650;letter-spacing:.1px;padding:3px 10px;border-radius:999px;border:1px solid}
+.import-kind.fresh{color:#87451b;background:#fdf3e8;border-color:#efd2b4}
+.import-kind.stored{color:var(--teal);background:var(--tint);border-color:#b9d9cf}
+#importer.reviewing{width:min(1360px,calc(100vw - 32px));height:min(920px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden;background:#fbfaf6}
+#importer.reviewing #importForm{display:flex;flex-direction:column;height:100%}
+#importer.reviewing h2{flex:none;position:static;margin:0;padding:13px 16px 13px 24px;font-size:18px;background:white;border-bottom:1px solid var(--line)}
+#importer.reviewing #importPreview{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,390px)}
+.import-sheet{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;padding:16px 18px 14px 24px}
+.import-paper{position:relative;flex:1;min-height:240px;border-radius:12px;border:1px solid #e3ded2;
+  background:linear-gradient(#11685e0b 1px,transparent 1px) -1px -1px/24px 24px,linear-gradient(90deg,#11685e0b 1px,transparent 1px) -1px -1px/24px 24px,#fffdf8;
+  box-shadow:inset 0 0 0 6px #fffdf8,inset 0 0 40px #e9e2d2a0,0 1px 2px #33463b12}
+#importDrawing{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:default}
+#importDrawing .import-flag{cursor:pointer}
+.import-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--dim)}
+.import-legend li{display:flex;align-items:center;gap:6px}
+.import-legend .import-size{color:var(--ink);font-weight:600}
+.import-rule{display:block;height:7px;border:1.5px solid var(--ink);border-top:0;max-width:220px}
+.swatch{display:block;width:16px;height:11px;border-radius:2px;flex:none}
+.swatch.source{background:#c9c4b8;opacity:.8}
+.swatch.concept{background:#ed9251;height:5px}
+.swatch.flag{background:repeating-linear-gradient(45deg,#c47a3a66 0 1.5px,#fdf1e4 1.5px 4px);outline:1.3px dashed #bf6f2c;outline-offset:-1px}
+.swatch.mark{background:#008a7c33;box-shadow:inset 0 0 0 2px #0b5f55}
+.swatch.route{height:3px;background:var(--teal);position:relative;width:20px}
+.swatch.route:after{content:"";position:absolute;right:-3px;top:-4px;width:9px;height:9px;border-radius:50%;background:#0b5f55;box-shadow:0 0 0 1.5px white}
+.import-sheet .import-room-names{margin:0;font-size:12px}
+.import-side{min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px 22px;background:white;border-left:1px solid var(--line)}
+#importPreviewTitle{font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:var(--dim);font-weight:650;margin:0;outline:none}
+#importOverview{color:var(--ink);font-size:13.5px;margin:6px 0 0}
+.import-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px;margin:14px 0 4px}
+.import-stats div{background:var(--stone);border-radius:8px;display:flex;flex-direction:column-reverse;padding:6px 9px;gap:1px;min-width:0}
+.import-stats dt{font-size:11px;color:var(--dim)}
+.import-stats dd{font-size:17px;line-height:1.2;font-weight:700;margin:0;white-space:nowrap}
+.import-group{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.import-group h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13.5px;font-weight:650}
+.import-group h4 b{font-size:11.5px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;background:#fdf1e4;color:#87451b}
+.import-group .import-panel{margin:10px 0 0}
+#importCheck{margin:0 0 10px;font-size:12px;line-height:1.5;color:var(--dim)}
+#importChips{display:grid;gap:10px}
+.import-chip-row{display:flex;flex-wrap:wrap;gap:6px}
+.import-chip-row>p{width:100%;margin:0;font-size:11.5px;font-weight:650;color:var(--dim)}
+.import-chip{height:auto;min-height:34px;padding:5px 11px;gap:7px;border-radius:999px;border:1.3px dashed #d39a5f;background:#fff8f0;color:#7a3f16;white-space:normal;text-align:left;font-size:12.5px}
+.import-chip small{font-size:11.5px;color:#9a6a45;font-weight:500}
+.import-chip:hover{background:#fdeedd;color:#6a3510}
+.import-chip.elsewhere{opacity:.78}
+.import-chip[aria-pressed=true]{border-style:solid;border-color:#0b5f55;background:var(--teal);color:white;opacity:1}
+.import-chip[aria-pressed=true] small{color:#d4ebe5}
+.import-tally{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.import-tally li{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:7px;background:var(--stone);font-size:13px}
+.import-tally b{font-weight:700}
+.import-tally li.concept{background:#fff3e8;color:#87451b}
+.import-panel.concept{border-color:#f0cfb2;background:#fffaf4;border-left:4px solid #ed9251}
+.import-panel.concept input{accent-color:#c96a2b}
+#importSuggestBlock:not(:has(#importOptions:not([hidden]),#importRoute:not([hidden]))){display:none}
+#importSuggestionCount{color:var(--ink);font-weight:600}
+#importRoute{color:var(--teal);margin:10px 0 0;font-size:13px;font-weight:600}
+#importer.reviewing #importConfirm{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 24px calc(12px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--line);box-shadow:0 -6px 18px #33463b0d}
+#importer.reviewing .import-note{flex:1 1 280px;margin:0;font-size:12.5px}
+#importer.reviewing #importError{flex:1 1 100%;order:-1;margin:0}
+#importer.reviewing .import-actions{flex:none;margin-left:auto}
+#importer.reviewing #applyImport{flex:none;width:auto;min-width:190px;padding:0 28px}
+#importer.reviewing #importBack{height:43px}
+/* Walk route overlay drawn in screen pixels */
+.import-route{pointer-events:none}
+.import-route polyline{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.import-route .halo{stroke:#fffdf8;stroke-width:6.5;opacity:.92}
+.import-route .line{stroke:var(--teal);stroke-width:2.4}
+.import-route .arrow{fill:none;stroke:#0b5f55;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.import-route .start{fill:var(--rust);stroke:white;stroke-width:2.2}
+.import-route .end{fill:white;stroke:var(--teal);stroke-width:2.2}
+.import-route .stop{pointer-events:none}
+.import-stats dd.extra{font-size:13px;letter-spacing:-.4px}
+.import-route .stop circle{fill:#0b5f55;stroke:white;stroke-width:2}
+.import-route .stop text{fill:white;font-size:10.5px;font-weight:700;text-anchor:middle}
+.import-route .sight{stroke:#0b5f55;stroke-width:2;stroke-linecap:round}
+@media(max-width:860px),(max-height:570px){
+  #importer.reviewing #importPreview{display:block;overflow:auto;overscroll-behavior:contain}
+  .import-sheet{padding:12px 14px}
+  .import-paper{flex:none;height:clamp(260px,78vw,480px)}
+  .import-side{overflow:visible;border-left:0;border-top:1px solid var(--line);padding:16px 14px 20px}
+}
+@media(max-width:560px){
+  #importer.reviewing{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border-radius:0}
+  #importer.reviewing h2{padding:10px 10px 10px 14px;font-size:16px}
+  .import-kind{font-size:11px;padding:2px 8px}
+  #importer.reviewing #importConfirm{padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:8px}
+  #importer.reviewing .import-note{flex-basis:100%;font-size:12px}
+  #importer.reviewing .import-actions{width:100%}
+  #importer.reviewing #applyImport{flex:1;min-width:0}
+  .import-tools{gap:6px}
 }
 #importRemember{margin:12px 0 0}
 #rememberDrawing{background:white;color:var(--teal)}
@@ -389,8 +456,13 @@ dialog h2{font-size:19px}
   #routeCount{width:100%}
 }
 
-.import-tools{display:flex;justify-content:space-between;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-bottom:7px}
-.import-tools #importFloorField{margin:0}
-.import-tools #importFloorField select{max-width:170px}
-.import-tools .import-check{font-size:12px;font-weight:500}
-#importCheck{margin:6px 0 0;font-size:12px;color:#87451b}
+.import-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#importFloorField{display:flex;align-items:center;gap:8px;margin:0 6px 0 0;font-size:12.5px;font-weight:600;color:var(--ink)}
+#importFloorField select{width:auto;max-width:190px;min-height:34px;padding-inline:9px;background:white}
+.import-toggle{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid #d9dfdb;border-radius:999px;background:white;color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer;user-select:none;transition:background-color .15s,border-color .15s}
+.import-toggle:hover{border-color:#a9cbbf}
+.import-toggle input{width:15px;height:15px;margin:0;accent-color:var(--teal);flex:none}
+.import-toggle:has(input:checked){background:var(--tint);border-color:#9ccabd;color:var(--teal)}
+.import-toggle:has(input:disabled){opacity:.5;cursor:default}
+.import-toggle:has(input:focus-visible){outline:2px solid #50ad9c;outline-offset:2px}
+#importPathNote{font-size:12px}

@@ -352,6 +352,10 @@ def _infer(level, floor, groups):
             needs_door=True,
         )
     for group, area, width in candidates:
+        # Missing lettering on a technical sheet is not bedroom evidence.
+        # Leave those cells available for explicit review instead of placing a bed.
+        if level.get("px_per_m") and any(r["kind"] in ("stairs", "terrace") for r in cells):
+            continue
         if area >= 7.5 and width >= 1.8 and door_rooms.intersection(group):
             for i in group:
                 cells[i]["kind"] = "bedroom"
@@ -860,6 +864,21 @@ def suggest_layout(plan):
         except ValueError:
             return result
     entries = _entrances(result) if "tour" not in plan else []
+    if entries:
+        # A narrow space immediately behind the best exterior threshold is
+        # more likely to be an entrance hall than a bedroom when OCR fails.
+        level = result["floors"][0]
+        inside = route._room(level, *entries[0][1][-1][:2])
+        cell = level["rooms"][inside]
+        short, long = sorted(cell["rect"][2:])
+        if (
+            cell["kind"] == "other"
+            and cell["name"].startswith("Oda ")
+            and 1.3 <= short <= 2.25
+            and long >= 1.75 * short
+            and not any(_overlap(cell["rect"], item["rect"]) for item in level["items"])
+        ):
+            cell.update(kind="hall", name="Antre")
     approach = [(a, b) for _, path in entries for a, b in zip(path, path[1:])]
     for floor, level in enumerate(result["floors"]):
         groups = list(_room_groups(level))

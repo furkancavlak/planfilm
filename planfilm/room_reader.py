@@ -45,7 +45,12 @@ _ROOM_LABELS = (
 
 def _tokens(text):
     plain = unicodedata.normalize("NFKD", text.lower().replace("ı", "i"))
-    return re.findall(r"[a-z]+", "".join(c for c in plain if not unicodedata.combining(c)))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    # Soft scans often turn a small O into a zero (H0L, BANY0). Repair it
+    # only inside words with real letters so plan codes like 1-06 stay numeric.
+    if len(re.findall(r"[a-z]", plain)) >= 2:
+        plain = re.sub(r"(?<=[a-z])0|0(?=[a-z])", "o", plain)
+    return re.findall(r"[a-z]+", plain)
 
 
 _ALIASES = {
@@ -213,7 +218,8 @@ def _match(text):
     return None
 
 
-def _labels(lines, left, top, scale):
+def _labels(lines, left, top, scale, strict=False):
+    """Yield room labels; strict mode is used for cleaned tiles that OCR reads more eagerly."""
     for line in lines:
         # English OCR often reads a tiny C as E. Only accept this confusion
         # on isolated, high-confidence, numbered room tags.
@@ -237,20 +243,31 @@ def _labels(lines, left, top, scale):
             text = ""
             previous = first
             confidence = 0
+            words = []
             for length, (tail, last) in enumerate(tokens[index : index + 4], 1):
                 if last.x - previous.x - previous.w > 2 * max(last.h, previous.h):
                     break
                 previous = last
                 text += tail
                 confidence += last.confidence
+                if not words or words[-1] is not last:
+                    words.append(last)
                 match = _match(text)
                 if not match:
                     continue
                 kind, name, similarity = match
                 certainty = confidence / length
-                threshold = 48 if len(text) <= 3 else 16 if similarity == 1 else 22
+                if strict:
+                    threshold = 65 if len(text) <= 3 else 35 if similarity == 1 else 50
+                else:
+                    threshold = 48 if len(text) <= 3 else 16 if similarity == 1 else 22
                 if certainty < threshold:
                     continue
+                # A short tag read from a cleaned tile must be the whole word,
+                # not a fragment of a longer letter run around hatch residue.
+                if strict and len(text) <= 3:
+                    if "".join(t for word in words for t in _tokens(word.text)) != text:
+                        continue
                 score = 100 * similarity + 0.18 * certainty + 0.75 * min(16, len(text))
                 x = left + (first.x + last.x + last.w) / (2 * scale)
                 y = top + (first.y + first.h / 2) / scale
@@ -282,6 +299,16 @@ def _pick(labels):
     best = max(labels, key=lambda label: label.score)
     if any(label.kind != best.kind and best.score - label.score < 9 for label in labels):
         return None
+    if best.name in ("Banyo", "Yatak odası"):
+        # A generic single word can score just above the full title on the same line.
+        for label in labels:
+            if (
+                label.kind == best.kind
+                and label.name.startswith("Ebeveyn ")
+                and abs(label.y - best.y) <= 2
+                and label.score >= best.score - 5
+            ):
+                return label
     return best
 
 
@@ -312,16 +339,160 @@ def _corridor(room, floor):
     return len(doors) >= 2
 
 
-def _room_crop(image, box, left, top, ppm):
+def _crop_bounds(shape, box, left, top, ppm, minimum=20):
+    """Return the wall-inset pixel bounds of a room inside the floor image."""
     x, y, right, bottom = box
-    height, width = image.shape
+    height, width = shape
     inset = max(2, round(ppm * 0.055))
     a, b = max(0, round(x - left) + inset), max(0, round(y - top) + inset)
     c, d = min(width, round(right - left) - inset), min(height, round(bottom - top) - inset)
-    if min(c - a, d - b) < 20:
+    if min(c - a, d - b) < minimum:
+        return None
+    return a, b, c, d
+
+
+# Room tiles are rendered at a common physical resolution so a label keeps
+# roughly the same pixel height whether the scan was large or downscaled.
+_TILE_PPM = 140
+_TILE_ZOOM = 6.0
+_TILE_SIDE = 1000
+_SHEET_SIDE = 2200
+_SHEET_GUTTER = 64
+_SHEET_CALLS = 2
+
+
+def _clean_tile(crop, scale, ppm):
+    """Return a scale-normalized binary tile without hatching, or None if no text-like ink."""
+    if crop.size == 0 or int(crop.max()) - int(crop.min()) < 48:
+        return None
+    unit = min(200, scale * ppm)
+    size = (max(1, round(crop.shape[1] * scale)), max(1, round(crop.shape[0] * scale)))
+    sample = cv2.resize(crop, size, interpolation=cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA)
+    # Upscaling amplifies JPEG blocks and ringing; a light blur keeps strokes whole.
+    sample = cv2.GaussianBlur(sample, (3, 3), 0)
+    level = cv2.threshold(sample, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0]
+    ink = cv2.inRange(sample, 0, int(min(level, 200)))
+    span = max(24, round(0.6 * unit))
+    diagonal = max(17, round(0.71 * span))
+    eye = np.eye(diagonal, dtype=np.uint8)
+    pad = max(1, round(scale / 2))
+    grow = np.ones((2 * pad + 1, 2 * pad + 1), np.uint8)
+
+    def strokes(kernel):
+        return cv2.dilate(cv2.morphologyEx(ink, cv2.MORPH_OPEN, kernel), grow)
+
+    horizontal = strokes(np.ones((1, span), np.uint8))
+    vertical = strokes(np.ones((span, 1), np.uint8))
+    slanted = strokes(eye) | strokes(np.ascontiguousarray(np.fliplr(eye)))
+    text = ink & ~(horizontal | vertical | slanted)
+    # Restore letter strokes cut where they cross an axis-aligned hatch line,
+    # but only on pixels that were inked in the source.
+    bridge = 2 * pad + round(2 * scale) + 3
+    for kernel, mask in (((bridge, 1), horizontal), ((1, bridge), vertical)):
+        closed = cv2.morphologyEx(text, cv2.MORPH_CLOSE, np.ones(kernel, np.uint8))
+        text |= closed & mask & ink
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(text, connectivity=8)
+    width = stats[1:, cv2.CC_STAT_WIDTH]
+    height = stats[1:, cv2.CC_STAT_HEIGHT]
+    keep = (np.maximum(width, height) >= 0.045 * unit) & (height <= 0.6 * unit)
+    keep &= width <= 2 * unit
+    # Empty or hatch-only rooms never reach OCR, which avoids invented labels.
+    if np.count_nonzero(keep & (height >= 0.06 * unit)) < 2:
+        return None
+    lut = np.zeros(count, np.uint8)
+    lut[1:][keep] = 255
+    return cv2.bitwise_not(lut[labels])
+
+
+def _sheet_labels(lines, placed, left, top):
+    """Map mosaic words to the single tile containing them; words across tiles are dropped."""
+    found = defaultdict(list)
+    for line in lines:
+        groups = defaultdict(list)
+        for word in line:
+            for k, (*_, x, y, w, h) in enumerate(placed):
+                if (
+                    x - 2 <= word.x
+                    and word.x + word.w <= x + w + 2
+                    and y - 2 <= word.y
+                    and word.y + word.h <= y + h + 2
+                ):
+                    groups[k].append(
+                        _Word(word.text, word.x - x, word.y - y, word.w, word.h, word.confidence)
+                    )
+                    break
+        for k, words in groups.items():
+            room, a, b, scale = placed[k][:4]
+            found[room].extend(_labels([words], left + a, top + b, scale, strict=True))
+    return found
+
+
+def _read_sheet(sheet, placed, left, top, found):
+    width = max(p[4] + p[6] for p in placed) + _SHEET_GUTTER
+    height = max(p[5] + p[7] for p in placed) + _SHEET_GUTTER
+    lines = _ocr_lines(sheet[:height, :width], psm=11)
+    for room, labels in _sheet_labels(lines, placed, left, top).items():
+        found[room].extend(labels)
+
+
+def _mosaic_labels(image, boxes, left, top, ppm):
+    """Read many unread rooms as normalized tiles in at most _SHEET_CALLS OCR calls."""
+    plans = []
+    for room, box in boxes.items():
+        bounds = _crop_bounds(image.shape, box, left, top, ppm, max(10, round(0.4 * ppm)))
+        if bounds is None:
+            continue
+        a, b, c, d = bounds
+        scale = min(_TILE_ZOOM, max(1.0, _TILE_PPM / ppm), _TILE_SIDE / max(c - a, d - b))
+        if scale * ppm < 0.5 * _TILE_PPM:
+            continue
+        plans.append(((c - a) * (d - b) * scale * scale, room, bounds, scale))
+    found = defaultdict(list)
+    if not plans:
+        return found
+    # Smallest rooms first: they are the ones the per-room fallback skips.
+    plans.sort(key=lambda plan: plan[:2])
+    sheet = np.full((_SHEET_SIDE, _SHEET_SIDE), 255, np.uint8)
+    placed, calls = [], 0
+    x = y = _SHEET_GUTTER
+    row = 0
+    for _, room, (a, b, c, d), scale in plans:
+        tile = _clean_tile(image[b:d, a:c], scale, ppm)
+        if tile is None:
+            continue
+        h, w = tile.shape
+        if x + w + _SHEET_GUTTER > _SHEET_SIDE:
+            x, y, row = _SHEET_GUTTER, y + row + _SHEET_GUTTER, 0
+        if y + h + _SHEET_GUTTER > _SHEET_SIDE:
+            _read_sheet(sheet, placed, left, top, found)
+            calls += 1
+            placed = []
+            if calls >= _SHEET_CALLS:
+                break
+            sheet[:] = 255
+            x = y = _SHEET_GUTTER
+            row = 0
+        sheet[y : y + h, x : x + w] = tile
+        placed.append((room, a, b, scale, x, y, w, h))
+        x += w + _SHEET_GUTTER
+        row = max(row, h)
+    if placed:
+        _read_sheet(sheet, placed, left, top, found)
+    return found
+
+
+def _room_crop(image, box, left, top, ppm):
+    bounds = _crop_bounds(image.shape, box, left, top, ppm)
+    if bounds is None:
         return []
+    a, b, c, d = bounds
     crop = image[b:d, a:c]
     hits = _scan(_unline(crop, ppm), left + a, top + b, psm=6)
+    if not hits and 23 <= ppm < 37 and min(crop.shape) >= 1.5 * ppm:
+        sharp = cv2.addWeighted(crop, 2, cv2.GaussianBlur(crop, (3, 3), 0.78), -1, 0)
+        scale = min(6, 1400 / max(crop.shape))
+        enlarged = cv2.resize(sharp, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
+        hits = list(_labels(_ocr_lines(enlarged), left + a, top + b, scale))
     if hits or min(crop.shape) > 3.5 * ppm:
         return hits
     # Small lettering can overlap tile strokes. Read the untouched crop at
@@ -360,6 +531,11 @@ def read_rooms(gray, floor, index):
     clean = _unline(image, ppm)
     labels = _scan(image, left, top)
     labels.extend(_scan(clean, left, top))
+    if 23 <= ppm < 32 and _tesseract():
+        scale = min(4.3, 2900 / max(image.shape))
+        sharp = cv2.addWeighted(image, 2, cv2.GaussianBlur(image, (3, 3), 0.78), -1, 0)
+        enlarged = cv2.resize(sharp, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
+        labels.extend(_labels(_ocr_lines(enlarged), left, top, scale))
     protected = [box for i, box in enumerate(boxes) if i not in unknown]
     candidates = {
         i: [
@@ -371,9 +547,13 @@ def read_rooms(gray, floor, index):
         for i in unknown
     }
     if _tesseract():
-        # A dense annotation can defeat whole-floor segmentation. Limit the
-        # second pass to the largest unread rectangles to bound OCR work.
-        unread = (i for i in unknown if not candidates[i])
+        # Downscaled or recompressed scans lose small labels on the whole
+        # floor. Re-read unread rooms as normalized, cleaned tiles batched in
+        # one or two OCR calls. A tile hit must not also fall inside any other
+        # room rectangle, so overlapping boxes cannot leak a neighbor's label.
+        # Preserve the more specific original crop (e.g. an en suite vs
+        # generic "bath") when a partial title survives the cleanup.
+        unread = [i for i in unknown if not candidates[i]]
         largest = sorted(
             unread, key=lambda i: rooms[i]["rect"][2] * rooms[i]["rect"][3], reverse=True
         )
@@ -382,6 +562,14 @@ def read_rooms(gray, floor, index):
                 label
                 for label in _room_crop(image, boxes[i], left, top, ppm)
                 if not any(_inside(label.x, label.y, box) for box in protected)
+            ]
+        remaining = {i: boxes[i] for i in unread if not candidates[i]}
+        for i, hits in _mosaic_labels(image, remaining, left, top, ppm).items():
+            candidates[i] = [
+                label
+                for label in hits
+                if _inside(label.x, label.y, boxes[i])
+                and not any(_inside(label.x, label.y, box) for j, box in enumerate(boxes) if j != i)
             ]
     identified = {i: _pick(candidates[i]) for i in unknown}
     by_name = defaultdict(list)

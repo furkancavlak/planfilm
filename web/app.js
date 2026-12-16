@@ -908,6 +908,8 @@ $('save').onclick=()=>{
 const importFile=()=>$('file').files[0]
 const importJSON=file=>!!file&&/\.json$/i.test(file.name)
 let matchingImport=null, readingImport=null, savedImport=null, importReview=null, writingImport=false
+// Light table state: highlighted unresolved room group, plan whose chips are shown, last drawing camera.
+const importView={active:null,source:null,camera:null,chips:[]}
 
 function importText(id,text=''){
   $(id).textContent=text
@@ -925,10 +927,22 @@ function syncImporter(){
   $('importBack').hidden=!importReview
   $('importBack').disabled=writingImport
   $('importTitle').textContent=importReview?(importReview.reused?'Kayıtlı proje':'Çizimden çıkan taslak'):'Plan yükle'
+  $('importer').classList.toggle('reviewing',!!importReview)
+  $('importKind').hidden=!importReview
+  $('importKind').className='import-kind '+(importReview?.reused?'stored':'fresh')
+  $('importKind').textContent=importReview?.reused?'Kayıtlı · değişmeden açılır':'Yeni okuma · uygulamadan önce incele'
   $('importReuse').disabled=writingImport
   $('importSuggestions').disabled=writingImport
   $('importWindows').disabled=writingImport
-  $('importWindowOptions').hidden=!importReview?.windowProposals?.some(floor=>floor.length)
+  $('importAccess').disabled=writingImport
+  $('importAccessOptions').hidden=!importReview||importReview.reused||!importReview.accessProposals?.some(f=>f.length)
+  $('importSuggestBlock').hidden=!importReview||importReview.reused||!importReview.suggested
+  $('importFloor').disabled=writingImport
+  $('importSource').disabled=writingImport
+  $('importPath').disabled=writingImport||+$('importFloor').value!==0
+  for(const chip of $('importChips').querySelectorAll('button'))chip.disabled=writingImport
+  // A stored project reopens exactly as saved, so concept windows are never offered for it.
+  $('importWindowOptions').hidden=!importReview||importReview.reused||!importReview.windowProposals?.some(floor=>floor?.length)
   $('submit').hidden=!!importReview
   $('submit').disabled=!file||waiting||writingImport
   $('submit').textContent=json?'Planı aç':readingImport?'Çizim okunuyor…':'Planı önizle'
@@ -948,6 +962,7 @@ function clearImportReview(){
   readingImport=null
   if(importReview?.url)URL.revokeObjectURL(importReview.url)
   importReview=null
+  importView.active=importView.source=importView.camera=null
   importText('importError')
   importText('importFeedback')
 }
@@ -983,37 +998,296 @@ async function fileChanged(){
   }
 }
 
+// Furniture, concept windows and access are independent choices.
+const importBare=()=>!importReview.reused&&!!importReview.suggested&&!$('importSuggestions').checked
+const importPlan=()=>importBare()&&importReview.barePlan?importReview.barePlan:importReview.plan
+const svgNS='http://www.w3.org/2000/svg'
+const px=n=>Math.round(n*10)/10
+function svgNode(tag,attrs={}){
+  const node=document.createElementNS(svgNS,tag)
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value))
+  return node
+}
+function planPoint(p){
+  const x=Array.isArray(p)?p[0]:p?.x,y=Array.isArray(p)?p[1]:p?.y
+  return Number.isFinite(x)&&Number.isFinite(y)?[x,y]:null
+}
+// A path vertex that names an upper floor, or sits at storey height, is not on the ground plan.
+const upperPoint=p=>Array.isArray(p)?Number.isFinite(p[2])&&p[2]>2.4:Number.isInteger(p?.floor)&&p.floor!==0
+function groundRoute(source){
+  const tour=source.tour,ground=source.floors[0]
+  if(!tour||typeof tour!=='object'||!ground)return null
+  const [bx,by,bw,bh]=bbox(ground),pad=3
+  const near=([x,y])=>x>=bx-pad&&x<=bx+bw+pad&&y>=by-pad&&y<=by+bh+pad
+  const lines=[]
+  let run=[]
+  for(const p of Array.isArray(tour.path)?tour.path.slice(0,5000):[]){
+    const point=planPoint(p)
+    if(point&&!upperPoint(p)&&near(point)){run.push(point);continue}
+    // Never bridge a skipped vertex: it may be a stair climb or a coordinate from another floor.
+    if(run.length>1)lines.push(run)
+    run=[]
+  }
+  const stops=[]
+  for(const stop of Array.isArray(tour.walk)?tour.walk.slice(0,200):[]){
+    const eye=planPoint(stop?.eye)
+    if(!eye||!near(eye)||upperPoint(stop)||upperPoint(stop.eye)){
+      if(run.length>1)lines.push(run)
+      run=[]
+      continue
+    }
+    const prev=run.at(-1)
+    if(!prev||Math.hypot(prev[0]-eye[0],prev[1]-eye[1])>.001)run.push(eye)
+    if(!Number.isInteger(stop.room)||!stop.label)continue
+    const room=Number.isInteger(stop.room)?ground.rooms[stop.room]:null
+    stops.push({eye,look:planPoint(stop.target??stop.look),label:typeof stop.label==='string'&&stop.label?stop.label:room?.name||''})
+  }
+  if(run.length>1)lines.push(run)
+  if(!lines.length&&!stops.length)return null
+  const metres=lines.reduce((sum,line)=>sum+line.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-line[i][0],p[1]-line[i][1]),0),0)
+  return {lines,stops,metres}
+}
+function paintRoute(target,route,{tx,ty,scale}){
+  const at=([x,y])=>[tx+x*scale,ty+y*scale]
+  const layer=svgNode('g',{class:'import-route'})
+  let arrows=0
+  for(const line of route.lines){
+    const points=line.map(p=>at(p).map(px).join(',')).join(' ')
+    layer.append(svgNode('polyline',{points,class:'halo'}),svgNode('polyline',{points,class:'line'}))
+    let next=36
+    for(let i=1;i<line.length;i++){
+      const [ax,ay]=at(line[i-1]),[bx,by]=at(line[i]),span=Math.hypot(bx-ax,by-ay)
+      const angle=px(Math.atan2(by-ay,bx-ax)*180/Math.PI)
+      for(;next<span&&arrows<80;next+=72,arrows++){
+        const t=next/span
+        layer.append(svgNode('path',{class:'arrow',d:'M-3.5 -3.5L1 0L-3.5 3.5',transform:`translate(${px(ax+(bx-ax)*t)} ${px(ay+(by-ay)*t)}) rotate(${angle})`}))
+      }
+      next-=span
+    }
+  }
+  const first=route.lines[0]?.[0],last=route.lines.at(-1)?.at(-1)
+  if(first){
+    const [x,y]=at(first)
+    layer.append(svgNode('circle',{class:'start',cx:px(x),cy:px(y),r:6.5}))
+  }
+  if(last){
+    const [x,y]=at(last)
+    layer.append(svgNode('rect',{class:'end',x:px(x-5),y:px(y-5),width:10,height:10,rx:2}))
+  }
+  const occupied=[]
+  route.stops.forEach((stop,i)=>{
+    const [ax,ay]=at(stop.eye)
+    let x=ax,y=ay
+    for(let k=0;k<16&&occupied.some(([u,v])=>Math.hypot(x-u,y-v)<22);k++){
+      const angle=(k%8)*Math.PI/4-Math.PI/2,radius=k<8?25:48
+      x=ax+radius*Math.cos(angle);y=ay+radius*Math.sin(angle)
+    }
+    occupied.push([x,y])
+    if(x!==ax||y!==ay)layer.append(svgNode('line',{class:'sight',x1:ax,y1:ay,x2:x,y2:y}))
+    const mark=svgNode('g',{class:'stop',transform:`translate(${px(x)} ${px(y)})`})
+    const tip=svgNode('title'),number=svgNode('text',{y:3.7})
+    tip.textContent=`${i+1}. durak`+(stop.label?' · '+stop.label:'')
+    number.textContent=String(i+1)
+    mark.append(tip)
+    if(stop.look){
+      const [lx,ly]=at(stop.look),d=Math.hypot(lx-x,ly-y)
+      if(d>1)mark.append(svgNode('path',{class:'sight',d:`M0 0L${px((lx-x)/d*17)} ${px((ly-y)/d*17)}`}))
+    }
+    mark.append(svgNode('circle',{r:9}),number)
+    layer.append(mark)
+  })
+  target.append(layer)
+}
+function importBounds(floor,route){
+  let [x,y,w,h]=bbox(floor),right=x+w,bottom=y+h
+  for(const [a,b] of route?[...route.lines.flat(),...route.stops.map(s=>s.eye)]:[]){
+    x=Math.min(x,a);y=Math.min(y,b);right=Math.max(right,a);bottom=Math.max(bottom,b)
+  }
+  return [x-.35,y-.35,right-x+.7,bottom-y+.7]
+}
+// Server proposals are not part of the checked plan, so only clean numeric windows reach the SVG.
+const conceptWindows=(floor,list)=>(Array.isArray(list)?list:[]).filter(o=>
+  Number.isInteger(o?.wall)&&floor.walls[o.wall]&&Number.isFinite(o.width)&&o.width>0&&Number.isFinite(o.offset)
+).map(o=>({wall:o.wall,width:o.width,offset:o.offset,kind:'window',origin:'concept'}))
+
+function buildImportChips(source){
+  const box=$('importChips'),multi=source.floors.length>1
+  importView.chips=[]
+  box.replaceChildren()
+  source.floors.forEach((floor,f)=>{
+    const named=new Map()
+    for(const room of floor.rooms){
+      if(room.kind!=='other')continue
+      const group=named.get(room.name)||{floor:f,name:room.name,area:0,cells:0}
+      group.area+=room.rect[2]*room.rect[3];group.cells++
+      named.set(room.name,group)
+    }
+    if(!named.size)return
+    const row=document.createElement('div')
+    row.className='import-chip-row'
+    row.setAttribute('role','group')
+    row.setAttribute('aria-label',floor.name+' · işlevi belirsiz alanlar')
+    if(multi){
+      const head=document.createElement('p')
+      head.textContent=floor.name
+      head.setAttribute('aria-hidden','true')
+      row.append(head)
+    }
+    for(const group of named.values()){
+      const chip=document.createElement('button'),name=document.createElement('span'),size=document.createElement('small')
+      chip.type='button'
+      chip.className='import-chip'
+      chip.setAttribute('aria-controls','importDrawing')
+      name.textContent=group.name||'Adsız alan'
+      size.textContent=fmt(group.area)+' m²'+(group.cells>1?' · '+group.cells+' parça':'')
+      chip.append(name,size)
+      chip.onclick=()=>pickUnresolved(group.floor,group.name)
+      importView.chips.push({...group,node:chip})
+      row.append(chip)
+    }
+    box.append(row)
+  })
+  importView.source=source
+}
+function pickUnresolved(f,name,fromPlan=false){
+  if(!importReview||writingImport)return
+  const active=importView.active
+  importView.active=active&&active.floor===f&&active.name===name?null:{floor:f,name}
+  if(+$('importFloor').value!==f)$('importFloor').value=String(f)
+  drawImportFloor()
+  const stacked=getComputedStyle($('importPreview')).display==='block'
+  if(!fromPlan&&stacked&&importView.active)$('importPreview').scrollTop=0
+  if(fromPlan&&!stacked&&importView.active)importView.chips.find(c=>c.floor===f&&c.name===name)?.node.scrollIntoView({block:'nearest'})
+}
+function importLegend(floor,{scale,additions,flagged,marked,compare,route}){
+  const entries=[]
+  const add=(kind,text)=>{
+    const li=document.createElement('li'),mark=document.createElement('span')
+    mark.className='swatch '+kind
+    mark.setAttribute('aria-hidden','true')
+    li.append(mark,text)
+    entries.push(li)
+  }
+  if(floor.walls.length){
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+    for(const [a,b,c,d,t] of floor.walls){
+      x0=Math.min(x0,a-t/2,c-t/2);y0=Math.min(y0,b-t/2,d-t/2)
+      x1=Math.max(x1,a+t/2,c+t/2);y1=Math.max(y1,b+t/2,d+t/2)
+    }
+    const size=document.createElement('li')
+    size.className='import-size'
+    size.textContent=floor.source_box&&floor.px_per_m
+      ?'Çizim alanı '+fmt(floor.source_box[2]/floor.px_per_m)+' × '+fmt(floor.source_box[3]/floor.px_per_m)+' m'
+      :'Dış ölçü '+fmt(x1-x0)+' × '+fmt(y1-y0)+' m'
+    entries.push(size)
+  }
+  const step=[.5,1,2,5,10,20,50].find(n=>n*scale>=56)||50
+  const bar=document.createElement('li'),rule=document.createElement('span')
+  rule.className='import-rule'
+  rule.style.width=px(step*scale)+'px'
+  rule.setAttribute('aria-hidden','true')
+  bar.append(rule,fmt(step)+' m')
+  entries.push(bar)
+  if(compare)add('source','Kaynak çizim')
+  if(additions||floor.openings.some(o=>o.origin==='concept'))add('concept','Tasarım önerisi')
+  if(flagged)add('flag','İşlevi belirsiz')
+  if(marked)add('mark','Seçili alan')
+  if(route)add('route','Rota ve duraklar')
+  $('importLegend').replaceChildren(...entries)
+}
+function importOpenings(source){
+  const count={door:0,window:0,passage:0}
+  let concept=0,other=0
+  for(const floor of source.floors)for(const o of floor.openings){
+    if(o.origin==='concept')concept++
+    else if(Object.hasOwn(count,o.kind))count[o.kind]++
+    else other++
+  }
+  const rows=Object.entries(count).filter(([,n])=>n).map(([kind,n])=>[openings[kind],n,''])
+  if(other)rows.push(['Diğer',other,''])
+  if(concept)rows.push(['Tasarım önerisi',concept,'concept'])
+  $('importOpenings').replaceChildren(...(rows.length?rows:[['Açıklık bulunamadı','','']]).map(([name,n,kind])=>{
+    const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('b')
+    label.textContent=name;value.textContent=n
+    if(kind)li.className=kind
+    li.append(label,value)
+    return li
+  }))
+}
+
 function drawImportFloor(){
   if(!importReview)return
-  const index=+$('importFloor').value
-  const current=importReview.barePlan&&!$('importSuggestions').checked?importReview.barePlan:importReview.plan
+  const current=importPlan(),bare=importBare()
+  const index=Math.min(Math.max(+$('importFloor').value||0,0),current.floors.length-1)
   const floor=current.floors[index]
-  $('importRoute').hidden=!$('importSuggestions').checked||!$('importRoute').textContent
-  const additions=$('importWindows').checked?importReview.windowProposals[index]||[]:[]
-  const stats=$('importCounts').querySelectorAll('dd')
-  const opened=current.floors.reduce((n,f)=>n+f.openings.length,0)
-  const extra=$('importWindows').checked?importReview.windowProposals.flat().length:0
-  stats[2].textContent=extra?opened+' + '+extra:opened
-  stats[3].textContent=current.floors.reduce((n,f)=>n+f.items.length,0)
+  if(importView.source!==current){
+    buildImportChips(current)
+    const active=importView.active
+    if(active&&!importView.chips.some(c=>c.floor===active.floor&&c.name===active.name))importView.active=null
+  }
+  const windowsOn=$('importWindows').checked&&!importReview.reused
+  const proposals=Array.isArray(importReview.windowProposals)?importReview.windowProposals:[]
+  const additions=windowsOn?conceptWindows(floor,proposals[index]):[]
+  const changes=$('importAccess').checked&&!importReview.reused?importReview.accessProposals||[]:[]
+  const shown=floor.openings.slice()
+  for(const {replace,parts} of changes[index]||[]){
+    if(replace==null)shown.push(...parts)
+    else{shown[replace]=parts[0];shown.push(...parts.slice(1))}
+  }
+  const extra=(windowsOn?proposals.flat().length:0)+changes.flat().reduce((n,c)=>n+c.parts.length-(c.replace==null?0:1),0)
+  const sum=key=>current.floors.reduce((n,f)=>n+f[key].length,0),opened=sum('openings')
+  const values={floors:current.floors.length,walls:sum('walls'),rooms:sum('rooms'),openings:extra?opened+'+'+extra:opened,items:sum('items')}
+  for(const value of $('importCounts').querySelectorAll('dd')){
+    value.textContent=values[value.dataset.key]
+    value.classList.toggle('extra',!!extra&&value.dataset.key==='openings')
+  }
   $('importSourceField').hidden=!floor.source_box||!floor.px_per_m
   const compare=$('importSource').checked&&!$('importSourceField').hidden
-  draw($('importDrawing'),{...floor,items:compare?[]:floor.items,openings:[...floor.openings,...additions]},{
-    width:560,height:250,bounds:bbox(floor),zoom:1,dx:0,dy:0,labels:!compare,compact:true,patternPrefix:'import-',
-    source:compare,url:importReview.url,
+  // Routes belong to the ground floor of the plan being applied; the bare draft carries none.
+  const route=bare?null:groundRoute(current)
+  $('importPathField').hidden=!route
+  $('importPath').disabled=writingImport||index!==0
+  importText('importPathNote',route&&index!==0?'Rota yalnızca zemin katta gösterilir.':'')
+  const showRoute=!!route&&index===0&&$('importPath').checked
+  const target=$('importDrawing'),box=target.getBoundingClientRect()
+  const width=box.width>80?Math.round(box.width):960,height=box.height>80?Math.round(box.height):600
+  target.setAttribute('viewBox',`0 0 ${width} ${height}`)
+  const flagged=[],marked=[],active=importView.active
+  floor.rooms.forEach((room,i)=>{
+    if(room.kind!=='other')return
+    flagged.push(i)
+    if(active?.floor===index&&active.name===room.name)marked.push(i)
   })
-  const unknown=[...new Set(floor.rooms.filter(r=>r.kind==='other').map(r=>r.name))]
-  importText('importCheck',unknown.length?'İşlevi belirsiz alanlar · '+unknown.join(', '):'')
+  const opts={width,height,bounds:importBounds(floor,index===0?route:null),zoom:1,dx:0,dy:0,labels:!compare,compact:true,
+    patternPrefix:'import-',source:compare,url:importReview.url,flagged,marked}
+  draw(target,{...floor,items:compare?[]:floor.items,openings:[...shown,...additions]},opts)
+  importView.camera=opts.camera
+  for(const cell of target.querySelectorAll('g[data-type="rooms"]'))cell.classList.toggle('import-flag',flagged.includes(+cell.dataset.index))
+  if(showRoute)paintRoute(target,route,opts.camera)
+  target.setAttribute('aria-label',`${floor.name} çizimi · ${floor.rooms.length} alan, ${shown.length+additions.length} açıklık`+
+    (flagged.length?`, ${flagged.length} belirsiz hücre`:'')+(compare?' · kaynak çizim altta':'')+(showRoute?' · rota açık':''))
+  for(const chip of importView.chips){
+    chip.node.setAttribute('aria-pressed',!!active&&chip.floor===active.floor&&chip.name===active.name?'true':'false')
+    chip.node.classList.toggle('elsewhere',chip.floor!==index)
+    chip.node.disabled=writingImport
+  }
+  $('importUnresolved').hidden=!importView.chips.length
+  $('importUnresolvedCount').textContent=importView.chips.length||''
+  importText('importCheck',!importView.chips.length?'':flagged.length
+    ?'Bir alanı seç veya çizimde taralı hücreye tıkla. Eşleşen hücreler vurgulanır. Uyguladıktan sonra odayı seçip işlevini belirleyebilirsin.'
+    :'Bu katta belirsiz alan yok. Başka kattaki bir alanı seçersen o kata geçilir.')
+  importLegend(floor,{scale:opts.camera.scale,additions:additions.length||changes[index]?.length,flagged:flagged.length,marked:marked.length,compare,route:showRoute})
   const names=[...new Set(floor.rooms.map(room=>room.name))]
   $('importRooms').textContent=names.length?names.join(' · '):'Bu katta oda alanı bulunamadı.'
+  $('importRoute').hidden=bare||!$('importRoute').textContent
+  $('importSuggestionCount').hidden=bare||!$('importSuggestionCount').textContent
+  $('importSuggestionsNote').textContent=bare?'Mobilyalar ve yürüyüş rotası kapalı.':'Kapatırsan mobilyalar ve rota eklenmez.'
 }
 function showImportReview(result){
   const floors=result.plan.floors
-  const tally=key=>floors.reduce((sum,floor)=>sum+floor[key].length,0)
-  $('importCounts').replaceChildren(...[
-    ['Kat',floors.length],['Duvar',tally('walls')],['Açıklık',tally('openings')],['Eşya',tally('items')],
-  ].map(([name,count])=>{
+  $('importCounts').replaceChildren(...[['floors','Kat'],['walls','Duvar'],['rooms','Alan'],['openings','Açıklık'],['items','Eşya']].map(([key,name])=>{
     const cell=document.createElement('div'), term=document.createElement('dt'), value=document.createElement('dd')
-    term.textContent=name;value.textContent=count;cell.append(term,value)
+    term.textContent=name;value.dataset.key=key;cell.append(term,value)
     return cell
   }))
   const route=!!result.plan.tour?.walk?.length
@@ -1021,15 +1295,47 @@ function showImportReview(result){
   $('importOverview').textContent=result.reused
     ?'Yerel kayıt bulundu. Plan, ölçek ve düzenlemeler aynen geri açılır.'
     :'Çizimden çıkarılan duvar ve açıklıkları kontrol et.'+(result.suggested?` ${additions}`:'')
-  const stops=result.plan.tour?.walk?.filter(s=>Number.isInteger(s.room)&&s.label).map(s=>s.label)||[]
-  importText('importRoute',!result.reused&&stops.length?'Yürüyüş · '+stops.join(' → '):'')
+  const path=groundRoute(result.plan)
+  const stops=path?.stops.map(s=>s.label)||[]
+  const metres=path?.metres||0
+  importText('importRoute',!result.reused&&stops.length?'Yürüyüş · '+(metres?fmt(Math.round(metres*10)/10)+' m · ':'')+stops.join(' → '):'')
+  // Detected openings come from the bare draft so suggested doors are never counted as read from the drawing.
+  $('importOpeningsTitle').textContent=result.reused?'Kayıtlı plandaki açıklıklar':'Çizimde bulunan açıklıklar'
+  importOpenings(!result.reused&&result.barePlan?result.barePlan:result.plan)
+  const parts=[]
+  if(!result.reused&&result.barePlan){
+    const total=(p,key)=>p.floors.reduce((n,f)=>n+f[key].length,0)
+    const furniture=total(result.plan,'items')-total(result.barePlan,'items')
+    const doors=total(result.plan,'openings')-total(result.barePlan,'openings')
+    let named=0
+    result.plan.floors.forEach((f,i)=>{
+      const b=result.barePlan.floors[i]
+      if(b?.rooms.length===f.rooms.length)f.rooms.forEach((room,j)=>{if(room.kind!==b.rooms[j].kind)named++})
+    })
+    if(furniture>0)parts.push(furniture+' mobilya')
+    if(named)parts.push(named+' oda işlevi')
+    if(doors>0)parts.push(doors+' kapı')
+  }
+  if(!result.reused&&stops.length)parts.push(stops.length+' duraklı yürüyüş')
+  importText('importSuggestionCount',parts.length?'Eklenecekler · '+parts.join(' · '):'')
   $('importSource').checked=false
   $('importWindows').checked=false
-  $('importWindowLabel').textContent=`Cepheye ${result.windowProposals.flat().length} pencere ekle`
+  $('importAccess').checked=false
+  const changes=(result.accessProposals||[]).flatMap((edits,i)=>edits.map(e=>floors[i].name+' · '+e.room))
+  $('importAccessLabel').textContent=`${changes.length} geçiş önerisini ekle`
+  const hasGlass=(result.accessProposals||[]).flat().some(edit=>edit.replace!=null)
+  $('importAccessNote').textContent=changes.join(', ')+'. Çizimde doğrulanmadı.'+(hasGlass?' Teras kapısı için cam bölünür.':'')
+  $('importPath').checked=true
+  $('importWindowLabel').textContent=`Cepheye ${(result.windowProposals||[]).flat().length} pencere ekle`
   $('importFloor').replaceChildren(...floors.map((floor,i)=>new Option(floor.name,i)))
   $('importFloorField').hidden=floors.length<2
   $('importSuggestions').checked=true
   $('importSuggestionsLabel').textContent=route?'Mobilya ve rota önerisini ekle':'Yerleşim önerisini ekle'
+  importView.active=importView.source=null
+  $('importConfirm').querySelector('.import-note').textContent=state.outputs?.length
+    ?'Farklı bir plan uygularsan mevcut renderlar listeden kalkar. Saklamak istediklerini önce indir.'
+    :'Planı uyguladığında mevcut çalışmanın yerini alır. Geçerli çalışmayı JSON olarak indirebilirsin.'
+  syncImporter()
   drawImportFloor()
 }
 
@@ -1068,7 +1374,7 @@ async function readImport(){
       if(importReview){
         const title=$('importPreviewTitle')
         title.focus({preventScroll:true})
-        $('importer').scrollTop=0
+        $('importer').scrollTop=$('importPreview').scrollTop=$('importPreview').querySelector('.import-side').scrollTop=0
       }
     }
   }
@@ -1088,7 +1394,7 @@ async function replacePlan(example,review=null){
         throw new Error('Plan veya dosya değişti. Çizimi yeniden önizle.')
       }
       const bare=!review.reused&&review.suggested&&!$('importSuggestions').checked
-      const query=new URLSearchParams({width:review.width,token:review.token,bare:bare?'1':'0',windows:$('importWindows').checked?'1':'0'})
+      const query=new URLSearchParams({width:review.width,token:review.token,bare:bare?'1':'0',windows:$('importWindows').checked?'1':'0',access:$('importAccess').checked?'1':'0'})
       result=await api('analyze?'+query,review.file,undefined,review.revision)
     }else{
       const data=example?await api('example'):JSON.parse(await file.text())
@@ -1109,6 +1415,7 @@ async function replacePlan(example,review=null){
 
 $('load').onclick=()=>{
   $('importForm').reset()
+  $('importConfirm').querySelector('.import-note').textContent='Planı açtığında mevcut çalışmanın yerini alır. Geçerli çalışmayı JSON olarak indirebilirsin.'
   importText('importRememberStatus')
   $('importer').showModal()
   fileChanged()
@@ -1144,8 +1451,28 @@ $('importBack').onclick=()=>{
 }
 $('importFloor').onchange=drawImportFloor
 $('importSource').onchange=drawImportFloor
+$('importPath').onchange=drawImportFloor
+// Clicking an unresolved cell selects its group; clicking elsewhere clears the highlight.
+$('importDrawing').onclick=e=>{
+  const camera=importView.camera,matrix=$('importDrawing').getScreenCTM()
+  if(!importReview||writingImport||!camera||!matrix)return
+  const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse())
+  const x=(point.x-camera.tx)/camera.scale,y=(point.y-camera.ty)/camera.scale
+  const index=+$('importFloor').value||0
+  const hit=(importPlan().floors[index]?.rooms||[])
+    .filter(({kind,rect:[a,b,w,h]})=>kind==='other'&&x>=a&&x<=a+w&&y>=b&&y<=b+h)
+    .sort((p,q)=>p.rect[2]*p.rect[3]-q.rect[2]*q.rect[3])[0]
+  if(hit)pickUnresolved(index,hit.name,true)
+  else if(importView.active){importView.active=null;drawImportFloor()}
+}
+let importFrame=0
+new ResizeObserver(()=>{
+  cancelAnimationFrame(importFrame)
+  importFrame=requestAnimationFrame(()=>{if(importReview&&$('importer').open)drawImportFloor()})
+}).observe($('importDrawing'))
 $('importSuggestions').onchange=drawImportFloor
 $('importWindows').onchange=drawImportFloor
+$('importAccess').onchange=drawImportFloor
 $('importForm').onsubmit=e=>{e.preventDefault();readImport()}
 $('applyImport').onclick=()=>{if(importReview)replacePlan(false,importReview)}
 $('example').onclick=()=>replacePlan(true)
@@ -1261,10 +1588,46 @@ async function produce(media){
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
 new ResizeObserver(paint).observe($('stage'))
+// Re-read the current workspace's local image only. A URL cannot supply
+// another source, set approval flags or cause the preview to be applied.
+async function previewCurrentDrawing(){
+  if(document.querySelector('dialog[open]'))return
+  const widths=plan.floors.filter(f=>f.source_box&&f.px_per_m>0).map(f=>f.source_box[2]/f.px_per_m)
+  const width=Math.round(Math.max(...widths)*100)/100
+  if(!/^\/files\/[^/?#]+\.(png|jpe?g)$/i.test(state.source)||!Number.isFinite(width)||width<1||width>100){
+    $('load').click()
+    return
+  }
+  $('load').click()
+  const request=new AbortController()
+  matchingImport=request
+  importText('importFeedback','Kaynak çizim açılıyor…')
+  syncImporter()
+  try{
+    const response=await fetch(state.source,{signal:request.signal,cache:'no-store'})
+    if(!response.ok)throw new Error('Kaynak çizim bulunamadı.')
+    const blob=await response.blob()
+    if(matchingImport!==request)return
+    const files=new DataTransfer()
+    files.items.add(new File([blob],blob.type==='image/png'?'plan.png':'plan.jpg',{type:blob.type}))
+    $('file').files=files.files
+    $('width').value=String(width)
+    matchingImport=null
+    syncImporter()
+    await readImport()
+  }catch(e){
+    if(matchingImport!==request)return
+    matchingImport=null
+    importText('importFeedback')
+    importText('importError',e.message)
+    syncImporter()
+  }
+}
 // Open a reviewed view without modifying the plan or launching a render.
 function openSavedView(){
   if($('tourMap').open)$('tourMap').close()
   if(!plan||busy()||dirty)return
+  if(location.hash==='#review'){previewCurrentDrawing();return}
   const match=/^#(\d+)\/(interior|iso|top)(?:\/(clip|assembly|tour|showcase|explore|walk|exterior|photo|compare|detail))?$/.exec(location.hash)
   if(!match)return
   const [,number,view,media]=match

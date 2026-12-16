@@ -1,4 +1,4 @@
-"""Local, axis-aligned floor plan tracing. All detection runs in source pixels."""
+"""Local axis-aligned tracing with overlays reported in source pixels."""
 
 from pathlib import Path
 from struct import error as StructError
@@ -299,13 +299,7 @@ def _origin(bounds, panels):
     return offsets
 
 
-def analyze(path: str | Path, width_m: float = 12.0) -> dict:
-    """Trace a drawing, scaling every storey by the widest plan's span."""
-    if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
-        raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
-    ink, scale = _load(path)
-    if _mostly_diagonal(ink):
-        raise ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
+def _sheet(ink, width_m):
     panels = list(_panels(ink)) or list(_panels(ink, fine=True))
     if not panels:
         raise ValueError("Duvarlar ayırt edilemedi. Net ve düz bir kat planı seçin.")
@@ -314,8 +308,44 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     fine = list(_strips(ink, True, min(ink.shape), True))
     decks = balconies(ink, panels, fine)
     panels = [(expanded(box, deck), lines) for (box, lines), deck in zip(panels, decks)]
-    gray = 255 - ink
     ppm = max(box[2] - _origin(box, panels)[0] for box, _ in panels) / width_m
+    return panels, decks, ppm
+
+
+def _working_scale(ink, scale, width_m):
+    """Give small symbols a consistent stroke width on dense technical sheets."""
+    sheet = panels, decks, ppm = _sheet(ink, width_m)
+    if 23 <= ppm < 37 and any(decks) and max(len(lines) for _, lines in panels) >= 10:
+        factor = min(41 / ppm, 3200 / max(ink.shape))
+        if factor >= 1.1:
+            enlarged = cv2.resize(ink, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC)
+            if ppm < 32:
+                blur = cv2.GaussianBlur(enlarged, (3, 3), 0.95)
+                enlarged = cv2.addWeighted(enlarged, 1.55, blur, -0.55, 0)
+            try:
+                retry = _sheet(enlarged, width_m)
+            except ValueError:
+                return ink, scale, sheet
+            # Reject a split, lost balcony or changed crop on any floor.
+            if len(retry[0]) == len(panels) and all(
+                set(old).issubset(new)
+                and all(abs(x - y / factor) <= 0.25 * ppm for x, y in zip(a, b))
+                for (a, _), (b, _), old, new in zip(panels, retry[0], decks, retry[1])
+            ):
+                return enlarged, scale * factor, retry
+    return ink, scale, sheet
+
+
+def analyze(path: str | Path, width_m: float = 12.0) -> dict:
+    """Trace a drawing, scaling every storey by the widest plan's span."""
+    if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
+        raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
+    ink, scale = _load(path)
+    if _mostly_diagonal(ink):
+        raise ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
+    native, native_scale = ink, scale
+    ink, scale, (panels, decks, ppm) = _working_scale(ink, scale, width_m)
+    gray = 255 - ink
 
     def metres(value):
         return round(value / ppm, 6)
@@ -385,13 +415,25 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
         scaled = dict(floor, px_per_m=ppm, source_box=[x0, y0, x1 - x0, y1 - y0])
         if len(lines) > 3:
             # Openings also occur on a single rectangular room.
-            floor["openings"] = scaled["openings"] = detect_openings(gray, scaled)
+            floor["openings"] = scaled["openings"] = detect_openings(
+                gray, scaled, resampled=native is not ink
+            )
             crop = ink[y0:y1, x0:x1]
             # Suppress OCR on bare geometry. Small separated ink marks
             # indicate lettering even on a simple four-wall plan.
             count = cv2.connectedComponents((crop > 120).astype(np.uint8))[0]
             if count > 4 or floor["openings"]:
-                floor["rooms"] = scaled["rooms"] = read_rooms(gray, scaled, index)
+                if native is ink:
+                    recognized = read_rooms(gray, scaled, index)
+                else:
+                    # OCR does its own interpolation. Avoid resampling tiny glyphs twice.
+                    original = dict(
+                        scaled,
+                        px_per_m=ppm * native_scale / scale,
+                        source_box=[v * native_scale / scale for v in scaled["source_box"]],
+                    )
+                    recognized = read_rooms(255 - native, original, index)
+                floor["rooms"] = scaled["rooms"] = recognized
                 for cell, hint in cues(ink, scaled).items():
                     floor["rooms"][cell]["layout_hint"] = hint
     result = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}
