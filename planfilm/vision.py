@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from . import cad_openings, double_lines
 from .agents import validate
 from .apertures import detect_openings
 from .room_reader import read_rooms
@@ -299,10 +300,14 @@ def _origin(bounds, panels):
     return offsets
 
 
+class _NoPanel(ValueError):
+    """No connected wall group. A sparse double-line drawing may still be readable."""
+
+
 def _sheet(ink, width_m):
     panels = list(_panels(ink)) or list(_panels(ink, fine=True))
     if not panels:
-        raise ValueError("Duvarlar ayırt edilemedi. Net ve düz bir kat planı seçin.")
+        raise _NoPanel("Duvarlar ayırt edilemedi. Net ve düz bir kat planı seçin.")
     if len(panels) > 12:
         raise ValueError("Projede en fazla 12 kat olabilir.")
     fine = list(_strips(ink, True, min(ink.shape), True))
@@ -336,6 +341,18 @@ def _working_scale(ink, scale, width_m):
     return ink, scale, sheet
 
 
+def _prefer_pairs(bounds, lines, ppm):
+    """Keep existing closed plans with substantial wall strokes."""
+    if len(lines) < 4:
+        return True
+    # A sheet scale dominated by single hairlines often picked dimensions
+    # or stairs instead of the walls. Otherwise preserve closed room outlines.
+    if np.median([line.thickness for line in lines]) < max(2.5, 0.055 * ppm):
+        return True
+    _, approximate = _rooms(lines, bounds)
+    return approximate
+
+
 def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     """Trace a drawing, scaling every storey by the widest plan's span."""
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
@@ -344,7 +361,22 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     if _mostly_diagonal(ink):
         raise ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
     native, native_scale = ink, scale
-    ink, scale, (panels, decks, ppm) = _working_scale(ink, scale, width_m)
+    try:
+        ink, scale, (panels, decks, ppm) = _working_scale(ink, scale, width_m)
+    except _NoPanel:
+        # Thin parallel outlines may have no connected solid strokes at all.
+        paired = double_lines.trace(native, width_m)
+        if paired is None:
+            raise
+    else:
+        paired = None
+        if len(panels) == 1 and not any(decks) and _prefer_pairs(*panels[0], ppm):
+            paired = double_lines.trace(native, width_m)
+    if paired:
+        ink, scale = native, native_scale
+        bounds, lines = paired
+        ppm = (bounds[2] - bounds[0]) / width_m
+        panels = [(bounds, cad_openings.close_returns(255 - ink, lines, ppm))]
     gray = 255 - ink
 
     def metres(value):
@@ -360,7 +392,10 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
         x0, y0 = _origin(bounds, panels)
         x1, y1 = bounds[2:]
         name = f"{index}. Kat" if index else "Zemin"
-        lines, virtual, zones, rails = detail(ink, bounds, lines, decks[index], ppm)
+        if paired:
+            virtual, zones, rails = [], {}, []
+        else:
+            lines, virtual, zones, rails = detail(ink, bounds, lines, decks[index], ppm)
         walls = []
         for line in lines:
             a, b, c, d = line.coords()
@@ -415,8 +450,10 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
         scaled = dict(floor, px_per_m=ppm, source_box=[x0, y0, x1 - x0, y1 - y0])
         if len(lines) > 3:
             # Openings also occur on a single rectangular room.
-            floor["openings"] = scaled["openings"] = detect_openings(
-                gray, scaled, resampled=native is not ink
+            floor["openings"] = scaled["openings"] = (
+                cad_openings.detect(gray, scaled)
+                if paired
+                else detect_openings(gray, scaled, resampled=native is not ink)
             )
             crop = ink[y0:y1, x0:x1]
             # Suppress OCR on bare geometry. Small separated ink marks
@@ -424,7 +461,7 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
             count = cv2.connectedComponents((crop > 120).astype(np.uint8))[0]
             if count > 4 or floor["openings"]:
                 if native is ink:
-                    recognized = read_rooms(gray, scaled, index)
+                    recognized = read_rooms(gray, scaled, index, open_plan=bool(paired))
                 else:
                     # OCR does its own interpolation. Avoid resampling tiny glyphs twice.
                     original = dict(

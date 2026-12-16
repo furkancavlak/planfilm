@@ -117,6 +117,43 @@ class RoomReaderTests(unittest.TestCase):
         tags = list(reader._labels([[code, text], [text], [code, text, text]], 0, 0, 1))
         self.assertEqual([t.name for t in tags], ["WC"])
 
+    def test_three_open_zones_preserve_area_without_inventing_walls(self):
+        labels = [
+            reader._Label(kind, name, 115, x, y)
+            for kind, name, x, y in (
+                ("living", "Salon", 230, 361),
+                ("dining", "Yemek odası", 285, 269),
+                ("kitchen", "Mutfak", 148, 269),
+            )
+        ]
+        rect = [0, 0, 6, 6]
+        parts = reader._open_zones(room("Oda 1", rect), labels, 40, 100, 200)
+        self.assertEqual({item["kind"] for item in parts}, {"living", "kitchen", "dining"})
+        self.assertAlmostEqual(sum(r["rect"][2] * r["rect"][3] for r in parts), 36)
+        for label in labels:
+            x, y = (label.x - 100) / 40, (label.y - 200) / 40
+            found = [
+                p["kind"]
+                for p in parts
+                for a, b, w, h in [p["rect"]]
+                if a < x < a + w and b < y < b + h
+            ]
+            self.assertEqual(found, [label.kind])
+        self.assertFalse(
+            reader._open_zones(
+                room("Oda 1", rect),
+                labels + [reader._Label("bath", "Banyo", 120, 208, 311)],
+                40,
+                100,
+                200,
+            )
+        )
+
+    def test_short_english_labels_and_split_lettering(self):
+        self.assertEqual(reader._match("living")[0], "living")
+        self.assertEqual(reader._match("mudroom")[0], "hall")
+        self.assertEqual(reader._match("dinirig")[0], "dining")
+
     def test_tesseract_tsv_quotes_are_ordinary_characters(self):
         source = (
             "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"

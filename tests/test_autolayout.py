@@ -1,6 +1,10 @@
 import unittest
 from copy import deepcopy
 
+import cv2
+import numpy as np
+
+from planfilm import symbols
 from planfilm.agents import validate
 from planfilm.autolayout import suggest_layout
 from planfilm.tour import validate_tour
@@ -40,6 +44,33 @@ def apartment(*, interior_door=True, entrance=True):
 
 
 class AutomaticLayoutTests(unittest.TestCase):
+    def test_two_outlined_beds_fit_in_a_compact_bedroom(self):
+        field = np.zeros((190, 150), dtype=np.uint8)
+        for x in (5, 100):
+            cv2.rectangle(field, (x, 12), (x + 43, 110), 255, 1)
+        self.assertFalse(symbols._twins(field, 50))
+        for x in (5, 100):
+            cv2.line(field, (x, 32), (x + 43, 32), 255, 1)
+        self.assertTrue(symbols._twins(field, 50))
+        plan = apartment(entrance=False, interior_door=False)
+        level = plan["floors"][0]
+        level["rooms"][0].update(
+            kind="bedroom", name="Yatak odası", layout_hint="paired_beds", rect=[0, 0, 3.2, 4]
+        )
+        items = suggest_layout(plan)["floors"][0]["items"]
+        self.assertEqual(sum(i["kind"] == "single" for i in items), 2)
+
+    def test_adjacent_bedrooms_with_the_same_printed_name_get_separate_beds(self):
+        plan = apartment(entrance=False, interior_door=False)
+        for room in plan["floors"][0]["rooms"]:
+            room.update(kind="bedroom", name="Yatak odası")
+        items = suggest_layout(plan)["floors"][0]["items"]
+        beds = [item for item in items if item["kind"] in ("bed", "single")]
+        self.assertEqual({item["rect"][1] // 4 for item in beds}, {0, 1})
+        plan["floors"][0]["walls"].pop()
+        items = suggest_layout(plan)["floors"][0]["items"]
+        self.assertEqual(sum(i["kind"] == "bed" for i in items), 1)
+
     def test_unmarked_narrow_entrance_is_a_hall_only_in_the_proposal(self):
         plan = apartment()
         room = plan["floors"][0]["rooms"][1]

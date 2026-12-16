@@ -42,10 +42,53 @@ def _table(ink, ppm):
     return False
 
 
+def _outlined_twins(field, ppm):
+    """Two parallel narrow mattress outlines with matching pillow seams."""
+    rows = cv2.morphologyEx(
+        (field > 100).astype(np.uint8),
+        cv2.MORPH_OPEN,
+        np.ones((1, max(3, round(0.65 * ppm))), np.uint8),
+    )
+    edges = [
+        (x, y, w)
+        for x, y, w, h, _ in cv2.connectedComponentsWithStats(rows)[2][1:].tolist()
+        if 0.70 * ppm <= w <= 1.25 * ppm and h < 0.10 * ppm
+    ]
+    if len(edges) > 60:
+        return False
+    beds = []
+    for x, y, w in edges:
+        for a, b, end_width in edges:
+            if not 1.66 * ppm <= b - y <= 2.25 * ppm:
+                continue
+            if abs(x - a) + abs(w - end_width) > 0.24 * ppm:
+                continue
+            if not any(
+                0.26 * ppm < min(c - y, b - c) < 0.6 * ppm
+                and abs(x - u) < 0.20 * ppm
+                and width >= w * 0.7
+                for u, c, width in edges
+            ):
+                continue
+            band = field[y:b, max(0, min(x, a) - 2) : max(x + w, a + end_width) + 2] > 100
+            if not np.any(band.mean(axis=0) > 0.75):
+                continue
+            if any(
+                1.1 * ppm < abs(left - x) < 2.6 * ppm
+                and abs(y - top) + abs(b - bottom) < 0.25 * ppm
+                for left, top, bottom in beds
+            ):
+                return True
+            beds.append((x, y, b))
+    return False
+
+
 def _twins(ink, ppm):
     """Pair of similarly sized parallel hatched mattresses in the same bedroom."""
     k = max(3, round(0.17 * ppm))
     for field in (ink, ink.T):
+        if _outlined_twins(field, ppm):
+            return True
         mask = (cv2.blur(field, (k, k)) > 75).astype("uint8")
         beds = [
             (x, y, w, h)

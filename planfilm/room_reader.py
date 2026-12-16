@@ -20,7 +20,7 @@ import cv2
 import numpy as np
 
 _ROOM_LABELS = (
-    ("living", "Salon", "salon|oturma odası|oturma alanı|living room|lounge"),
+    ("living", "Salon", "salon|oturma odası|oturma alanı|living room|living|lounge"),
     ("dining", "Yemek odası", "yemek odası|yemek alanı|dining room|dining"),
     ("kitchen", "Mutfak", "mutfak|açık mutfak|kitchen"),
     ("bedroom", "Yatak odası", "yatak odası|yatak|bedroom"),
@@ -31,6 +31,7 @@ _ROOM_LABELS = (
     ("bath", "WC", "wc|w c|tuvalet|lavabo|toilet"),
     ("hall", "Hol", "hol|koridor|hall|hallway|corridor"),
     ("hall", "Antre", "antre|giriş holü|vestibül|foyer|entrance hall"),
+    ("hall", "Servis girişi", "mud room|mudroom|servis girişi"),
     ("hall", "Sahanlık", "sahanlık|landing"),
     ("terrace", "Teras", "teras|terrace|veranda"),
     ("terrace", "Balkon", "balkon|balcony"),
@@ -202,6 +203,9 @@ def _ocr_lines(image, psm=11):
 def _match(text):
     if text in _ALIASES:
         return *_ALIASES[text], 1.0
+    # Small sans-serif 'n' often separates into two letters in raster exports.
+    if len(text) >= 6 and "ri" in text and text.replace("ri", "n") in _ALIASES:
+        return *_ALIASES[text.replace("ri", "n")], 0.9
     if len(text) < 4:
         return None
     near = []
@@ -503,7 +507,55 @@ def _room_crop(image, box, left, top, ppm):
     return _scan(crop[2:-2, 2:-2], left + a + 2, top + b + 2, psm=6)
 
 
-def read_rooms(gray, floor, index):
+# Require a clear label (exact match with confidence, or a strong OCR correction).
+_ZONE_SCORE = 102
+
+
+def _open_zones(room, hits, ppm, x, y):
+    """Zone a shared room from well separated labels. Do not add physical walls."""
+    groups = defaultdict(list)
+    for label in hits:
+        if label.kind not in ("kitchen", "living", "dining"):
+            return []
+        groups[label.kind].append(label)
+    if len(groups) < 2:
+        return []
+    anchors = []
+    for labels in groups.values():
+        best = max(labels, key=lambda label: label.score)
+        if best.score < _ZONE_SCORE or any(hypot(t.x - best.x, t.y - best.y) > ppm for t in labels):
+            return []
+        anchors.append(((best.x - x) / ppm, (best.y - y) / ppm, best))
+
+    def divide(rect, points):
+        if len(points) == 1:
+            label = points[0][2]
+            return [dict(room, name=label.name, kind=label.kind, rect=rect)]
+        # Split first along the cleanest gap between text rows or columns.
+        choices = []
+        for axis in (0, 1):
+            ordered = sorted(points, key=lambda p: p[axis])
+            for i in range(1, len(ordered)):
+                a, b = ordered[i - 1][axis], ordered[i][axis]
+                if b - a >= 1.8:
+                    choices.append((b - a, axis, i, (a + b) / 2, ordered))
+        for _, axis, i, cut, ordered in sorted(choices, reverse=True):
+            first, second = list(rect), list(rect)
+            first[axis + 2] = round(cut - rect[axis], 6)
+            second[axis] = round(rect[axis] + first[axis + 2], 6)
+            second[axis + 2] = round(rect[axis + 2] - first[axis + 2], 6)
+            if min(*first[2:], *second[2:]) < 2.1:
+                continue
+            a = divide(first, ordered[:i])
+            b = divide(second, ordered[i:])
+            if a and b:
+                return a + b
+        return []
+
+    return divide(room["rect"], anchors)
+
+
+def read_rooms(gray, floor, index, *, open_plan=False):
     """Return cloned rooms labeled exclusively within this floor's source pixels."""
     rooms = [dict(room, rect=list(room["rect"])) for room in floor["rooms"]]
     unknown = [
@@ -572,6 +624,15 @@ def read_rooms(gray, floor, index):
                 and not any(_inside(label.x, label.y, box) for j, box in enumerate(boxes) if j != i)
             ]
     identified = {i: _pick(candidates[i]) for i in unknown}
+    zones = {}
+    if open_plan:
+        for i in unknown:
+            parts = _open_zones(rooms[i], candidates[i], ppm, x, y)
+            if (
+                parts
+                and len(rooms) + sum(len(p) - 1 for p in zones.values()) + len(parts) - 1 <= 300
+            ):
+                zones[i] = parts
     by_name = defaultdict(list)
     for i in unknown:
         hits = [identified[i]] if identified[i] else candidates[i]
@@ -587,4 +648,4 @@ def read_rooms(gray, floor, index):
             room.update(kind=label.kind, name=label.name)
         elif not candidates[i] and _corridor(room, floor):
             room.update(kind="hall", name="Koridor")
-    return rooms
+    return [part for i, room in enumerate(rooms) for part in zones.get(i, [room])]

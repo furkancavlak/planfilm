@@ -266,11 +266,27 @@ def _room_groups(level):
                 adjacent = [
                     j
                     for j in sorted(remaining)
-                    if any(_shared_edge(cells[i]["rect"], cells[j]["rect"]))
+                    if any(
+                        not _partitioned(level, axis, edge, low, high)
+                        for axis, edge, low, high, _ in _shared_edge(
+                            cells[i]["rect"], cells[j]["rect"]
+                        )
+                    )
                 ]
                 group.extend(adjacent)
                 remaining.difference_update(adjacent)
             yield sorted(group, key=lambda i: -math.prod(cells[i]["rect"][2:]))
+
+
+def _partitioned(level, axis, edge, low, high):
+    """Repeated labels across a separating wall describe different rooms."""
+    for wall in level.get("walls", ()):
+        if max(abs(wall[i] - edge) for i in (axis, axis + 2)) > 0.03:
+            continue
+        begin, end = sorted((wall[1 - axis], wall[3 - axis]))
+        if min(end, high) - max(begin, low) >= 0.6 * (high - low):
+            return True
+    return False
 
 
 def _infer(level, floor, groups):
@@ -380,6 +396,16 @@ def _templates(kind, name, hint=None):
                 ("chair", 1.22, 2.69, 0.48, 0.49, 0),
                 ("chair", 2.28, 2.69, 0.48, 0.49, 0),
                 ("cabinet", 1.44, 0.19, 0.57, 0.50, 0),
+            ),
+        )
+        # Keep an aisle between the beds and 0.81 m beyond their feet,
+        # including when the template is rotated across a narrow room.
+        yield (
+            (2.94, 2.94),
+            (
+                ("single", 0.12, 0.14, 0.91, 1.99, 0),
+                ("single", 1.91, 0.14, 0.91, 1.99, 0),
+                ("rug", 1.09, 0.69, 0.76, 1.55, 0),
             ),
         )
     if kind in _LARGE and group != "genc-odasi":
