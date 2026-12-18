@@ -557,9 +557,11 @@ def _borders(model, key, site):
             model.mesh(points, faces, f"Border | {key} | {mat}", Matrix.Identity(4), mat)
 
 
-def exterior(model, levels, entrance, *, blade_scale=1.0):
-    """Place the forecourt beyond the ground-floor landing in plan metres."""
-    site = explore_site.forecourt(levels, entrance)
+def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
+    """Place the forecourt beyond the ground-floor landing in plan metres.
+
+    The pool is built only when the plan asks for one (explore_site.wants_pool)."""
+    site = explore_site.forecourt(levels, entrance, pool)
     if site is None:
         return
     rooms = [room["rect"] for room in levels[0]["rooms"]]

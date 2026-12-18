@@ -236,7 +236,7 @@ def _without_image(row):
 def same_architecture(before, after):
     """True when ``after`` differs from ``before`` only in items, cameras, look, style,
     the furniture pack and the film opening."""
-    style = ("floors", "look", "furnishing", "environment", "opening", "pack")
+    style = ("floors", "look", "furnishing", "environment", "opening", "pack", "site")
     floors_before, floors_after = before.get("floors"), after.get("floors")
     if not isinstance(floors_after, list) or len(floors_after) != len(floors_before):
         return False

@@ -5,7 +5,7 @@ import math
 import re
 import unicodedata
 
-from . import cinematography, edit, explore, looks, packs, showcase, staging, walk
+from . import cinematography, edit, explore, explore_site, looks, packs, showcase, staging, walk
 from .agents import approximate_warnings, require, validate
 from .engine import render_options, tour_options
 from .environments import ENVIRONMENTS
@@ -308,6 +308,7 @@ def _match(plan, prompt, options):
         )
         text = ""
     look = _look(options)
+    # "havuz" in the text never builds a pool: the pool is the Çevre step's explicit choice.
     special = r"muzik|ses\b|seslendir|anlatici|dublaj|altyazi|dikey|havuz|drone|4k|logo"
     if "light" not in look:
         # A chosen light already answers "gece" or "gün batımı"; only warn without one.
@@ -353,6 +354,10 @@ def _match(plan, prompt, options):
     settings["opening"] = opening if kind in OPENING_FILMS else None
     # The user's furniture pack; otherwise the one the plan carries (None without).
     settings["pack"] = _pack(options) or plan.get("pack")
+    # Pool: off unless the user opts in (options.pool) or the plan already carries site.pool.
+    pool = options.get("pool")
+    require(pool is None or isinstance(pool, bool), "Havuz seçimini kontrol et.")
+    settings["pool"] = explore_site.wants_pool(plan) if pool is None else pool
     return settings, text, warnings
 
 
@@ -400,6 +405,7 @@ def suggest(body):
     settings.pop("look")
     settings.pop("opening")
     settings.pop("pack")
+    settings.pop("pool")
     return settings
 
 
@@ -428,6 +434,12 @@ def prepare(base, prompt, options):
         plan["opening"] = copy.deepcopy(matched["opening"])
     if matched["pack"] is not None:
         plan["pack"] = matched["pack"]
+    site = {k: v for k, v in plan.get("site", {}).items() if k != "pool"}
+    if matched["pool"]:
+        site["pool"] = True
+    plan.pop("site", None)
+    if site:
+        plan["site"] = site
     preferred = options.get("floor")
     if preferred is None and mentions(text, "ust kat|birinci kat|1 kat"):
         preferred = max(1, len(plan["floors"]) - 1) if mentions(text, "ust kat") else 1
@@ -485,6 +497,7 @@ def prepare(base, prompt, options):
         # for outputs without one.
         opening=_film_opening(kind, plan.get("opening", "classic")),
         pack=plan.get("pack"),
+        pool=explore_site.wants_pool(plan),
     )
     return dict(plan=plan, settings=settings, warnings=warnings, issue=issue)
 

@@ -23,6 +23,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const chosen=openingValue()
     if(chosen!=null)values.opening=chosen
     if(pack)values.pack=pack
+    // Always sent: the pool is built only on an explicit yes.
+    values.pool=pool
     return values
   }
   // Look rows: floor, walls, facade, light. No value means "the model chooses" (or "unchanged" without a model).
@@ -34,6 +36,17 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   // Furniture pack ("Mobilya grubu"): '' (model/unchanged) or a catalogue id. A pack
   // overrides the furnishing style card, which is dimmed while one applies.
   let pack=''
+  // Pool ("Havuz"): the plan reader never finds a drawn pool, so the Çevre step asks. Default no.
+  let pool=false
+  function paintPool(){
+    chipRow('lookPool','Havuz',[
+      [true,'Havuz ekle','Giriş yolunun yanına yansıma havuzu kurulur.'],
+      [false,'Havuz olmasın','Bahçe çizimdeki gibi havuzsuz kalır.'],
+    ],pool,v=>{pool=v},'pool')
+    $('lookPoolText').textContent=pool?
+      'Giriş yolunun yanına yansıma havuzu kurulur. Önde yer yetmezse havuz kurulmaz.':
+      'Bahçe çizimdeki gibi havuzsuz kalır.'
+  }
   const packCatalog=()=>catalog.pack&&typeof catalog.pack==='object'&&Object.keys(catalog.pack).length?catalog.pack:null
   const packName=id=>typeof packCatalog()?.[id]?.label==='string'?packCatalog()[id].label:null
   // The pack in force: the user's choice, else the one the plan already carries.
@@ -145,6 +158,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       ready()?'Cepheyi model isteğine göre seçer.':'Cephe olduğu gibi kalır.'
     paintOpening(auto)
     paintPack(auto)
+    paintPool()
     if(focus)document.querySelector(`[data-look="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
     changed()
   }
@@ -356,6 +370,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       opening=''
       openingCamera='auto'
       pack=''
+      pool=plan?.site?.pool===true
       paintLooks()
       matched=null
       selectedFloor=0
@@ -386,7 +401,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     },
     // Read-only view of the current choices for the wizard summary; options() stays the request.
     picked(){
-      return {matched,look:{...look},pack,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
+      return {matched,look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
     },
     // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
     looks:paintLooks,

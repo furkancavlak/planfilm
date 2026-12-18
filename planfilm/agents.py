@@ -99,6 +99,14 @@ def validate(plan):
             validate_choice(plan)
         except ValueError as exc:
             require(False, str(exc))
+    if "site" in plan:
+        site = plan["site"]
+        require(
+            isinstance(site, dict)
+            and set(site) <= {"pool"}
+            and isinstance(site.get("pool", False), bool),
+            "Arsa seçimi geçersiz. site yalnız pool: true veya false içerebilir.",
+        )
     floors = plan.get("floors")
     require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")
     notes = plan.get("notes", [])

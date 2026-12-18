@@ -6,6 +6,7 @@ import blend_facade
 import blend_landscape
 import blender_scene as studio
 import bpy
+import explore_site
 import staging
 from mathutils import Matrix
 from showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
@@ -280,9 +281,9 @@ def _plot(model, levels):
         _key(obj, "hide_render", True, b + 1)
 
 
-def _garden(scene, model, levels, entry, staged=False):
+def _garden(scene, model, levels, entry, staged=False, pool=False):
     before = set(scene.objects)
-    blend_estate.exterior(model, levels, entry, blade_scale=0.52)
+    blend_estate.exterior(model, levels, entry, blade_scale=0.52, pool=pool)
     garden = set(scene.objects) - before
     trees = sorted((p for p in garden if p.type == "EMPTY"), key=lambda p: p.name)
     for i, tree in enumerate(trees):
@@ -497,7 +498,7 @@ def build(scene, model, plan, entry, staged=False):
                     timeline["facade_paint"],
                     _span(levels),
                 )
-    _garden(scene, model, levels, entry, staged)
+    _garden(scene, model, levels, entry, staged, explore_site.wants_pool(plan))
     model.collection("11 | Foundations")
     model.datum = Matrix.Identity(4)
     for room in ground["rooms"]:

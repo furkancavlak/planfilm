@@ -24,7 +24,17 @@ class ExploreTests(unittest.TestCase):
         self.plan = read_plan(SOURCE)
         self.level = self.plan["floors"][0]
 
+    def test_no_pool_shot_unless_the_plan_asks_for_a_pool(self):
+        names = [m.name for m in shots(self.plan)]
+        self.assertNotIn("pool", names)
+        self.assertEqual(names[:2], ["facade", "entrance"])
+        self.plan["site"] = {"pool": False}
+        self.assertNotIn("pool", [m.name for m in shots(self.plan)])
+        self.plan["site"] = {"pool": True}
+        self.assertEqual([m.name for m in shots(self.plan)][:3], ["facade", "pool", "entrance"])
+
     def test_route_is_a_partition_and_has_motion_in_every_chapter(self):
+        self.plan["site"] = {"pool": True}
         original = copy.deepcopy(self.plan)
         moves = shots(self.plan)
         cues = events(self.plan)
@@ -76,8 +86,9 @@ class ExploreTests(unittest.TestCase):
         self.assertNotEqual(living["start"], dining["start"])
 
     def test_pool_tracks_the_built_forecourt_only(self):
+        self.plan["site"] = {"pool": True}
         entry = validate_tour(self.plan)
-        left, back, right, front = pool_bounds([self.level], entry)
+        left, back, right, front = pool_bounds([self.level], entry, True)
         pool = next(m for m in shots(self.plan) if m.name == "pool")
         x, y, z = pool.start
         self.assertTrue(left < x < right and back < y < front and z > 0)
@@ -85,6 +96,7 @@ class ExploreTests(unittest.TestCase):
             self.assertNotIn("pool", [m.name for m in shots(self.plan)])
 
     def test_stairs_are_not_reused_on_the_roof_and_upper_rooms_are_elevated(self):
+        self.plan["site"] = {"pool": True}
         upstairs = copy.deepcopy(self.level)
         upstairs["rooms"].append(dict(kind="stairs", rect=[13, 0, 3, 5], name="Stairs"))
         upstairs["items"].append(dict(kind="stairs", rect=[14, 0, 1, 4]))

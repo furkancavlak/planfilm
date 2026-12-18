@@ -574,7 +574,7 @@ function wizChanged(){
 // The six answers on the last screen; each line goes back to its question.
 function wizPaint(){
   if(!scene||step!==2||wiz!==wizSteps().at(-1))return
-  const {matched,look,active,packName,auto}=scene.picked()
+  const {matched,look,pool,active,packName,auto}=scene.picked()
   if(!matched)return
   const variant=$('variant'),layout=$('layout'),floorPick=$('floor').value
   let place=variant?variant.selectedOptions[0]?.textContent||'Önerilen yerleşim':
@@ -588,6 +588,7 @@ function wizPaint(){
     [3,'Doku',finish.filter(Boolean).join(' · ')||auto],
     [4,'Dış cephe',lookLabel('facade',look.facade)||auto],
     [5,'Çevre',matched.gardenActive?catalog.environment[matched.environment]?.name:'Seçilmedi'],
+    [5,'Havuz',pool?'Havuz ekle':'Havuz olmasın'],
     [6,'Işık',lookLabel('light',look.light)||auto],
   ].filter(([n])=>wizSteps().includes(n))
   $('wizSummary').replaceChildren(...rows.map(([n,name,value])=>{
@@ -748,7 +749,7 @@ $('ack').onchange=controls
 $('preview').onclick=()=>!aiHolds()&&run(async()=>{
   const prompt=$('prompt').value.trim()
   const options=await scene.prepare()
-  if(!prompt&&!Object.keys(options).filter(k=>!['look','opening','pack'].includes(k)).length)options.kind=$('kind').value
+  if(!prompt&&!Object.keys(options).filter(k=>!['look','opening','pack','pool'].includes(k)).length)options.kind=$('kind').value
   const variant=source==='upload'?$('variant')?.value:undefined
   dirDrop()
   // With a ready model the preview is directed by it; the local path stays the default.

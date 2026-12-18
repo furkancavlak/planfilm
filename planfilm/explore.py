@@ -260,7 +260,7 @@ def shots(plan):
         return Shot(name, label, 72, start, stop, aim, lens, 0.255, 7.35, end)
 
     route = [aerial("facade", "Ön cephe ve bahçe", 0.02, 0.43)]
-    pool = explore_site.pool_bounds(levels, entry)
+    pool = explore_site.pool_bounds(levels, entry, explore_site.wants_pool(plan))
     if pool:
         x, y, u, v = pool
         route.append(

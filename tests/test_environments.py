@@ -63,7 +63,7 @@ class EnvironmentTests(unittest.TestCase):
     def test_slabs_and_new_borders_respect_the_forecourt(self):
         for width, door in ((5, 1.2), (12, 7.95), (24, 14.1)):
             rooms = [{"kind": "living", "rect": [0, 0, width, 8]}]
-            site = explore_site.forecourt([{"rooms": rooms}], (door, 8, 1.3, 0))
+            site = explore_site.forecourt([{"rooms": rooms}], (door, 8, 1.3, 0), True)
             for key in ENVIRONMENTS:
                 with self.subTest(key=key, width=width):
                     for x, y, w, d in paving(key, door, site.path_width, 8.78, 17.5):

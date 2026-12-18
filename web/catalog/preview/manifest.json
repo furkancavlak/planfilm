@@ -9,9 +9,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.1,
-  "bytes": 40512,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 8.4,
+  "bytes": 39916,
+  "rendered": "2026-12-18 18:52"
  },
  "env-base-avlu": {
   "group": "env",
@@ -23,9 +23,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 11.4,
-  "bytes": 50566,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 7.8,
+  "bytes": 50158,
+  "rendered": "2026-12-18 18:51"
  },
  "env-base-ege": {
   "group": "env",
@@ -37,9 +37,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.4,
-  "bytes": 52218,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 7.9,
+  "bytes": 53538,
+  "rendered": "2026-12-18 18:51"
  },
  "env-base-japon": {
   "group": "env",
@@ -51,9 +51,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.8,
-  "bytes": 52070,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 8.2,
+  "bytes": 51392,
+  "rendered": "2026-12-18 18:51"
  },
  "env-base-kir": {
   "group": "env",
@@ -65,9 +65,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.4,
-  "bytes": 59096,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 8.2,
+  "bytes": 59084,
+  "rendered": "2026-12-18 18:52"
  },
  "env-base-koru": {
   "group": "env",
@@ -79,9 +79,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.5,
-  "bytes": 39970,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 8.9,
+  "bytes": 39914,
+  "rendered": "2026-12-18 18:52"
  },
  "env-base-lavanta": {
   "group": "env",
@@ -93,9 +93,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.9,
-  "bytes": 50608,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 8.2,
+  "bytes": 52598,
+  "rendered": "2026-12-18 18:51"
  },
  "env-base-modern": {
   "group": "env",
@@ -107,9 +107,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.0,
-  "bytes": 34228,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 7.7,
+  "bytes": 33222,
+  "rendered": "2026-12-18 18:52"
  },
  "env-base-sonbahar": {
   "group": "env",
@@ -121,9 +121,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.6,
-  "bytes": 63934,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 8.0,
+  "bytes": 65294,
+  "rendered": "2026-12-18 18:52"
  },
  "env-base-vaha": {
   "group": "env",
@@ -135,9 +135,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 6.3,
-  "bytes": 40746,
-  "rendered": "2026-12-18 18:28"
+  "seconds": 6.5,
+  "bytes": 40878,
+  "rendered": "2026-12-18 18:52"
  },
  "env-bodrum-alpin": {
   "group": "env",
@@ -152,9 +152,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.3,
-  "bytes": 41640,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 7.9,
+  "bytes": 41318,
+  "rendered": "2026-12-18 18:56"
  },
  "env-bodrum-avlu": {
   "group": "env",
@@ -169,9 +169,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 53014,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 8.6,
+  "bytes": 52334,
+  "rendered": "2026-12-18 18:55"
  },
  "env-bodrum-ege": {
   "group": "env",
@@ -186,9 +186,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.5,
-  "bytes": 50090,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 8.2,
+  "bytes": 51202,
+  "rendered": "2026-12-18 18:55"
  },
  "env-bodrum-japon": {
   "group": "env",
@@ -203,9 +203,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 51518,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 7.5,
+  "bytes": 50648,
+  "rendered": "2026-12-18 18:55"
  },
  "env-bodrum-kir": {
   "group": "env",
@@ -220,9 +220,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 56598,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 8.2,
+  "bytes": 56396,
+  "rendered": "2026-12-18 18:56"
  },
  "env-bodrum-koru": {
   "group": "env",
@@ -237,9 +237,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 42616,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 8.8,
+  "bytes": 41854,
+  "rendered": "2026-12-18 18:56"
  },
  "env-bodrum-lavanta": {
   "group": "env",
@@ -254,9 +254,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.5,
-  "bytes": 50154,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 7.8,
+  "bytes": 51688,
+  "rendered": "2026-12-18 18:55"
  },
  "env-bodrum-modern": {
   "group": "env",
@@ -271,9 +271,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.3,
-  "bytes": 33296,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 8.0,
+  "bytes": 32154,
+  "rendered": "2026-12-18 18:56"
  },
  "env-bodrum-sonbahar": {
   "group": "env",
@@ -288,9 +288,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 65054,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 7.6,
+  "bytes": 66022,
+  "rendered": "2026-12-18 18:56"
  },
  "env-bodrum-vaha": {
   "group": "env",
@@ -305,9 +305,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 6.9,
-  "bytes": 39210,
-  "rendered": "2026-12-18 18:32"
+  "seconds": 6.4,
+  "bytes": 39356,
+  "rendered": "2026-12-18 18:56"
  },
  "env-ege-alpin": {
   "group": "env",
@@ -322,9 +322,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 49596,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 8.8,
+  "bytes": 49494,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-avlu": {
   "group": "env",
@@ -339,9 +339,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.2,
-  "bytes": 59088,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.6,
+  "bytes": 57486,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-ege": {
   "group": "env",
@@ -356,9 +356,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.4,
-  "bytes": 57016,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.3,
+  "bytes": 59036,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-japon": {
   "group": "env",
@@ -373,9 +373,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 57580,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.4,
+  "bytes": 57768,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-kir": {
   "group": "env",
@@ -390,9 +390,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.4,
-  "bytes": 64464,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 7.9,
+  "bytes": 64536,
+  "rendered": "2026-12-18 18:55"
  },
  "env-ege-koru": {
   "group": "env",
@@ -407,9 +407,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.2,
-  "bytes": 48732,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 8.1,
+  "bytes": 48550,
+  "rendered": "2026-12-18 18:55"
  },
  "env-ege-lavanta": {
   "group": "env",
@@ -424,9 +424,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 9.0,
-  "bytes": 58754,
-  "rendered": "2026-12-18 18:27"
+  "seconds": 7.9,
+  "bytes": 60356,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-modern": {
   "group": "env",
@@ -441,9 +441,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 42596,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 7.5,
+  "bytes": 41028,
+  "rendered": "2026-12-18 18:55"
  },
  "env-ege-sonbahar": {
   "group": "env",
@@ -458,9 +458,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.6,
-  "bytes": 69270,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 8.1,
+  "bytes": 70858,
+  "rendered": "2026-12-18 18:54"
  },
  "env-ege-vaha": {
   "group": "env",
@@ -475,9 +475,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 6.7,
-  "bytes": 47146,
-  "rendered": "2026-12-18 18:31"
+  "seconds": 7.2,
+  "bytes": 47570,
+  "rendered": "2026-12-18 18:54"
  },
  "env-iskandinav-alpin": {
   "group": "env",
@@ -492,9 +492,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.8,
-  "bytes": 37002,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 7.7,
+  "bytes": 36370,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-avlu": {
   "group": "env",
@@ -509,9 +509,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.8,
-  "bytes": 45270,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 8.7,
+  "bytes": 43960,
+  "rendered": "2026-12-18 18:56"
  },
  "env-iskandinav-ege": {
   "group": "env",
@@ -526,9 +526,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.4,
-  "bytes": 42580,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 9.1,
+  "bytes": 43642,
+  "rendered": "2026-12-18 18:56"
  },
  "env-iskandinav-japon": {
   "group": "env",
@@ -543,9 +543,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.5,
-  "bytes": 41172,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 7.4,
+  "bytes": 40642,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-kir": {
   "group": "env",
@@ -560,9 +560,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 47318,
-  "rendered": "2026-12-18 18:34"
+  "seconds": 7.3,
+  "bytes": 47288,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-koru": {
   "group": "env",
@@ -577,9 +577,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.8,
-  "bytes": 35710,
-  "rendered": "2026-12-18 18:34"
+  "seconds": 7.6,
+  "bytes": 35184,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-lavanta": {
   "group": "env",
@@ -594,9 +594,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 43234,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 8.5,
+  "bytes": 44322,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-modern": {
   "group": "env",
@@ -611,9 +611,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.7,
-  "bytes": 28834,
-  "rendered": "2026-12-18 18:34"
+  "seconds": 6.9,
+  "bytes": 27742,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-sonbahar": {
   "group": "env",
@@ -628,9 +628,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 54808,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 7.4,
+  "bytes": 55130,
+  "rendered": "2026-12-18 18:57"
  },
  "env-iskandinav-vaha": {
   "group": "env",
@@ -645,9 +645,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 6.9,
-  "bytes": 35220,
-  "rendered": "2026-12-18 18:33"
+  "seconds": 6.1,
+  "bytes": 35390,
+  "rendered": "2026-12-18 18:57"
  },
  "env-modern-alpin": {
   "group": "env",
@@ -662,9 +662,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.3,
-  "bytes": 38526,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 8.7,
+  "bytes": 37832,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-avlu": {
   "group": "env",
@@ -680,8 +680,8 @@
   "samples": 20,
   "quality": 72,
   "seconds": 8.7,
-  "bytes": 48752,
-  "rendered": "2026-12-18 18:29"
+  "bytes": 47832,
+  "rendered": "2026-12-18 18:52"
  },
  "env-modern-ege": {
   "group": "env",
@@ -696,9 +696,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.8,
-  "bytes": 47114,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 7.7,
+  "bytes": 48432,
+  "rendered": "2026-12-18 18:52"
  },
  "env-modern-japon": {
   "group": "env",
@@ -713,9 +713,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.8,
-  "bytes": 46502,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 7.5,
+  "bytes": 45954,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-kir": {
   "group": "env",
@@ -730,9 +730,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 7.9,
-  "bytes": 52870,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.0,
+  "bytes": 52952,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-koru": {
   "group": "env",
@@ -747,9 +747,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.3,
-  "bytes": 39422,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.9,
+  "bytes": 38994,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-lavanta": {
   "group": "env",
@@ -764,9 +764,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 9.2,
-  "bytes": 45914,
-  "rendered": "2026-12-18 18:29"
+  "seconds": 7.8,
+  "bytes": 47528,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-modern": {
   "group": "env",
@@ -782,8 +782,8 @@
   "samples": 20,
   "quality": 72,
   "seconds": 7.9,
-  "bytes": 30654,
-  "rendered": "2026-12-18 18:30"
+  "bytes": 29484,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-sonbahar": {
   "group": "env",
@@ -798,9 +798,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 8.0,
-  "bytes": 60294,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 8.3,
+  "bytes": 61092,
+  "rendered": "2026-12-18 18:53"
  },
  "env-modern-vaha": {
   "group": "env",
@@ -815,9 +815,9 @@
   "width": 864,
   "samples": 20,
   "quality": 72,
-  "seconds": 6.7,
-  "bytes": 36520,
-  "rendered": "2026-12-18 18:30"
+  "seconds": 6.8,
+  "bytes": 36958,
+  "rendered": "2026-12-18 18:53"
  },
  "facade-base": {
   "group": "facade",
@@ -826,9 +826,10 @@
   "rug": true,
   "width": 864,
   "samples": 20,
-  "seconds": 8.2,
-  "bytes": 65966,
-  "rendered": "2026-12-18 18:20"
+  "quality": 80,
+  "seconds": 9.0,
+  "bytes": 64778,
+  "rendered": "2026-12-18 18:50"
  },
  "facade-bodrum": {
   "group": "facade",
@@ -841,9 +842,10 @@
   "rug": true,
   "width": 864,
   "samples": 20,
-  "seconds": 8.2,
-  "bytes": 68072,
-  "rendered": "2026-12-18 18:21"
+  "quality": 80,
+  "seconds": 9.0,
+  "bytes": 67000,
+  "rendered": "2026-12-18 18:51"
  },
  "facade-ege": {
   "group": "facade",
@@ -856,9 +858,10 @@
   "rug": true,
   "width": 864,
   "samples": 20,
-  "seconds": 8.5,
-  "bytes": 76216,
-  "rendered": "2026-12-18 18:20"
+  "quality": 80,
+  "seconds": 8.8,
+  "bytes": 75484,
+  "rendered": "2026-12-18 18:51"
  },
  "facade-iskandinav": {
   "group": "facade",
@@ -871,9 +874,10 @@
   "rug": true,
   "width": 864,
   "samples": 20,
-  "seconds": 8.4,
-  "bytes": 57728,
-  "rendered": "2026-12-18 18:21"
+  "quality": 80,
+  "seconds": 8.5,
+  "bytes": 57478,
+  "rendered": "2026-12-18 18:51"
  },
  "facade-modern": {
   "group": "facade",
@@ -886,9 +890,10 @@
   "rug": true,
   "width": 864,
   "samples": 20,
-  "seconds": 8.4,
-  "bytes": 63676,
-  "rendered": "2026-12-18 18:20"
+  "quality": 80,
+  "seconds": 9.1,
+  "bytes": 62276,
+  "rendered": "2026-12-18 18:50"
  },
  "light-day": {
   "group": "light",

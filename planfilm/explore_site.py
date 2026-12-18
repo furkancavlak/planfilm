@@ -24,8 +24,18 @@ class Forecourt(NamedTuple):
     pool: Pool | None
 
 
-def forecourt(levels, entry):
-    """Align the walk with the entrance terrace, or the door if there is no landing."""
+def wants_pool(plan):
+    """True only when the plan opts in with site.pool; plans carry no pool by default.
+
+    The plan reader never finds a drawn pool, so the user is asked instead."""
+    site = plan.get("site") if isinstance(plan, dict) else None
+    return isinstance(site, dict) and site.get("pool") is True
+
+
+def forecourt(levels, entry, pool=False):
+    """Align the walk with the entrance terrace, or the door if there is no landing.
+
+    The reflecting pool beside the walk is laid out only when ``pool`` is true."""
     if not levels or entry is None or not levels[0]["rooms"]:
         return None
     bounds = site_layout.bounds(levels[:1])
@@ -40,15 +50,15 @@ def forecourt(levels, entry):
         step_start, path_x, step_width = front, entrance_x, max(1.65, door_width + 0.28)
     path_width = step_width + 0.18
     width = min(path_x - left - 3.45, 6.65)
-    pool = None
-    if width > 2.5:
-        pool = Pool(path_x - path_width / 2 - 0.61, front + 2.47, width, 3.22)
-    return Forecourt(bounds, step_start, step_width, path_x, path_width, pool)
+    basin = None
+    if pool and width > 2.5:
+        basin = Pool(path_x - path_width / 2 - 0.61, front + 2.47, width, 3.22)
+    return Forecourt(bounds, step_start, step_width, path_x, path_width, basin)
 
 
-def pool_bounds(levels, entry):
+def pool_bounds(levels, entry, pool=False):
     """Return (x1, y1, x2, y2) in plan metres, including the stone coping, or None."""
-    site = forecourt(levels, entry)
+    site = forecourt(levels, entry, pool)
     if site is None or site.pool is None:
         return None
     right, y, width, depth = site.pool

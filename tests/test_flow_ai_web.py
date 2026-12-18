@@ -345,7 +345,7 @@ class FlowPage(unittest.TestCase):
         self.assertIn("add('Cephe',name('facade',look.facade))", facts)
         self.assertIn("add('Açılış',openingText(r.opening))", facts)
         self.assertIn("opening:res.opening", self.js)
-        self.assertIn("!['look','opening','pack'].includes(k)", self.js)
+        self.assertIn("!['look','opening','pack','pool'].includes(k)", self.js)
 
     def test_pack_row_overrides_the_style_card(self):
         ids = set(self.markup.ids)

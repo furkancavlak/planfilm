@@ -3,7 +3,7 @@ import {draw,bbox,escape as esc} from './plan.js'
 const $=id=>document.getElementById(id)
 const help={
   furnishing:'Kanepe, masa ve döşeme seçimi tüm katlarda geçerli. Plandaki eşya ölçüleri korunur. Boş odaya eşya eklemek için Oda takımı’nı aç.',
-  environment:'Seçtiğin çevre turlarda, bahçe çekiminde ve iç mekânda pencerelerden görünür. Görseller Avlu örneğinden. Havuz için yeterli alan gerekir.',
+  environment:'Seçtiğin çevre turlarda, bahçe çekiminde ve iç mekânda pencerelerden görünür. Görseller Avlu örneğinden. Havuz yalnız Çevre adımında “Havuz ekle” seçilirse kurulur; önde yeterli alan gerekir.',
   groups:'Bu katta boş bir oda ve bir takım seç. Eşyaların konumunu planda incele. Yerleştirdikten sonra parçaları tek tek taşıyabilirsin.'
 }
 

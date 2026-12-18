@@ -525,6 +525,12 @@ body[data-page="2"] #visual svg{margin-top:50px;height:calc(100% - 190px)}
 #lookLight [data-look="light:dusk"]:before{background:linear-gradient(180deg,#384f86,#c98aa0)}
 #lookLight [data-look="light:night"]:before{background:radial-gradient(circle at 65% 35%,#f1e3a6 12%,#1d2747 40%)}
 .wiz-step .look-detail{margin:0 0 4px;min-height:18px}
+/* Çevre: the yes/no pool question under the environment card. */
+.wiz-question{margin:16px 0 8px;font-size:14px;font-weight:600}
+.look-row.wiz-choice{display:block}
+.wiz-choice .look-label{display:none}
+.wiz-choice .look-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wiz-choice .look-chips button{justify-content:center;min-height:42px;font-size:14px;border-radius:10px}
 .scene-picks.one{grid-template-columns:minmax(0,1fr)}
 .scene-picks.one button{padding:9px;gap:14px}
 .scene-picks.one img{width:46%;height:86px;border-radius:8px}

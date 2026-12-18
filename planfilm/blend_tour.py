@@ -17,6 +17,7 @@ import blend_estate
 import blend_facade
 import blend_landscape
 import blend_motion
+import explore_site
 import blender_scene as studio
 import showcase
 import site_layout
@@ -115,7 +116,7 @@ def assemble(scene, model, plan, entry, *, dusk=False):
             group(scene, set(scene.objects) - before, "Terrace posts", start, end)
         base += level["height"]
     before = set(scene.objects)
-    blend_estate.exterior(model, levels, entry)
+    blend_estate.exterior(model, levels, entry, pool=explore_site.wants_pool(plan))
     garden = set(scene.objects) - before
     soil = {p for p in garden if p.type == "MESH" and p.active_material.name == "estate_lawn"}
     trees = {p for p in garden if p.type == "EMPTY"}
