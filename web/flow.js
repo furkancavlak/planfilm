@@ -16,6 +16,10 @@ let scene
 const pages=['plan','request','review','result']
 let state,catalog,step=1,locked=false,file,url,source,base,upload,draft,images=[],floor=0
 let matchingWidth=null, active=null, critique=null
+// Request wizard: one question per screen. Only the display changes; the preview request is the same.
+let wiz=1
+// The stage gallery that belongs to each question; the plan otherwise.
+const wizTabs={1:'plan',2:'model',3:'detail',4:'plan',5:'environment',6:'plan',7:'plan'}
 // Optional model agents. Labels name the exact model; the server never substitutes another one.
 const AI={claude:'Claude Code · Opus 5.5',codex:'Codex · Astra 6.3',fable:'Claude Code · Fable 5.2'}
 // Short model names for the director panel title.
@@ -426,8 +430,8 @@ function begin(origin,plan,analysis){
   base=plan
   upload=analysis
   draft=null
+  wiz=1
   $('prompt').value=''
-  $('prefs').open=false
   $('extras').replaceChildren()
   choices('floor',base.floors.map(f=>f.name))
   const summary=[base.name,base.floors.length+' kat',base.floors.reduce((n,f)=>n+f.rooms.length,0)+' alan']
@@ -467,6 +471,72 @@ async function requestPage(fresh=false){
   resetStage()
   if(fresh)await scene.begin(base,!!upload)
   else await scene.open()
+  wizGo(wiz,false)
+}
+// Questions without catalogue entries (an older Studio) are skipped.
+function wizSteps(){
+  const look=catalog?.look||{}
+  return [1,2,3,4,5,6,7].filter(n=>n===3?!!(look.floor||look.walls):n===4?!!look.facade:n===6?!!look.light:true)
+}
+function wizGo(n,focus=true){
+  const steps=wizSteps()
+  if(!steps.includes(n))n=steps.find(k=>k>n)??steps.at(-1)
+  wiz=n
+  const at=steps.indexOf(n),last=at===steps.length-1
+  for(const el of document.querySelectorAll('.wiz-step'))el.hidden=Number(el.dataset.wiz)!==n
+  const box=$('wizard'),current=box.querySelector(`.wiz-step[data-wiz="${n}"]`)
+  box.dataset.at=n
+  $('wizCount').textContent=(at+1)+' / '+steps.length
+  $('wizName').textContent=current.dataset.title
+  const bar=$('wizBar')
+  bar.replaceChildren(...steps.map((k,i)=>node('li',null,i<at?'done':i===at?'now':'')))
+  bar.style.gridTemplateColumns=`repeat(${steps.length},1fr)`
+  $('wizBack').hidden=at===0
+  $('wizNext').hidden=last
+  $('preview').hidden=!last
+  $('request').querySelector('[data-back="1"]').hidden=at!==0
+  scene.view(wizTabs[n])
+  if(last)wizPaint()
+  if(focus){
+    $('wizTitle').focus({preventScroll:true})
+    if(box.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'})
+  }
+}
+function wizMove(by){
+  const steps=wizSteps(),at=steps.indexOf(wiz)
+  const next=steps[Math.max(0,Math.min(steps.length-1,at+by))]
+  if(!locked&&next!==wiz)wizGo(next)
+}
+$('wizNext').onclick=()=>wizMove(1)
+$('wizBack').onclick=()=>wizMove(-1)
+// The six answers on the last screen; each line goes back to its question.
+function wizPaint(){
+  if(!scene||step!==2||wiz!==wizSteps().at(-1))return
+  const {matched,look,active,packName,auto}=scene.picked()
+  if(!matched)return
+  const variant=$('variant'),layout=$('layout'),floorPick=$('floor').value
+  let place=variant?variant.selectedOptions[0]?.textContent||'Önerilen yerleşim':
+    layout?(layout.checked?'Mobilya ve rota önerisi':'Boş plan · eşyasız'):'Plandaki yerleşim'
+  if(floorPick!==''&&base.floors[floorPick])place+=' · '+base.floors[floorPick].name
+  const style=catalog.furnishing[matched.furnishing]?.name
+  const finish=[look.floor?lookLabel('floor',look.floor)+' zemin':null,look.walls?lookLabel('walls',look.walls)+' duvar':null]
+  const rows=[
+    [1,'Yerleşim',place],
+    [2,'Mobilya',active?packName(active):style?style+' tarzı':auto],
+    [3,'Doku',finish.filter(Boolean).join(' · ')||auto],
+    [4,'Dış cephe',lookLabel('facade',look.facade)||auto],
+    [5,'Çevre',matched.gardenActive?catalog.environment[matched.environment]?.name:'Seçilmedi'],
+    [6,'Işık',lookLabel('light',look.light)||auto],
+  ].filter(([n])=>wizSteps().includes(n))
+  $('wizSummary').replaceChildren(...rows.map(([n,name,value])=>{
+    const li=node('li'),b=button('',()=>wizGo(n))
+    b.type='button'
+    b.disabled=locked
+    b.setAttribute('aria-label',name+' · '+value+' · değiştir')
+    b.append(node('em',name),node('strong',value))
+    li.append(b)
+    return li
+  }))
 }
 function choose(f){
   run(async()=>{
@@ -1611,7 +1681,7 @@ async function init(){
   if(legacy())return
   window.addEventListener('hashchange',legacy)
   ;[state,catalog]=await Promise.all([api('state'),api('catalog')])
-  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures:state.textures,busy:()=>locked,ready:aiReady})
+  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizPaint})
   $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
   $('engine').classList.toggle('online',state.blender)
   aiRestore()

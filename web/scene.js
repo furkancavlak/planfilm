@@ -1,6 +1,6 @@
 // The large catalogue is always a rendered example. Only the approval step
 // displays actual samples from the uploaded geometry.
-export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,ready=()=>false}){
+export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,ready=()=>false,changed=()=>{}}){
   const tabs={plan:'Plan',model:'Mobilya',detail:'Doku',environment:'Çevre',light:'Işık'}
   const lights={
     draft:{name:'Gün ışığı',description:'Geniş ve yumuşak gün ışığı. Taslak ve yüksek kalitede aynı ışık kullanılır.',image:'day'},
@@ -57,6 +57,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       const missing=item&&item.downloaded===false
       if(item)b.title=(typeof item.detail==='string'?item.detail:'')+
         (missing?' Modeller bu bilgisayarda yok; kodla çizilen mobilya kullanılır.':'')
+      // Packs share their ids with the furnishing styles: the style card's render shows the mood.
+      if(value&&catalog.furnishing?.[value]){b.classList.add('has-image');b.append(picture(preview('model',value),''))}
       b.append(node('span',value?packName(value):auto))
       if(missing)b.append(node('small','model yok','missing'))
       chips.append(b)
@@ -136,9 +138,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       row.replaceChildren(node('span',title,'look-label'),chips)
     }
     $('lookLightText').textContent=lookDetail()
+    const facade=look.facade?cat.facade?.[look.facade]:null
+    $('lookFacadeText').textContent=typeof facade?.detail==='string'?lookName('facade',look.facade)+' · '+facade.detail:
+      ready()?'Cepheyi model isteğine göre seçer.':'Cephe olduğu gibi kalır.'
     paintOpening(auto)
     paintPack(auto)
     if(focus)document.querySelector(`[data-look="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
+    changed()
   }
   // The "Açılış" row, and its "Kamera" row for a staged build; shown only for its films.
   function chipRow(id,title,entries,current,pick,data){
@@ -196,7 +202,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   function summary(){
     const {kind,quality,furnishing,environment,gardenActive}=matched
-    tile('pickModel','Mobilya','model',furnishing,catalog.furnishing[furnishing].name)
+    tile('pickModel','Mobilya tarzı','model',furnishing,catalog.furnishing[furnishing].name)
     tile('pickGarden','Çevre','environment',environment,gardenActive?catalog.environment[environment].name:'Seç')
     $('kind').value=kind
     const cinema=supportsCinema(kind)
@@ -272,6 +278,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       gallery()
     }
     summary()
+    changed()
   }
   async function match(){
     const n=++request
@@ -360,6 +367,16 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       return options()
     },
     refresh,
+    // The request wizard shows the gallery that belongs to its current question.
+    view(next){
+      if(!matched||!Object.hasOwn(tabs,next))return
+      tab=next
+      draw()
+    },
+    // Read-only view of the current choices for the wizard summary; options() stays the request.
+    picked(){
+      return {matched,look:{...look},pack,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
+    },
     // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
     looks:paintLooks,
   }

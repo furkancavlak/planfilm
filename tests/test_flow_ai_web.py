@@ -369,6 +369,60 @@ class FlowPage(unittest.TestCase):
         self.assertIn("add('Mobilya grubu'", facts)
         self.assertIn("pack:res.pack", self.js)
 
+    def test_request_wizard_asks_one_question_per_screen(self):
+        html = self.html
+        starts = [html.index(f'data-wiz="{n}"') for n in range(1, 8)]
+        self.assertEqual(starts, sorted(starts))
+        steps = [html[a:b] for a, b in zip(starts, starts[1:] + [html.index('class="wiz-nav"')])]
+        titles = ["Mobilya yerleşimi", "Mobilya grubu", "Doku ve tarz", "Dış cephe", "Çevre", "Işık"]
+        for step, title in zip(steps, titles):
+            self.assertIn(f'data-title="{title}"', step)
+        # Each existing control lives on its own screen, in the owner's order.
+        homes = {
+            0: ("direction", "prefs", "floor", "extras"),
+            1: ("lookPack", "lookPackText", "pickModel"),
+            2: ("lookFloor", "lookWalls"),
+            3: ("lookFacade",),
+            4: ("pickGarden",),
+            5: ("lookLight", "lookLightText"),
+            6: ("prompt", "suggestions", "autoScene", "kind", "quality", "lookOpening", "lookCamera",
+                "wizSummary", "aiWait", "directNote"),
+        }
+        for index, ids in homes.items():
+            for i in ids:
+                self.assertIn(f'id="{i}"', steps[index], i)
+        # Only the first screen is open; the preview button waits for the last one.
+        self.assertNotRegex(steps[0].split(">", 1)[0], r"\bhidden\b")
+        for step in steps[1:]:
+            self.assertRegex(step.split(">", 1)[0], r"\bhidden\b")
+        self.assertRegex(html, r'id="preview"[^>]*hidden')
+        self.assertIn(">Geri<", html)
+        self.assertIn("Onayla ve devam", self.visible)
+        self.assertIn("Önizlemeyi hazırla", self.visible)
+        go = block(self.js, "function wizGo(")
+        for line in (
+            "$('wizNext').hidden=last",
+            "$('preview').hidden=!last",
+            "$('wizBack').hidden=at===0",
+            "$('wizCount').textContent=(at+1)+' / '+steps.length",
+            "scene.view(wizTabs[n])",
+        ):
+            self.assertIn(line, go)
+        # A new plan starts at the first question; returning to the step keeps the place.
+        self.assertIn("wiz=1", block(self.js, "function begin("))
+        self.assertIn("wizGo(wiz,false)", block(self.js, "async function requestPage("))
+        # Summary lines go back to their question; the request itself is untouched.
+        paint = block(self.js, "function wizPaint(")
+        self.assertIn("button('',()=>wizGo(n))", paint)
+        self.assertNotIn("api(", paint)
+        self.assertIn("const options=await scene.prepare()", self.js)
+        scene = read("scene.js")
+        self.assertIn("view(next){", scene)
+        self.assertIn("picked(){", scene)
+        self.assertIn("changed:wizPaint", self.js)
+        for cls in (".wiz-nav", ".wiz-bar", ".wiz-summary", ".wiz-cards"):
+            self.assertIn(cls, self.css)
+
     def test_director_panel_and_contract(self):
         ids = set(self.markup.ids)
         self.assertTrue(

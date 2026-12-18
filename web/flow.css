@@ -476,3 +476,77 @@ body[data-page="2"] #visual svg{margin-top:50px;height:calc(100% - 190px)}
 .film-frames{margin:6px 0 0;padding-left:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-size:12px;color:var(--muted)}
 .director-round figure.final{margin-top:14px;padding-top:10px;border-top:1px dashed var(--edge)}
 .director-round figure.final figcaption{font-weight:600}
+/* Request wizard: one question per screen, a quiet progress line, Geri and Onayla ve devam. */
+.wizard{margin-top:4px}
+.wiz-head{margin:2px 0 16px}
+#wizTitle{display:flex;align-items:center;gap:10px;margin:0;font-size:19px;font-weight:650;letter-spacing:-.3px;outline:none}
+#wizTitle b{font-weight:650}
+#wizCount{flex:none;border-radius:20px;padding:3px 10px;background:var(--pale);color:var(--teal);font-size:12px;font-weight:700;letter-spacing:.6px}
+.wiz-bar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;list-style:none;margin:12px 0 0;padding:0}
+.wiz-bar li{height:4px;border-radius:2px;background:var(--edge)}
+.wiz-bar li.done{background:#9cc8b9}
+.wiz-bar li.now{background:var(--teal)}
+.wiz-lead{margin:0 0 16px;font-size:14px;color:var(--muted)}
+.wiz-note{font-size:12px;font-weight:400;color:var(--muted);margin:10px 0 0}
+.scene-head .wiz-note{margin:0}
+.wiz-mode{margin:14px 0 0;font-size:12px}
+.wizard[data-at="1"] #sceneLook,.wizard[data-at="7"] #sceneLook{display:none}
+.wiz-nav{display:flex;align-items:stretch;gap:10px;margin-top:22px}
+#request .wiz-nav .primary{margin-top:0;flex:1}
+.wiz-back{flex:none;border:1px solid var(--edge);border-radius:10px;padding:0 22px;font-weight:600;font-size:14px;color:var(--ink);background:#fff}
+.wiz-back:hover:not(:disabled){background:var(--pale);border-color:#adccc0}
+#prefs.prefs{padding:0;border:0}
+.prefs label{margin-top:0}
+#extras label{margin:10px 0 0}
+/* Choices as calm cards: swatch or image, then the name. "Değiştirme" sits last as a quiet full row. */
+.wiz-cards{display:block;margin:0 0 16px}
+.wiz-cards .look-label{display:block;padding:0;margin:0 0 7px;font-size:13px}
+.wiz-cards.single .look-label{display:none}
+.wiz-cards .look-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#lookLight .look-chips{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wiz-cards .look-chips button{min-height:50px;padding:10px 12px;gap:10px;border-radius:10px;font-size:14px;text-align:left;position:relative}
+.wiz-cards .look-chips button span{overflow-wrap:anywhere}
+.wiz-cards .look-chips button:first-child{order:1;grid-column:1/-1;min-height:0;padding:8px 12px;justify-content:center;font-size:13px;color:var(--muted);border-style:dashed}
+.wiz-cards .look-chips button:first-child.active{color:var(--teal);border-style:solid}
+.wiz-cards .look-chips .active:after{content:"✓";margin-left:auto;flex:none;width:19px;height:19px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;line-height:19px;text-align:center}
+.wiz-cards .look-chips button:first-child.active:after{margin-left:0}
+.wiz-cards .planks,.wiz-cards .facade{width:36px;height:24px;border-radius:4px}
+.wiz-cards .paint{width:24px;height:24px}
+.wiz-cards .look-chips button.has-image{flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden}
+.wiz-cards .look-chips button.has-image img{display:block;width:100%;height:clamp(64px,9vh,92px);object-fit:cover}
+.wiz-cards .look-chips button.has-image span{padding:8px 10px 2px}
+.wiz-cards .look-chips button.has-image small{padding:0 10px 8px}
+.wiz-cards .look-chips button.has-image.active:after{position:absolute;top:7px;right:7px;border:1px solid #fff}
+/* Light: a small sky for each hour, drawn in CSS (no catalogue image exists). */
+#lookLight button[data-look^="light:"]:not([data-look="light:"]):before{content:"";flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+#lookLight [data-look="light:morning"]:before{background:linear-gradient(160deg,#fbe7c8,#bcd6e8)}
+#lookLight [data-look="light:day"]:before{background:radial-gradient(circle at 35% 35%,#fff6c9 25%,#8fc4ea 70%)}
+#lookLight [data-look="light:golden"]:before{background:linear-gradient(160deg,#f6b25b,#e07b3c)}
+#lookLight [data-look="light:dusk"]:before{background:linear-gradient(180deg,#384f86,#c98aa0)}
+#lookLight [data-look="light:night"]:before{background:radial-gradient(circle at 65% 35%,#f1e3a6 12%,#1d2747 40%)}
+.wiz-step .look-detail{margin:0 0 4px;min-height:18px}
+.scene-picks.one{grid-template-columns:minmax(0,1fr)}
+.scene-picks.one button{padding:9px;gap:14px}
+.scene-picks.one img{width:46%;height:86px;border-radius:8px}
+.scene-picks.one button span{font-size:15px}
+/* Last screen: the answers, each one a way back to its question. */
+.wiz-summary{list-style:none;margin:0;padding:0;border-top:1px solid var(--edge)}
+.wiz-summary li{border-bottom:1px solid var(--edge)}
+.wiz-summary button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 2px;text-align:left;font-size:14px}
+.wiz-summary em{flex:none;width:76px;margin:0;font-size:13px}
+.wiz-summary strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.wiz-summary button:after{content:"Değiştir";flex:none;font-size:12px;font-weight:600;color:var(--teal)}
+.wiz-summary button:hover:not(:disabled){background:#f6faf8}
+.wiz-summary button:hover:not(:disabled):after{text-decoration:underline;text-underline-offset:3px}
+#request .wiz-step[data-wiz="7"]>label:first-child{margin-top:0}
+@media(max-width:820px){
+  #wizTitle{font-size:17px}
+  .wiz-cards .look-chips button{min-height:44px;padding:8px 10px;font-size:13px}
+  #lookLight .look-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scene-picks.one img{height:64px}
+  .wiz-back{padding:0 16px}
+}
+#lookLight .look-chips .active:after{position:absolute;top:5px;right:5px;width:16px;height:16px;line-height:16px;font-size:10px}
+.scene-picks:has(.overridden)+.wiz-note{display:none}
+/* The wizard keeps its title and progress line in one place from question to question. */
+body[data-page="2"] .panel{align-self:start}

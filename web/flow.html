@@ -92,43 +92,74 @@
         <h1 tabindex="-1">Nasıl görünsün?</h1>
         <p id="summary"></p>
         <p id="outlineNotice" class="warning" role="status" hidden></p>
-        <div id="direction" class="direction" hidden></div>
-        <label for="prompt">İstediğin sahneyi anlat</label>
-        <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
-        <div id="suggestions">
-          <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
+        <!-- One decision per screen: choose, confirm, go on. Every choice still reaches the same request. -->
+        <div id="wizard" class="wizard" data-at="1">
+          <div class="wiz-head">
+            <h2 id="wizTitle" tabindex="-1"><span id="wizCount">1 / 7</span><b id="wizName">Mobilya yerleşimi</b></h2>
+            <ol id="wizBar" class="wiz-bar" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+          </div>
+          <div class="wiz-step" data-wiz="1" data-title="Mobilya yerleşimi">
+            <p class="wiz-lead">Plandaki eşya yerleşimine bak. Uygunsa onayla.</p>
+            <div id="direction" class="direction" hidden></div>
+            <div id="prefs" class="prefs">
+              <label>Kat<select id="floor"></select></label>
+              <div id="extras"></div>
+            </div>
+          </div>
+          <div class="wiz-step" data-wiz="2" data-title="Mobilya grubu" hidden>
+            <p class="wiz-lead">Evi hangi mobilya takımıyla döşeyelim?</p>
+            <div id="lookPack" class="look-row wiz-cards single" role="group" hidden></div>
+            <p id="lookPackText" class="look-detail" hidden></p>
+            <div class="scene-picks one"><button id="pickModel"></button></div>
+            <p class="wiz-note">Mobilya tarzını soldaki kartlardan da seçebilirsin.</p>
+          </div>
+          <div class="wiz-step" data-wiz="3" data-title="Doku ve tarz" hidden>
+            <p class="wiz-lead">Zemin ve duvarlar için bir malzeme seç.</p>
+            <div id="lookFloor" class="look-row wiz-cards" role="group"></div>
+            <div id="lookWalls" class="look-row wiz-cards" role="group"></div>
+          </div>
+          <div class="wiz-step" data-wiz="4" data-title="Dış cephe" hidden>
+            <p class="wiz-lead">Ev dışarıdan nasıl görünsün?</p>
+            <div id="lookFacade" class="look-row wiz-cards single" role="group"></div>
+            <p id="lookFacadeText" class="look-detail"></p>
+          </div>
+          <div class="wiz-step" data-wiz="5" data-title="Çevre" hidden>
+            <p class="wiz-lead">Evin çevresini soldaki kartlardan seç.</p>
+            <div class="scene-picks one"><button id="pickGarden"></button></div>
+          </div>
+          <div class="wiz-step" data-wiz="6" data-title="Işık" hidden>
+            <p class="wiz-lead">Günün hangi saatinde çekelim?</p>
+            <div id="lookLight" class="look-row wiz-cards single" role="group"></div>
+            <p id="lookLightText" class="look-detail"></p>
+          </div>
+          <div class="wiz-step" data-wiz="7" data-title="Çekim ve özet" hidden>
+            <label for="prompt">İstediğin sahneyi anlat</label>
+            <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
+            <div id="suggestions">
+              <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
+            </div>
+            <div class="scene-head"><strong>Film ayarları</strong><button id="autoScene">Metinden seç</button></div>
+            <div class="choices" id="shot">
+              <label>Çekim<select id="kind"></select></label>
+              <label>Kalite<select id="quality"></select></label>
+            </div>
+            <div id="sceneHint" aria-live="polite"></div>
+            <div id="lookOpening" class="look-row" role="group" hidden></div>
+            <div id="lookCamera" class="look-row look-sub" role="group" hidden></div>
+            <p id="lookOpeningText" class="look-detail" hidden></p>
+            <div class="scene-head"><strong>Seçimlerin</strong><span class="wiz-note">Değiştirmek için dokun</span></div>
+            <ol id="wizSummary" class="wiz-summary"></ol>
+            <div id="pack" hidden></div>
+            <p id="aiWait" class="ai-wait" hidden></p>
+            <p id="directNote" class="direct-note" hidden></p>
+          </div>
+          <p id="sceneLook" class="wiz-mode" hidden><span id="lookMode"></span></p>
+          <div class="wiz-nav">
+            <button type="button" id="wizBack" class="wiz-back">Geri</button>
+            <button type="button" class="primary" id="wizNext">Onayla ve devam <i data-icon="right"></i></button>
+            <button class="primary" id="preview" hidden>Önizlemeyi hazırla <i data-icon="right"></i></button>
+          </div>
         </div>
-        <div class="scene-head"><strong>Sahne</strong><button id="autoScene">Metinden seç</button></div>
-        <div class="scene-picks">
-          <button id="pickModel"></button><button id="pickGarden"></button>
-        </div>
-        <div class="choices" id="shot">
-          <label>Çekim<select id="kind"></select></label>
-          <label>Kalite<select id="quality"></select></label>
-        </div>
-        <div id="sceneHint" aria-live="polite"></div>
-        <div id="sceneLook" class="scene-look" hidden>
-          <div class="scene-head"><strong>Görünüş</strong><span id="lookMode"></span></div>
-          <div id="lookPack" class="look-row" role="group" hidden></div>
-          <p id="lookPackText" class="look-detail" hidden></p>
-          <div id="lookFloor" class="look-row" role="group"></div>
-          <div id="lookWalls" class="look-row" role="group"></div>
-          <div id="lookFacade" class="look-row" role="group"></div>
-          <div id="lookLight" class="look-row" role="group"></div>
-          <p id="lookLightText" class="look-detail"></p>
-          <div id="lookOpening" class="look-row" role="group" hidden></div>
-          <div id="lookCamera" class="look-row look-sub" role="group" hidden></div>
-          <p id="lookOpeningText" class="look-detail" hidden></p>
-        </div>
-        <details id="prefs">
-          <summary>Kat ve yerleşim</summary>
-          <label>Kat<select id="floor"></select></label>
-          <div id="extras"></div>
-        </details>
-        <div id="pack" hidden></div>
-        <p id="aiWait" class="ai-wait" hidden></p>
-        <p id="directNote" class="direct-note" hidden></p>
-        <button class="primary" id="preview">Önizlemeyi hazırla <i data-icon="right"></i></button>
         <button class="link" data-back="1">Planı değiştir</button>
       </section>
       <section id="review" hidden>
