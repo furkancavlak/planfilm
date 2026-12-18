@@ -7,9 +7,9 @@ from copy import deepcopy
 from heapq import heappop, heappush
 from itertools import combinations, permutations, product
 
-from . import rooms, route, tour, walk
+from . import oblique_layout, rooms, route, tour, walk
 from .adviser import _overlap
-from .agents import validate, vector
+from .agents import approximate, validate, vector
 
 _GROUPS = {
     "living": "salon",
@@ -290,14 +290,129 @@ def _partitioned(level, axis, edge, low, high):
 
 
 def _infer(level, floor, groups):
+    """Guess roles of unnamed cells from general architectural evidence only.
+
+    Explicitly named rooms keep their role. Unknown cells are judged by their
+    largest wall-free regular area, daylight and access; when the evidence is
+    weak a cell stays unclassified so that it is reviewed instead of furnished.
+    """
     cells = level["rooms"]
     known = {cell["kind"] for cell in cells}
     door_rooms = set()
-    for first, second in _opening_sides(level):
+    # Per cell: (neighbour cell or None for outside, open passage?, width).
+    links = defaultdict(list)
+    accesses = [
+        opening
+        for opening in level["openings"]
+        if opening["kind"] != "window" and opening["wall"] not in level.get("parapets", [])
+    ]
+    for opening, (first, second) in zip(accesses, _opening_sides(level)):
         a = route._room(level, *first)
         b = route._room(level, *second)
         if a != b:
             door_rooms.update((a, b))
+            open_passage = opening["kind"] != "door"
+            for here, there in ((a, b), (b, a)):
+                if here is not None:
+                    links[here].append((there, open_passage, opening.get("width", 0)))
+    # Daylight per cell from windows a person can see out of. Narrow or high
+    # strip windows are typical of bathrooms, stores and service rooms.
+    light = defaultdict(float)
+    windows = 0
+    for opening in level["openings"]:
+        if opening["kind"] != "window" or opening["wall"] in level.get("parapets", []):
+            continue
+        windows += 1
+        if opening.get("width", 0) < 0.7 or opening.get("sill", 0.86) >= 1.4:
+            continue
+        cx, cy, horizontal, half_depth = _opening_center(level, opening)
+        distance = half_depth + 0.17
+        dx, dy = (0, distance) if horizontal else (distance, 0)
+        for x, y in ((cx - dx, cy - dy), (cx + dx, cy + dy)):
+            i = route._room(level, x, y)
+            if i is not None:
+                light[i] += opening["width"]
+    # Without any traced glazing, daylight cannot discriminate between rooms.
+    glazed_floor = windows >= 2
+
+    def area_of(i):
+        return math.prod(cells[i]["rect"][2:])
+
+    def usable(i):
+        """Largest piece of a cell left between interior walls crossing most of it."""
+        rect = cells[i]["rect"]
+        cuts = ([rect[0], rect[0] + rect[2]], [rect[1], rect[1] + rect[3]])
+        for wall in level.get("walls", ()):
+            for axis in range(2):
+                if abs(wall[axis] - wall[axis + 2]) > 0.03:
+                    continue
+                at = wall[axis]
+                if not rect[axis] + 0.3 < at < rect[axis] + rect[axis + 2] - 0.3:
+                    continue
+                cross = 1 - axis
+                begin, end = sorted((wall[cross], wall[cross + 2]))
+                span = min(end, rect[cross] + rect[cross + 2]) - max(begin, rect[cross])
+                if span >= 0.5 * rect[cross + 2]:
+                    cuts[axis].append(at)
+        xs, ys = sorted(cuts[0]), sorted(cuts[1])
+        return max((b - a) * (d - c) for a, b in zip(xs, xs[1:]) for c, d in zip(ys, ys[1:]))
+
+    def body(group):
+        """The main cell and substantial parts, without thin circulation fragments."""
+        main = area_of(group[0])
+        return [
+            i
+            for i in group
+            if i == group[0] or (min(cells[i]["rect"][2:]) >= 1.8 and area_of(i) >= 0.4 * main)
+        ]
+
+    def public(group):
+        """Circulation: several open passages, or a threshold that is also open inward."""
+        members = set(group)
+        reached, open_to = set(), set()
+        for i in body(group):
+            for there, open_passage, _ in links[i]:
+                if there in members:
+                    continue
+                reached.add(there)
+                if open_passage:
+                    open_to.add(there)
+            for j, other in enumerate(cells):
+                if j in members:
+                    continue
+                for axis, edge, low, high, _ in _shared_edge(cells[i]["rect"], other["rect"]):
+                    if not _partitioned(level, axis, edge, low, high):
+                        reached.add(j)
+                        open_to.add(j)
+        inward = open_to - {None}
+        return (
+            len(open_to) >= 2
+            or (len(reached) >= 3 and bool(open_to))
+            or (None in reached and bool(inward))
+        )
+
+    def living_score(group):
+        members = set(group)
+        room = sum(usable(i) for i in group if min(cells[i]["rect"][2:]) >= 2.35)
+        if not room:
+            return None
+        daylight = min(4.0, sum(light[i] for i in group))
+        wide_access = any(
+            open_passage and width >= 1.2 and there not in members
+            for i in group
+            for there, open_passage, width in links[i]
+        )
+        terrace = any(
+            there is not None and cells[there]["kind"] == "terrace"
+            for i in group
+            for there, _, _ in links[i]
+        ) or any(
+            other["kind"] == "terrace" and any(_shared_edge(cells[i]["rect"], other["rect"]))
+            for i in group
+            for other in cells
+        )
+        return room + 1.5 * daylight + 2.0 * wide_access + 3.0 * terrace
+
     candidates = []
     for group in groups:
         cell = cells[group[0]]
@@ -306,6 +421,8 @@ def _infer(level, floor, groups):
         ):
             continue
         words = _words(cell["name"])
+        if "garaj" in words or "garage" in words:
+            continue
         kind = next(
             (kind for kind, keys in _ROOM_WORDS.items() if any(key in words for key in keys)),
             None,
@@ -351,8 +468,23 @@ def _infer(level, floor, groups):
         for i in group:
             cells[i]["kind"] = kind
 
+    if floor == 0 and "living" not in known:
+        # The lounge is the widest regular, daylit and openly reached area. Thin
+        # corridor fragments and parts cut off by interior walls do not count.
+        scored = [
+            (score, candidate[1], -n, candidate)
+            for n, candidate in enumerate(candidates)
+            if candidate[1] >= 12 and candidate[2] >= 2.35
+            for score in (living_score(candidate[0]),)
+            if score is not None
+        ]
+        if scored:
+            *_, best = max(scored)
+            candidates.remove(best)
+            known.add("living")
+            for i in best[0]:
+                cells[i]["kind"] = "living"
     if floor == 0:
-        assign("living", lambda area, width: area >= 12 and width >= 2.35)
         if len(groups) >= 3:
             assign(
                 "kitchen",
@@ -372,9 +504,17 @@ def _infer(level, floor, groups):
         # Leave those cells available for explicit review instead of placing a bed.
         if level.get("px_per_m") and any(r["kind"] in ("stairs", "terrace") for r in cells):
             continue
-        if area >= 7.5 and width >= 1.8 and door_rooms.intersection(group):
-            for i in group:
-                cells[i]["kind"] = "bedroom"
+        if not (area >= 7.5 and width >= 1.8 and door_rooms.intersection(group)):
+            continue
+        # A habitable room needs a real window. When the drawing shows glazing,
+        # a windowless or strip-window cell is a bath, store or passage.
+        if glazed_floor and not any(light[i] for i in body(group)):
+            continue
+        # Entrances and halls open to several rooms offer no privacy for a bed.
+        if public(group):
+            continue
+        for i in group:
+            cells[i]["kind"] = "bedroom"
 
 
 def _templates(kind, name, hint=None):
@@ -756,10 +896,13 @@ def _entrances(plan):
         if not all(_objects_clear(level, a[:2], b[:2], 0.16) for a, b in zip(path, path[1:])):
             continue
         inside = route._room(level, *intro["path"][-1][:2])
+        if inside is None:
+            continue
         kind = level["rooms"][inside]["kind"]
         if kind != "stairs":
-            entrances.append((kind != "hall", -opening["width"], i, path))
-    return [(entry, path) for _, _, entry, path in sorted(entrances)[:4]]
+            front = path[0][1] > path[-1][1]
+            entrances.append((not front, kind != "hall", -opening["width"], i, path))
+    return [(entry, path) for _, _, _, entry, path in sorted(entrances)[:4]]
 
 
 def _entry_terraces(level):
@@ -769,12 +912,12 @@ def _entry_terraces(level):
         if opening["kind"] not in ("door", "passage"):
             continue
         try:
-            route._entrance(level, i)
+            path = route._entrance(level, i)["path"]
         except ValueError:
             continue
-        x, y, _, half_depth = _opening_center(level, opening)
-        outside = route._room(level, x, y + half_depth + 0.05)
-        if outside is not None:
+        # The second waypoint is just outside, independent of the entry facade.
+        outside = route._room(level, *path[1][:2])
+        if outside is not None and level["rooms"][outside]["kind"] == "terrace":
             terraces.add(outside)
     return terraces
 
@@ -784,6 +927,9 @@ def _suggest_walk(plan):
     best = None
     best_score = None
     for entry, path in _entrances(plan):
+        # Preserve valid front tours. Side doors can still rescue a blocked approach.
+        if best is not None and path[0][1] <= path[-1][1] and best_score[0] is False:
+            break
         for stops in _destinations(level, path[-1]):
             try:
                 candidate = route.build_route(plan, entry, stops)
@@ -797,6 +943,7 @@ def _suggest_walk(plan):
             steps = candidate["tour"]["walk"]
             kinds = {level["rooms"][step["room"]]["kind"] for step in steps if "room" in step}
             score = (
+                path[0][1] <= path[-1][1],
                 -len(kinds & _MAIN_WALK_ROOMS),
                 "living" not in kinds,
                 sum(s["frames"] for s in steps),
@@ -822,6 +969,52 @@ def _suggest_walk(plan):
     return best
 
 
+def _confirmed(name, declared, kinds):
+    """The source typed or named the room; area-based guesses do not count."""
+    words = _words(name)
+    return declared in kinds or any(key in words for kind in kinds for key in _ROOM_WORDS[kind])
+
+
+def _region_seeds(level, members, owner):
+    """Points just inside the given cells where a walkable connection leaves them."""
+    z = min(1.4, level["height"] - 0.25)
+    seeds = []
+    for i, a, j, b in _portals(level):
+        for mine, point, other, far in ((i, a, j, b), (j, b, i, a)):
+            if mine in members and other not in members and _can_walk(level, point, far, z):
+                seeds.append((owner.get(other, -1), point))
+    return seeds
+
+
+def _side_dining(plan, floor, level, group, owner, approach, existing_walk):
+    """A dining group beside the seating of a large living room with inclined walls."""
+    rects = [level["rooms"][i]["rect"] for i in group]
+    if (
+        any(room["kind"] == "dining" for room in level["rooms"])
+        or min(rects[0][2:]) < 3.5
+        or sum(math.prod(rect[2:]) for rect in rects) < 24
+        or not oblique_layout.slanted(level, rects)
+    ):
+        return []
+    x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+    x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
+    protected = rooms._route_segments(plan, floor, [x0, y0, x1 - x0, y1 - y0], existing_walk)
+    if floor == 0:
+        protected.extend(approach)
+    kitchens = [room["rect"] for room in level["rooms"] if room["kind"] == "kitchen"]
+    seeds = _region_seeds(level, set(group), owner)
+    return oblique_layout.side_dining(level, rects, protected, seeds, kitchens)
+
+
+def _without(plan, items):
+    ids = {id(item) for item in items}
+    floors = [
+        dict(level, items=[item for item in level["items"] if id(item) not in ids])
+        for level in plan["floors"]
+    ]
+    return dict(plan, floors=floors)
+
+
 def _stair_access(level, item):
     x, y, w, d = item["rect"]
     turn = item["rotation"]
@@ -840,6 +1033,10 @@ def _stair_access(level, item):
 def _add_stairs(plan, source, existing_walk, approach):
     floors = plan["floors"]
     for floor, (lower, upper) in enumerate(zip(floors, floors[1:])):
+        # Each pair spans one storey. An uncertain outline on either
+        # side cannot locate a shaft, so only that pair is skipped.
+        if approximate(lower) or approximate(upper):
+            continue
         shafts = [
             [
                 room["rect"]
@@ -889,8 +1086,14 @@ def suggest_layout(plan):
             walk.validate_walk(plan)
         except ValueError:
             return result
-    entries = _entrances(result) if "tour" not in plan else []
+    # Floors with uncertain outlines keep their rooms and items as
+    # given: no inferred kinds, furniture, stairs or ground-floor walk.
+    uncertain = {i for i, level in enumerate(result["floors"]) if approximate(level)}
+    entries = _entrances(result) if "tour" not in plan and 0 not in uncertain else []
     if entries:
+        # Reserve approach space for the primary facade only. A second door to
+        # the garden should not displace furniture from an established layout.
+        entries = [(i, path) for i, path in entries if path[0][1] > path[-1][1]] or entries
         # A narrow space immediately behind the best exterior threshold is
         # more likely to be an entrance hall than a bedroom when OCR fails.
         level = result["floors"][0]
@@ -906,9 +1109,16 @@ def suggest_layout(plan):
         ):
             cell.update(kind="hall", name="Antre")
     approach = [(a, b) for _, path in entries for a, b in zip(path, path[1:])]
+    # Furniture placed against true inclined walls, and the dining part of it.
+    extras, dining = [], []
     for floor, level in enumerate(result["floors"]):
+        if floor in uncertain:
+            continue
+        declared = [cell["kind"] for cell in level["rooms"]]
         groups = list(_room_groups(level))
         _infer(level, floor, groups)
+        oblique = level.get("oblique") is True
+        owner = {i: n for n, group in enumerate(groups) for i in group}
         entry_terraces = _entry_terraces(level) if floor == 0 else set()
         for group in groups:
             cells = [level["rooms"][i] for i in group]
@@ -925,7 +1135,7 @@ def suggest_layout(plan):
                 _overlap(cell["rect"], item["rect"]) for cell in cells for item in level["items"]
             ):
                 continue
-            for cell in cells:
+            for i, cell in zip(group, cells):
                 protected = rooms._route_segments(plan, floor, cell["rect"], existing_walk)
                 if floor == 0:
                     protected.extend(approach)
@@ -935,8 +1145,36 @@ def suggest_layout(plan):
                     _templates(cell["kind"], cell["name"], cell.get("layout_hint")),
                     protected,
                 )
+                if (
+                    not added
+                    and oblique
+                    and cell["kind"] == "bedroom"
+                    and not cell.get("layout_hint")
+                    and _confirmed(cell["name"], declared[i], ("bedroom",))
+                    and oblique_layout.slanted(level, [cell["rect"]])
+                ):
+                    # Boxes around inclined walls hide free floor: test true walls.
+                    added = oblique_layout.furnish_bedroom(
+                        level,
+                        cell["rect"],
+                        protected,
+                        _region_seeds(level, {i}, owner),
+                        single=any(w in ("cocuk", "genc", "tek") for w in _words(cell["name"])),
+                    )
+                    extras.extend(added)
                 if added:
                     level["items"].extend(added)
+                    if (
+                        oblique
+                        and cell["kind"] == "living"
+                        and _confirmed(cell["name"], declared[i], ("living", "dining"))
+                    ):
+                        table = _side_dining(
+                            plan, floor, level, group, owner, approach, existing_walk
+                        )
+                        level["items"].extend(table)
+                        extras.extend(table)
+                        dining.extend(table)
                     break
     _add_stairs(result, plan, existing_walk, approach)
     try:
@@ -944,4 +1182,16 @@ def suggest_layout(plan):
     except ValueError:
         # An already near-limit source may not have space for further objects.
         return deepcopy(plan)
-    return result if "tour" in plan else _suggest_walk(result)
+    if "tour" in plan or 0 in uncertain:
+        return result
+    walked = _suggest_walk(result)
+    if "tour" in walked or not extras or not entries:
+        return walked
+    # Added furniture must not cost the film its walk: drop the dining group
+    # first, then everything placed against inclined walls.
+    for drop in (dining, extras):
+        if drop:
+            candidate = _suggest_walk(_without(result, drop))
+            if "tour" in candidate:
+                return candidate
+    return walked

@@ -1,16 +1,17 @@
 """Offline, inspectable Turkish brief mapping for the guided Studio workflow."""
 
 import copy
+import math
 import re
 import unicodedata
 
-from . import explore, showcase, walk
-from .agents import require, validate
+from . import cinematography, edit, explore, looks, packs, showcase, staging, walk
+from .agents import approximate_warnings, require, validate
 from .engine import render_options, tour_options
 from .environments import ENVIRONMENTS
 from .furnishings import FURNISHINGS
 
-TOURS = {"showcase", "explore", "walk", "exterior", "tour"}
+TOURS = {"showcase", "explore", "walk", "edit", "exterior", "tour"}
 CLIPS = {"orbit", "clip", "assembly"}
 STILLS = {"iso", "interior", "top"}
 ROOMS = {
@@ -31,6 +32,116 @@ TIME = {
     "clip": 144,
     "assembly": 144,
 }
+# Films whose opening the plan-level "opening" key changes (staging.py).
+OPENING_FILMS = frozenset({"showcase", "explore", "walk", "edit"})
+# The edited film replaces the opening camera with its own setups: only the build applies.
+OPENING_CAMERA_FILMS = frozenset({"showcase", "explore", "walk"})
+OPENING_BUILDS = {
+    "classic": ("Klasik", staging.CHOICES["classic"]),
+    "staged": ("Kademeli inşa", staging.CHOICES["staged"]),
+}
+OPENING_CAMERAS = {
+    "auto": ("Otomatik", "Kamera sırasını evin duvarlarına ve odalarına göre seçer."),
+    "facade": ("Cephe", "Ön cephe boyunca alçaktan kayar, sonra bir pencereye yaklaşır."),
+    "entrance": ("Giriş", "Yoldan girişe yürür, kapı aralığından içeri uzun bakar."),
+    "corner": ("Köşe", "Tuğlalar yükselirken bir dış köşenin çevresinde yavaşça döner."),
+    "overhead": ("Kuşbakışı", "Önün üstünde yüksekte süzülür, döşenen odalara yukarıdan bakar."),
+}
+
+
+# Furniture packs (packs.py): Turkish label and one-line detail for the Studio row.
+PACKS = {
+    "iskandinav": ("Sıcak modern", "Açık meşe, keten ve sade hatlar; gerçek koltuk, sehpa ve lambalar."),
+    "klasik": ("Klasik takım", "Koyu ceviz, kadife ve pirinç; gerçek kanepe, yemek takımı ve büfe."),
+    "endustriyel": ("Endüstriyel loft", "Koyu ahşap, deri ve metal; gerçek kanepe, raf ve sarkıt lambalar."),
+    "akdeniz": ("Akdeniz yazlık", "Beyaz badana, açık ahşap ve hasır; gerçek yemek masası ve bitkiler."),
+}
+
+
+def pack_catalog():
+    """Studio rows for the furniture packs shipped with the program.
+
+    ``models`` and ``downloaded`` say how many of a pack's model files are in the
+    asset cache on this machine; a pack without them renders code-built pieces.
+    """
+    root = packs.asset_root()
+    out = {}
+    shipped = packs.available()
+    for key in [k for k in PACKS if k in shipped] + [k for k in shipped if k not in PACKS]:
+        try:
+            pack = packs.load({"pack": key})
+        except (ValueError, OSError):
+            continue
+        files = [spec["file"] for spec in pack.get("assets", {}).values()]
+        present = sum((root / f).is_file() for f in files)
+        label, detail = PACKS.get(key, (pack.get("name") or key, ""))
+        out[key] = dict(label=label, detail=detail, models=len(files), present=present,
+                        downloaded=bool(files) and present == len(files))
+    return out
+
+
+def pack_value(value):
+    """Validate a pack id with the plan rule (``packs.validate_choice``)."""
+    packs.validate_choice({"pack": value})
+    return value
+
+
+def pack_label(value):
+    return PACKS.get(value, (value,))[0]
+
+
+def opening_catalog():
+    """Studio labels for the opening row: builds, cameras and the films it applies to."""
+    return dict(
+        films=sorted(OPENING_FILMS),
+        cameraFilms=sorted(OPENING_CAMERA_FILMS),
+        builds={k: dict(label=v[0], detail=v[1]) for k, v in OPENING_BUILDS.items()},
+        cameras={k: dict(label=v[0], detail=v[1]) for k, v in OPENING_CAMERAS.items()},
+    )
+
+
+def opening_value(value):
+    """Validate an opening value with staging's rules; return its compact form.
+
+    ``"classic"``, ``"staged"`` or ``{"build": "staged", "camera": ..., "seed"?}``.
+    Raises ValueError like the plan validator.
+    """
+    if value is None:
+        raise ValueError("Açılış seçimi classic veya staged olmalı.")
+    chosen = staging.settings({staging.KEY: value})
+    if chosen["build"] == "classic":
+        return "classic"
+    if chosen["camera"] == "auto" and chosen["seed"] is None:
+        return "staged"
+    out = dict(build="staged", camera=chosen["camera"])
+    if chosen["seed"] is not None:
+        out["seed"] = chosen["seed"]
+    return out
+
+
+def opening_label(value):
+    """Turkish summary line, e.g. "Kademeli inşa · Köşe kamerası"."""
+    chosen = staging.settings({staging.KEY: value})
+    text = OPENING_BUILDS[chosen["build"]][0]
+    if chosen["build"] == "staged" and chosen["camera"] != "auto":
+        text += " · " + OPENING_CAMERAS[chosen["camera"]][0] + " kamerası"
+    return text
+
+
+def film_length(plan, kind):
+    """Running length in frames of a tour film, read from the film's own timeline.
+
+    Showcase, explore and walk ask their storyboard ``events(plan)`` (the timeline the
+    server already returns), so a longer staged opening is counted; the other kinds
+    have a fixed length.
+    """
+    if kind == "showcase":
+        return max(row["end"] for row in showcase.events(plan))
+    if kind in ("walk", "explore", "edit"):
+        return {"walk": walk, "explore": explore, "edit": edit}[kind].events(plan)[-1]["end"]
+    return TIME.get(kind)
+
+
 ALIASES = {
     "kir": "kir bahce",
     "modern": "modern bahce",
@@ -69,6 +180,8 @@ def style(text, catalog, default, warnings):
 
 
 def output_kind(text):
+    if mentions(text, "kurgu|kesmeli|parca parca|ayri cekim|cekim cekim"):
+        return "edit"
     if mentions(text, "kesif|tum oda|oda oda|butun oda"):
         return "explore"
     if mentions(text, "yuru|gezdir|gezelim|dolas|evin icinde gez"):
@@ -93,7 +206,69 @@ def output_kind(text):
     return None
 
 
+def _inside(rect, point):
+    x, y, w, d = rect
+    return x <= point[0] <= x + w and y <= point[1] <= y + d
+
+
+def _finite(values):
+    return all(type(v) in (int, float) and math.isfinite(v) for v in values)
+
+
+def _authored(level, room):
+    """An existing camera that already stands in ``room`` and frames it soundly.
+
+    Such a camera was placed on purpose and is kept. A camera facing a blank
+    wall, the back of a television or cropping the room's sofa or bed is not.
+    """
+    spec = level.get("camera")
+    if not isinstance(spec, dict):
+        return False
+    eye, target, lens = spec.get("eye"), spec.get("target"), spec.get("lens", 23)
+    if not (
+        isinstance(eye, list)
+        and isinstance(target, list)
+        and len(eye) == len(target) == 3
+        and _finite(eye + target + [lens])
+        and _inside(room["rect"], eye)
+        and 0.3 <= eye[2] <= level["height"] - 0.3
+        and math.hypot(target[0] - eye[0], target[1] - eye[1]) > 0.05
+        and 8 <= lens <= 200
+    ):
+        return False
+    try:
+        metrics = cinematography.assess(level, eye, cinematography.bearing(eye, target), lens, room)
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return False
+    return metrics["blank"] < 0.45 and metrics["screen"] < 0.6 and metrics["lead"] >= 0
+
+
+def _composed(level, room):
+    """The automatic still for ``room`` as a plan camera, or None if unusable."""
+    try:
+        shot = cinematography.still(level, room)
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return None
+    if shot is None:
+        return None
+    eye, target = [round(v, 4) for v in shot.eye], [round(v, 4) for v in shot.target]
+    if not (
+        _finite(eye + target + [shot.lens])
+        and _inside(room["rect"], eye)
+        and math.dist(eye, target) > 0.5
+        and 8 <= shot.lens <= 200
+    ):
+        return None
+    return dict(eye=eye, target=target, lens=shot.lens)
+
+
 def camera(plan, text, preferred, warnings):
+    """Aim the floor camera at a requested room.
+
+    A sound camera already standing in that room is kept. Otherwise the room is
+    composed by the same cinematography as an automatic still, falling back
+    to the exploration glide and finally to the floor's existing view.
+    """
     floors = plan["floors"]
     for mode, pattern in ROOMS.items():
         if not mentions(text, pattern):
@@ -101,14 +276,21 @@ def camera(plan, text, preferred, warnings):
         for index, level in enumerate(floors):
             if preferred is not None and preferred != index:
                 continue
-            for room in level["rooms"]:
-                if room["kind"] != mode:
-                    continue
-                shot = explore._glide(level, room, index, 0, mode, room["name"])
-                if shot:
-                    level["camera"] = dict(
-                        eye=list(shot.start), target=list(shot.target), lens=shot.lens
-                    )
+            # Largest room of the kind first; the list order breaks ties.
+            rooms = sorted(
+                (r for r in level["rooms"] if r["kind"] == mode),
+                key=lambda r: -r["rect"][2] * r["rect"][3],
+            )
+            for room in rooms:
+                if _authored(level, room):
+                    return index, room["name"]
+                spec = _composed(level, room)
+                if spec is None:
+                    shot = explore._glide(level, room, index, 0, mode, room["name"])
+                    if shot:
+                        spec = dict(eye=list(shot.start), target=list(shot.target), lens=shot.lens)
+                if spec:
+                    level["camera"] = spec
                     return index, room["name"]
         warnings.append("Bu oda için uygun kamera bulunamadı. Katın mevcut kadrajını gösteriyoruz.")
         break
@@ -125,10 +307,12 @@ def _match(plan, prompt, options):
             "Olumsuz istekleri otomatik uygulamıyoruz. Çıktıyı ve tarzı seçeneklerden belirle."
         )
         text = ""
-    if mentions(
-        text,
-        r"muzik|ses\b|seslendir|anlatici|dublaj|altyazi|dikey|gece|havuz|drone|4k|logo|gunes bat",
-    ):
+    look = _look(options)
+    special = r"muzik|ses\b|seslendir|anlatici|dublaj|altyazi|dikey|havuz|drone|4k|logo"
+    if "light" not in look:
+        # A chosen light already answers "gece" or "gün batımı"; only warn without one.
+        special += r"|gece|gunes bat"
+    if mentions(text, special):
         warnings.append(
             "Özel ışık, yeni yapı, ses, yazı veya farklı görüntü formatları bu adımda eklenmez."
         )
@@ -161,7 +345,49 @@ def _match(plan, prompt, options):
             settings["gardenActive"] = bool(
                 options.get(name) or style(text, catalog, None, []) or name in plan or kind in TOURS
             )
+    # The user's look choice wins key by key over a look the plan already carries.
+    settings["look"] = {**looks.clean(plan.get("look")), **look}
+    # The user's opening reaches only the films that have one; stills and other
+    # films ignore it.
+    opening = _opening(options)
+    settings["opening"] = opening if kind in OPENING_FILMS else None
+    # The user's furniture pack; otherwise the one the plan carries (None without).
+    settings["pack"] = _pack(options) or plan.get("pack")
     return settings, text, warnings
+
+
+def _film_opening(kind, value):
+    """The opening a film will have; the edited film has no opening camera."""
+    if kind not in OPENING_FILMS:
+        return None
+    value = opening_value(value)
+    if kind not in OPENING_CAMERA_FILMS and isinstance(value, dict):
+        return "staged"
+    return value
+
+
+def _pack(options):
+    if options.get("pack") is None:
+        return None
+    try:
+        return pack_value(options["pack"])
+    except ValueError as exc:
+        require(False, str(exc))
+
+
+def _opening(options):
+    """The user's validated opening from ``options["opening"]`` (None when absent)."""
+    if options.get("opening") is None:
+        return None
+    try:
+        return opening_value(options["opening"])
+    except ValueError as exc:
+        require(False, str(exc))
+
+
+def _look(options):
+    """The user's validated look choice from ``options["look"]`` ({} when absent)."""
+    return looks.clean(options.get("look"))
 
 
 def suggest(body):
@@ -169,7 +395,12 @@ def suggest(body):
     require(isinstance(body, dict), "Seçimleri kontrol et.")
     defaults = body.get("defaults", {})
     require(isinstance(defaults, dict), "Tarzı kontrol et.")
-    return _match(defaults, body.get("prompt", ""), body.get("options", {}))[0]
+    settings = _match(defaults, body.get("prompt", ""), body.get("options", {}))[0]
+    # options.look is validated above; the picker reply keeps its original keys.
+    settings.pop("look")
+    settings.pop("opening")
+    settings.pop("pack")
+    return settings
 
 
 def prepare(base, prompt, options):
@@ -179,6 +410,8 @@ def prepare(base, prompt, options):
         "Kısaca ne istediğini yaz veya seçim yap.",
     )
     matched, text, warnings = _match(base, prompt, options)
+    # Surface incomplete floor outlines first, one diagnostic per floor.
+    warnings[:0] = approximate_warnings(base)
     kind, quality = matched["kind"], matched["quality"]
     plan = copy.deepcopy(base)
     for name in ("environment", "furnishing"):
@@ -189,6 +422,12 @@ def prepare(base, prompt, options):
             or (name == "environment" and matched["gardenActive"] and kind not in TOURS)
         ):
             plan[name] = key
+    if matched["look"]:
+        plan["look"] = copy.deepcopy(matched["look"])
+    if matched["opening"] is not None:
+        plan["opening"] = copy.deepcopy(matched["opening"])
+    if matched["pack"] is not None:
+        plan["pack"] = matched["pack"]
     preferred = options.get("floor")
     if preferred is None and mentions(text, "ust kat|birinci kat|1 kat"):
         preferred = max(1, len(plan["floors"]) - 1) if mentions(text, "ust kat") else 1
@@ -217,11 +456,12 @@ def prepare(base, prompt, options):
             width, _ = tour_options(
                 plan,
                 quality,
-                presentation=kind in {"walk", "showcase", "explore"},
+                presentation=kind in {"walk", "showcase", "explore", "edit"},
                 walk=kind == "walk",
+                edit=kind == "edit",
             )
-            if kind in ("walk", "explore"):
-                frames = (walk if kind == "walk" else explore).events(plan)[-1]["end"]
+            if kind in ("walk", "explore", "showcase", "edit"):
+                frames = film_length(plan, kind)
         else:
             width, _ = render_options(plan, floor, view, quality, movie=kind in CLIPS)
     except ValueError as exc:
@@ -240,6 +480,11 @@ def prepare(base, prompt, options):
         gardenActive=matched["gardenActive"],
         furnishing=plan.get("furnishing", "avlu"),
         environment=plan.get("environment", "avlu"),
+        look=copy.deepcopy(plan.get("look", {})),
+        # The opening the film will have (classic when the plan has none); None
+        # for outputs without one.
+        opening=_film_opening(kind, plan.get("opening", "classic")),
+        pack=plan.get("pack"),
     )
     return dict(plan=plan, settings=settings, warnings=warnings, issue=issue)
 

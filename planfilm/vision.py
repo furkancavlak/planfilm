@@ -7,13 +7,15 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-from . import cad_openings, double_lines
+from . import cad_openings, double_lines, ink_rescue, wing
 from .agents import validate
 from .apertures import detect_openings
+from .compact_rooms import refine
 from .room_reader import read_rooms
 from .structure import Line as _Line
 from .structure import balconies, detail, expanded
 from .symbols import cues
+from .threshold_lines import clean_thresholds
 
 
 def _read_image(path, max_side):
@@ -260,6 +262,57 @@ def _rooms(lines, bounds):
     return pieces, False
 
 
+def _incomplete_outline(lines, pieces, ppm):
+    """Check how much of the wall network lies outside every enclosed cell.
+
+    An enclosed bathroom or a few bedrooms can pass the area test even when
+    the entire hall is open to the exterior. Measure wall support rather than
+    rectangular area so a fully enclosed L plan is not penalised for its void.
+    """
+    total = covered = 0
+    for line in lines:
+        pad = max(line.thickness, 0.20 * ppm)
+        spans = []
+        for _, left, right, top, bottom in pieces:
+            if line.vertical:
+                left, right, top, bottom = top, bottom, left, right
+            if top - pad <= line.axis <= bottom + pad:
+                spans.append((left - pad, right + pad))
+        cursor = line.start
+        for a, b in sorted(spans):
+            start, end = max(cursor, a), min(b, line.end)
+            if end > start:
+                covered += end - start
+                cursor = end
+        total += line.length
+    # Allow short returns, porch posts and dimension strokes outside rooms.
+    return total - covered > max(2 * ppm, 0.15 * total)
+
+
+def _close_wings(ink, bounds, lines, virtual, zones, pieces, ppm):
+    """Add a wing's missing outer side only when the drawing shows it.
+
+    Each proposal from ``wing.candidates`` is kept only if the flood fill then
+    encloses exactly that wing. A wall closure becomes a real wall (openings
+    are detected on it later); an open deck gets a room-only divider and a
+    separate terrace zone. Returns updated ``lines, virtual, pieces, closed``.
+    """
+    closed = []
+    for item in wing.candidates(ink, lines, pieces, ppm):
+        real = [*lines, item.line] if item.wall else lines
+        extra = virtual if item.wall else [*virtual, item.line]
+        trial, fallback = _rooms(real + extra, bounds)
+        if fallback or not wing.accepts(item, pieces, trial, ppm):
+            continue
+        lines, virtual, pieces = real, extra, trial
+        if not item.wall:
+            x0, y0, x1, y1 = item.zone
+            pad = max(1, round(0.05 * ppm))
+            zones[(x0 - pad, y0 - pad, x1 + pad, y1 + pad)] = ("Balkon", "terrace")
+        closed.append(item)
+    return lines, virtual, pieces, closed
+
+
 def _compact(pieces):
     """Retile stepped rooms around their full-height core, without changing area."""
     by_label = {}
@@ -353,28 +406,183 @@ def _prefer_pairs(bounds, lines, ppm):
     return approximate
 
 
+def _rescue(native, width_m, panels, decks, ppm, factor):
+    """Read a fragmented hairline CAD outline as one building, only with evidence.
+
+    Solid tracing can split one fine outline into several panels at its door
+    gaps. The paired envelope replaces them only when it encloses every
+    fragment, adds little beyond them and closes at least two rooms, so
+    disjoint storeys, balconies and good solid tracings stay as they were.
+    ``factor`` converts panel pixels to ``native`` pixels.
+    """
+    # A single panel keeps the existing guard; several panels must nest below.
+    if len(panels) == 1 and (any(decks) or not _prefer_pairs(*panels[0], ppm)):
+        return None
+    found = double_lines.trace_outline(native, width_m)
+    if found is None:
+        return None
+    bounds, lines, gaps = found
+    pieces, approximate = _rooms(lines, bounds)
+    if approximate or len({piece[0] for piece in pieces}) < 2:
+        return None
+    if panels:
+        pad = 0.5 * (bounds[2] - bounds[0]) / width_m
+        x0, y0, x1, y1 = bounds[0] - pad, bounds[1] - pad, bounds[2] + pad, bounds[3] + pad
+        total = inside = 0.0
+        extent = []
+        for _, panel in panels:
+            for line in panel:
+                a, b, c, d = (v / factor for v in line.coords())
+                extent.append((a, b, c, d))
+                length = max(c - a, d - b, 1)
+                total += length
+                inside += length * (x0 <= a and c <= x1 and y0 <= b and d <= y1)
+        if not total or inside < 0.9 * total:
+            return None
+        ux0, uy0 = min(e[0] for e in extent), min(e[1] for e in extent)
+        ux1, uy1 = max(e[2] for e in extent), max(e[3] for e in extent)
+        # A sheet border around separate storeys is far larger than its contents.
+        area = (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+        if area > 1.6 * max(1.0, (ux1 - ux0) * (uy1 - uy0)):
+            return None
+    return bounds, lines, gaps
+
+
+def _recover_fills(ink, width_m, panels, decks, ppm):
+    """Retry broken enclosures without replacing a good floor or changing its scale."""
+    failed = {i for i, (box, lines) in enumerate(panels) if not decks[i] and _rooms(lines, box)[1]}
+    if panels and not failed:
+        return None
+    retry = ink_rescue.rescue(ink, width_m)
+    if not retry:
+        return None
+    mask, traced, edges, density = retry
+    if len(traced) != (len(panels) or 1):
+        return None
+    if len(traced) == 1:
+        return traced, edges, density, {0: mask}
+    # A different number/order or scale of panels could shift an already
+    # accepted floor. Match in source pixels, using the original common scale.
+    if abs(density - ppm) > 0.03 * ppm:
+        return None
+    recovered = {}
+    updated, balconies = list(panels), list(decks)
+    for index in failed:
+        old = panels[index][0]
+        box, lines = traced[index]
+        if any(abs(x - y) > 0.25 * ppm for x, y in zip(old, box)):
+            continue
+        if _rooms(lines + ink_rescue.bridges(mask, lines, ppm), box)[1]:
+            continue
+        updated[index], balconies[index] = traced[index], edges[index]
+        recovered[index] = mask
+    return updated, balconies, ppm, recovered
+
+
 def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     """Trace a drawing, scaling every storey by the widest plan's span."""
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
-    if _mostly_diagonal(ink):
-        raise ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
+    diagonal = _mostly_diagonal(ink)
+    result = None
+    error = ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
+    if not diagonal:
+        try:
+            result = _primary(ink, scale, width_m)
+        except _NoPanel as exc:
+            error = exc
+        if result:
+            floors = result["floors"]
+            if len(floors) != 1 or not floors[0].get("approximate"):
+                return result
+
+    # Only retry a missing or unsupported footprint, never a working trace.
+    from . import recovery
+
+    rgb = np.asarray(_read_image(path, 3200)[0].convert("RGB"))
+    if result:
+        retraced = _retry_thin_sills(ink, scale, width_m, result["floors"][0])
+        if retraced:
+            return retraced
+    recovered = recovery.recover(ink, rgb, scale, width_m, diagonal=diagonal)
+    if recovered or result:
+        return recovered or result
+    raise error
+
+
+def _retry_thin_sills(ink, scale, width_m, previous):
+    """Resample a broken CAD sill only if the closed trace agrees with the source."""
+    from . import orient
+
+    ppm = previous["px_per_m"] * scale
+    if (
+        max(ink.shape) > 2100
+        or ppm < 40
+        or len(previous["rooms"]) != 1
+        or not any(op["kind"] == "window" for op in previous["openings"])
+        or not any(w[4] < 0.05 for w in previous["walls"])
+    ):
+        return None
+    factor = 1.5
+    enlarged = cv2.resize(ink, None, fx=factor, fy=factor, interpolation=cv2.INTER_CUBIC)
+    try:
+        plan = _primary(enlarged, scale * factor, width_m)
+    except ValueError:
+        return None
+    floor = plan["floors"][0]
+    if (
+        len(plan["floors"]) != 1
+        or floor.get("approximate")
+        or len(floor["rooms"]) < 2
+        or not any(orient.outward(floor, o) is not None for o in floor["openings"])
+    ):
+        return None
+
+    def edges(box):
+        x, y, w, h = box
+        return x, y, x + w, y + h
+
+    if any(
+        abs(v - u) * scale > 0.3 * ppm
+        for v, u in zip(edges(previous["source_box"]), edges(floor["source_box"]))
+    ):
+        return None
+    plan["notes"].append(
+        "İnce eşikler büyütülerek tekrar okundu. Kapı ve bölme çizgilerini denetleyin."
+    )
+    return plan
+
+
+def _primary(ink, scale, width_m):
     native, native_scale = ink, scale
+    recovered = {}
     try:
         ink, scale, (panels, decks, ppm) = _working_scale(ink, scale, width_m)
     except _NoPanel:
         # Thin parallel outlines may have no connected solid strokes at all.
-        paired = double_lines.trace(native, width_m)
+        paired = double_lines.trace(native, width_m) or _rescue(native, width_m, [], [], 0, 1)
         if paired is None:
-            raise
+            retry = _recover_fills(native, width_m, [], [], 0)
+            if retry is None:
+                raise
+            panels, decks, ppm, recovered = retry
     else:
         paired = None
         if len(panels) == 1 and not any(decks) and _prefer_pairs(*panels[0], ppm):
             paired = double_lines.trace(native, width_m)
+        if not paired:
+            # Interrupted or stepped fine outlines, possibly split into fragments.
+            paired = _rescue(native, width_m, panels, decks, ppm, scale / native_scale)
+        if not paired and ink is native:
+            retry = _recover_fills(ink, width_m, panels, decks, ppm)
+            if retry:
+                panels, decks, ppm, recovered = retry
+    gaps = []
     if paired:
         ink, scale = native, native_scale
-        bounds, lines = paired
+        bounds, lines, *rest = paired
+        gaps = rest[0] if rest else []
         ppm = (bounds[2] - bounds[0]) / width_m
         panels = [(bounds, cad_openings.close_returns(255 - ink, lines, ppm))]
     gray = 255 - ink
@@ -396,6 +604,23 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
             virtual, zones, rails = [], {}, []
         else:
             lines, virtual, zones, rails = detail(ink, bounds, lines, decks[index], ppm)
+            if index in recovered:
+                virtual.extend(ink_rescue.bridges(recovered[index], lines, ppm))
+        pieces, fallback = _rooms(lines + virtual, bounds)
+        closed = []
+        if not paired and not fallback and _incomplete_outline(lines, pieces, ppm):
+            lines, virtual, pieces, closed = _close_wings(
+                ink, bounds, lines, virtual, zones, pieces, ppm
+            )
+            if any(item.wall for item in closed):
+                notes.append(
+                    f"{name} · Açık kalan kanat, çizimdeki duvar ve pencere izinden kapatıldı. "
+                    "Eklenen dış duvarı çizimle karşılaştırın."
+                )
+            if any(not item.wall for item in closed):
+                notes.append(
+                    f"{name} · Balkon kenarı çizimden okundu; balkon ayrı alan olarak bırakıldı."
+                )
         walls = []
         for line in lines:
             a, b, c, d = line.coords()
@@ -408,12 +633,16 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
                     min(3, max(0.01, metres(line.thickness))),
                 ]
             )
-        pieces, approximate = _rooms(lines + virtual, bounds)
         pieces = _compact(pieces)
         if len(pieces) > 300:
             raise ValueError("Çok fazla alan bulundu. Tek bir katı kırpıp yeniden deneyin.")
-        if approximate:
+        approximate = fallback or _incomplete_outline(lines, pieces, ppm)
+        if fallback:
             notes.append(f"{name} için kapalı alan bulunamadı. Dikdörtgen zemini düzenleyin.")
+        elif approximate:
+            notes.append(
+                f"{name} · Odaların dışında kalan duvarlar var. Eksik alanları kontrol edin."
+            )
         rooms, numbers = [], {}
         for label, a, b, c, d in pieces:
             number = numbers.setdefault(label, len(numbers) + 1)
@@ -445,16 +674,26 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
             }
         )
         floor = floors[-1]
+        if approximate:
+            floor["approximate"] = True
         if rails:
             floor["parapets"] = rails
         scaled = dict(floor, px_per_m=ppm, source_box=[x0, y0, x1 - x0, y1 - y0])
         if len(lines) > 3:
             # Openings also occur on a single rectangular room.
-            floor["openings"] = scaled["openings"] = (
-                cad_openings.detect(gray, scaled)
-                if paired
-                else detect_openings(gray, scaled, resampled=native is not ink)
-            )
+            if paired:
+                found = cad_openings.detect(gray, scaled)
+                # Bridged entrances and partition gaps, kept only where truly blank.
+                found += cad_openings.doorways(gray, scaled, gaps, found)
+                found.sort(key=lambda item: (item["wall"], item["offset"]))
+            else:
+                found = detect_openings(gray, scaled, resampled=native is not ink)
+            floor["openings"] = scaled["openings"] = found
+            if fallback:
+                # OCR over the fallback rectangle can turn the entire floor into one room.
+                continue
+            if not approximate and not paired and not rails and clean_thresholds(scaled, gray):
+                floor["walls"], floor["openings"] = scaled["walls"], scaled["openings"]
             crop = ink[y0:y1, x0:x1]
             # Suppress OCR on bare geometry. Small separated ink marks
             # indicate lettering even on a simple four-wall plan.
@@ -470,7 +709,15 @@ def analyze(path: str | Path, width_m: float = 12.0) -> dict:
                         source_box=[v * native_scale / scale for v in scaled["source_box"]],
                     )
                     recognized = read_rooms(255 - native, original, index)
+                recognized = refine(gray, scaled, recognized)
                 floor["rooms"] = scaled["rooms"] = recognized
+                # A drawn toilet bowl names a small room the OCR left unread, but
+                # only on sheets where a wing was actually recovered. Elsewhere,
+                # and on parapet-detailed floors already partitioned by terrace
+                # recognition, the read text stays authoritative.
+                if closed and not rails:
+                    for cell in wing.toilet_rooms(gray, scaled):
+                        floor["rooms"][cell].update(name="WC", kind="bath")
                 for cell, hint in cues(ink, scaled).items():
                     floor["rooms"][cell]["layout_hint"] = hint
     result = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}

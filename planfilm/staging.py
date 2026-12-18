@@ -1,0 +1,148 @@
+"""Optional staged opening for the plan-to-house films (showcase, explore, walk).
+
+A plan opts in with the top-level key ``"opening": "staged"``. The paper then shows a
+coloured presentation plan, and the house is built the way a site builds it: block
+masonry rises course by course, a grey plaster coat climbs the walls, the rooms are
+painted, the floors are laid, the joinery goes in, the furniture arrives and the roof
+closes; the facade is painted last, as the camera comes down to the garden. Everything
+happens inside the existing build window (frames 49 to 232), so the film length and
+every camera key stay as they are.
+
+``"opening": "classic"`` or no key keeps the original opening frame for frame.
+
+Pure standard library. Blender imports this file by path, so the storyboard import
+falls back to a plain import outside the package.
+"""
+
+if __package__:
+    from .showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end
+else:  # Blender imports the scripts directly.
+    from showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end
+
+KEY = "opening"
+CHOICES = {
+    "classic": "Çizgi plan, duvarlar tek seferde yükselir.",
+    "staged": "Renkli sunum planı; tuğla, sıva, boya, döşeme, doğrama, mobilya, çatı.",
+}
+# One masonry course in metres: a 39 x 19 cm block with its mortar joint.
+COURSE = 0.2
+BLOCK = 0.4
+JOINT = 0.015
+
+
+CAMERAS = ("auto", "corner", "entrance", "facade", "overhead")
+SEED_LIMIT = 2**31 - 1
+
+
+def settings(plan):
+    """``{"build", "camera", "seed"}`` from the plan's ``opening`` value.
+
+    ``"staged"`` and ``"classic"`` are the short forms. The object form
+    ``{"build": "staged", "camera": "corner", "seed": 7}`` picks the camera sequence
+    (``auto`` derives it from the plan) and an optional seed; ``build`` defaults to
+    staged there. Unknown object keys are ignored. Raises ValueError when invalid.
+    """
+    value = (plan or {}).get(KEY)
+    if value is None or isinstance(value, str):
+        return {"build": clean(value), "camera": "auto", "seed": None}
+    if not isinstance(value, dict):
+        raise ValueError("Açılış seçimi classic, staged veya bir nesne olmalı.")
+    build = value.get("build", "staged")
+    if not isinstance(build, str) or build not in CHOICES:
+        raise ValueError("Açılış seçimi classic veya staged olmalı.")
+    camera = value.get("camera", "auto")
+    if not isinstance(camera, str) or camera not in CAMERAS:
+        raise ValueError("Açılış kamerası auto, corner, entrance, facade veya overhead olmalı.")
+    seed = value.get("seed")
+    if seed is not None and (type(seed) is not int or not 0 <= seed <= SEED_LIMIT):
+        raise ValueError("Açılış tohumu 0 ile 2147483647 arasında bir tam sayı olmalı.")
+    if build == "classic" and ("camera" in value or seed is not None):
+        raise ValueError("Kamera ve tohum yalnız staged açılışta seçilebilir.")
+    return {"build": build, "camera": camera, "seed": seed}
+
+
+def clean(value):
+    """Return the opening id of a short form. ``None`` means the classic opening."""
+    if value is None:
+        return "classic"
+    if not isinstance(value, str) or value not in CHOICES:
+        raise ValueError("Açılış seçimi classic veya staged olmalı.")
+    return value
+
+
+def enabled(plan):
+    return settings(plan)["build"] == "staged"
+
+
+def ease(t, start, end):
+    u = max(0.0, min(1.0, (t - start) / (end - start)))
+    return u * u * (3 - 2 * u)
+
+
+def timeline(count):
+    """Frame windows of every stage for a house with ``count`` storeys.
+
+    Storey ``i`` keeps its original window ``start``..``end``; its masonry rises in
+    the first half. Plaster, paint, joinery and facade run once for the whole house
+    after the top storey's masonry, each one long enough to be read on screen.
+    """
+    if type(count) is not int or count < 1:
+        raise ValueError("Kat sayısı en az 1 olmalı.")
+    levels = []
+    for i in range(count):
+        start = floor_end(i - 1, count) + 1
+        end = floor_end(i, count)
+        levels.append({"start": start, "bricks": start + round((0.65 if count == 1 else 0.45) * (end - start)), "end": end})
+    # On tall houses the plaster starts climbing from the ground while the top
+    # storey is still being laid, so the facade is dressed before the roof closes.
+    # The courses rise slowly, through the camera's whole descent to the walls.
+    masonry = min(levels[-1]["bricks"], ROOF_END - 80)
+    # Bare masonry holds for over half a second, seen from beside the walls, before
+    # the plaster starts climbing.
+    plaster = (masonry + 14, masonry + 40)
+    paint = (plaster[1] - 6, plaster[1] + 20)
+    boards = (paint[0] + 4, paint[0] + 24)
+    joinery = (plaster[1] + 2, plaster[1] + 18)
+    facade = (paint[1] - 4, paint[1] + 12)
+    return {
+        "plan": (1, PLAN_END),
+        "levels": levels,
+        "plaster": plaster,
+        "paint": paint,
+        "boards": boards,
+        "joinery": joinery,
+        "facade": facade,
+        # Ground furniture lands ahead of the roof edge, which closes by ROOF_END - 6.
+        "furniture": (joinery[0], ROOF_END - 6),
+        "roof": (FLOORS_END + 1, ROOF_END - 6),
+        # Outside faces keep their grey render until the roof is on, then the
+        # facade is rolled white while the camera comes down to the garden.
+        # Done before the garden has grown in, so no grey end is left beside it.
+        "facade_paint": (ROOF_END - 2, ROOF_END + 22),
+        # The coloured plan stays on the slab while the masonry grows out of its poché.
+        "plan_fade": (PLAN_END + 8, levels[0]["bricks"] - 2),
+        "labels_fade": (PLAN_END + 1, PLAN_END + 10),
+    }
+
+
+def courses(u, height):
+    """Scale of a rising storey, stepped to whole masonry courses (0..1)."""
+    if u >= 1:
+        return 1.0
+    rows = max(1, round(height / COURSE))
+    return max(0.0001, min(1.0, round(u * rows) / rows))
+
+
+def board_frame(y, window, rear, front, cover=None):
+    """Frame a floor board at plan depth ``y`` is laid, rear to front.
+
+    ``cover`` is the frame the slab or roof above reaches the same depth; the
+    board is laid at least eight frames earlier so that it is seen.
+    """
+    a, b = window
+    depth = max(front - rear, 0.001)
+    s = max(0.0, min(1.0, (y - rear) / depth))
+    frame = round(a + (b - a) * s)
+    if cover is not None:
+        frame = min(frame, cover - 8)
+    return max(PLAN_END + 2, frame)

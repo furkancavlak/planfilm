@@ -2,6 +2,11 @@
 
 import math
 
+if __package__:
+    from . import orient
+else:  # Blender imports the scripts directly.
+    import orient
+
 
 def _clip_interval(start, finish, lower, upper):
     """Return the part of the segment inside a 2D footprint or a 3D box."""
@@ -140,7 +145,20 @@ def _check_walls(level, path, margin=0, offset=0):
 
 
 def validate_tour(plan):
-    """Return (x, y, width, height) of the entrance in an otherwise validated plan."""
+    """Return (x, y, width, height) of the entrance in an otherwise validated plan.
+
+    An entrance on the right, top or left facade is checked in a quarter-turned
+    copy where it faces +Y, so every rule is shared; the centre is returned in
+    the coordinates of the given plan, which is never modified.
+    """
+    turned, frame = orient.canonical(plan)
+    if frame is None:
+        return _validate_front(plan)
+    x, y, width, height = _validate_front(turned)
+    return (*frame.inverse().point((x, y)), width, height)
+
+
+def _validate_front(plan):
     tour = plan.get("tour")
     if not isinstance(tour, dict):
         raise ValueError("Tur için giriş ve kamera rotası gerekli.")
@@ -159,7 +177,9 @@ def validate_tour(plan):
         or abs(wall_end_y - entry_y) >= 0.0001
         or entry_wall in rails
     ):
-        raise ValueError("Tur girişi yatay bir duvardaki kapı veya geçit olmalı.")
+        raise ValueError(
+            "Tur girişi dış cephedeki bir kapı veya geçit olmalı; içi oda, dışı bahçe olmalı."
+        )
     direction = 1 if wall_end_x > entry_x else -1
     path = tour.get("path")
     height = ground["height"]
@@ -191,7 +211,7 @@ def validate_tour(plan):
                 "Tur hedefi kameradan ayrı, metre cinsinden geçerli bir [x, y, z] olmalı."
             )
     if path[0][1] <= entry_y + thickness / 2 or path[-1][1] >= entry_y - thickness / 2:
-        raise ValueError("Kamera girişin dışından (+y) başlamalı ve içeri geçmeli.")
+        raise ValueError("Kamera girişin dışından başlamalı ve içeri geçmeli.")
     ex, ey, _ = path[-1]
     if not any(
         r["kind"] != "terrace" and u <= ex <= u + a and v <= ey <= v + b

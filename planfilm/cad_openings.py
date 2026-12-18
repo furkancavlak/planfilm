@@ -223,6 +223,73 @@ def close_returns(gray, lines, ppm):
     return result
 
 
+def doorways(gray, floor, gaps, found=()):
+    """Doors at bridged wall interruptions where both wall faces really stop.
+
+    ``gaps`` are (vertical, axis, start, end) source pixels recorded while the
+    outline was closed. A gap only becomes a door when the wall band is blank
+    for a door width between two drawn jambs; glazing lines, crossing walls
+    or a drawn wall keep it closed. ``found`` openings are never duplicated.
+    """
+    walls = floor.get("walls") or []
+    ppm = floor.get("px_per_m")
+    if not walls or not ppm or not gaps or "source_box" not in floor:
+        return []
+    ink = _ink(gray)
+    origin = tuple(floor["source_box"][:2])
+    level = floor.get("height", 2.7)
+    taken = [(o["wall"], o["offset"], o["width"]) for o in found]
+    geometry = [_geometry(wall, origin, ppm) for wall in walls]
+    result = []
+    for vertical, axis, low, high in sorted(gaps, key=lambda g: (g[2] - g[3], g)):
+        candidates = [
+            (abs(g[3] - axis), index)
+            for index, g in enumerate(geometry)
+            if g[0] == vertical
+            and abs(g[3] - axis) <= max(4, 0.3 * ppm)
+            and g[1] - 3 <= low
+            and high <= g[2] + 3
+        ]
+        if not candidates:
+            continue
+        index = min(candidates)[1]
+        _, start, end, wall_axis, half, reverse = geometry[index]
+        plane = ink.T if vertical else ink
+        top, bottom = wall_axis - half - 1, wall_axis + half + 2
+        first, last = max(start, round(low) - 3), min(end, round(high) + 4)
+        if top < 0 or bottom > plane.shape[0] or first < 0 or last > plane.shape[1]:
+            continue
+        blank = ~plane[top:bottom, first:last].any(axis=0)
+        # The blank run must sit between drawn jambs, not run off the wall.
+        runs = [(a, b) for a, b in _runs(blank, 0, 1) if a > 0 and b < len(blank)]
+        if not runs:
+            continue
+        a, b = max(runs, key=lambda r: r[1] - r[0])
+        width = (b - a) / ppm
+        if not 0.6 <= width <= 2.6:
+            continue
+        length = math.dist(walls[index][:2], walls[index][2:4])
+        offset = (first + (a + b) / 2 - start) / ppm
+        if reverse:
+            offset = length - offset
+        if any(w == index and abs(offset - o) < (width + size) / 2 for w, o, size in taken):
+            continue
+        taken.append((index, offset, width))
+        result.append(
+            {
+                "wall": index,
+                "kind": "door",
+                "offset": round(offset, 6),
+                "width": round(width, 6),
+                "sill": 0.0,
+                "height": round(min(2.18, level), 6),
+            }
+        )
+        if len(result) >= 60:
+            break
+    return sorted(result, key=lambda item: (item["wall"], item["offset"]))
+
+
 def detect(gray, floor):
     """Return v1 openings (door swings and glazed windows) on CAD double-line walls."""
     walls = floor.get("walls") or []

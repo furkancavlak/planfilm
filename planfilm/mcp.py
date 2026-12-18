@@ -128,7 +128,7 @@ def create_server(port=8848):
     ) -> dict[str, Any]:
         """Studio'da incelenmek üzere zemin kata yürüyüş önerin. Planı kaydetmez.
 
-        revision okuduğunuz planın sürümüdür. entry alt cephedeki girişin openings dizisinde
+        revision okuduğunuz planın sürümüdür. entry zemin kattaki dış kapının openings dizisinde
         sıfırdan başlayan sırasıdır. points metre cinsinden [x, y] duraklarıdır. İsteğe bağlı
         doors için wall duvarın sırası, offset duvarın başlangıcından metre cinsinden uzaklıktır.
         Kullanıcının rotayı kaydetmesini bekleyin, ardından güncel sürümü tekrar okuyun.
@@ -141,7 +141,8 @@ def create_server(port=8848):
     def planfilm_render(
         revision: str,
         kind: Literal[
-            "still", "clip", "assembly", "walk", "showcase", "explore", "exterior", "tour"
+            "still", "clip", "assembly", "walk", "showcase", "explore", "edit", "exterior",
+            "tour",
         ],
         floor: StrictInt = 0,
         view: Literal["interior", "iso", "top"] | None = None,

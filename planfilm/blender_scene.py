@@ -18,7 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blend_furniture
 import blend_lighting
 import blend_materials
+import blend_packs
 import blend_stairs
+import looks
+import packs
 
 IDENTITY = Matrix.Identity(4)
 
@@ -42,10 +45,12 @@ def finish(name, color, rough=0.64, pattern=None, metallic=0):
     return mat
 
 
-def palette(style="avlu"):
+def palette(style="avlu", look=None, pack=None):
     from furnishings import palette_overrides
 
     overrides = palette_overrides(style)
+    if pack:
+        overrides.update(pack.get("palette", {}))
     colors = {
         "wall": "f3eee5",
         "cap": "645e54",
@@ -65,7 +70,14 @@ def palette(style="avlu"):
         "sky": "95b4bc",
         "floor": "f6f4ef",
     }
-    materials = {k: finish(k, overrides.get(k, v)) for k, v in colors.items()}
+    materials = {}
+    for k, v in colors.items():
+        color = overrides.get(k, v)
+        if k == "wall" and look and "walls" in look:
+            materials["ceiling"] = finish("ceiling", color, pattern="plaster")
+            color = looks.WALLS[look["walls"]][1]
+        materials[k] = finish(k, color)
+    planks = looks.FLOORS[look["floor"]][1] if look and "floor" in look else None
     for pattern, options in {
         "wood": {
             "oak": "ac7951",
@@ -90,13 +102,13 @@ def palette(style="avlu"):
         },
     }.items():
         for k, v in options.items():
-            v = overrides.get(k, v)
+            v = planks[int(k[-1])] if planks and k.startswith("plank") else overrides.get(k, v)
             materials[k] = finish(k, v, 0.84 if pattern == "weave" else 0.53, pattern)
             if k in ("ash", "oak", "walnut"):
                 for suffix in ("_rail", "_rail_y"):
                     materials[k + suffix] = finish(k + suffix, v, 0.53, pattern)
-    materials["brass"] = finish("brass", "b29261", 0.32, metallic=0.82)
-    materials["ceramic"] = finish("ceramic", "fbf9f3", 0.24)
+    materials["brass"] = finish("brass", overrides.get("brass", "b29261"), 0.32, metallic=0.82)
+    materials["ceramic"] = finish("ceramic", overrides.get("ceramic", "fbf9f3"), 0.24)
     materials["glass"] = finish("glass", "dfedf0", 0.03)
     pane = materials["glass"].node_tree.nodes.get("Principled BSDF")
     pane.inputs["Alpha"].default_value = 0.089
@@ -105,6 +117,8 @@ def palette(style="avlu"):
     light.inputs["Emission Color"].default_value = rgb("ffdbad")
     light.inputs["Emission Strength"].default_value = 2.5
     materials["opal"] = finish("opal", "f4ede0", 0.32)
+    if pack:
+        blend_packs.finishes(materials, pack)
     return materials
 
 
@@ -123,7 +137,13 @@ class Model:
     def __init__(self, plan=None):
         self.furnishing = (plan or {}).get("furnishing", "avlu")
         self.environment = (plan or {}).get("environment", "avlu")
-        self.materials = palette(self.furnishing)
+        self.look = looks.clean((plan or {}).get("look"))
+        self.plan = plan or {}
+        # Optional furniture pack (plan key "pack"): models plus the code pieces' finishes.
+        self.pack = packs.load(self.plan)
+        if self.pack:
+            self.furnishing = self.pack["code_style"]
+        self.materials = palette(self.furnishing, self.look, self.pack)
         self.rng = random.Random(91)
         self.group = bpy.context.scene.collection
         self.datum = IDENTITY
@@ -191,10 +211,43 @@ class Model:
 
     def floors(self, level, holes):
         self.collection("01 | Slab & flooring")
-        for room in level["rooms"]:
-            for x, y, w, d in blend_stairs.subtract(room["rect"], holes):
-                self.surface(x, y, w, d, room["kind"])
+        if not self.plates(level, holes):
+            for room in level["rooms"]:
+                for x, y, w, d in blend_stairs.subtract(room["rect"], holes):
+                    self.surface(x, y, w, d, room["kind"])
         self.datum = IDENTITY
+
+    def plates(self, level, holes):
+        """Slab and boards cut to the exact outline of a floor with inclined walls.
+
+        Orthogonal floors return False and keep their rectangle surfaces, as
+        does any floor whose outline cannot be derived from its walls and rooms.
+        """
+        import footprint
+
+        if not footprint.applies(level):
+            return False
+        try:
+            shape = footprint.outline(level)
+            pieces = footprint.cover(level, holes, shape)
+        except ValueError as error:
+            print("PlanFilm:", error)
+            return False
+        if not pieces:
+            return False
+        for note in shape["notes"]:
+            print("PlanFilm:", note)
+        self.datum = IDENTITY
+        slab = footprint.prisms([p for _, _, p in pieces], -0.18, -0.021)
+        self.mesh(*slab, "Slab", IDENTITY, "base")
+        # One object per board keeps the per-object grain offset of the box floor.
+        for _, (material, parts) in sorted(footprint.finish(pieces).items()):
+            xs = [x for part in parts for x, _ in part]
+            ys = [y for part in parts for _, y in part]
+            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            verts, faces = footprint.prisms(parts, -0.021, 0, (cx, cy))
+            self.mesh(verts, faces, material, frame(cx, -cy), material)
+        return True
 
     def surface(self, x, y, w, d, kind):
         self.datum = frame(x, -y - d)
@@ -324,6 +377,12 @@ class Model:
                         b(m, 0, head - 0.05, w, depth, 0.05, mat)
             wall(a, end)
         self.datum = IDENTITY
+        if self.look.get("facade"):
+            # The exterior character dresses outside faces only; rooms keep their paint.
+            import blend_exterior
+
+            first = (self.plan.get("floors") or [None])[0]
+            blend_exterior.skin(self, level, list(self.group.objects), ground=level is first)
 
 
 def look(obj, eye, target):
@@ -345,6 +404,14 @@ def setup(scene, model, level, args, holes):
         )
         x, y, w, d = room["rect"]
         spec = level.get("camera", {})
+        if not spec:
+            # No authored camera: compose from walls, glazing and furniture.
+            import cinematography
+
+            shot = cinematography.still(level, room)
+            if shot is not None:
+                spec = dict(eye=shot.eye, target=shot.target, lens=shot.lens)
+                cam["planfilm_focus"] = shot.focus
 
         def xyz(x, y, z):
             return x, -y, z
@@ -474,9 +541,19 @@ def furnish(model, level):
             None,
         )
         model.item_id = index
+        if model.pack and blend_packs.place(model, level, index, it, w, d, room):
+            continue
+        if model.pack and it["kind"] == "chair" and packs.slot(level, index) == "bar_stool":
+            # A pack without a fitting stool model still seats the island at counter height.
+            import blend_soft
+
+            blend_soft.bar_stool(model, w, d)
+            continue
         blend_furniture.build(model, it["kind"], w, d, level["height"], room)
     if hasattr(model, "item_id"):
         del model.item_id
+    if model.pack:
+        blend_packs.report(model)
     model.datum = IDENTITY
 
 

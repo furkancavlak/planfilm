@@ -57,9 +57,15 @@ def dusk(scene, model, levels, entry):
             model.group.objects[-1].visible_glossy = False
         z += level["height"]
 
+    garden_lights(scene, model, levels, entry)
+
+
+def garden_lights(scene, model, levels, entry, gain=1.0):
+    """Warm low-level grazers under the grove, along the front wall and at the entry."""
+
     def wash(x, y, height, dx, dy, watt, spread):
         lamp = bpy.data.lights.new("Garden | graze", "SPOT")
-        lamp.energy = watt
+        lamp.energy = watt * gain
         lamp.color = (1, 0.60, 0.28)
         lamp.spot_size = spread
         lamp.spot_blend = 0.83

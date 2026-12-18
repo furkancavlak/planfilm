@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from planfilm.agents import validate
-from planfilm.apertures import _adjacent_glass, _Opening, detect_openings
+from planfilm.apertures import _adjacent_glass, _Opening, _solid_across, detect_openings
 
 
 def drawing():
@@ -40,6 +40,16 @@ def marked_drawing():
 
 
 class ApertureTests(unittest.TestCase):
+    def test_shower_arc_against_solid_wall_is_not_an_entry(self):
+        image = marked_drawing().copy()
+        door = _Opening("door", 110, 154, 4.5)
+        image[151:158, 110:154] = 0
+        self.assertTrue(_solid_across(image, 154, 6, door))
+        self.assertNotIn("door", [item["kind"] for item in detect_openings(image, floor())])
+        # Parallel fine sill marks still have clear space between them.
+        image[152:157:2, 110:154] = 255
+        self.assertFalse(_solid_across(image, 154, 6, door))
+
     def test_sidelight_retry_needs_a_confirmed_nearby_run(self):
         image, draw = drawing()
         draw.rectangle((40, 149, 576, 159), fill=0)

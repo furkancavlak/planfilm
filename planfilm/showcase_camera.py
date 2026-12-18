@@ -4,11 +4,14 @@ import math
 from typing import NamedTuple
 
 if __package__:
+    from . import opening_camera, orient, site_layout, staging
     from . import showcase as timing
-    from . import site_layout
 else:  # Blender imports the scripts directly.
+    import opening_camera
+    import orient
     import showcase as timing
     import site_layout
+    import staging
 
 
 class Shot(NamedTuple):
@@ -69,7 +72,24 @@ def _along(path, lengths, distance):
 
 
 def camera_path(plan, entry, height):
-    """Yield frame 1 through 600, with no extrapolation past the last waypoint."""
+    """Yield frame 1 through 600, with no extrapolation past the last waypoint.
+
+    The crane is designed for a front (+Y) entrance. For a side or top entrance
+    the move is sampled in the turned copy and every shot is turned back, so the
+    camera approaches the facade that actually holds the door.
+    """
+    turned, frame = orient.canonical(plan)
+    if frame is None:
+        yield from _front_path(plan, entry, height)
+        return
+    back = frame.inverse()
+    entry = (*frame.point(entry), *entry[2:])
+    turn = math.radians(frame.turn)
+    for shot in _front_path(turned, entry, height):
+        yield shot._replace(eye=(*back.point(shot.eye), shot.eye[2]), yaw=shot.yaw + turn)
+
+
+def _front_path(plan, entry, height):
     levels = plan["floors"]
     site = site_layout.bounds(levels)
     tour = plan["tour"]
@@ -88,9 +108,17 @@ def camera_path(plan, entry, height):
     # The arrival tangent matches the initial derivative of the cubic ease-out.
     velocity = 3 * travel / duration
     tangent = tuple((b - a) / lengths[0] * velocity for a, b in zip(path[0], path[1]))
-    for frame in range(1, timing.GARDEN_END + 1):
-        shot = _orbit(frame, site, height, entry)
-        yield shot
+    if staging.enabled(plan):
+        # The staged opening follows the building; it ends on the same pose.
+        def orbit(frame):
+            return _orbit(frame, site, height, entry)
+
+        for shot in opening_camera.shots(plan, entry, height, orbit, Shot):
+            yield shot
+    else:
+        for frame in range(1, timing.GARDEN_END + 1):
+            shot = _orbit(frame, site, height, entry)
+            yield shot
 
     # Descend to the entry axis before the porch. A cubic Hermite segment
     # joins the stationary crane to the first leg without steering through it.

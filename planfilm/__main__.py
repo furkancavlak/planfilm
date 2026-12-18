@@ -38,6 +38,16 @@ def cli():
     mode.add_argument(
         "--walk", action="store_true", help="Plandan binaya ve odalara kesintisiz yürüyüş"
     )
+    mode.add_argument(
+        "--edit", action="store_true", help="Kurgu filmi: ayrı çekimler, düz kesmelerle"
+    )
+    tour.add_argument("--work", type=Path, help="Kurgu filmi: çekim karelerinin klasörü")
+    tour.add_argument(
+        "--setup",
+        type=int,
+        action="append",
+        help="Kurgu filmi: yalnız bu çekimi yeniden çiz (tekrarlanabilir, --work gerekir)",
+    )
     for name in ("inspect", "advise", "render", "motion"):
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
@@ -63,6 +73,24 @@ def cli():
             )
             op.add_argument("--out", type=Path, default=ROOT / "local" / "renders")
             op.add_argument("--revision", help="Yalnızca gözden geçirilen SHA-256 sürümünü üret")
+    from . import providers
+
+    direct = sub.add_parser("direct", help="Model ile bir Blender taslağını yönet ve incele")
+    direct.add_argument("plan", type=Path)
+    direct.add_argument("--prompt", required=True)
+    direct.add_argument("--provider", choices=providers.MODELS, default="claude")
+    direct.add_argument("--source", type=Path)
+    direct.add_argument("--out", type=Path, default=ROOT / "local" / "direct")
+    direct.add_argument("--rounds", type=int, choices=range(3), default=2)
+    from .environments import ENVIRONMENTS
+    from .furnishings import FURNISHINGS
+
+    direct.add_argument("--furnishing", choices=FURNISHINGS)
+    direct.add_argument("--environment", choices=ENVIRONMENTS)
+    direct.add_argument("--quality", choices=("draft", "final", "cinema"), default="cinema")
+    from .brief import CLIPS, STILLS, TOURS
+
+    direct.add_argument("--kind", choices=sorted(TOURS | CLIPS | STILLS))
     a = p.parse_args()
     if a.command == "studio":
         from .studio import make_server
@@ -93,11 +121,80 @@ def cli():
     plan = read_plan(a.plan)
     if a.command == "inspect":
         return inspect(plan)
+    if a.command == "direct":
+        import base64
+        from threading import Event
+
+        from .director import film_frames, run
+
+        providers.validate(a.provider)
+        inputs = {a.plan.resolve()}
+        if a.source is not None:
+            inputs.add(a.source.resolve())
+        targets = ["plan.json", "report.json", "round-1.png", "round-2.png", "round-3.png"]
+        require(
+            all((a.out / name).resolve() not in inputs for name in targets),
+            "Çıktı klasörü kaynak planın veya çizimin üzerine yazmamalı.",
+        )
+        options = {
+            key: getattr(a, key) for key in ("furnishing", "environment", "quality", "kind")
+            if getattr(a, key) is not None
+        }
+        source = a.source.read_bytes() if a.source is not None else None
+        a.out.mkdir(parents=True, exist_ok=True)
+
+        exe = find_blender()
+        decided = {"kind": a.kind}
+        renders = []  # every film-frame set, in call order
+
+        def frames(candidate):
+            shot = sampler(candidate)
+            renders.append(shot)
+            return shot
+
+        sampler = film_frames(exe, a.out, lambda: decided["kind"], a.quality)
+
+        def save(row):  # Each round's frame is written as soon as that round is finished.
+            if row["n"] == 1:
+                decided["kind"] = row.get("output")
+            if row.get("image"):
+                frame = a.out / f"round-{row['n']}.png"
+                frame.write_bytes(base64.b64decode(row["image"].split(",", 1)[1]))
+            if row["stage"] == "film":
+                looked = renders[-2] if row.get("final") and len(renders) > 1 else renders[-1]
+                sets = [(f"film-{row['n']}", looked)]
+                if row.get("final"):
+                    sets.append((f"film-{row['n']}-final", renders[-1]))
+                    sheet = row["final"]["image"].split(",", 1)[1]
+                    (a.out / f"round-{row['n']}-final.png").write_bytes(base64.b64decode(sheet))
+                for prefix, shot in sets:
+                    for index, entry in enumerate(shot, 1):
+                        (a.out / f"{prefix}-{index}.png").write_bytes(entry["png"])
+
+        result = run(
+            a.provider, plan, a.prompt, options, source, exe, a.out, Event(),
+            lambda stage: print(f"· {stage}", file=sys.stderr, flush=True),
+            rounds=a.rounds, on_round=save, frames=frames,
+        )
+        for row in result["rounds"]:
+            row.pop("image", None)
+            if isinstance(row.get("final"), dict):
+                row["final"].pop("image", None)
+        write(a.out / "plan.json", result["plan"])
+        write(a.out / "report.json", result)
+        print(result["summary"])
+        return
     if a.command == "tour":
         require(
             a.revision is None or digest(plan) == a.revision,
             "Plan değişti. Yeni sürümü kontrol edin.",
         )
+        if a.edit or a.work or a.setup:
+            from .engine import render_edit
+
+            require(a.edit, "--work ve --setup yalnız --edit ile kullanılır.")
+            require(not a.setup or a.work, "Tek çekimi yeniden çizmek için --work verin.")
+            return render_edit(plan, a.out, a.quality, work=a.work, setups=a.setup)
         return render_tour(
             plan,
             a.out,

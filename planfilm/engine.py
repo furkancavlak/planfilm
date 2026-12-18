@@ -6,13 +6,14 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
 
+from . import edit as edit_film
 from .agents import ROOT, VIEWS, digest, require, validate
 from .explore import events as explore_events
-from .showcase import FRAMES as SHOWCASE_FRAMES
 from .showcase import events as showcase_events
 from .tour import validate_tour
 from .walk import events as walk_events
@@ -225,12 +226,12 @@ def render(
 TOUR_QUALITIES = {"draft": (960, 12), "final": (1920, 48)}
 
 
-def tour_options(plan, quality="draft", *, presentation=False, walk=False):
+def tour_options(plan, quality="draft", *, presentation=False, walk=False, edit=False):
     """Reject invalid jobs before the studio saves a plan or launches Blender."""
     render_options(plan, 0, "interior", quality)
     require(quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
     validate_tour(plan)
-    if presentation or walk:
+    if presentation or walk or edit:
         require(
             all(f["rooms"] for f in plan["floors"]),
             "Sunum, keşif ve yürüyüş için her kata en az bir oda ekleyin.",
@@ -244,6 +245,8 @@ def tour_options(plan, quality="draft", *, presentation=False, walk=False):
     )
     if walk:
         validate_walk(plan)
+    if edit:
+        edit_film.validate_edit(plan)
     return TOUR_QUALITIES[quality]
 
 
@@ -258,8 +261,13 @@ def render_tour(
     showcase=False,
     explore=False,
     walk=False,
+    edit=False,
 ):
     """Render and verify a native Blender tour before publishing its MP4."""
+    require(type(edit) is bool, "Kurgu filmi seçimi geçersiz.")
+    if edit:
+        require(not (exterior or showcase or explore or walk), "Birden çok tur aynı anda seçilemez.")
+        return render_edit(plan, folder, quality, blender=blender, onstage=onstage)
     require(type(exterior) is bool, "Bahçe çekimi seçimi geçersiz.")
     require(type(showcase) is bool, "Sunum turu seçimi geçersiz.")
     require(type(explore) is bool, "Keşif turu seçimi geçersiz.")
@@ -276,8 +284,9 @@ def render_tour(
     kind, frames = ("exterior", 120) if exterior else ("tour", 360)
     events = None
     if showcase:
-        kind, frames = "showcase", SHOWCASE_FRAMES
+        # The storyboard's own end, so a longer staged opening is counted.
         events = showcase_events(plan)
+        kind, frames = "showcase", max(e["end"] for e in events)
     elif explore:
         events = explore_events(plan)
         kind, frames = "explore", events[-1]["end"]
@@ -387,3 +396,145 @@ def check_motion(path, width=None, *, frames=144):
         return [bgr.shape[1], bgr.shape[0]]
     finally:
         clip.release()
+
+
+_QUIET = ("Fra:", "Time:", "Append frame", "Saved:")
+
+
+def _blender_run(cmd, cwd, log_path, timeout):
+    """Run Blender, keeping only the lines worth reading in the log.
+
+    Cycles prints a progress line per object and sample; over a thousand separately
+    rendered frames that made a log of half a gigabyte, so those lines are dropped.
+    """
+    with log_path.open("a", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            cmd,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        killed = []
+        timer = threading.Timer(timeout, lambda: (killed.append(True), process.kill()))
+        timer.start()
+        try:
+            for raw in process.stdout:
+                line = raw.decode("utf-8", "replace").rstrip("\r\n")
+                if line.strip() and not line.startswith(_QUIET):
+                    log.write(line + "\n")
+                    log.flush()
+            process.wait()
+        finally:
+            timer.cancel()
+            process.stdout.close()
+    if killed:
+        raise ValueError(f"Blender zaman aşımına uğradı. Yerel kayıt {log_path.name}")
+    if process.returncode:
+        raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+
+
+def edit_selection(numbers, cuts):
+    """Validated, sorted setup numbers to re-render (None renders every setup)."""
+    if numbers is None:
+        return None
+    chosen = sorted(set(numbers))
+    require(
+        chosen and all(type(n) is int and 1 <= n <= len(cuts) for n in chosen),
+        f"Çekim numarası 1–{len(cuts)} arasında olmalı.",
+    )
+    return chosen
+
+
+def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, work=None, setups=None):
+    """Render the edited film setup by setup, then join the clips with plain cuts.
+
+    ``work`` keeps the setup frames and clips (``<uid>-kurgu`` beside the film when
+    omitted). With ``setups`` (setup numbers) only those are rendered again in an
+    existing work folder of the same plan revision and quality; the others are reused
+    and every clip is joined again.
+    """
+    width, samples = tour_options(plan, quality, presentation=True, edit=True)
+    exe = blender or find_blender()
+    require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
+    folder = Path(folder).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    cuts = edit_film.setups(plan)
+    events = edit_film.events(plan)
+    frames = events[-1]["end"]
+    revision = digest(plan)
+    uid = f"kat-1-edit-{uuid.uuid4().hex[:10]}"
+    if work is None:
+        require(setups is None, "Tek çekimi yeniden çizmek için önceki çalışma klasörünü verin.")
+        work = folder / f"{uid}-kurgu"
+    work = Path(work).resolve()
+    manifest = work / "manifest.json"
+    chosen = edit_selection(setups, cuts)
+    if chosen is not None:
+        try:
+            saved = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ValueError("Çalışma klasöründe önceki kurgu bulunamadı.") from error
+        require(
+            saved.get("revision") == revision and saved.get("quality") == quality,
+            "Çalışma klasörü bu plan sürümüne veya kaliteye ait değil.",
+        )
+    work.mkdir(parents=True, exist_ok=True)
+    write(work / "plan.json", plan)
+    write(work / "cuts.json", edit_film.to_json(cuts))
+    write(manifest, dict(revision=revision, quality=quality, width=width, samples=samples))
+    log_path = folder / f"{uid}.log"
+    log_path.write_text("", encoding="utf-8")
+    script = [str(exe), "--background", "--factory-startup", "--disable-autoexec",
+              "--python-exit-code", "1", "--python"]
+    render_cmd = script + [
+        str(ROOT / "planfilm/blend_tour.py"), "--",
+        "--plan", str(work / "plan.json"),
+        "--out", str(work / "still.png"),
+        "--width", str(width),
+        "--samples", str(samples),
+        "--edit",
+        "--work", str(work),
+        "--cuts", str(work / "cuts.json"),
+    ]
+    if chosen is not None:
+        render_cmd += ["--setups", ",".join(map(str, chosen))]
+    count = frames if chosen is None else sum(cuts[n - 1].frames for n in chosen)
+    if onstage:
+        onstage("render", log_path, frames, 0)
+    _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
+    if onstage:
+        onstage("qa")
+    film = work / "film.mp4"
+    join_cmd = script + [
+        str(ROOT / "planfilm/blend_join.py"), "--",
+        "--work", str(work),
+        "--cuts", str(work / "cuts.json"),
+        "--out", str(film),
+        "--width", str(width),
+    ]
+    _blender_run(join_cmd, work, log_path, 3600)
+    size = check_motion(film, width, frames=frames)
+    output = folder / f"{uid}.mp4"
+    shutil.copyfile(film, output)
+    timing = {}
+    for s in cuts:
+        try:
+            done = json.loads((work / f"setup-{s.number:02}" / "done.json").read_text(encoding="utf-8"))
+            timing[s.number] = done.get("seconds")
+        except (OSError, ValueError):
+            timing[s.number] = None
+    return {
+        "file": output.name,
+        "revision": revision,
+        "quality": quality,
+        "size": size,
+        "frames": frames,
+        "fps": 24,
+        "events": events,
+        "work": str(work),
+        "rendered": chosen or [s.number for s in cuts],
+        "setupSeconds": timing,
+        "seconds": round(time.monotonic() - started, 2),
+    }

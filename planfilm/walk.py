@@ -4,8 +4,9 @@ import math
 from typing import NamedTuple
 
 if __package__:
-    from . import showcase_camera, tour
+    from . import cinematography, showcase_camera, tour
 else:
+    import cinematography
     import showcase_camera
     import tour
 
@@ -161,12 +162,68 @@ def _opening(plan):
         yield Pose(v[:3], *v[3:], *light(t))
 
 
-def _controls(stops, first):
+def automatic_final(stops):
+    """True when the last stop is the plan-derived look-around, not an art-directed view.
+
+    Route suggestions end with a turn in place that only carries a focus.
+    ``compose`` on that stop overrides the detection either way.
+    """
+    if len(stops) < 2:
+        return False
+    last = stops[-1]
+    if "compose" in last:
+        return last["compose"] is True
+    return (
+        list(last["eye"]) == list(stops[-2]["eye"])
+        and "focus" in last
+        and not any(field in last for field in ("lens", "exposure", "sun"))
+    )
+
+
+def _final_shot(plan, stops, yaw):
+    """Compose the automatic final view from the fixed, validated eye."""
+    if plan is None or not automatic_final(stops):
+        return None
+    last = stops[-1]
+    x, y, z = last["eye"]
+    for level in plan["floors"]:
+        if z < level["height"]:
+            break
+        z -= level["height"]
+    else:
+        return None
+    try:
+        return cinematography.final_shot(level, (x, y, z), yaw, last["yaw"], last["frames"])
+    except (KeyError, TypeError, ValueError, IndexError):
+        # Malformed geometry keeps the stop exactly as it was planned.
+        return None
+
+
+def _controls(stops, first, plan=None):
     yaw = first.yaw
     frame = JOIN
     points = [(frame, (*first.eye, *first[1:]))]
-    for s in stops:
+    for n, s in enumerate(stops):
+        start = frame
         frame += s["frames"]
+        shot = _final_shot(plan, stops, yaw) if n == len(stops) - 1 else None
+        if shot is not None:
+            yaw += math.remainder(shot.yaw - yaw, 360)
+            values = (
+                *s["eye"],
+                yaw,
+                shot.pitch,
+                shot.lens,
+                shot.focus,
+                s.get("exposure", 1.1),
+                s.get("sun", 0),
+            )
+            # Turn, then hold the composed view for the final frames.
+            held = frame - cinematography.settle(s["frames"])
+            if held > start:
+                points.append((held, values))
+            points.append((frame, values))
+            continue
         yaw += math.remainder(s["yaw"] - yaw, 360)
         points.append(
             (
@@ -189,7 +246,7 @@ def poses(plan):
     stops = _check(plan)
     for pose in _opening(plan):
         yield pose
-    points = _controls(stops, pose)
+    points = _controls(stops, pose, plan)
     sample = _curve(points)
     previous = pose.eye
     stride = 0.0
@@ -281,10 +338,47 @@ def events(plan):
         (468, "Giriş ve hol"),
     ]:
         add(start, label)
+    eye = _walk_eyes(plan, stops)
     frame = JOIN
     for s in stops:
         if "label" in s:
-            add(frame + 1, s["label"], **{k: s[k] for k in ("floor", "room") if k in s})
+            start = frame + 1
+            if "room" in s and len(rows) > 6:
+                # The title follows the room: a chapter tied to a room starts on the
+                # first frame of the uninterrupted stay in that room before its stop,
+                # keeping at least one second of the chapter before it.
+                inside = _room_test(plan, s["floor"], s["room"])
+                while start - 1 > max(JOIN, rows[-1]["start"] + 24) and inside(eye(start - 1)):
+                    start -= 1
+            add(start, s["label"], **{k: s[k] for k in ("floor", "room") if k in s})
         frame += s["frames"]
     rows[-1]["end"] = frame
     return rows
+
+
+def _walk_eyes(plan, stops):
+    """Eye position of the walk at a frame after JOIN, from the same curve as ``poses``
+    (without the small gait sway, which never moves the eye between rooms)."""
+    first = Pose(tuple(stops[0]["eye"]), 0.0, 0.0, 22, 3.0, 1.1, 0)
+    sample = _curve([(f, v[:3]) for f, v in _controls(stops, first, plan)])
+    return sample
+
+
+def _room_test(plan, floor, room):
+    """Inside test for a room cell and the other cells of the same name on its level."""
+    levels = plan["floors"]
+    base = sum(level["height"] for level in levels[:floor])
+    level = levels[floor]
+    name = level["rooms"][room]["name"]
+    rects = [r["rect"] for r in level["rooms"] if r["name"] == name]
+
+    # Rects end on wall centrelines; the doorway in the wall already shows the room.
+    grow = 0.12
+
+    def inside(eye):
+        x, y, z = eye
+        return base <= z < base + level["height"] and any(
+            u - grow < x < u + w + grow and v - grow < y < v + d + grow for u, v, w, d in rects
+        )
+
+    return inside

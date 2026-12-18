@@ -6,6 +6,7 @@ import blend_facade
 import blend_landscape
 import blender_scene as studio
 import bpy
+import staging
 from mathutils import Matrix
 from showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
 
@@ -25,8 +26,11 @@ def _ease(t, start, end):
     return u * u * (3 - 2 * u)
 
 
-def _rise(scene, objects, label, start, end, base=0.0, offset=0.0):
-    """Raise structure from its own slab, or translate a finished group vertically."""
+def _rise(scene, objects, label, start, end, base=0.0, offset=0.0, courses=None):
+    """Raise structure from its own slab, or translate a finished group vertically.
+
+    ``courses`` (a storey height in metres) steps the rise to whole masonry courses.
+    """
     root = bpy.data.objects.new(label, None)
     scene.collection.objects.link(root)
     root.location.z = base
@@ -37,6 +41,8 @@ def _rise(scene, objects, label, start, end, base=0.0, offset=0.0):
         u = _ease(t, start, end)
         if offset:
             _key(root, "location", (0, 0, base + offset * (1 - u)), t)
+        elif courses:
+            _key(root, "scale", (1, 1, staging.courses(u, courses)), t)
         else:
             _key(root, "scale", (1, 1, max(0.0001, u)), t)
     return root
@@ -129,7 +135,7 @@ def reveal_ceiling(scene, obj, plan):
     holes = (
         [r["rect"] for r in levels[1]["rooms"] if r["kind"] == "stairs"] if len(levels) > 1 else []
     )
-    if obj.type == "MESH" and obj.active_material and obj.active_material.name == "wall":
+    if obj.type == "MESH" and obj.active_material and obj.active_material.name in ("wall", "ceiling"):
         for tile in _ceiling_tiles(obj, holes):
             sweep.panel(tile)
         return
@@ -146,7 +152,30 @@ def reveal_ceiling(scene, obj, plan):
         _show(obj, start + 1)
 
 
-def _blueprint(model, ground, opening):
+def _presentation(model, plan, ground, opening, ink, timeline):
+    """Swap the line drawing for the coloured plan; the dimension lines stay."""
+    import blend_presentation
+
+    for obj in ink:
+        if obj.name in ("Blueprint | Furniture", "Blueprint | Section", "Blueprint | Walls"):
+            obj.animation_data_clear()
+            obj.hide_render = True
+    sheet, labels, fade, label_fades = blend_presentation.build(model, plan, ground, opening)
+    a, b = timeline["labels_fade"]
+    for socket in label_fades:
+        for t in range(a, b + 1):
+            _key(socket, "default_value", 1.0 - _ease(t, a, b), t)
+    for obj in labels:
+        _key(obj, "hide_render", False, b)
+        _key(obj, "hide_render", True, b + 1)
+    a, b = timeline["plan_fade"]
+    for t in range(a, b + 1):
+        _key(fade, "default_value", 1.0 - _ease(t, a, b), t)
+    _key(sheet, "hide_render", False, b)
+    _key(sheet, "hide_render", True, b + 1)
+
+
+def _blueprint(model, ground, opening, plan=None, timeline=None):
     sheet, *ink = blend_blueprint.build(model, ground, opening)
     for obj in [sheet, *ink]:
         _key(obj, "location", (0, 0, 0), PLAN_END + 1)
@@ -154,9 +183,29 @@ def _blueprint(model, ground, opening):
     for obj in ink:
         _key(obj, "hide_render", False, PLAN_END + 9)
         _key(obj, "hide_render", True, PLAN_END + 10)
+    if timeline is not None:
+        _presentation(model, plan, ground, opening, ink, timeline)
     # Keep the paper still under the construction. As the walls rise, let
     # the same surface receive daylight and contact shadows. Its camera-only
     # visibility keeps the paper out of reflections and indirect lighting.
+    if timeline is not None:
+        # Staged: the paper dissolves onto the grass plot as the coloured plan settles,
+        # so the house is built in the finished site's own world, not on a white floor.
+        a, b = PLAN_END + 1, PLAN_END + PLOT_DISSOLVE
+        tree = sheet.active_material.node_tree
+        output = next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL")
+        paper = output.inputs["Surface"].links[0].from_socket
+        fade = tree.nodes.new("ShaderNodeMixShader")
+        fade.name = "Plot reveal"
+        clear = tree.nodes.new("ShaderNodeBsdfTransparent")
+        tree.links.new(paper, fade.inputs[1])
+        tree.links.new(clear.outputs[0], fade.inputs[2])
+        tree.links.new(fade.outputs[0], output.inputs["Surface"])
+        for frame in range(a, b + 1):
+            _key(fade.inputs[0], "default_value", _ease(frame, a, b), frame)
+        _key(sheet, "hide_render", False, b)
+        _key(sheet, "hide_render", True, b + 1)
+        return
     start, end = ROOF_END + 9, GARDEN_END - 52
     _key(sheet, "location", (0, 0, -0.24), ROOF_END)
     _key(sheet, "location", (0, 0, blend_estate.LAWN_Z - 0.014), start + 12)
@@ -182,7 +231,56 @@ def _blueprint(model, ground, opening):
     _key(sheet, "hide_render", True, end)
 
 
-def _garden(scene, model, levels, entry):
+# Frames over which the staged paper dissolves into the plot and the woods fade in.
+PLOT_DISSOLVE = 14
+
+
+def _fade_in(objects, start, end):
+    """Fade the objects' materials in from transparent; fully opaque, as before, after end."""
+    mats = {slot.material for obj in objects for slot in obj.material_slots if slot.material}
+    for mat in mats:
+        tree = mat.node_tree
+        output = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+        if output is None or not output.inputs["Surface"].links:
+            continue
+        surface = output.inputs["Surface"].links[0].from_socket
+        mix = tree.nodes.new("ShaderNodeMixShader")
+        mix.name = "Plot fade in"
+        clear = tree.nodes.new("ShaderNodeBsdfTransparent")
+        tree.links.new(clear.outputs[0], mix.inputs[1])
+        tree.links.new(surface, mix.inputs[2])
+        tree.links.new(mix.outputs[0], output.inputs["Surface"])
+        for t in range(start, end + 1):
+            _key(mix.inputs[0], "default_value", _ease(t, start, end), t)
+
+
+def _plot(model, levels):
+    """A worn earth patch round the footprint, so the staged build reads as a plot.
+
+    It sinks under the lawn while the garden grows in, so the finished site is unchanged.
+    """
+    xs = [v for level in levels for r in level["rooms"] for v in (r["rect"][0], r["rect"][0] + r["rect"][2])]
+    ys = [v for level in levels for r in level["rooms"] for v in (r["rect"][1], r["rect"][1] + r["rect"][3])]
+    blend_estate._material(model, "plot_earth", (0.075, 0.052, 0.033), (0.2, 0.15, 0.098), 14, 0.95)
+    blend_estate._material(model, "plot_gravel", (0.17, 0.16, 0.14), (0.36, 0.34, 0.3), 46, 0.9)
+    model.collection("09 | Building plot")
+    model.datum = Matrix.Identity(4)
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    w, d = max(xs) - min(xs), max(ys) - min(ys)
+    z = blend_estate.LAWN_Z
+    pieces = [
+        model.box(cx, -cy, z - 0.02, w + 4.2, d + 4.2, 0.03, "plot_earth", 0.0),
+        model.box(cx, -cy, z - 0.02, w + 1.6, d + 1.6, 0.036, "plot_gravel", 0.0),
+    ]
+    a, b = ROOF_END + 1, GARDEN_END - 44
+    for obj in pieces:
+        for t, depth in ((a, 0.0), (b, -0.12)):
+            _key(obj, "location", (obj.location.x, obj.location.y, obj.location.z + depth), t)
+        _key(obj, "hide_render", False, b)
+        _key(obj, "hide_render", True, b + 1)
+
+
+def _garden(scene, model, levels, entry, staged=False):
     before = set(scene.objects)
     blend_estate.exterior(model, levels, entry, blade_scale=0.52)
     garden = set(scene.objects) - before
@@ -198,15 +296,55 @@ def _garden(scene, model, levels, entry):
         if not p.parent and p.type == "MESH" and p.active_material.name != "estate_lawn"
     ]
     _rise(scene, planting, "Garden", ROOF_END + 1, GARDEN_END - 32, offset=-1.08)
-    blend_landscape.surround(model, levels, reveal=(ROOF_END - 12, GARDEN_END - 44))
+    if staged:
+        # The far woods stand from the first 3D frame; the near garden still grows in.
+        blend_landscape.surround(model, levels, reveal=(PLAN_END, PLAN_END + 1))
+        root = scene.objects.get("Forest reveal")
+        if root is not None:
+            # They fade in while the paper dissolves, instead of popping up over it.
+            _fade_in(root.children_recursive, PLAN_END + 1, PLAN_END + PLOT_DISSOLVE)
+        _plot(model, levels)
+    else:
+        blend_landscape.surround(model, levels, reveal=(ROOF_END - 12, GARDEN_END - 44))
 
 
-def build(scene, model, plan, entry):
-    """Build everything except ground furnishings, studio lighting and camera."""
+def _depth(levels):
+    ys = [v for level in levels for r in level["rooms"] for v in (r["rect"][1], r["rect"][1] + r["rect"][3])]
+    return min(ys), max(ys)
+
+
+def _span(levels):
+    xs = [v for level in levels for r in level["rooms"] for v in (r["rect"][0], r["rect"][0] + r["rect"][2])]
+    return min(xs), max(xs)
+
+
+def _board_frames(objects, levels, i, timeline):
+    """Lay finished floor boards rear to front, ahead of the slab or roof above."""
+    rear, front = _depth([levels[i]])
+    cover = _Sweep(levels, i)
+    top = i == len(levels) - 1
+    if top:
+        window = timeline["boards"]
+    else:
+        bricks = timeline["levels"][i]["bricks"]
+        window = (bricks - 6, cover.edges[-1][0] - 8)
+    frames = {}
+    for obj in objects:
+        y = -obj.matrix_world.translation.y
+        frames[obj] = staging.board_frame(y, window, rear, front, cover.arrival(y))
+    return frames
+
+
+def build(scene, model, plan, entry, staged=False):
+    """Build everything except ground furnishings, studio lighting and camera.
+
+    ``staged`` runs the opt-in staged opening (see staging.py) in the same frames.
+    """
     levels = plan["floors"]
     ground = levels[0]
     opening = ground["openings"][plan["tour"]["entry"]]
-    _blueprint(model, ground, opening)
+    timeline = staging.timeline(len(levels)) if staged else None
+    _blueprint(model, ground, opening, plan, timeline)
     base = 0.0
     for i, level in enumerate(levels):
         start = floor_end(i - 1, len(levels)) + 1
@@ -215,54 +353,151 @@ def build(scene, model, plan, entry):
         walls_end = end - min(12, (end - start) // 3)
         before = set(scene.objects)
         model.floors(level, [r["rect"] for r in level["rooms"] if i and r["kind"] == "stairs"])
+        slab = set(scene.objects) - before
+        boards = {}
+        if staged:
+            # The bare slab reads as light screed until the boards cover it.
+            if "base screed" not in bpy.data.materials:
+                import blend_masonry
+
+                blend_masonry.screed(model.materials["base"])
+            for obj in slab:
+                if obj.active_material and obj.active_material.name == "base":
+                    obj.active_material = bpy.data.materials["base screed"]
+            boards = _board_frames(
+                {o for o in slab if not o.active_material.name.startswith("base")}, levels, i, timeline
+            )
         if i:
             lower = _Sweep(levels, i - 1)
-            for obj in set(scene.objects) - before:
+            for obj in slab:
                 obj.location.z += base
-                if obj.active_material.name == "base":
+                if obj.active_material.name.startswith("base"):
                     lower.panel(obj)
+                elif staged:
+                    _show(obj, max(boards[obj], lower.arrival(-obj.location.y) + 1))
                 else:
                     _show(obj, lower.arrival(-obj.location.y))
+        elif staged:
+            for obj, frame in boards.items():
+                _show(obj, frame)
 
         before = set(scene.objects)
         if not i:
             studio.blend_stairs.build(model, level, studio.frame)
             if not top:
                 blend_facade.posts(model, ground, levels[1], entry)
+        middle = set(scene.objects)
         model.walls(level, "interior")
         parts = set(scene.objects) - before
-        panes = {p for p in parts if p.active_material.name in {"glass", "drapery", "brass"}}
-        structure = _rise(scene, parts - panes, f"Level {i + 1}", start, walls_end, base)
-        _rise(scene, panes, f"Windows {i + 1}", walls_end + 1, end, base, -0.12)
-        if not i and opening["kind"] == "door":
-            blend_facade.leaf(model, entry, structure, DOOR_OPEN)
+        if staged:
+            shell = set(scene.objects) - middle
+            masonry = (parts - shell) | {
+                p for p in shell if p.active_material.name in ("wall", "cap", "base")
+            }
+            trim = {p for p in shell if p.active_material.name == "trim"}
+            joinery = shell - masonry - trim
+            import blend_masonry
+
+            blend_masonry.mark_outside(
+                [p for p in masonry if p.active_material.name == "wall"], level["rooms"]
+            )
+            bricks = timeline["levels"][i]["bricks"]
+            structure = _rise(
+                scene, masonry, f"Level {i + 1}", start, bricks, base, courses=level["height"]
+            )
+            a, b = timeline["joinery"]
+            frames = _rise(scene, joinery, f"Windows {i + 1}", a, b, base, -0.12)
+            # Skirting goes on after the boards, never on bare masonry.
+            for obj in trim:
+                y = -obj.matrix_world.translation.y
+                laid = staging.board_frame(y, timeline["boards"], *_depth([level]))
+                _show(obj, max(laid + 3, timeline["plaster"][1]))
+            if not i and opening["kind"] == "door":
+                before = set(scene.objects)
+                blend_facade.leaf(model, entry, frames, DOOR_OPEN)
+                # The leaf is hung last, as the roof closes, so the entrance shot
+                # looks through an open doorway.
+                for obj in set(scene.objects) - before:
+                    if obj.type == "MESH":
+                        _show(obj, timeline["roof"][1])
+        else:
+            panes = {p for p in parts if p.active_material.name in {"glass", "drapery", "brass"}}
+            structure = _rise(scene, parts - panes, f"Level {i + 1}", start, walls_end, base)
+            _rise(scene, panes, f"Windows {i + 1}", walls_end + 1, end, base, -0.12)
+            if not i and opening["kind"] == "door":
+                blend_facade.leaf(model, entry, structure, DOOR_OPEN)
 
         sweep = _Sweep(levels, i)
         before = set(scene.objects)
-        blend_facade.cornice(model, level, top)
+        blend_facade.cornice(model, level, top, None if top else levels[i + 1], base)
         cornice = set(scene.objects) - before
         # Let the edge travel beyond the room footprint, or the entire front
         # fascia (outside the bounds) would appear on the last frame.
         eaves = _Sweep(levels, i, overhang=0.42)
         for obj in cornice:
             obj.location.z += base
-            if obj.active_material.name in {"slate", "marble"}:
+            if obj.get("planfilm_roof"):
+                # look.facade roofs unfold with the front that closed the flat slab.
+                import blend_exterior
+
+                blend_exterior.stretch(obj, sweep if obj.name.startswith("Roof slab") else eaves)
+            elif obj.active_material.name in {"slate", "marble"}:
                 sweep.panel(obj)
             else:
                 eaves.panel(obj, lag=6 if top else 0)
         before = set(scene.objects)
-        blend_facade.accents(model, level)
+        blend_facade.accents(model, level, None if i else entry)
         if not i:
             blend_facade.hall(model, level, entry)
         blend_facade.portal(model, level, entry, top)
-        _rise(scene, set(scene.objects) - before, f"Facade {i + 1}", walls_end, end, base, 0.16)
+        dressed = set(scene.objects) - before
+        if staged:
+            a, b = timeline["facade"]
+            # Pieces that stand above the wall top or free of it (accent field up to
+            # the parapet, pergola) are fitted once the roof has closed.
+            tall = {o for o in dressed if o.name.startswith("Facade tall")}
+            _rise(scene, dressed - tall, f"Facade {i + 1}", a, b, base, 0.16)
+            if tall:
+                a = timeline["roof"][1]
+                _rise(scene, tall, f"Facade tall {i + 1}", a, a + 12, base, 0.16)
+        else:
+            _rise(scene, dressed, f"Facade {i + 1}", walls_end, end, base, 0.16)
         if i:
             before = set(scene.objects)
             studio.furnish(model, level)
-            _rise(scene, set(scene.objects) - before, f"Upstairs {i}", walls_end, end, base, 0.12)
+            upstairs = set(scene.objects) - before
+            if staged:
+                a = timeline["boards"][0] + 6
+                _rise(scene, upstairs, f"Upstairs {i}", a, a + 14, base, 0.12)
+            else:
+                _rise(scene, upstairs, f"Upstairs {i}", walls_end, end, base, 0.12)
         base += level["height"]
 
-    _garden(scene, model, levels, entry)
+    if staged:
+        import blend_masonry
+
+        blend_masonry.stage(
+            model.materials["wall"],
+            timeline["plaster"],
+            timeline["paint"],
+            base,
+            *_depth(levels),
+            timeline["facade_paint"],
+            _span(levels),
+        )
+        if blend_facade._facade(model):
+            # The facade's own outside finish goes through the same masonry and plaster.
+            for name in blend_facade._facade(model).staged(model):
+                blend_masonry.stage(
+                    model.materials[name],
+                    timeline["plaster"],
+                    timeline["paint"],
+                    base,
+                    *_depth(levels),
+                    timeline["facade_paint"],
+                    _span(levels),
+                )
+    _garden(scene, model, levels, entry, staged)
     model.collection("11 | Foundations")
     model.datum = Matrix.Identity(4)
     for room in ground["rooms"]:

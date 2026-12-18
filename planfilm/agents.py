@@ -44,6 +44,24 @@ def short(s):
     return isinstance(s, str) and 0 < len(s.strip()) <= 160 and not any(ord(c) < 32 for c in s)
 
 
+def approximate(floor):
+    """The tracer explicitly flagged a missing or incomplete outline."""
+    return isinstance(floor, dict) and floor.get("approximate") is True
+
+
+def approximate_warning(floor):
+    return (
+        floor["name"] + " · Kat sınırı tam okunamadı. Zemin eksik veya yaklaşık olabilir. "
+        "Bu kat için otomatik yerleşim ve rota kapalı. "
+        "Duvarları ve odaları kontrol edip elle düzenleyin."
+    )
+
+
+def approximate_warnings(plan):
+    """Localized per-floor diagnostics for incomplete outlines."""
+    return [approximate_warning(f) for f in plan.get("floors", []) if approximate(f)]
+
+
 def validate(plan):
     require(
         isinstance(plan, dict) and plan.get("version") == 1 and short(plan.get("name")),
@@ -52,6 +70,35 @@ def validate(plan):
     for key, catalog in (("environment", ENVIRONMENTS), ("furnishing", FURNISHINGS)):
         value = plan.get(key, "avlu")
         require(isinstance(value, str) and value in catalog, "Mobilya veya çevre seçimi geçersiz.")
+    if "look" in plan:
+        from .looks import clean
+
+        try:
+            clean(plan["look"])
+        except ValueError as exc:
+            require(False, str(exc))
+    if "opening" in plan:
+        from .staging import settings
+
+        require(plan["opening"] is not None, "Açılış seçimi classic veya staged olmalı.")
+        try:
+            settings(plan)
+        except ValueError as exc:
+            require(False, str(exc))
+    if "edit" in plan:
+        from .edit import check_key
+
+        try:
+            check_key(plan)
+        except ValueError as exc:
+            require(False, str(exc))
+    if "pack" in plan:
+        from .packs import validate_choice
+
+        try:
+            validate_choice(plan)
+        except ValueError as exc:
+            require(False, str(exc))
     floors = plan.get("floors")
     require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")
     notes = plan.get("notes", [])
@@ -71,6 +118,10 @@ def validate(plan):
                 label + key + " dizisi yok veya sınır aşıldı.",
             )
         require(f["rooms"] or f["walls"], label + "En az bir duvar veya oda ekleyin.")
+        require(
+            type(f.get("approximate", False)) is bool,
+            label + "Yaklaşık zemin işareti true veya false olmalı.",
+        )
         if "source_box" in f:
             require(
                 vector(f["source_box"], 4, -50000, 50000)
@@ -87,20 +138,25 @@ def validate(plan):
                 and number(camera.get("lens", 23), 8, 200),
                 label + "Kamera konumunu denetleyin.",
             )
+        require(type(f.get("oblique", False)) is bool, label + "Eğik duvar işareti geçersiz.")
+        slanted = set()
         for wi, wall in enumerate(f["walls"]):
             msg = label + f"Duvar {wi + 1} · "
             require(vector(wall, 5) and 0.01 <= wall[4] <= 3, msg + "Kalınlık 1–300 cm olmalı.")
             dx, dy = abs(wall[2] - wall[0]), abs(wall[3] - wall[1])
             require(
-                min(dx, dy) < 0.0001 and max(dx, dy) >= 0.009,
+                (min(dx, dy) < 0.0001 or f.get("oblique")) and max(dx, dy) >= 0.009,
                 msg + "Duvar yatay veya düşey olmalı.",
             )
+            if min(dx, dy) >= 0.0001:
+                slanted.add(wi)
         rail = f.get("parapets", [])
         require(
             isinstance(rail, list)
             and all(type(i) is int and 0 <= i < len(f["walls"]) for i in rail),
             label + "Korkuluk duvarı bulunamadı.",
         )
+        require(slanted.isdisjoint(rail), label + "Eğik duvarda korkuluk desteklenmiyor.")
         intervals = {}
         for j, o in enumerate(f["openings"]):
             msg = label + f"Açıklık {j + 1} · "
@@ -110,6 +166,10 @@ def validate(plan):
             )
             ix = o.get("wall")
             require(type(ix) is int and 0 <= ix < len(f["walls"]), msg + "Duvar bulunamadı.")
+            require(
+                ix not in slanted or o["kind"] == "window",
+                msg + "Eğik duvarda yalnız pencere destekleniyor.",
+            )
             wall = f["walls"][ix]
             require(
                 number(o.get("width"), 0.05, 100) and number(o.get("offset"), 0, 150),
@@ -186,6 +246,8 @@ def inspect(plan):
             route_issue = str(error)
             issues.append(route_issue)
     for f in plan["floors"]:
+        if approximate(f):
+            issues.append(approximate_warning(f))
         if not f["rooms"]:
             issues.append(f["name"] + " için zemin sınırı eksik.")
         if not f["openings"]:
@@ -200,15 +262,16 @@ def inspect(plan):
             ):
                 issues.append(f["name"] + " · Bir eşyanın merkezi odaların dışında.")
                 break
-        floors.append(
-            dict(
-                name=f["name"],
-                walls=len(f["walls"]),
-                openings=len(f["openings"]),
-                rooms=len(set(r["name"] for r in f["rooms"])),
-                items=len(f["items"]),
-            )
+        summary = dict(
+            name=f["name"],
+            walls=len(f["walls"]),
+            openings=len(f["openings"]),
+            rooms=len(set(r["name"] for r in f["rooms"])),
+            items=len(f["items"]),
         )
+        if approximate(f):
+            summary["approximate"] = True
+        floors.append(summary)
     return dict(
         revision=digest(plan),
         floors=floors,

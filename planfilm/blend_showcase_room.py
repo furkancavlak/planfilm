@@ -28,7 +28,39 @@ def _cushions(meshes, start, end):
             obj.keyframe_insert(data_path="location", index=2, frame=min(frame, SETTLE_END))
 
 
-def furnish(scene, model, plan):
+def _arrive(model, plan, index, meshes):
+    """Staged opening: lower one piece into its room before the roof edge passes it."""
+    import staging
+    from blend_showcase_build import _Sweep
+
+    x, y, w, d = plan["floors"][0]["items"][index]["rect"]
+    roof = _Sweep(plan["floors"], 0)
+    first, last = staging.timeline(1)["furniture"]
+    start = max(first, min(last - 10, roof.arrival(y + d / 2) - 14) + index % 3)
+    root = bpy.data.objects.new(f"Arrival | {index}", None)
+    model.group.objects.link(root)
+    root.location = (x + w / 2, -y - d / 2, 0)
+    from mathutils import Matrix
+
+    for obj in meshes:
+        if obj.parent is None:
+            obj.parent = root
+            obj.matrix_parent_inverse = Matrix.Translation(root.location).inverted()
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=start - 1)
+        obj.hide_render = False
+        obj.keyframe_insert(data_path="hide_render", frame=start)
+    for frame in range(start, start + 11):
+        t = (frame - start) / 10
+        drop = (1 - t) ** 3
+        root.location.z = 0.9 * drop
+        root.keyframe_insert(data_path="location", index=2, frame=frame)
+        root.scale = (1 - 0.25 * drop,) * 3
+        root.keyframe_insert(data_path="scale", frame=frame)
+
+
+def furnish(scene, model, plan, staged=False):
+    """Furnish the ground floor. ``staged`` brings every piece in before the roof."""
     ground = plan["floors"][0]
     before = set(scene.objects)
     studio.furnish(model, ground)
@@ -38,7 +70,12 @@ def furnish(scene, model, plan):
     motion = placements(plan)
     model.collection("14 | Living room")
     reveal = 97 if len(plan["floors"]) > 1 else 187
+    early = staged and len(plan["floors"]) == 1
     for i, meshes in sorted(parts.items()):
+        if early:
+            # Living-room pieces too: the room is furnished before the roof closes.
+            _arrive(model, plan, i, meshes)
+            continue
         for obj in meshes:
             obj.hide_render = True
             obj.keyframe_insert(data_path="hide_render", frame=reveal - 1)

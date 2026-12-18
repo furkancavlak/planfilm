@@ -595,6 +595,29 @@ def dining_chair(m, w, d):
     m.mesh(vs, fs, "Bentwood back", Matrix.Identity(4), mat, 0.009)
 
 
+def bar_stool(m, w, d):
+    """Counter stool for a kitchen island: splayed timber legs, a foot ring and a
+    round upholstered seat at counter height (packs without a stool model)."""
+    style = getattr(m, "furnishing", "avlu")
+    mat = "ash" if style in ("japandi", "iskandinav") else "walnut"
+    size = min(w, d, 0.44)
+    seat = 0.66
+    feet(m, size, size, seat - 0.03, 0.07, 0.022, 0.05, mat)
+    for s in (-1, 1):
+        m.box(s * (size / 2 - 0.085), 0, 0.27, 0.022, size - 0.13, 0.022, mat)
+        m.box(0, s * (size / 2 - 0.085), 0.27, size - 0.13, 0.022, 0.022, mat)
+    lathe(
+        m,
+        0,
+        0,
+        seat - 0.035,
+        [(0.0, 0), (size * 0.47, 0), (size * 0.5, 0.012), (size * 0.5, 0.03), (size * 0.47, 0.038), (0.0, 0.038)],
+        mat,
+        32,
+    )
+    pad(m, (0, 0, seat), size * 0.8, size * 0.8, 0.05, "seat", kind="dining", rounding=1.6)
+
+
 def place_setting(m, x, y, h, side):
     lathe(
         m,

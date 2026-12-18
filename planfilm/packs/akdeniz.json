@@ -1,0 +1,207 @@
+{
+ "format": 1,
+ "id": "akdeniz",
+ "name": "Akdeniz / Ege yazlık",
+ "code_style": "akdeniz",
+ "palette": {
+  "walnut": "e9e3d7",
+  "oak": "b98d62",
+  "ash": "d8c4a6",
+  "linen": "ede5d4",
+  "seat": "e4dac8",
+  "velvet": "3f6e8c",
+  "blanket": "4c7d98",
+  "rust": "c47a52",
+  "rug": "cdb38c",
+  "stripe": "3f6e8c",
+  "brass": "8d7552",
+  "marble": "eadfcb",
+  "wall": "f8f6f1",
+  "ocean": "5b88a4",
+  "sage": "e8e2d7"
+ },
+ "finishes": {
+  "linen": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "seat": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "velvet": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "rug": {
+   "scan": "hessian",
+   "tile_m": 0.4
+  },
+  "drapery": {
+   "scan": "linen",
+   "tile_m": 0.27
+  }
+ },
+ "scans": {
+  "linen": {
+   "color": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "tile_m": 0.2707,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "height": "polyhaven/rough_linen/rough_linen_disp_1k.jpg"
+  },
+  "hessian": {
+   "color": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
+   "tile_m": 0.2688,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
+   "height": "polyhaven/hessian_230/hessian_230_disp_1k.jpg"
+  }
+ },
+ "slots": {
+  "dining_chair": [
+   "painted_wooden_chair_01"
+  ],
+  "bar_stool": [
+   "painted_wooden_stool"
+  ],
+  "coffee_table": [
+   "small_wooden_table_01"
+  ],
+  "dining_table": [
+   "painted_wooden_table",
+   "wooden_table_02"
+  ],
+  "kitchen_table": [
+   "wooden_table_02"
+  ],
+  "tv_unit": [
+   "painted_wooden_cabinet"
+  ],
+  "sideboard": [
+   "painted_wooden_cabinet"
+  ],
+  "nightstand": [
+   "painted_wooden_nightstand"
+  ],
+  "bookcase": [
+   "painted_wooden_cabinet_02"
+  ],
+  "plant": [
+   "potted_plant_02"
+  ]
+ },
+ "assets": {
+  "painted_wooden_cabinet": {
+   "file": "polyhaven/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+   "size_m": [
+    1.195,
+    0.617,
+    1.182
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_cabinet",
+   "triangles": 2227
+  },
+  "painted_wooden_cabinet_02": {
+   "file": "polyhaven/painted_wooden_cabinet_02/painted_wooden_cabinet_02_1k.gltf",
+   "size_m": [
+    0.997,
+    0.729,
+    2.569
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_cabinet_02",
+   "triangles": 966
+  },
+  "painted_wooden_chair_01": {
+   "file": "polyhaven/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+   "size_m": [
+    0.432,
+    0.54,
+    0.957
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_chair_01",
+   "triangles": 724
+  },
+  "painted_wooden_nightstand": {
+   "file": "polyhaven/painted_wooden_nightstand/painted_wooden_nightstand_1k.gltf",
+   "size_m": [
+    0.505,
+    0.509,
+    0.616
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_nightstand",
+   "triangles": 470
+  },
+  "painted_wooden_stool": {
+   "file": "polyhaven/painted_wooden_stool/painted_wooden_stool_1k.gltf",
+   "size_m": [
+    0.385,
+    0.406,
+    0.579
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_stool",
+   "triangles": 676
+  },
+  "painted_wooden_table": {
+   "file": "polyhaven/painted_wooden_table/painted_wooden_table_1k.gltf",
+   "size_m": [
+    2.406,
+    1.137,
+    0.959
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/painted_wooden_table",
+   "triangles": 600
+  },
+  "potted_plant_02": {
+   "file": "polyhaven/potted_plant_02/potted_plant_02_1k.gltf",
+   "size_m": [
+    0.701,
+    0.657,
+    0.841
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/potted_plant_02",
+   "triangles": 69806,
+   "decimate": 35000
+  },
+  "small_wooden_table_01": {
+   "file": "polyhaven/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+   "size_m": [
+    0.916,
+    0.44,
+    0.533
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/small_wooden_table_01",
+   "triangles": 3410
+  },
+  "wooden_table_02": {
+   "file": "polyhaven/wooden_table_02/wooden_table_02_1k.gltf",
+   "size_m": [
+    1.134,
+    0.706,
+    0.799
+   ],
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "page": "https://polyhaven.com/a/wooden_table_02",
+   "triangles": 196
+  }
+ }
+}

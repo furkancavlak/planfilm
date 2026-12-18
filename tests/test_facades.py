@@ -1,0 +1,209 @@
+"""look.facade: the four exterior characters, their roofs and the wiring. No Blender needed."""
+
+import copy
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from planfilm import brief, director, facades, looks, roofs, studio
+from planfilm.agents import read_plan, validate
+
+ROOT = Path(__file__).resolve().parents[1]
+VILLA = ROOT / "local" / "opus-qa-1217" / "checks" / "revfinal" / "villa" / "model.json"
+
+
+def avlu():
+    return read_plan(ROOT / "examples" / "avlu.json")
+
+
+def two_storey():
+    """A 12 x 8 ground floor under a 7 x 8 upper floor: a 5 x 8 wing needs a lower roof."""
+    walls = [[0, 0, 12, 0, 0.22], [12, 0, 12, 8, 0.22], [12, 8, 0, 8, 0.22], [0, 8, 0, 0, 0.22]]
+    upper = [[0, 0, 7, 0, 0.22], [7, 0, 7, 8, 0.22], [7, 8, 0, 8, 0.22], [0, 8, 0, 0, 0.22]]
+    return [
+        dict(name="Zemin", height=3.0, walls=walls, openings=[],
+             rooms=[dict(name="Salon", kind="living", rect=[0, 0, 12, 8])], items=[]),
+        dict(name="Üst", height=3.0, walls=upper, openings=[],
+             rooms=[dict(name="Oda", kind="bedroom", rect=[0, 0, 7, 8])], items=[]),
+    ]
+
+
+class LookTests(unittest.TestCase):
+    def test_four_characters_with_turkish_labels(self):
+        self.assertEqual(set(looks.FACADES), {"modern", "ege", "bodrum", "iskandinav"})
+        labels = {k: v["label"] for k, v in looks.catalog()["facade"].items()}
+        self.assertEqual(labels, {"modern": "Modern", "ege": "Ege taş ev", "bodrum": "Bodrum",
+                                  "iskandinav": "İskandinav"})
+        for value in looks.catalog()["facade"].values():
+            self.assertTrue(value["detail"].strip())
+        self.assertEqual(set(facades.CHARACTERS), set(looks.FACADES))
+        self.assertEqual(set(facades.SWATCHES), set(looks.FACADES))
+
+    def test_clean_accepts_and_rejects(self):
+        self.assertEqual(looks.clean({"facade": "ege", "light": "dusk"}), {"facade": "ege", "light": "dusk"})
+        for bad in ("gotik", 3, None, ""):
+            with self.assertRaises(ValueError):
+                looks.clean({"facade": bad})
+
+    def test_plan_validation(self):
+        plan = avlu()
+        plan["look"] = {"facade": "bodrum"}
+        validate(plan)
+        plan["look"] = {"facade": "barok"}
+        with self.assertRaises(ValueError):
+            validate(plan)
+
+    def test_terrace_railings_and_piers_follow_the_character(self):
+        rails = {k: sp["balustrade"] for k, sp in facades.CHARACTERS.items()}
+        self.assertEqual(rails, {"modern": "glass", "ege": "iron", "bodrum": "solid", "iskandinav": "slats"})
+        self.assertTrue(all(sp["pier"] in ("frame", "wall") for sp in facades.CHARACTERS.values()))
+        self.assertGreater(facades.CHARACTERS["bodrum"].get("soft", 0), 0.02)
+        self.assertNotIn("soft", facades.CHARACTERS["modern"])
+
+    def test_character_lookup(self):
+        self.assertIsNone(facades.character({}))
+        self.assertIsNone(facades.character(None))
+        self.assertIs(facades.character({"facade": "ege"}), facades.CHARACTERS["ege"])
+
+    def test_every_character_names_known_materials(self):
+        try:
+            from planfilm import blend_cladding  # needs bpy; only the names matter here
+        except ImportError:
+            blend_cladding = None
+        names = set()
+        for sp in facades.CHARACTERS.values():
+            for key, value in sp.items():
+                if isinstance(value, str) and value.startswith("fx_"):
+                    names.add(value)
+        self.assertTrue(names)
+        if blend_cladding:
+            self.assertTrue(names <= set(blend_cladding.RECIPES))
+        else:
+            source = (ROOT / "planfilm" / "blend_cladding.py").read_text(encoding="utf-8")
+            for name in names:
+                self.assertIn(f'"{name}"', source)
+
+
+class RoofTests(unittest.TestCase):
+    def test_avlu_roofs(self):
+        level = avlu()["floors"][0]
+        kinds = {k: [(role, r.kind, r.ok) for role, r in facades.plan_roofs(level, sp)]
+                 for k, sp in facades.CHARACTERS.items()}
+        self.assertEqual(kinds["modern"], [("main", "flat", True)])
+        self.assertEqual(kinds["ege"], [("main", "hip", True)])
+        self.assertEqual(kinds["bodrum"], [("main", "flat", True)])
+        self.assertEqual(kinds["iskandinav"], [("main", "gable", True)])
+
+    def test_outline_reaches_the_outer_wall_face(self):
+        outer, holes = facades.outline(avlu()["floors"][0])
+        xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+        self.assertAlmostEqual(min(xs), -0.11, places=3)
+        self.assertAlmostEqual(max(xs), 12.11, places=3)
+        self.assertAlmostEqual(max(ys), 8.11, places=3)
+        self.assertEqual(holes, [])
+
+    def test_roof_heights_follow_the_storey(self):
+        level = avlu()["floors"][0]
+        _, roof = facades.plan_roofs(level, facades.CHARACTERS["ege"])[0]
+        self.assertAlmostEqual(min(z for _, _, z in roof.vertices), level["height"] - 0.0, delta=0.4)
+        self.assertGreater(roof.ridge_z, level["height"] + 1.0)
+        pitch = [roofs.face_pitch([roof.vertices[i] for i in f])
+                 for f, t in zip(roof.faces, roof.tags) if t == "slope"]
+        self.assertTrue(all(abs(p - 24) < 0.5 for p in pitch))
+        # Every sloped face has a downhill direction for the tile courses.
+        self.assertTrue(all(d is not None for d, t in zip(roof.downhill, roof.tags) if t == "slope"))
+
+    def test_flat_parapet_heights(self):
+        level = avlu()["floors"][0]
+        for key in ("modern", "bodrum"):
+            sp = facades.CHARACTERS[key]
+            _, roof = facades.plan_roofs(level, sp)[0]
+            self.assertAlmostEqual(roof.ridge_z, level["height"] + sp["parapet"] + sp["coping_thickness"])
+            self.assertIn("parapet", roof.tags)
+
+    def test_gable_falls_back_to_hip_then_flat(self):
+        level = avlu()["floors"][0]
+        sp = facades.CHARACTERS["iskandinav"]
+        failed = roofs.Roof(ok=False, kind="gable", reason="test")
+        with patch.object(facades.roofs, "gable", return_value=failed):
+            self.assertEqual(facades.plan_roofs(level, sp)[0][1].kind, "hip")
+            with patch.object(facades.roofs, "hip", return_value=roofs.Roof(ok=False, kind="hip")):
+                roof = facades.plan_roofs(level, sp)[0][1]
+        self.assertEqual(roof.kind, "flat")
+        self.assertTrue(roof.ok)
+
+    def test_lower_storey_outside_the_upper_gets_its_own_roof(self):
+        ground, upper = two_storey()
+        self.assertEqual(facades.plan_roofs(upper, facades.CHARACTERS["ege"])[0][0], "main")
+        for key, kind in (("modern", "flat"), ("bodrum", "flat"), ("ege", "shed"), ("iskandinav", "shed")):
+            found = facades.plan_roofs(ground, facades.CHARACTERS[key], upper)
+            self.assertEqual([(role, r.kind, r.ok) for role, r in found], [("lower", kind, True)], key)
+        _, shed = facades.plan_roofs(ground, facades.CHARACTERS["ege"], upper)[0]
+        # The lean-to rises towards the upper storey (smaller x) and drains away from it.
+        high = max(shed.vertices, key=lambda v: v[2])
+        low = min(shed.vertices, key=lambda v: v[2])
+        self.assertLess(high[0], low[0])
+        xs = [v[0] for v in shed.vertices]
+        # It starts at the upper storey's wall (tucked under it), not inside the upper rooms.
+        self.assertGreaterEqual(min(xs), 6.5 - 1e-6)
+
+    def test_storey_fully_under_the_next_needs_no_roof(self):
+        ground, upper = two_storey()
+        ground = dict(ground, rooms=[dict(name="Salon", kind="living", rect=[0, 0, 7, 8])])
+        self.assertEqual(facades.plan_roofs(ground, facades.CHARACTERS["ege"], upper), [])
+
+    def test_terraces_stay_open(self):
+        level = avlu()["floors"][0]
+        level = copy.deepcopy(level)
+        level["rooms"].append(dict(name="Teras", kind="terrace", rect=[12, 0, 3, 8]))
+        outer, _ = facades.outline(level)
+        self.assertLess(max(p[0] for p in outer), 12.2)
+
+    @unittest.skipUnless(VILLA.exists(), "villa test plan not present")
+    def test_villa_two_storeys(self):
+        plan = json.loads(VILLA.read_text(encoding="utf-8-sig"))
+        ground, upper = plan["floors"]
+        for key, sp in facades.CHARACTERS.items():
+            top = facades.plan_roofs(upper, sp)
+            self.assertEqual(len(top), 1, key)
+            self.assertTrue(top[0][1].ok, key)
+            self.assertEqual(top[0][1].kind, {"modern": "flat", "bodrum": "flat", "ege": "hip",
+                                              "iskandinav": "gable"}[key])
+            # The ground floor lies under the upper floor: no lower roof.
+            self.assertEqual(facades.plan_roofs(ground, sp, upper), [], key)
+        # The open side terraces are not roofed.
+        outer, holes = facades.outline(upper)
+        self.assertLess(max(p[0] for p in outer), 19.9)
+        self.assertEqual(holes, [])
+
+
+class WiringTests(unittest.TestCase):
+    def test_director_applies_a_facade_in_turkish(self):
+        plan = avlu()
+        out, applied, dropped, changes = director.apply(plan, {"look": {"facade": "ege"}}, plan)
+        self.assertEqual(out["look"], {"facade": "ege"})
+        self.assertIn("Cephe: Ege taş ev", applied)
+        self.assertEqual(changes[0], dict(type="look", key="facade", before=None, after="ege"))
+        out, applied, dropped, changes = director.apply(plan, {"look": {"facade": "gotik"}}, plan)
+        self.assertNotIn("look", out)
+        self.assertTrue(any("Cephe" in line for line in dropped))
+
+    def test_studio_option_reaches_the_plan(self):
+        plan = avlu()
+        prepared = brief.prepare(plan, "Bahçeden yürüyüş", {"kind": "walk",
+                                                            "look": {"facade": "iskandinav"}})
+        self.assertEqual(prepared["plan"]["look"], {"facade": "iskandinav"})
+        with self.assertRaises(ValueError):
+            brief.prepare(plan, "Bahçeden yürüyüş", {"kind": "walk", "look": {"facade": "x"}})
+
+    def test_swatches(self):
+        swatches = studio.look_swatches()["facade"]
+        self.assertEqual(set(swatches), set(looks.FACADES))
+        for tones in swatches.values():
+            self.assertEqual(len(tones), 3)
+            self.assertTrue(all(t.startswith("#") and len(t) == 7 for t in tones))
+
+
+if __name__ == "__main__":
+    unittest.main()

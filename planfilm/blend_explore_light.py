@@ -39,7 +39,9 @@ def _downlight(model, x, y, ceiling, power):
 def _light_panel(model, rect, ceiling):
     x, y, w, d = rect
     cx, cy = x + w / 2, -y - d / 2
-    model.box(cx, cy, ceiling, w, d, 0.022, "wall", 0)
+    # A painted-wall look keeps the ceiling plaster in its original off-white.
+    plaster = "ceiling" if "ceiling" in model.materials else "wall"
+    model.box(cx, cy, ceiling, w, d, 0.022, plaster, 0)
     if min(w, d) < 0.9 or w * d < 1.4:
         return
 

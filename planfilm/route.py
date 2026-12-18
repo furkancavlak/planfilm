@@ -3,7 +3,7 @@
 import math
 from copy import deepcopy
 
-from . import explore, walk
+from . import explore, orient, walk
 from .agents import number, require, validate, vector
 from .engine import tour_options
 from .tour import _point
@@ -26,6 +26,10 @@ def _add_doors(level, doors):
         )
         require(wall not in level.get("parapets", []), prefix + "Korkuluğa kapı eklenemez.")
         axis = level["walls"][wall]
+        require(
+            orient.horizontal(axis) or abs(axis[2] - axis[0]) < 0.0001,
+            prefix + "Eğik duvarda açıklık desteklenmiyor.",
+        )
         length = math.dist(axis[:2], axis[2:4])
         require(
             number(offset, 0, 150) and DOOR_WIDTH / 2 <= offset <= length - DOOR_WIDTH / 2,
@@ -51,31 +55,32 @@ def _entrance(level, entry):
         "Zemin kattaki giriş kapısını seçin.",
     )
     op = openings[entry]
-    left, y, right, end, thickness = level["walls"][op["wall"]]
+    wall = level["walls"][op["wall"]]
     require(
-        op["kind"] in ("door", "passage")
-        and op["wall"] not in level.get("parapets", [])
-        and abs(end - y) < 0.0001,
-        "Giriş için yatay bir dış duvardaki kapıyı veya geçidi seçin.",
+        op["kind"] in ("door", "passage") and op["wall"] not in level.get("parapets", []),
+        "Giriş için bir dış duvardaki kapıyı veya geçidi seçin.",
     )
-    x = left + math.copysign(op["offset"], right - left)
-    half = thickness / 2
-    arrival = y - half - 0.55
-    inside, outside = _room(level, x, arrival), _room(level, x, y + half + 0.05)
+    quarter = orient.outward(level, op)
     require(
-        inside is not None
-        and level["rooms"][inside]["kind"] != "terrace"
-        and (outside is None or level["rooms"][outside]["kind"] == "terrace"),
-        "Girişin içi planda yukarıda, dışı aşağıda olmalı. Alt cephede bir kapı seçin.",
+        quarter is not None,
+        "Girişin bir yanı oda, diğer yanı bahçe olmalı. Alt cephede ya da sağ, sol "
+        "veya üst cephede bir dış kapı seçin.",
     )
+    # Walk along the outward normal of the chosen facade. The bottom facade
+    # keeps the original arithmetic, so earlier routes are reproduced exactly.
+    nx, ny = orient.NORMALS[quarter]
+    x, y = orient.door_center(wall, op["offset"])
+    half = wall[4] / 2
+
+    def at(side, distance, z):
+        a, b = side * nx, side * ny
+        return [x + a * half + a * distance, y + b * half + b * distance, z]
+
     height = min(1.5, level["height"] - 0.3)
-    path = [
-        [x, y + half + 2.6, height],
-        [x, y + half + 0.16, height],
-        [x, y - half - 0.16, height],
-        [x, arrival, height],
-    ]
-    return dict(entry=entry, path=path, target=[x, arrival - 3, height - 0.25])
+    arrival = at(-1, 0.55, height)
+    path = [at(1, 2.6, height), at(1, 0.16, height), at(-1, 0.16, height), arrival]
+    target = [arrival[0] - 3 * nx, arrival[1] - 3 * ny, height - 0.25]
+    return dict(entry=entry, path=path, target=target)
 
 
 def _yaw(a, b):
@@ -137,8 +142,11 @@ def _direct(level, tour, points):
     # A short turn after arrival makes each pin seek to the actual clicked
     # position. Repeating that position also prevents splines cutting corners.
     last_room = None
-    yaw = _yaw(start, points[0]) if start[:2] != points[0] else 0
-    add(1, max(12, math.ceil(abs(yaw) / 1.5)), start.copy(), yaw, label="Kapıdan içeri")
+    # The camera arrives facing inwards, which is -Y only on the bottom facade.
+    inward = _yaw(*tour["path"][-2:])
+    yaw = _yaw(start, points[0]) if start[:2] != points[0] else inward
+    turn = abs(math.remainder(yaw - inward, 360))
+    add(1, max(12, math.ceil(turn / 1.5)), start.copy(), yaw, label="Kapıdan içeri")
     previous = start
     for i, point in enumerate(points, 1):
         eye = [*point, start[2]]

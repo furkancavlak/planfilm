@@ -3,6 +3,7 @@
 import math
 import os
 import random
+from dataclasses import dataclass
 from pathlib import Path
 
 import bpy
@@ -110,9 +111,15 @@ def area(model, pos, size, power):
     obj = bpy.data.objects.new("Softbox", data)
     obj.location = pos
     model.group.objects.link(obj)
+    return obj
 
 
 def pendant(model, x, y, start, height, size):
+    if getattr(model, "pack", None):
+        import blend_packs
+
+        if blend_packs.pendant(model, x, y, start, height, size):
+            return
     c = model.round
     c(x, y, height - 0.029, 0.104, 0.104, 0.029, "black")
     c(x, y, start, 0.008, 0.008, height - start, "black")
@@ -160,7 +167,8 @@ def skyline(world, bg):
     # Keep diffuse illumination neutral while the visible sky is more luminous.
     rays = node("ShaderNodeLightPath", -746, -126)
     mix = node("ShaderNodeMixRGB", -474, 244)
-    mix.inputs[1].default_value = (0.465, 0.543, 0.645, 1)
+    # Near-neutral, so bounced daylight does not tint the walls blue.
+    mix.inputs[1].default_value = (0.5, 0.55, 0.62, 1)
     link(rays.outputs["Is Camera Ray"], mix.inputs[0])
     link(gradient.outputs[0], mix.inputs[2])
     link(mix.outputs[0], bg.inputs["Color"])
@@ -217,8 +225,373 @@ def environment_path(cinema):
     return environment if environment.is_file() else None
 
 
+DEFAULT_RAY = (-0.23, -1, -0.31)
+
+
+@dataclass(frozen=True)
+class LightPreset:
+    elevation: float
+    sun_energy: float
+    sun_angle: float
+    sun_color: tuple
+    sky_gain: float
+    sky_color: tuple
+    window_gain: float
+    bounce_density: float
+    spot_power: float = 0.0
+    pendant_power: float = 0.0
+    fill_color: tuple = (1, 0.98, 0.95)  # ceiling bounce in daylight presets
+
+
+# Elevation and disc diameter are in degrees. Bounce scales with softbox coverage.
+LIGHT_PRESETS = {
+    "morning": LightPreset(
+        11, 7.5, 3.2, (0.74, 0.86, 1), 0.72, (0.74, 0.87, 1), 0.92, 0.72, fill_color=(0.8, 0.89, 1)
+    ),
+    "day": LightPreset(49, 10.5, 1.2, (1, 0.99, 0.97), 1.15, (1, 1, 0.97), 1.35, 1.35),
+    "golden": LightPreset(19, 12.5, 1.6, (1, 0.50, 0.22), 0.6, (1, 0.76, 0.52), 0.78, 0.62),
+    "dusk": LightPreset(0, 0, 1, (1, 1, 1), 0.26, (0.2, 0.45, 1), 0.35, 0.28, 7, 6),
+    "night": LightPreset(0, 0, 1, (1, 1, 1), 0.012, (0.36, 0.54, 1), 0.018, 0.2, 5, 5),
+}
+LAMP_COLOR = (1.0, 0.77, 0.55)
+
+
+def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, landscape=False):
+    """Grade the existing world and light the fixtures in the interior collection."""
+    import cinematography
+
+    preset = LIGHT_PRESETS[preset_id]
+    world = scene.world.node_tree
+    bg = world.nodes.get("Background")
+    color = bg.inputs["Color"]
+    grade = world.nodes.new("ShaderNodeVectorMath")
+    grade.operation = "MULTIPLY"
+    grade.inputs[1].default_value = preset.sky_color
+    if color.is_linked:
+        world.links.new(color.links[0].from_socket, grade.inputs[0])
+    else:
+        grade.inputs[0].default_value = tuple(color.default_value)[:3]
+    world.links.new(grade.outputs[0], color)
+    bg.inputs["Strength"].default_value *= preset.sky_gain
+    _soft_look(scene)
+    scene.view_settings.exposure = 0.38
+
+    # The modelled landscape keeps its own sun bearing: its trees and clearings were
+    # placed for it. The photographic path aims through the photographed room's glazing.
+    ray = key.rotation_euler.to_quaternion() @ Vector((0, 0, -1))
+    if not landscape:
+        ray = cinematography.sun_ray(level, _camera_room(level, scene)) or ray
+    azimuth = Vector((ray[0], ray[1], 0)).normalized()
+    angle = math.radians(preset.elevation)
+    ray = azimuth * math.cos(angle) + Vector((0, 0, -math.sin(angle)))
+    key.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
+    key.data.energy = preset.sun_energy
+    key.data.color = preset.sun_color
+    key.data.angle = math.radians(preset.sun_angle)
+    import blend_sun
+
+    if preset_id in blend_sun.SKY_GRADES:
+        # A low sun: find a bearing that reaches the photographed floor, then paint
+        # the sky for it. The sky gradient replaces the uniform tint.
+        grade.inputs[1].default_value = (1, 1, 1)
+        room = _camera_room(level, scene)
+        points = []
+        if scene.camera is not None and not getattr(model, "tour", False):
+            points = blend_sun.floor_points(
+                level, [room] if room else None, camera=scene.camera, scene=scene
+            )
+        # A tour seeks its own bearing once its scene has settled (tour_light).
+        found = None
+        if not getattr(model, "tour", False):
+            found = blend_sun.seek_bearing(scene, preset_id, [points], ray, 0.08)
+        if found:
+            ray, elevation, _lit = found
+            key.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
+            key.data.energy = blend_sun.low_sun_energy(preset_id, preset.sun_energy, elevation)
+        blend_sun.grade_sky(scene, preset_id, -ray, landscape=landscape)
+    if cinema and preset_id == "day":
+        canopy(model, level, ray)
+
+    if landscape:
+        from blend_landscape import grade_haze
+
+        grade_haze(scene, min(1.0, preset.sky_gain), preset.sky_color)
+        # Trees can block the world; this fill represents the sky visible from the glazing.
+        window_sky(model, level, SKY_FILL["skyline"])
+    for obj in list(model.group.objects):
+        if obj.type == "LIGHT" and obj.name.startswith("Window sky"):
+            obj.data.energy *= preset.window_gain
+            obj.data.color = preset.sky_color
+        elif obj.type == "LIGHT" and obj.name.startswith("Softbox"):
+            obj.data.energy = preset.bounce_density * (obj.data.size / 0.82) ** 2
+            obj.data.color = LAMP_COLOR if preset.spot_power else preset.fill_color
+        elif obj.type == "MESH" and preset.spot_power:
+            material = obj.active_material
+            if material == model.materials["light"]:
+                lamp = area(model, obj.location - Vector((0, 0, 0.014)), 0.115, preset.spot_power)
+                lamp.data.spread = math.radians(95)
+                lamp.data.color = LAMP_COLOR
+            elif material == model.materials["opal"]:
+                lamp = area(model, obj.location - Vector((0, 0, 0.10)), 0.19, preset.pendant_power)
+                lamp.data.color = LAMP_COLOR
+    from blend_materials import fixture_glow
+
+    fixture_glow(model.materials["light"], model.materials["opal"], bool(preset.spot_power))
+    if getattr(model, "pack", None):
+        import blend_packs
+
+        blend_packs.light(model, preset)
+
+
+# A tour's daylight sun ("West light") at its legacy strength, and the interior key it
+# shares the frame with on the landscape path. Presets scale the tour sun by the same
+# ratio as the key, so exterior and interior shots keep one time of day.
+TOUR_KEY = 12.3 * 0.76
+# Evening: the tour sun becomes the cool residual sky light, as in blend_dusk.
+TOUR_EVENING = {"dusk": (0.39, (0.73, 0.81, 1.0)), "night": (0.35, (0.55, 0.65, 1.0))}
+# Lowest tour sun, in degrees: below it the planted grove shades the whole facade.
+TOUR_MIN_ELEVATION = 21
+# Exterior exposure lift for the evening (1 = unchanged). Daylight exteriors run at a
+# quarter of the interior exposure because the sun is on the facade; in the evening the
+# lamps carry both, so the exterior is brought nearer the interior.
+TOUR_EXTERIOR_LIFT = {"morning": 1.25, "golden": 1.3, "dusk": 2.6, "night": 3.4}
+# Frames up to the drawing keep their exposure so the plan stays legible.
+TOUR_DRAWING_END = 48
+
+
+def _curves(id_data):
+    """Every F-curve of an ID, for both legacy and layered (4.4+) actions."""
+    anim = id_data.animation_data
+    action = anim.action if anim else None
+    if action is None:
+        return []
+    curves = list(getattr(action, "fcurves", []) or [])
+    if curves:
+        return curves
+    for layer in getattr(action, "layers", []):
+        for strip in layer.strips:
+            for bag in getattr(strip, "channelbags", []):
+                curves.extend(bag.fcurves)
+    return curves
+
+
+def _remap(id_data, path, fn):
+    """Apply fn(frame, value) to every key of one animated property. True if animated."""
+    found = False
+    for curve in _curves(id_data):
+        if curve.data_path != path:
+            continue
+        found = True
+        for point in curve.keyframe_points:
+            frame, value = point.co
+            new = fn(frame, value)
+            delta = new - value
+            point.co.y = new
+            point.handle_left.y += delta
+            point.handle_right.y += delta
+        curve.update()
+    return found
+
+
+# Drawing paper strength at the end of the build for an evening film, before the
+# exterior lift: the paper takes the evening exposure instead of glowing like daylight.
+TOUR_PAPER = {"dusk": 0.42, "night": 0.2}
+TOUR_PAPER_SHADE = {"dusk": 0.6, "night": 0.32}
+
+
+def _tour_low_sun(scene, levels, preset_id, settle):
+    """One low-sun bearing for the whole film: front facade and ground floors in sun."""
+    import blend_sun
+
+    key = scene.objects.get("Afternoon")
+    west = scene.objects.get("West light")
+    if key is None:
+        return None
+    current = scene.frame_current
+    scene.frame_set(settle)
+    try:
+        ground = levels[0]
+        prefer = (west or key).rotation_euler.to_quaternion() @ Vector((0, 0, -1))
+        found = blend_sun.seek_bearing(
+            scene,
+            preset_id,
+            [blend_sun.facade_points(ground), blend_sun.floor_points(ground)],
+            prefer,
+            0.2,
+            # Raking light across the front facade (its normal is -Y) gives long
+            # shadows and a warm edge; a sun behind the camera flattens it.
+            lambda ray: 0.12 * (1 - abs(ray.y) / max(ray.length, 1e-6)),
+        )
+    finally:
+        scene.frame_set(current)
+    if not found:
+        return None
+    ray, elevation, _lit = found
+    preset = LIGHT_PRESETS[preset_id]
+    key.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
+    key.data.energy = blend_sun.low_sun_energy(preset_id, preset.sun_energy, elevation)
+    blend_sun.aim_glow(scene, -ray)
+    return ray, elevation
+
+
+def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
+    """Carry a look preset across a whole tour after its cameras and keys exist.
+
+    ``apply_light_preset`` has already graded the sky and lit the ground floor through
+    ``interior``. This sets the tour's own exterior sun, the exterior exposure, the
+    upstairs lamps and, in the evening, the garden lights, so outside and inside shots
+    show one time of day.
+    """
+    preset = LIGHT_PRESETS[preset_id]
+    evening = TOUR_EVENING.get(preset_id)
+    west = scene.objects.get("West light")
+    import blend_sun
+
+    low = None
+    if settle and preset_id in blend_sun.SKY_GRADES:
+        low = _tour_low_sun(scene, levels, preset_id, settle)
+    if west is not None:
+        if evening:
+            gain = evening[0] / 7.35
+            west.data.color = evening[1]
+            west.data.angle = 0.38
+        else:
+            gain = preset.sun_energy / TOUR_KEY
+            west.data.color = preset.sun_color
+            west.data.angle = math.radians(max(1.6, preset.sun_angle))
+            if low:
+                # The exterior sun shares the interior key's low bearing.
+                ray, elevation = low
+                import blend_sun
+
+                gain = blend_sun.low_sun_energy(preset_id, gain, elevation)
+            else:
+                ray = west.rotation_euler.to_quaternion() @ Vector((0, 0, -1))
+                azimuth = Vector((ray[0], ray[1], 0)).normalized()
+                angle = math.radians(max(TOUR_MIN_ELEVATION, preset.elevation))
+                ray = azimuth * math.cos(angle) + Vector((0, 0, -math.sin(angle)))
+            west.rotation_euler = ray.to_track_quat("-Z", "Y").to_euler()
+        if not _remap(west.data, "energy", lambda f, v: v * gain):
+            west.data.energy *= gain
+    lift = TOUR_EXTERIOR_LIFT.get(preset_id, 1.0)
+    if lift != 1.0:
+
+        def exposure(frame, value):
+            if frame <= TOUR_DRAWING_END:
+                return value
+            # 1 for garden shots (<= 0.46), 0 for rooms (>= 1.06).
+            outside = max(0.0, min(1.0, (1.06 - value) / 0.6))
+            return value * (1 + (lift - 1) * outside)
+
+        if not _remap(scene, "cycles.film_exposure", exposure):
+            scene.cycles.film_exposure = exposure(TOUR_DRAWING_END + 1, scene.cycles.film_exposure)
+    paper = bpy.data.materials.get("Blueprint | Paper")
+    if evening and paper is not None:
+        glow = next((n for n in paper.node_tree.nodes if n.type == "EMISSION"), None)
+        if glow is not None:
+            strength = glow.inputs["Strength"]
+            for frame, value in (
+                (TOUR_DRAWING_END, strength.default_value),
+                (TOUR_DRAWING_END + 44, TOUR_PAPER[preset_id] / lift),
+            ):
+                strength.default_value = value
+                strength.keyframe_insert(data_path="default_value", frame=frame)
+        # The paper's daylight shade (blend_showcase_build) darkens with the evening too,
+        # or the moonlit sheet reads as pale sand under the exterior lift.
+        for node in paper.node_tree.nodes:
+            if node.type == "BSDF_DIFFUSE":
+                shade = node.inputs["Color"]
+                factor = TOUR_PAPER_SHADE[preset_id]
+                shade.default_value = tuple(c * factor for c in shade.default_value[:3]) + (1,)
+    for obj in scene.objects:
+        if obj.type != "LIGHT" or not obj.users_collection:
+            continue
+        if not obj.users_collection[0].name.startswith("15 |"):
+            continue
+        # Upstairs fixtures from blend_explore_light follow the ground floor's preset.
+        if obj.data.type == "SPOT":
+            if preset.spot_power:
+                obj.data.energy = preset.spot_power * 1.6
+                obj.data.color = LAMP_COLOR
+        elif obj.data.type == "AREA":
+            obj.data.energy = preset.bounce_density * (obj.data.size / 0.82) ** 2
+            obj.data.color = LAMP_COLOR if preset.spot_power else preset.fill_color
+    if evening and entry is not None:
+        from blend_dusk import garden_lights
+
+        model.collection("12 | Evening garden")
+        garden_lights(scene, model, levels, entry, 0.5 if preset_id == "dusk" else 0.35)
+
+
+# Watts per square metre of glazing for the skylight entering each window.
+SKY_FILL = {"natural": 14.0, "skyline": 9.0}
+SKY_WINDOW_LIMIT = 60.0
+SKY_TOTAL_LIMIT = 300.0
+
+
+def window_sky(model, level, density):
+    """Soft skylight just inside each real window, facing into its room.
+
+    Only the plan's own glazing receives a source, so no light appears behind
+    a solid wall. The panels are invisible to the camera, to reflections and
+    through glass; they add the diffuse bounce a sky-lit room has in life.
+    """
+    import cinematography
+
+    total = 0.0
+    for w in cinematography.windows(level):
+        cx, cy = w["centre"]
+        nx, ny = w["inward"]
+        tall = w["head"] - w["sill"]
+        power = min(SKY_WINDOW_LIMIT, density * w["width"] * tall)
+        if total + power > SKY_TOTAL_LIMIT:
+            break
+        total += power
+        data = bpy.data.lights.new("Window sky", "AREA")
+        data.shape = "RECTANGLE"
+        data.size = w["width"] * 0.9
+        data.size_y = tall * 0.9
+        data.energy = power
+        data.color = (0.98, 0.965, 0.94)
+        if hasattr(data, "spread"):
+            data.spread = math.radians(150)
+        obj = bpy.data.objects.new("Window sky", data)
+        # Between the glazing and the drapery, clear of the reveal.
+        depth = w["thickness"] / 2 + 0.02
+        obj.location = (cx + nx * depth, -(cy + ny * depth), (w["sill"] + w["head"]) / 2)
+        obj.rotation_euler = Vector((nx, -ny, -0.35)).to_track_quat("-Z", "Y").to_euler()
+        for ray in ("visible_camera", "visible_glossy", "visible_transmission"):
+            if hasattr(obj, ray):
+                setattr(obj, ray, False)
+        model.group.objects.link(obj)
+
+
+def _camera_room(level, scene):
+    cam = scene.camera
+    if cam is None:
+        return None
+    x, y = cam.location.x, -cam.location.y
+    for room in level["rooms"]:
+        u, v, w, d = room["rect"]
+        if room["kind"] not in ("terrace", "balcony") and u <= x <= u + w and v <= y <= v + d:
+            return room
+    return None
+
+
+def _soft_look(scene):
+    # Gentler contrast and saturation for a luminous, natural interior.
+    for look in ("AgX - Base Contrast", "AgX - Medium High Contrast"):
+        try:
+            scene.view_settings.look = look
+            return
+        except (TypeError, ValueError):
+            continue
+
+
 def interior(model, level, scene, key, cinema=False, *, landscape=False):
     model.collection("05 | Interior lighting")
+    preset = getattr(model, "look", {}).get("light")
+    ceiling_material = "ceiling" if "ceiling" in model.materials else "wall"
     environment = None if landscape else environment_path(cinema)
     natural = landscape or environment is not None
     ceiling = level["height"] - 0.026
@@ -227,11 +600,14 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
             continue
         x, y, w, d = room["rect"]
         a, b = x + w / 2, -y - d / 2
-        model.box(a, b, ceiling, w, d, 0.042, "wall", 0)
+        model.box(a, b, ceiling, w, d, 0.042, ceiling_material, 0)
         if min(w, d) < 1.25:
             continue
-        power = 1.02 if landscape else 0.28 if natural else 3.1
-        area(model, (a, b, ceiling - 0.072), min(w, d) * 0.82, power * w * d)
+        power = 1.02 if landscape else (0.4 if cinema else 0.28) if natural else 3.1
+        softbox = area(model, (a, b, ceiling - 0.072), min(w, d) * 0.82, power * w * d)
+        if not landscape:
+            # A broad ceiling bounce, not a visible highlight in glass or floors.
+            softbox.visible_glossy = False
         for u in (-1, 1):
             for v in (-1, 1):
                 cx, cy = a + u * w * 0.312, b + v * d * 0.312
@@ -275,14 +651,30 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
         key.data.angle = 0.127
         key.rotation_euler = Vector((5, -2, -4)).to_track_quat("-Z", "Y").to_euler()
         scene.view_settings.exposure = 0.25
+    if not landscape:
+        # Every glazed room is sky-lit, with or without an HDR installation.
+        density = SKY_FILL["natural" if natural else "skyline"]
+        window_sky(model, level, density * (1.15 if cinema else 1.0))
     if cinema:
-        ray = (-0.23, -1, -0.31)
-        key.data.energy *= 0.76
+        ray = DEFAULT_RAY
+        if not landscape:
+            import cinematography
+
+            # Low sun entering through the photographed room's own glazing.
+            ray = cinematography.sun_ray(level, _camera_room(level, scene)) or DEFAULT_RAY
+            _soft_look(scene)
+            scene.view_settings.exposure += 0.1
+            key.data.color = (1.0, 0.85, 0.68)
+        # Without an HDR the sun alone has to carry the warm patches.
+        key.data.energy *= 0.76 if natural else 1.3
         key.data.angle = 0.0088
         key.rotation_euler = Vector(ray).to_track_quat("-Z", "Y").to_euler()
-        canopy(model, level, ray)
+        if not preset:
+            canopy(model, level, ray)
     if natural or cinema:
         set_focus(scene, level, cinema)
+    if preset:
+        apply_light_preset(model, level, scene, key, preset, cinema, landscape=landscape)
 
 
 def outdoor_lighting(scene, environment, bg, key):
@@ -324,9 +716,12 @@ def set_focus(scene, level, cinema):
     cam = scene.camera
     cam.data.dof.use_dof = True
     target = level.get("camera", {}).get("target")
+    composed = cam.get("planfilm_focus")
     cam.data.dof.focus_distance = (
         max(1.7, (cam.location - Vector((target[0], -target[1], target[2]))).length * 0.74)
         if target
+        else max(1.7, composed * 0.74)
+        if composed
         else 3.6
     )
     cam.data.dof.aperture_fstop = 6.3

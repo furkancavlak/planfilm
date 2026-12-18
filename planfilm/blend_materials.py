@@ -336,6 +336,18 @@ def opal(mat):
     s.bsdf["Coat Roughness"].default_value = 0.18
 
 
+def fixture_glow(disc, globe, on):
+    """Give the visible fixtures a warm glow while their area sources light the room."""
+    for mat in (disc, globe):
+        if hasattr(mat, "cycles"):
+            mat.cycles.emission_sampling = "NONE"
+    disc.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 5 if on else 0
+    globe_strength = globe.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+    falloff = globe_strength.links[0].from_node
+    falloff.inputs["To Min"].default_value = 4.5 if on else 0
+    falloff.inputs["To Max"].default_value = 0.5 if on else 0
+
+
 def glazing(mat):
     """Thin clear window with straight-through daylight and Fresnel reflections.
 

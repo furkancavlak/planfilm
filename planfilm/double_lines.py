@@ -9,6 +9,7 @@ at wall spacing, so pairing them provides a useful second cue.
 import cv2
 import numpy as np
 
+from . import cad_outline
 from .structure import Line
 
 
@@ -47,8 +48,11 @@ def _pairs(strokes, low, high, min_len):
     return walls
 
 
-def _merge(walls, tol, bridge):
-    """Join collinear pieces and bridge opening-sized gaps along one axis."""
+def _merge(walls, tol, bridge, gaps=None):
+    """Join collinear pieces and bridge opening-sized gaps along one axis.
+
+    Bridged interruptions are appended to ``gaps`` as (axis, start, end).
+    """
     walls = sorted(walls)
     groups = []
     for w in walls:
@@ -65,6 +69,8 @@ def _merge(walls, tol, bridge):
         cur = list(spans[0])
         for s, e in spans[1:]:
             if s - cur[1] <= bridge:
+                if gaps is not None and s > cur[1]:
+                    gaps.append((axis, cur[1], s))
                 cur[1] = max(cur[1], e)
             else:
                 merged.append([axis, cur[0], cur[1], thick])
@@ -169,6 +175,22 @@ def _refine(binary, coord, start, end, ppm):
 
 def trace(ink, width_m):
     """Return ((left, top, right, bottom), [Line]) for a double-line plan or None."""
+    found = _trace(ink, width_m, rescue=False)
+    return found and found[:2]
+
+
+def trace_outline(ink, width_m):
+    """Like :func:`trace`, also reading interrupted and stepped envelopes.
+
+    Returns (bounds, lines, gaps) or None. ``bounds`` is the bounding box of
+    the envelope, so the scale matches :func:`trace`. ``gaps`` lists bridged
+    wall interruptions as (vertical, axis, start, end) source pixels; they
+    are opening candidates, not openings.
+    """
+    return _trace(ink, width_m, rescue=True)
+
+
+def _trace(ink, width_m, rescue):
     if not isinstance(ink, np.ndarray) or ink.ndim != 2 or ink.dtype != np.uint8:
         return None
     try:
@@ -199,10 +221,23 @@ def trace(ink, width_m):
     ph = _dedupe(_merge(_pairs(hs, 2.5, loose, min_len), tol, min_len), loose)
     pv = _dedupe(_merge(_pairs(vs, 2.5, loose, min_len), tol, min_len), loose)
     frame = _frame(ph, pv, short)
-    if frame is None:
+    shape, gaps = None, []
+    if frame is not None:
+        left, top, right, bottom = (wall[0] for wall in frame)
+    elif not rescue:
         return None
-    left, top, right, bottom = frame
-    ppm = (right[0] - left[0]) / width_m
+    else:
+        # A facade interrupted by an entrance, then a stepped outline.
+        chained = cad_outline.chain_frame(ph, pv, short, max(binary.shape))
+        if chained is not None:
+            (left, top, right, bottom), gaps = chained
+        else:
+            shape = cad_outline.footprint(ph, pv, short, width_m)
+            if shape is None:
+                return None
+            left, top, right, bottom = shape.bounds
+            gaps = list(shape.gaps)
+    ppm = (right - left) / width_m
     if ppm < 8:
         return None
 
@@ -216,8 +251,8 @@ def trace(ink, width_m):
     bridge = ppm * 1.0
     if max(len(hs), len(vs)) > 1000:
         return None
-    x0, x1 = left[0], right[0]
-    y0, y1 = top[0], bottom[0]
+    x0, x1 = left, right
+    y0, y1 = top, bottom
     margin = max(3, ppm * 0.25)
 
     def collect(strokes, lo_a, hi_a, lo_s, hi_s):
@@ -238,26 +273,70 @@ def trace(ink, width_m):
     hw = _dedupe(_merge(hw, tol, 0), max(high, margin))
     vw = _dedupe(_merge(vw, tol, 0), max(high, margin))
 
-    def side(walls, guess):
+    def side(walls, guess, spans=None):
         """Refine an envelope axis from the metric pairs that support it."""
-        near = [v for v in walls if abs(v[0] - guess) <= margin]
+        near = [
+            v
+            for v in walls
+            if abs(v[0] - guess) <= margin
+            and (spans is None or any(min(v[2], e) - max(v[1], s) > 0 for s, e in spans))
+        ]
         if not near:
             return guess
         weight = sum(v[2] - v[1] for v in near)
         return sum(v[0] * (v[2] - v[1]) for v in near) / weight
 
-    x0, x1, y0, y1 = side(vw, x0), side(vw, x1), side(hw, y0), side(hw, y1)
+    if shape is None:
+        x0, x1, y0, y1 = side(vw, x0), side(vw, x1), side(hw, y0), side(hw, y1)
+        envelope = [
+            (False, y0, x0, x1),
+            (False, y1, x0, x1),
+            (True, x0, y0, y1),
+            (True, x1, y0, y1),
+        ]
+    else:
+        # Refine each stepped envelope axis only from pairs along its own edges.
+        maps = {}
+        for vertical, walls in ((True, vw), (False, hw)):
+            edges = [e for e in shape.edges if e[0] == vertical]
+            maps[vertical] = {
+                a: side(walls, a, [(s, e) for _, b, s, e in edges if b == a])
+                for a in {e[1] for e in edges}
+            }
+        shape = shape.remap(maps[True], maps[False])
+        envelope = shape.edges
+        x0, y0, x1, y1 = shape.bounds
 
-    def finish(walls, lo, hi):
-        inner = [v for v in walls if lo + margin < v[0] < hi - margin]
-        return [v for v in _merge(inner, tol, bridge) if v[2] - v[1] >= piece]
+    def finish(walls, lo, hi, vertical):
+        if shape is None:
+            inner = [v for v in walls if lo + margin < v[0] < hi - margin]
+        else:
+            inner = []
+            for v in walls:
+                if any(
+                    b == vertical
+                    and abs(v[0] - a) <= margin
+                    and min(v[2], e) - max(v[1], s) > 0.5 * (v[2] - v[1])
+                    for b, a, s, e in envelope
+                ):
+                    continue
+                # Porches, steps and dimensions in a recess are not partitions.
+                parts = shape.clip(vertical, v[0], v[1], v[2], margin)
+                inner += [[v[0], s, e, v[3]] for s, e in parts]
+        bridged = []
+        merged = _merge(inner, tol, bridge, bridged)
+        gaps.extend((vertical, *g) for g in bridged)
+        return [v for v in merged if v[2] - v[1] >= piece]
 
-    hin = finish(hw, y0, y1)
-    vin = finish(vw, x0, x1)
+    hin = finish(hw, y0, y1, False)
+    vin = finish(vw, x0, x1, True)
     if max(len(hin), len(vin)) > 180:
         return None
-    hall = [[y0, x0, x1, 0, True], [y1, x0, x1, 0, True]] + [v + [False] for v in hin]
-    vall = [[x0, y0, y1, 0, True], [x1, y0, y1, 0, True]] + [v + [False] for v in vin]
+    hall = [[a, s, e, 0, True] for v, a, s, e in envelope if not v]
+    vall = [[a, s, e, 0, True] for v, a, s, e in envelope if v]
+    count = {False: len(hall), True: len(vall)}
+    hall += [v + [False] for v in hin]
+    vall += [v + [False] for v in vin]
 
     # Interior walls must meet a crossing wall at both ends. Doorway-sized
     # gaps at an end are filled so rooms close; free-floating pairs (beds,
@@ -292,18 +371,26 @@ def trace(ink, width_m):
                     walls.remove(v)
                     changed = True
                 elif (a, b) != (v[1], v[2]):
+                    # Filled ends are doorway candidates for the opening reader.
+                    vertical = walls is vall
+                    if a < v[1]:
+                        gaps.append((vertical, v[0], a, v[1]))
+                    if b > v[2]:
+                        gaps.append((vertical, v[0], v[2], b))
                     v[1], v[2] = a, b
                     changed = True
         if not changed:
             break
-    hall = [w[:4] for w in hall[:2]] + _merge([w[:4] for w in hall[2:]], tol, 0)
-    vall = [w[:4] for w in vall[:2]] + _merge([w[:4] for w in vall[2:]], tol, 0)
+    nh, nv = count[False], count[True]
+    hall = [w[:4] for w in hall[:nh]] + _merge([w[:4] for w in hall[nh:]], tol, 0)
+    vall = [w[:4] for w in vall[:nv]] + _merge([w[:4] for w in vall[nv:]], tol, 0)
     lines, shifted = [], [{}, {}]
     for vertical, walls in ((False, hall), (True, vall)):
         for i, (axis, s, e, _) in enumerate(walls):
             pair = _refine(binary.T if vertical else binary, axis, s, e, ppm)
             if not pair:
-                if i < 2:
+                # Every envelope edge must be a drawn wall pair.
+                if i < count[vertical]:
                     return None
                 continue
             center, gap = pair
@@ -323,4 +410,5 @@ def trace(ink, width_m):
     bounds = tuple(shifted[i % 2 == 0][round(v)][0][2] for i, v in enumerate((x0, y0, x1, y1)))
     if not 6 <= len(lines) <= 150 or any(line.length < 2 for line in lines):
         return None
-    return bounds, sorted(lines, key=lambda line: (line.vertical, line.axis, line.start))
+    lines = sorted(lines, key=lambda line: (line.vertical, line.axis, line.start))
+    return bounds, lines, [g for g in gaps if g[3] - g[2] >= 2]

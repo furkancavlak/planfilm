@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import time
 from io import BytesIO
 from pathlib import Path
 from struct import error as StructError
@@ -50,32 +51,85 @@ def image_suffix(raw):
         raise ValueError("Geçerli bir PNG veya JPEG seçin.") from error
 
 
-def approved(root, key, width=None):
-    """Find the nearest requested width, or the most recently approved width."""
-    require(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key), "Kaynak kimliği geçersiz.")
-    if width is not None:
-        check_width(width)
+def approval_order(record):
+    """Stored approval sequence; legacy records without one rank lowest."""
+    order = record.get("approval_order") if isinstance(record, dict) else None
+    if isinstance(order, int) and not isinstance(order, bool) and order >= 0:
+        return order
+    return 0
+
+
+def _entries(root, key):
     library = Path(root) / "approved-plans"
-    candidates = []
     for path in library.glob(f"{key}-*.json"):
         try:
             saved_width = int(path.stem.rsplit("-", 1)[1]) / 100
-            distance = abs(saved_width - width) if width is not None else 0
-            if distance > WIDTH_TOLERANCE or path.is_symlink():
+            if path.is_symlink():
                 continue
-            candidates.append((distance, -path.stat().st_mtime_ns, path, saved_width))
+            yield path, saved_width
         except (OSError, ValueError):
             continue
-    for _, _, path, saved_width in sorted(candidates):
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-            plan = record["plan"]
-            if record["sha256"] == key and record["width"] == saved_width:
-                validate(plan)
-                return {"width": saved_width, "plan": plan}
-        except (OSError, ValueError, TypeError, KeyError, RecursionError):
-            continue
+
+
+def _load(path, key, saved_width):
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        plan = record["plan"]
+        if record["sha256"] == key and record["width"] == saved_width:
+            validate(plan)
+            return record
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        pass
     return None
+
+
+def approved(root, key, width=None):
+    """Find the nearest requested width, or the most recently approved width.
+
+    Ranking: width distance, then newest file mtime (legacy behaviour), then the
+    stored approval order so records written within one filesystem timestamp
+    tick still resolve to the latest approval.
+    """
+    require(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key), "Kaynak kimliği geçersiz.")
+    if width is not None:
+        check_width(width)
+    candidates = []
+    for path, saved_width in _entries(root, key):
+        distance = abs(saved_width - width) if width is not None else 0
+        if distance > WIDTH_TOLERANCE:
+            continue
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            continue
+        candidates.append((distance, -mtime, path.name, path, saved_width))
+    candidates.sort(key=lambda item: item[:3])
+    index = 0
+    while index < len(candidates):
+        tie = (candidates[index][0], candidates[index][1])
+        best = None
+        while index < len(candidates) and candidates[index][:2] == tie:
+            _, _, _, path, saved_width = candidates[index]
+            index += 1
+            record = _load(path, key, saved_width)
+            if record is None:
+                continue
+            order = approval_order(record)
+            if best is None or order > best[0]:
+                best = (order, saved_width, record["plan"])
+        if best is not None:
+            return {"width": best[1], "plan": best[2]}
+    return None
+
+
+def _next_order(root, key):
+    latest = 0
+    for path, _ in _entries(root, key):
+        try:
+            latest = max(latest, approval_order(json.loads(path.read_text(encoding="utf-8"))))
+        except (OSError, ValueError, RecursionError):
+            continue
+    return max(time.time_ns(), latest + 1)
 
 
 def summary(record):
@@ -95,5 +149,8 @@ def register(root, source, plan, width=None):
     key = source_key(raw)
     image_suffix(raw)
     record = {"width": cents / 100, "sha256": key, "plan": plan}
-    write(Path(root) / "approved-plans" / f"{key}-{cents}.json", record)
+    write(
+        Path(root) / "approved-plans" / f"{key}-{cents}.json",
+        dict(record, approval_order=_next_order(root, key)),
+    )
     return summary(record)

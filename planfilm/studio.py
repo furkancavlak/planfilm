@@ -1,4 +1,4 @@
-"""A loopback-only, single-editor workspace. No uploads to public servers."""
+"""A loopback-only workspace. Model calls require explicit opt-in on fresh uploads."""
 
 import copy
 import json
@@ -17,7 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import access, brief, daylight, reuse
+from . import access, brief, daylight, looks, reuse
+from .agent_jobs import AgentJobs
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .environments import ENVIRONMENTS
@@ -26,11 +27,20 @@ from .furnishings import FURNISHINGS
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")
-PRESENTATION_TOURS = ("showcase", "explore", "walk")
+PRESENTATION_TOURS = ("showcase", "explore", "walk", "edit")
 TOUR_VARIANTS = ("exterior", *PRESENTATION_TOURS)
 UPLOAD_PREVIEW_LIMIT = 8
 UPLOAD_PREVIEW_SECONDS = 15 * 60
-RAW_UPLOAD_ROUTES = ("/api/analyze", "/api/match", "/api/preview", "/api/flow/finish")
+RAW_UPLOAD_ROUTES = (
+    "/api/analyze",
+    "/api/match",
+    "/api/preview",
+    "/api/flow/finish",
+    "/api/ai/start",
+    "/api/ai/direct",
+)
+# Raw routes that accept an empty body (a director ticket without an upload).
+EMPTY_BODY_ROUTES = ("/api/ai/direct",)
 STATIC = {
     "/": "flow.html",
     "/index.html": "flow.html",
@@ -76,6 +86,18 @@ def local_models():
         conn.close()
 
 
+def look_swatches():
+    """CSS colours for the look picker: four plank tones per floor, one paint per wall,
+    and roof, wall and accent colours per exterior character (facade)."""
+    from .facades import SWATCHES
+
+    return dict(
+        floor={key: ["#" + tone for tone in value[1]] for key, value in looks.FLOORS.items()},
+        walls={key: "#" + value[1] for key, value in looks.WALLS.items()},
+        facade={key: ["#" + tone for tone in SWATCHES[key]] for key in looks.FACADES},
+    )
+
+
 def preserve_comparison(original, before):
     """Keep the last frame without making a valid render depend on extra storage."""
     try:
@@ -115,6 +137,24 @@ class UploadPreview:
     windows: list
     passages: list
     expires: float
+    # {"report": public art-direction report, "plans": {candidate id: plan}}
+    direction: dict | None = None
+    # An approved library record: read-only, agents never propose changes to it.
+    reused: bool = False
+
+
+def direct_upload(raw, bare, plan):
+    """Run local art direction for a fresh trace. Failures keep the baseline, visibly."""
+    from . import art_direction
+
+    try:
+        report, plans = art_direction.direct(raw, bare, plan)
+    except Exception as exc:  # the upload must stay usable with its baseline suggestion
+        import traceback
+
+        traceback.print_exc()
+        report, plans = art_direction.failed(exc), {}
+    return dict(report=report, plans=plans)
 
 
 class Workspace:
@@ -136,6 +176,7 @@ class Workspace:
         self.walk_check = (None, None)
         self.upload_previews = {}
         self.flow = Flow(self)
+        self.ai = AgentJobs(self, conflict=RevisionConflict)
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
         if self.state_file.exists():
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
@@ -180,7 +221,11 @@ class Workspace:
         try:
             with path.open("rb") as log:
                 log.seek(max(0, log.seek(0, 2) - 16384))
-                frames = re.findall(rb"(?:^|[\r\n])Fra:(\d{1,8})\b", log.read())
+                tail = log.read()
+            # The edited film renders scene times out of order; it reports film frames.
+            frames = re.findall(rb"PlanFilm kare (\d{1,8})\b", tail) or re.findall(
+                rb"(?:^|[\r\n])Fra:(\d{1,8})\b", tail
+            )
         except OSError:
             return None
         if frames and 1 <= (frame := int(frames[-1]) - offset) <= total:
@@ -398,8 +443,13 @@ class Workspace:
             bare = self._trace_upload(raw, width)
             plan = suggest_layout(bare)
             validate(plan)
+            direction = direct_upload(raw, bare, plan)
         else:
+            from .art_direction import protected
+
             plan = bare = record["plan"]
+            note = "Onaylı kayıt yeniden kullanıldı. Ajanlar bu planı değiştirmez."
+            direction = dict(report=protected(plan, note), plans={})
         windows = daylight.suggest_windows(plan) if record is None else []
         passages = access.suggest_access(plan, windows) if record is None else []
         token = os.urandom(24).hex()
@@ -427,6 +477,8 @@ class Workspace:
                 windows=windows,
                 passages=passages,
                 expires=now + UPLOAD_PREVIEW_SECONDS,
+                direction=direction,
+                reused=record is not None,
             )
         return dict(
             token=token,
@@ -436,6 +488,13 @@ class Workspace:
             windowProposals=copy.deepcopy(windows),
             accessProposals=copy.deepcopy(passages),
             barePlan=copy.deepcopy(bare) if plan != bare else None,
+            direction=copy.deepcopy(direction["report"]),
+            # Display-only. Flow resolves every choice again using this upload token.
+            variants={
+                key: copy.deepcopy(value)
+                for key, value in direction["plans"].items()
+                if key != "baseline" and key in direction["report"].get("order", ())
+            },
         )
 
     def _install_upload(self, raw, plan, width, suffix, *, expected=None):
@@ -521,7 +580,11 @@ class Workspace:
                 "Tur için zemin kat iç mekân klibini seçin.",
             )
             tour_options(
-                plan, args[2], presentation=mode in PRESENTATION_TOURS, walk=mode == "walk"
+                plan,
+                args[2],
+                presentation=mode in PRESENTATION_TOURS,
+                walk=mode == "walk",
+                edit=mode == "edit",
             )
         else:
             render_options(plan, *args, movie=movie)
@@ -554,6 +617,8 @@ class Workspace:
                 result = render_tour(
                     plan, self.root, args[2], blender=self.exe, onstage=onstage, **options
                 )
+                # The local work folder of an edited film stays out of the session record.
+                result.pop("work", None)
                 # The tour CLI returns a filename. Session records use extensionless stems.
                 meta = dict(
                     result,
@@ -849,7 +914,16 @@ class Handler(BaseHTTPRequestHandler):
                 from .rooms import ROOM_GROUPS
 
                 return self.reply(
-                    200, dict(environment=ENVIRONMENTS, furnishing=FURNISHINGS, groups=ROOM_GROUPS)
+                    200,
+                    dict(
+                        environment=ENVIRONMENTS,
+                        furnishing=FURNISHINGS,
+                        groups=ROOM_GROUPS,
+                        look=looks.catalog(),
+                        lookSwatches=look_swatches(),
+                        opening=brief.opening_catalog(),
+                        pack=brief.pack_catalog(),
+                    ),
                 )
             if p.startswith("/catalog/"):
                 name = p.removeprefix("/catalog/")
@@ -870,6 +944,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.agent_state())
             if p == "/api/connection":
                 return self.reply(200, ws.connection())
+            if p == "/api/ai/status":
+                return self.reply(200, ws.ai.status())
             if p == "/api/state":
                 return self.reply(200, ws.state())
             if p == "/api/example":
@@ -885,7 +961,8 @@ class Handler(BaseHTTPRequestHandler):
         else:
             size = int(self.headers.get("Content-Length", 0))
             require(
-                0 < size <= (reuse.IMAGE_LIMIT if p in RAW_UPLOAD_ROUTES else 3_000_000),
+                (0 <= size if p in EMPTY_BODY_ROUTES else 0 < size)
+                and size <= (reuse.IMAGE_LIMIT if p in RAW_UPLOAD_ROUTES else 3_000_000),
                 "Dosya boyutunu kontrol edin.",
             )
             raw = self.rfile.read(size)
@@ -896,6 +973,27 @@ class Handler(BaseHTTPRequestHandler):
                 if not match or len(self.headers.get_all("If-Match")) != 1:
                     raise RevisionConflict("Plan sürümü geçersiz. Sayfayı yenileyin.")
                 expected = match[1]
+            studio_page = self.headers.get("Origin") == "http://" + host
+            if p == "/api/ai/start":
+                # Sending a drawing to a provider needs the Studio page, never a script.
+                if not studio_page:
+                    raise AgentDisabled("Görsel ajanları yalnız Studio’dan başlatılır.")
+                provider = q.get("provider", [])
+                require(len(provider) == 1, "Bir ajan sağlayıcısı seçin.")
+                consent = q.get("consent") == ["1"]
+                return self.reply(200, ws.ai.start(provider[0], consent, raw, expected))
+            if p == "/api/ai/direct":
+                # Sending the plan and the brief to a provider needs the Studio page.
+                if not studio_page:
+                    raise AgentDisabled("Yönetmen yalnız Studio’dan başlatılır.")
+                provider = q.get("provider", [])
+                require(len(provider) == 1, "Bir ajan sağlayıcısı seçin.")
+                ticket = q.get("ticket", [])
+                require(len(ticket) == 1, "Önizleme geçersiz.")
+                consent = q.get("consent") == ["1"]
+                return self.reply(
+                    202, ws.ai.direct(provider[0], consent, ticket[0], raw, expected)
+                )
             if p == "/api/flow/finish":
                 edit = q.get("edit", ["0"])
                 require(edit in (["0"], ["1"]), "İşlem seçimini kontrol et.")
@@ -945,6 +1043,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/ai/login":
+                if not studio_page:
+                    raise AgentDisabled("Ajan girişini Studio’dan başlatın.")
+                return self.reply(200, ws.ai.login(body.get("provider"), expected))
+            if p == "/api/ai/bind":
+                return self.reply(200, ws.ai.bind(body.get("job"), body.get("token"), expected))
+            if p == "/api/ai/poll":
+                return self.reply(200, ws.ai.poll(body.get("job"), expected))
+            if p == "/api/ai/cancel":
+                return self.reply(200, ws.ai.cancel(body.get("job"), expected))
+            if p == "/api/ai/direct/poll":
+                return self.reply(
+                    200, ws.ai.direct_poll(body.get("job"), body.get("have", 0), expected)
+                )
+            if p == "/api/ai/direct/cancel":
+                return self.reply(200, ws.ai.direct_cancel(body.get("job"), expected))
             if p == "/api/flow/suggest":
                 return self.reply(200, brief.suggest(body))
             if p == "/api/flow/preview":

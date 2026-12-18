@@ -57,7 +57,16 @@ class RouteTests(unittest.TestCase):
         for event, idx in zip(pins, [0, 1, 4, 5, 7]):
             self.assertEqual(event["floor"], 0)
             self.assertEqual(event["label"], result["floors"][0]["rooms"][event["room"]]["name"])
-            self.assertLess(math.dist(poses[event["start"] - 1].eye[:2], points[idx]), 1e-6)
+            # The chapter holds the arrival at the clicked point; it may start earlier,
+            # as soon as the camera is inside that room (walk.events follows the room).
+            arrival = [
+                i for i in range(event["start"] - 1, event["end"])
+                if math.dist(poses[i].eye[:2], points[idx]) < 1e-6
+            ]
+            self.assertTrue(arrival, event)
+            x, y, w, d = result["floors"][0]["rooms"][event["room"]]["rect"]
+            ex, ey = poses[event["start"] - 1].eye[:2]
+            self.assertTrue(x - 0.12 < ex < x + w + 0.12 and y - 0.12 < ey < y + d + 0.12)
 
     def test_traced_jpeg_adds_two_doors_and_crosses_the_interior_opening(self):
         with tempfile.TemporaryDirectory() as folder:

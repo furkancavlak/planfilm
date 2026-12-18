@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "planfilm-yonetmen",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "planfilm", "studio", "--workspace", "local/yonetmen-1217/studio", "--port", "8893"],
+      "port": 8893
+    }
+  ]
+}

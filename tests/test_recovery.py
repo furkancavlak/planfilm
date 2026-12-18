@@ -1,0 +1,118 @@
+"""Synthetic tests. No user plans or third-party imagery required."""
+
+import unittest
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+
+from planfilm import agents, orient, painted_floor, recovery, route, tour, vision
+from planfilm.structure import Line
+from tests.test_solid_trace import _plan
+
+
+class RecoveryTest(unittest.TestCase):
+    def test_recessed_entry_and_source_scale(self):
+        ink = _plan()
+        triangle = np.array([[352, 465], [338, 480], [366, 480]], np.int32)
+        cv2.fillPoly(ink, [triangle], 255)
+        with patch.object(
+            vision, "read_rooms", side_effect=lambda image, level, *a, **k: level["rooms"]
+        ):
+            plan = recovery.recover(
+                ink, cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB), 0.5, 10.25, diagonal=False
+            )
+        agents.validate(plan)
+        floor = plan["floors"][0]
+        self.assertEqual(floor["source_box"], [120, 120, 1200, 840])
+        self.assertAlmostEqual(floor["px_per_m"], 1200 / 10.25, places=4)
+        doors = [o for o in floor["openings"] if orient.outward(floor, o) is not None]
+        self.assertEqual(len(doors), 1)
+        door = doors[0]
+        x, y = orient.door_center(floor["walls"][door["wall"]], door["offset"])
+        self.assertAlmostEqual(y, 6.56, places=2)
+        self.assertAlmostEqual(x, 5.0, delta=0.25)
+
+    def test_continuous_wall_is_not_an_opening(self):
+        ink = np.zeros((300, 300), np.uint8)
+        ink[145:156, 40:260] = 230
+        lines = [Line(False, 150, 40, 260, 10)]
+        floor = recovery._level(
+            (40, 40, 260, 260), lines, [[1, 40, 260, 40, 150], [2, 40, 260, 150, 260]], 50.0
+        )
+        self.assertEqual(list(recovery._breaks(ink, floor, lines)), [])
+        ink[145:156, 120:170] = 55
+        (passage,) = recovery._breaks(ink, floor, lines)
+        self.assertEqual(passage["kind"], "passage")
+        self.assertAlmostEqual(passage["width"], 1)
+        self.assertAlmostEqual(passage["offset"], 2.1)
+
+    def test_tiling_preserves_area_and_room_labels(self):
+        pieces = [[1, 4, 10, 0, 3], [1, 2, 12, 3, 5], [2, 12, 18, 3, 5], [1, 3, 11, 5, 7]]
+
+        def paint(tiles):
+            data = np.zeros((7, 18), np.uint8)
+            for label, x0, x1, y0, y1 in tiles:
+                self.assertFalse(data[y0:y1, x0:x1].any())
+                data[y0:y1, x0:x1] = label
+            return data
+
+        result = painted_floor._retile(pieces)
+        np.testing.assert_array_equal(paint(pieces), paint(result))
+        self.assertIn([1, 4, 10, 0, 7], result)
+
+    def test_inclined_wall_stays_solid_to_the_camera(self):
+        floor = dict(
+            name="Ground", walls=[[0, 0, 5, 5, 0.15]], rooms=[], height=3, items=[], openings=[]
+        )
+        plan = dict(version=1, name="Sample", floors=[floor])
+        with self.assertRaises(ValueError):
+            agents.validate(plan)
+        floor["oblique"] = True
+        window = dict(wall=0, offset=3.5, width=1, kind="window")
+        floor["openings"] = [window]
+        agents.validate(plan)
+        with self.assertRaises(ValueError):
+            tour._check_walls(floor, [(2, 3, 1.4), (3, 2, 1.4)])
+        with self.assertRaises(ValueError):
+            route._add_doors(floor, [dict(wall=0, offset=1)])
+        window["kind"] = "door"
+        self.assertIsNone(orient.outward(floor, window))
+        with self.assertRaises(ValueError):
+            agents.validate(plan)
+        floor.update(openings=[], parapets=[0])
+        with self.assertRaises(ValueError):
+            agents.validate(plan)
+
+    def test_matching_entries_require_a_party_wall(self):
+        floor = dict(
+            walls=[[2, 4, 2, 6, 0.16], [18, 4, 18, 6, 0.16]],
+            rooms=[dict(kind="other", rect=[2, 0, 8, 9]), dict(kind="other", rect=[10, 0, 8, 9])],
+            source_box=[0, 0, 1000, 450],
+            px_per_m=50,
+        )
+        doors = [dict(wall=j, kind="door", offset=1, width=0.9) for j in (0, 1)]
+        self.assertEqual(recovery._entries(floor, doors), doors[:1])
+        floor["walls"].append([10, 0, 10, 9, 0.2])
+        self.assertEqual(recovery._entries(floor, doors), doors)
+        doors[1]["offset"] = 1.55
+        self.assertEqual(recovery._entries(floor, doors), doors[:1])
+
+    def test_oblique_glass_needs_evidence_between_jambs(self):
+        ink = np.zeros((240, 240), np.uint8)
+        cv2.line(ink, (30, 30), (210, 210), 255, 7)
+        edge = [30, 30, 210, 210, 7]
+        self.assertFalse(list(recovery._slant_windows(ink, edge, 45, 1)))
+        cv2.line(ink, (90, 90), (148, 148), 145, 8)
+        windows = list(recovery._slant_windows(ink, edge, 45, 1))
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["kind"], "window")
+        self.assertAlmostEqual(windows[0]["offset"], 2.8, delta=0.15)
+
+    def test_interior_partitions_exclude_the_exterior(self):
+        ink = np.zeros((240, 240), np.uint8)
+        cv2.line(ink, (40, 20), (210, 190), 255, 5)
+        cv2.line(ink, (40, 100), (130, 190), 255, 5)
+        out = painted_floor.partitions(ink, [[40, 20, 210, 190, 5]], 30, [[0, 0, 240, 0, 240]])
+        self.assertEqual(len(out), 1)
+        self.assertAlmostEqual(out[0][1] - out[0][0], 60, delta=5)

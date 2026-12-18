@@ -118,6 +118,190 @@ class Brief(unittest.TestCase):
         self.assertEqual(r["plan"]["environment"], "avlu")
         self.assertTrue(r["warnings"])
 
+    def test_look_option_is_validated_merged_and_reported(self):
+        result = brief.prepare(self.plan, "Salonu göster", {"look": {"floor": "walnut"}})
+        self.assertEqual(result["plan"]["look"], {"floor": "walnut"})
+        self.assertEqual(result["settings"]["look"], {"floor": "walnut"})
+        self.assertNotIn("look", self.plan)
+        # Merged key by key over a look the plan already has.
+        styled = dict(copy.deepcopy(self.plan), look={"floor": "oak", "walls": "sage"})
+        choice = {"look": {"floor": "ash", "light": "dusk"}}
+        result = brief.prepare(styled, "Salonu göster", choice)
+        self.assertEqual(result["plan"]["look"], {"floor": "ash", "walls": "sage", "light": "dusk"})
+        self.assertEqual(result["settings"]["look"], result["plan"]["look"])
+        kept = brief.prepare(styled, "Salonu göster", {})["settings"]["look"]
+        self.assertEqual(kept, styled["look"])
+        self.assertEqual(brief.prepare(self.plan, "Salonu göster", {})["settings"]["look"], {})
+        self.assertNotIn("look", brief.prepare(self.plan, "Salonu göster", {})["plan"])
+        for bad in ({"light": "moon"}, {"floor": 1}, "walnut"):
+            with self.subTest(look=bad), self.assertRaises(ValueError):
+                brief.prepare(self.plan, "Salonu göster", {"look": bad})
+        # Unknown keys are ignored, as in looks.clean.
+        self.assertEqual(
+            brief.prepare(self.plan, "Salon", {"look": {"sky": "x"}})["settings"]["look"], {}
+        )
+        # The suggest picker validates the same choice and keeps its own reply shape.
+        picked = brief.suggest(dict(prompt="Salon", options={"look": {"floor": "oak"}}))
+        self.assertNotIn("look", picked)
+        with self.assertRaises(ValueError):
+            brief.suggest(dict(prompt="Salon", options={"look": {"walls": "pink"}}))
+
+    def test_chosen_light_drops_only_the_light_warning(self):
+        special = "Özel ışık"
+        night = brief.prepare(self.plan, "Gece salonu göster", {})
+        self.assertTrue(any(special in w for w in night["warnings"]))
+        lit = brief.prepare(self.plan, "Gece salonu göster", {"look": {"light": "night"}})
+        self.assertFalse(any(special in w for w in lit["warnings"]))
+        self.assertEqual(lit["plan"]["look"], {"light": "night"})
+        sunset = brief.prepare(self.plan, "Güneş batarken salon", {"look": {"light": "golden"}})
+        self.assertFalse(any(special in w for w in sunset["warnings"]))
+        # Other unsupported requests still warn, and a floor choice alone keeps the warning.
+        music = brief.prepare(self.plan, "Gece müzikli salon", {"look": {"light": "night"}})
+        self.assertTrue(any(special in w for w in music["warnings"]))
+        floor = brief.prepare(self.plan, "Gece salonu göster", {"look": {"floor": "oak"}})
+        self.assertTrue(any(special in w for w in floor["warnings"]))
+
+    def test_facade_option_reaches_the_plan_for_stills_and_films(self):
+        for kind in ("iso", "showcase", "walk"):
+            with self.subTest(kind=kind):
+                result = brief.prepare(self.plan, "", {"kind": kind, "look": {"facade": "ege"}})
+                self.assertEqual(result["plan"]["look"], {"facade": "ege"})
+                self.assertEqual(result["settings"]["look"], {"facade": "ege"})
+        with self.assertRaises(ValueError):
+            brief.prepare(self.plan, "", {"kind": "iso", "look": {"facade": "gotik"}})
+
+    def test_opening_option_reaches_only_its_films(self):
+        staged = {"build": "staged", "camera": "corner"}
+        for kind in sorted(brief.OPENING_FILMS):
+            with self.subTest(kind=kind):
+                result = brief.prepare(self.plan, "", {"kind": kind, "opening": staged})
+                self.assertEqual(result["plan"]["opening"], staged)
+                # The edited film has no opening camera: only its build is reported.
+                shown = staged if kind in brief.OPENING_CAMERA_FILMS else "staged"
+                self.assertEqual(result["settings"]["opening"], shown)
+                self.assertIsNone(result["issue"])
+                body, movie = brief.request(result)
+                self.assertTrue(movie)
+                self.assertEqual(body["plan"]["opening"], staged)
+                short = brief.prepare(self.plan, "", {"kind": kind, "opening": "staged"})
+                self.assertEqual(short["plan"]["opening"], "staged")
+                # The default object form is stored compactly.
+                compact = {"kind": kind, "opening": {"build": "staged", "camera": "auto"}}
+                self.assertEqual(brief.prepare(self.plan, "", compact)["plan"]["opening"], "staged")
+                plain = brief.prepare(self.plan, "", {"kind": kind})
+                self.assertNotIn("opening", plain["plan"])
+                self.assertEqual(plain["settings"]["opening"], "classic")
+        for kind in ("iso", "interior", "top", "orbit", "clip", "assembly", "tour", "exterior"):
+            with self.subTest(kind=kind):
+                result = brief.prepare(self.plan, "", {"kind": kind, "opening": "staged"})
+                self.assertNotIn("opening", result["plan"])
+                self.assertIsNone(result["settings"]["opening"])
+        for bad in ("slow", {"build": "classic", "camera": "corner"},
+                    {"camera": "drone"}, {"seed": -1}, 7):
+            with self.subTest(opening=bad), self.assertRaises(ValueError):
+                brief.prepare(self.plan, "", {"kind": "walk", "opening": bad})
+        picked = brief.suggest(dict(prompt="", options={"kind": "walk", "opening": "staged"}))
+        self.assertNotIn("opening", picked)
+        with self.assertRaises(ValueError):
+            brief.suggest(dict(prompt="", options={"kind": "walk", "opening": "fast"}))
+
+    def test_pack_option_reaches_stills_and_films(self):
+        for kind in ("interior", "iso", "clip", "walk", "showcase"):
+            with self.subTest(kind=kind):
+                result = brief.prepare(self.plan, "", {"kind": kind, "pack": "klasik"})
+                self.assertEqual(result["plan"]["pack"], "klasik")
+                self.assertEqual(result["settings"]["pack"], "klasik")
+                self.assertIsNone(result["issue"])
+                self.assertEqual(brief.request(result)[0]["plan"]["pack"], "klasik")
+        plain = brief.prepare(self.plan, "", {"kind": "iso"})
+        self.assertNotIn("pack", plain["plan"])
+        self.assertIsNone(plain["settings"]["pack"])
+        # A pack the plan already carries is kept and reported; the user's choice wins.
+        carried = dict(copy.deepcopy(self.plan), pack="akdeniz")
+        self.assertEqual(brief.prepare(carried, "", {"kind": "iso"})["settings"]["pack"], "akdeniz")
+        chosen = brief.prepare(carried, "", {"kind": "iso", "pack": "endustriyel"})
+        self.assertEqual(chosen["plan"]["pack"], "endustriyel")
+        for bad in ("modern", 3, {}, "../klasik"):
+            with self.subTest(pack=bad), self.assertRaises(ValueError):
+                brief.prepare(self.plan, "", {"kind": "iso", "pack": bad})
+        picked = brief.suggest(dict(prompt="", options={"pack": "klasik"}))
+        self.assertNotIn("pack", picked)
+        with self.assertRaises(ValueError):
+            brief.suggest(dict(prompt="", options={"pack": "x"}))
+
+    def test_pack_catalog_marks_missing_models(self):
+        from planfilm import packs
+
+        cat = brief.pack_catalog()
+        self.assertEqual(set(cat), set(packs.available()))
+        self.assertEqual(
+            {k: v["label"] for k, v in cat.items()},
+            {"iskandinav": "Sıcak modern", "klasik": "Klasik takım",
+             "endustriyel": "Endüstriyel loft", "akdeniz": "Akdeniz yazlık"},
+        )
+        for value in cat.values():
+            self.assertTrue(value["detail"].endswith("."))
+            self.assertGreater(value["models"], 0)
+        with tempfile.TemporaryDirectory() as empty, \
+                patch.object(packs, "asset_root", lambda: __import__("pathlib").Path(empty)):
+            bare = brief.pack_catalog()
+        for value in bare.values():
+            self.assertEqual(value["present"], 0)
+            self.assertIs(value["downloaded"], False)
+
+    def test_opening_catalog_and_labels(self):
+        cat = brief.opening_catalog()
+        self.assertEqual(cat["films"], ["edit", "explore", "showcase", "walk"])
+        self.assertEqual(cat["cameraFilms"], ["explore", "showcase", "walk"])
+        self.assertEqual([v["label"] for v in cat["builds"].values()], ["Klasik", "Kademeli inşa"])
+        self.assertEqual([v["label"] for v in cat["cameras"].values()],
+                         ["Otomatik", "Cephe", "Giriş", "Köşe", "Kuşbakışı"])
+        self.assertEqual(list(cat["cameras"]), ["auto", "facade", "entrance", "corner", "overhead"])
+        for group in ("builds", "cameras"):
+            for value in cat[group].values():
+                self.assertTrue(value["detail"].endswith("."))
+        self.assertEqual(brief.opening_label({"build": "staged", "camera": "corner"}),
+                         "Kademeli inşa · Köşe kamerası")
+        self.assertEqual(brief.opening_label("staged"), "Kademeli inşa")
+        self.assertEqual(brief.opening_label("classic"), "Klasik")
+
+    def test_film_length_and_samples_follow_a_longer_opening(self):
+        """A retimed staged opening that lengthens the film moves length and samples."""
+        from planfilm import showcase, walk
+
+        extra = 96
+        real_showcase, real_walk = showcase.events, walk.events
+
+        def longer(rows):
+            out = []
+            for row in rows:
+                row = dict(row)
+                if row["start"] > 48:
+                    row["start"] += extra
+                if row["end"] >= 48:
+                    row["end"] += extra
+                out.append(row)
+            return out
+
+        for kind, module, real in (("showcase", showcase, real_showcase),
+                                   ("walk", walk, real_walk)):
+            with self.subTest(kind=kind):
+                before = brief.prepare(self.plan, "", {"kind": kind})
+                first = drafts.samples(before["settings"], before["plan"])
+                with patch.object(module, "events", lambda plan, real=real: longer(real(plan))):
+                    after = brief.prepare(self.plan, "", {"kind": kind, "opening": "staged"})
+                    moved = drafts.samples(after["settings"], after["plan"])
+                self.assertEqual(after["settings"]["frames"], before["settings"]["frames"] + extra)
+                fixed = 2 if kind == "showcase" else 1
+                self.assertEqual(moved[:fixed], [n + extra for n in first[:fixed]])
+        # Today's numbers are unchanged.
+        showcase_now = brief.prepare(self.plan, "", {"kind": "showcase"})
+        self.assertEqual(showcase_now["settings"]["frames"], showcase.FRAMES)
+        self.assertEqual(drafts.samples(showcase_now["settings"], showcase_now["plan"]),
+                         [92, 332, 530])
+        walk_now = brief.prepare(self.plan, "", {"kind": "walk"})
+        self.assertEqual(drafts.samples(walk_now["settings"], walk_now["plan"])[:2], [155, 362])
+
     def test_without_route_can_still_edit(self):
         self.plan.pop("tour")
         self.assertTrue(brief.prepare(self.plan, "yürüyüş", {})["issue"])

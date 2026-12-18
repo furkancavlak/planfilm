@@ -20,6 +20,8 @@ import blend_motion
 import blender_scene as studio
 import showcase
 import site_layout
+import staging
+from orient import canonical
 from tour import validate_tour
 
 
@@ -97,8 +99,8 @@ def assemble(scene, model, plan, entry, *, dusk=False):
                 opened = min(245, 238 + int(max(0, clearance - 0.3) / (3 * length / 122)))
                 blend_facade.leaf(model, entry, structure, opened)
         before = set(scene.objects)
-        blend_facade.cornice(model, level, top)
-        blend_facade.accents(model, level)
+        blend_facade.cornice(model, level, top, None if top else levels[n + 1], base)
+        blend_facade.accents(model, level, None if n else entry)
         if not n:
             blend_facade.hall(model, level, entry)
         blend_facade.portal(model, level, entry, top)
@@ -179,8 +181,13 @@ def lighting(scene, model, ground, args, *, presentation=None):
     if presentation is not None:
         for t, power in ((305, 7.35), (371, 0.0)):
             key(sun, "energy", power, t)
+        # Staged: the paper dissolves onto the grass plot right after the plan, so the
+        # exposure comes down with it to an outdoor value (the dark lawn needs a little
+        # more than the grey paper did) and reaches the classic value at frame 96.
+        plot = ((showcase.PLAN_END + 14, 0.42),) if args.staged else ()
         for t, strength in (
             (showcase.PLAN_END - 4, 0.85),
+            *plot,
             (96, 0.21),
             (showcase.ROOF_END, 0.255),
             (320, 0.255),
@@ -309,12 +316,58 @@ def main():
     modes.add_argument("--showcase", action="store_true", help="25-second architectural film")
     modes.add_argument("--explore", action="store_true", help="Room-by-room villa walkthrough")
     modes.add_argument("--walk", action="store_true", help="Build and walk in one camera take")
+    modes.add_argument(
+        "--edit", action="store_true", help="Edited film: separate setups cut together"
+    )
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
+    parser.add_argument("--work", type=Path, help="Edited film: folder for the setup frames")
+    parser.add_argument("--cuts", type=Path, help="Edited film: resolved setup list (JSON)")
+    parser.add_argument("--setups", help="Edited film: comma-separated setup numbers to render")
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="Staged opening (as plan opening=staged) for frame studies",
+    )
+    parser.add_argument(
+        "--camera",
+        choices=[c for c in staging.CAMERAS if c != "auto"],
+        help="Staged opening with this camera sequence, for frame studies",
+    )
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.dusk and not (args.frames or args.exterior):
         parser.error("--dusk requires --frames or --exterior")
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+    cuts = None
+    if args.edit:
+        import edit
+
+        # Resolved on the uploaded plan (an explicit list is in its coordinates); the
+        # setups themselves are in the canonical frame built below.
+        if args.cuts:
+            cuts = edit.from_json(json.loads(args.cuts.read_text(encoding="utf-8")))
+        else:
+            cuts = edit.setups(plan)
+        if not args.frames and not args.work:
+            parser.error("--edit requires --work or --frames")
+    # The scene, facade, garden and every camera mode are laid out for a front
+    # (+Y) entrance. Build a turned copy for a side or top entrance; the saved
+    # plan, its opening indices and the validated route are left untouched.
+    plan, _ = canonical(plan)
     entry = validate_tour(plan)
+    # The staged opening replaces the plan-to-house build of the showcase, explore and
+    # walk films. The short tour and the garden arc keep their own assembly.
+    args.staged = args.staged or bool(args.camera) or staging.enabled(plan)
+    if args.staged:
+        # Study flags act on this in-memory copy only; the plan file is not touched.
+        opening = staging.settings(plan)
+        plan["opening"] = {
+            "build": "staged",
+            "camera": args.camera or opening["camera"],
+            **({"seed": opening["seed"]} if opening["seed"] is not None else {}),
+        }
+    if args.staged and not (args.showcase or args.explore or args.walk or args.edit):
+        print("PlanFilm: opening=staged applies to --showcase, --explore and --walk only.")
+        args.staged = False
     if args.walk:
         from walk import validate_walk
 
@@ -328,13 +381,19 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model(plan)
-    if args.showcase or args.explore or args.walk:
+    model.tour = True
+    preset = model.look.get("light")
+    if preset and args.dusk:
+        # The plan's own time of day wins over the twilight study flag.
+        print("PlanFilm: look.light is set; --dusk is ignored.")
+        args.dusk = False
+    if args.showcase or args.explore or args.walk or args.edit:
         import blend_showcase_build
         import blend_showcase_camera
         import blend_showcase_room
 
-        height = blend_showcase_build.build(scene, model, plan, entry)
-        blend_showcase_room.furnish(scene, model, plan)
+        height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged)
+        blend_showcase_room.furnish(scene, model, plan, staged=args.staged)
         lighting(scene, model, plan["floors"][0], args, presentation=plan)
     else:
         height = assemble(scene, model, plan, entry, dusk=args.dusk)
@@ -344,7 +403,13 @@ def main():
 
         dusk(scene, model, plan["floors"], entry)
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
-    if args.walk:
+    settle = None
+    if args.edit:
+        import blend_edit
+
+        # The look preset settles its low sun on the finished house.
+        end_frame = settle = blend_edit.prepare(scene, model, plan, args, cuts)
+    elif args.walk:
         import blend_walk
 
         end_frame = blend_walk.draw_path(scene, model, plan, args)
@@ -358,6 +423,21 @@ def main():
         blend_showcase_camera.draw_path(scene, plan, entry, height)
     else:
         draw_path(scene, plan, entry, height)
+    if preset:
+        studio.blend_lighting.tour_light(
+            scene, model, plan["floors"], preset, entry, settle=settle or min(end_frame, 740)
+        )
+    if args.staged:
+        # Evening garden lights come on with the planting, not on bare masonry.
+        for obj in scene.objects:
+            if obj.type == "LIGHT" and obj.name.startswith("Garden | graze"):
+                watt = obj.data.energy
+                for frame, value in (
+                    (showcase.ROOF_END + 1, 0.0),
+                    (showcase.GARDEN_END - 32, watt),
+                ):
+                    obj.data.energy = value
+                    obj.data.keyframe_insert(data_path="energy", frame=frame)
     scene.frame_end = end_frame
     scene.frame_set(361 if args.exterior else 1)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -370,16 +450,23 @@ def main():
     else:
         for t, denoise in [
             (1, False),
-            (showcase.PLAN_END + 1 if args.showcase or args.walk else 46, True),
+            (showcase.PLAN_END + 1 if args.showcase or args.walk or args.edit else 46, True),
         ]:
             key(scene.cycles, "use_denoising", denoise, t)
-    if (args.showcase or args.walk) and args.samples < 32:
+    if (args.showcase or args.walk or args.edit) and args.samples < 32:
         key(scene.cycles, "samples", 32, 1)
         key(scene.cycles, "samples", 32, showcase.PLAN_END)
         key(scene.cycles, "samples", args.samples, showcase.PLAN_END + 1)
     if args.samples <= 16:
         scene.cycles.adaptive_threshold = 0.042
-    if args.frames:
+    if args.edit:
+        blend_edit.configure(scene, args)
+        if args.frames:
+            blend_edit.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
+        else:
+            chosen = {int(n) for n in args.setups.split(",")} if args.setups else None
+            blend_edit.render(scene, cuts, args.work, chosen)
+    elif args.frames:
         scene.cycles.use_animated_seed = False
         scene.cycles.max_bounces = 6
         for frame in map(int, args.frames.split(",")):

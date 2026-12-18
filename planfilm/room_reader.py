@@ -19,18 +19,25 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import angled_rooms, cad_rooms, textured_rooms
+
 _ROOM_LABELS = (
-    ("living", "Salon", "salon|oturma odası|oturma alanı|living room|living|lounge"),
+    ("living", "Salon", "salon|oturma odası|oturma alanı|living room|living|lounge|great room"),
     ("dining", "Yemek odası", "yemek odası|yemek alanı|dining room|dining"),
     ("kitchen", "Mutfak", "mutfak|açık mutfak|kitchen"),
     ("bedroom", "Yatak odası", "yatak odası|yatak|bedroom"),
-    ("bedroom", "Ebeveyn yatak odası", "ebeveyn yatak odası|master bedroom"),
+    (
+        "bedroom",
+        "Ebeveyn yatak odası",
+        "ebeveyn yatak odası|e yatak odası|master bedroom|master suite|owners suite|owner suite"
+        "|primary suite",
+    ),
     ("bedroom", "Çocuk odası", "çocuk odası|çocuk|genç odası|kids room"),
     ("bath", "Banyo", "banyo|bathroom|bath"),
     ("bath", "Ebeveyn banyosu", "ebeveyn banyo|ebeveyn banyosu|ensuite"),
     ("bath", "WC", "wc|w c|tuvalet|lavabo|toilet"),
-    ("hall", "Hol", "hol|koridor|hall|hallway|corridor"),
-    ("hall", "Antre", "antre|giriş holü|vestibül|foyer|entrance hall"),
+    ("hall", "Hol", "hol|holü|koridor|hall|hallway|corridor"),
+    ("hall", "Antre", "antre|giriş holü|g holü|vestibül|foyer|entrance hall|entry"),
     ("hall", "Servis girişi", "mud room|mudroom|servis girişi"),
     ("hall", "Sahanlık", "sahanlık|landing"),
     ("terrace", "Teras", "teras|terrace|veranda"),
@@ -40,6 +47,7 @@ _ROOM_LABELS = (
     ("closet", "Giyinme odası", "giyinme odası|giyinme|dressing room|walk in closet"),
     ("closet", "Dolap", "dolap|closet|gardırop"),
     ("closet", "Kiler", "kiler|pantry"),
+    ("other", "Garaj", "garage|garaj"),
     ("stairs", "Merdiven", "merdiven|staircase|stairs"),
 )
 
@@ -199,10 +207,17 @@ def _ocr_lines(image, psm=11):
     return _windows_lines(png)
 
 
+# Words that are close to an alias but name no room on their own. A lone
+# "Suite" under "Owners'" must not be corrected to "ensuite" (a bath).
+_NOT_ROOMS = frozenset({"suite"})
+
+
 @lru_cache(maxsize=1024)
 def _match(text):
     if text in _ALIASES:
         return *_ALIASES[text], 1.0
+    if text in _NOT_ROOMS:
+        return None
     # Small sans-serif 'n' often separates into two letters in raster exports.
     if len(text) >= 6 and "ri" in text and text.replace("ri", "n") in _ALIASES:
         return *_ALIASES[text.replace("ri", "n")], 0.9
@@ -278,6 +293,41 @@ def _labels(lines, left, top, scale, strict=False):
                 yield _Label(kind, name, score, x, y)
 
 
+def _stacked(lines, left, top, scale):
+    """Yield exact two-word titles printed on two centred lines ("Owners'" over "Suite").
+
+    Only joins whose parts are not room words by themselves are accepted, so a
+    title already read on one line is never duplicated or reinterpreted.
+    """
+    words = [word for line in lines for word in line if _tokens(word.text)]
+    for upper in words:
+        head = _tokens(upper.text)[-1]
+        if head in _ALIASES:
+            continue
+        for lower in words:
+            if lower is upper:
+                continue
+            tail = _tokens(lower.text)[0]
+            height = max(upper.h, lower.h)
+            gap = lower.y - upper.y - upper.h
+            if (
+                tail in _ALIASES
+                or (head + tail) not in _ALIASES
+                or not -0.2 * height <= gap <= 0.9 * height
+                or min(upper.h, lower.h) < 0.6 * height
+                or abs(upper.x + upper.w / 2 - lower.x - lower.w / 2) > 0.5 * max(upper.w, lower.w)
+            ):
+                continue
+            certainty = (upper.confidence + lower.confidence) / 2
+            if certainty < 35:
+                continue
+            kind, name = _ALIASES[head + tail]
+            score = 100 + 0.18 * certainty + 0.75 * min(16, len(head + tail))
+            x = left + (upper.x + upper.w / 2) / scale
+            y = top + (upper.y + upper.h + lower.y) / (2 * scale)
+            yield _Label(kind, name, score, x, y)
+
+
 def _unline(image, ppm):
     ink = cv2.inRange(image, 0, 170)
     span = max(18, round(ppm * 0.4))
@@ -289,7 +339,8 @@ def _unline(image, ppm):
 def _scan(image, left, top, psm=11, zoom=None):
     scale = min(zoom or (5 if psm == 6 else 3), 2500 / max(image.shape))
     large = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-    return list(_labels(_ocr_lines(large, psm), left, top, scale))
+    lines = _ocr_lines(large, psm)
+    return [*_labels(lines, left, top, scale), *_stacked(lines, left, top, scale)]
 
 
 def _inside(x, y, box):
@@ -555,8 +606,105 @@ def _open_zones(room, hits, ppm, x, y):
     return divide(room["rect"], anchors)
 
 
-def read_rooms(gray, floor, index, *, open_plan=False):
+def _textured_hits(image, left, top, ppm):
+    """Read small titles on wood or tile finishes in at most textured_rooms.CALLS OCR calls."""
+    lines = textured_rooms.text_lines(image, ppm, _ocr_lines)
+    hits = list(_labels(lines, left, top, 1, strict=True))
+    for kind, name, confidence, x, y in textured_rooms.local_titles(lines):
+        score = 100 + 0.18 * confidence + 0.75 * len(name)
+        hits.append(_Label(kind, name, score, left + x, top + y))
+    return hits
+
+
+def _fill_textured(image, left, top, ppm, boxes, unknown, candidates):
+    """Give rooms that every ordinary pass left without any title a textured reading.
+
+    Rooms with any candidate, even contradictory ones (often two rooms merged
+    by the tracer), are left untouched for review. Hits must fall inside the
+    room and outside every other room rectangle, and must agree on one title;
+    a contradictory textured reading changes nothing. Returns the filled indexes.
+    """
+    empty = [i for i in unknown if not candidates[i]]
+    if not empty:
+        return []
+    hits = _textured_hits(image, left, top, ppm)
+    filled = []
+    for i in empty:
+        local = [
+            hit
+            for hit in hits
+            if _inside(hit.x, hit.y, boxes[i])
+            and not any(_inside(hit.x, hit.y, box) for j, box in enumerate(boxes) if j != i)
+        ]
+        if local and _pick(local):
+            candidates[i] = local
+            filled.append(i)
+    return filled
+
+
+def _carve(rooms, floor, image, left, top, ppm, labels, boxes, unknown, candidates):
+    """Apply cad_rooms.carve and rebuild boxes, unread indexes and room-local candidates.
+
+    Unchanged rooms keep their candidates. New pieces take only hits inside
+    them and outside every other room, so a carved title never leaks.
+    Returns the inputs unchanged (plus an empty flag set) when nothing is carved.
+    """
+    pool = [*labels, *(hit for found in candidates.values() for hit in found)]
+    reread = None
+    if _tesseract():
+
+        def reread(box):
+            return _room_crop(image, box, left, top, ppm)
+
+    split = cad_rooms.carve(rooms, floor, image, left, top, pool, reread)
+    if split is None:
+        return rooms, boxes, unknown, candidates, set()
+    x, y = floor["source_box"][:2]
+    rooms = split.rooms
+    old, boxes = boxes, [
+        (x + a * ppm, y + b * ppm, x + (a + c) * ppm, y + (b + d) * ppm)
+        for a, b, c, d in (room["rect"] for room in rooms)
+    ]
+    fresh = [*pool, *split.hits]
+    cells = [
+        box
+        for box, origin, parent in zip(boxes, split.origin, split.parent)
+        if origin is None and parent is None
+    ]
+    known = set(unknown)
+    unknown, rebuilt = [], {}
+    for i, room in enumerate(rooms):
+        j, host = split.origin[i], split.parent[i]
+        if j is not None:
+            if j in known:
+                unknown.append(i)
+                rebuilt[i] = candidates[j]
+            continue
+        if not cad_rooms.unknown(room):
+            continue
+        unknown.append(i)
+        if host is not None:
+            # Remainder pieces stay one zoned room: they share the evidence left
+            # in their source room, so no piece is titled by how it was cut.
+            rebuilt[i] = [
+                hit
+                for hit in fresh
+                if _inside(hit.x, hit.y, old[host])
+                and not any(_inside(hit.x, hit.y, cell) for cell in cells)
+            ]
+        else:
+            rebuilt[i] = [
+                hit
+                for hit in fresh
+                if _inside(hit.x, hit.y, boxes[i])
+                and not any(_inside(hit.x, hit.y, box) for k, box in enumerate(boxes) if k != i)
+            ]
+    return rooms, boxes, unknown, rebuilt, split.flagged
+
+
+def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
     """Return cloned rooms labeled exclusively within this floor's source pixels."""
+    painted = textured
     rooms = [dict(room, rect=list(room["rect"])) for room in floor["rooms"]]
     unknown = [
         i
@@ -588,6 +736,16 @@ def read_rooms(gray, floor, index, *, open_plan=False):
         sharp = cv2.addWeighted(image, 2, cv2.GaussianBlur(image, (3, 3), 0.78), -1, 0)
         enlarged = cv2.resize(sharp, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
         labels.extend(_labels(_ocr_lines(enlarged), left, top, scale))
+    if textured and _tesseract() and np.mean((image > 140) & (image < 243)) > 0.35:
+        # Remove variations in wood and tile backgrounds before reading dark type.
+        size = round(0.155 * ppm) | 1
+        pen = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+        text = 255 - cv2.convertScaleAbs(
+            cv2.morphologyEx(image, cv2.MORPH_BLACKHAT, pen), alpha=1.9
+        )
+        labels.extend(_scan(text, left, top))
+    else:
+        textured = False
     protected = [box for i, box in enumerate(boxes) if i not in unknown]
     candidates = {
         i: [
@@ -615,6 +773,25 @@ def read_rooms(gray, floor, index, *, open_plan=False):
                 for label in _room_crop(image, boxes[i], left, top, ppm)
                 if not any(_inside(label.x, label.y, box) for box in protected)
             ]
+            if textured and not candidates[i]:
+                u, v, r, t = boxes[i]
+                a, b = max(0, round(u - left)), max(0, round(v - top))
+                crop = image[b : round(t - top), a : round(r - left)]
+                if min(crop.shape) >= 1.2 * ppm:
+                    size = round(0.225 * ppm) | 1
+                    pen = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+                    cleaned = 255 - cv2.convertScaleAbs(
+                        cv2.morphologyEx(crop, cv2.MORPH_BLACKHAT, pen), alpha=1.9
+                    )
+                    hits = _scan(cleaned, left + a, top + b) or _scan(
+                        crop, left + a, top + b, psm=6, zoom=3
+                    )
+                    candidates[i] = [
+                        hit
+                        for hit in hits
+                        if _inside(hit.x, hit.y, boxes[i])
+                        and not any(_inside(hit.x, hit.y, box) for box in protected)
+                    ]
         remaining = {i: boxes[i] for i in unread if not candidates[i]}
         for i, hits in _mosaic_labels(image, remaining, left, top, ppm).items():
             candidates[i] = [
@@ -623,11 +800,26 @@ def read_rooms(gray, floor, index, *, open_plan=False):
                 if _inside(label.x, label.y, boxes[i])
                 and not any(_inside(label.x, label.y, box) for j, box in enumerate(boxes) if j != i)
             ]
+        if painted and textured_rooms.applies(image):
+            # Low-resolution rendered sale drawings print 4-8 px titles over
+            # wood and tile. One bounded, scale-normalized row reading fills
+            # only rooms that are still entirely unread.
+            _fill_textured(image, left, top, ppm, boxes, unknown, candidates)
+    flagged = set()
+    if not painted and not floor.get("parapets"):
+        # Ink plans: split titled rooms closed off by partial partitions
+        # (painted/textured sheets hide wall ink and are left as read; floors
+        # with traced parapets are already partitioned by terrace detail).
+        rooms, boxes, unknown, candidates, flagged = _carve(
+            rooms, floor, image, left, top, ppm, labels, boxes, unknown, candidates
+        )
     identified = {i: _pick(candidates[i]) for i in unknown}
     zones = {}
     if open_plan:
         for i in unknown:
-            parts = _open_zones(rooms[i], candidates[i], ppm, x, y)
+            # Zone only from titles inside this piece (carved remainders share evidence).
+            local = [hit for hit in candidates[i] if _inside(hit.x, hit.y, boxes[i])]
+            parts = _open_zones(rooms[i], local, ppm, x, y)
             if (
                 parts
                 and len(rooms) + sum(len(p) - 1 for p in zones.values()) + len(parts) - 1 <= 300
@@ -646,6 +838,13 @@ def read_rooms(gray, floor, index, *, open_plan=False):
                 label = siblings[0]
         if label:
             room.update(kind=label.kind, name=label.name)
-        elif not candidates[i] and _corridor(room, floor):
+        elif not candidates[i] and i not in flagged and _corridor(room, floor):
+            # A flagged room still holds an enclosed, untitled cell: leave it for review.
             room.update(kind="hall", name="Koridor")
-    return [part for i, room in enumerate(rooms) for part in zones.get(i, [room])]
+    result = [part for i, room in enumerate(rooms) for part in zones.get(i, [room])]
+    if textured:
+        # Wood or tile backgrounds hide wall ink; keep the fragments as read.
+        return result
+    # Stepped oblique floors: give confident titles a usable zone (no-op otherwise).
+    hits = [*labels, *(hit for found in candidates.values() for hit in found)]
+    return angled_rooms.refit(result, floor, image, left, top, hits)

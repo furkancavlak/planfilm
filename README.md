@@ -1,10 +1,9 @@
 # PlanFilm
 
-> **Kullanım şartı:** Kullanmak, kodu alıp geliştirmek ve üstüne kendi işini yapmak serbest. Alıp "ben yaptım"
-> diye sahiplenmek, kendi sisteminmiş gibi tanıtmak yasak. Video çekerken ya da paylaşırken kaynağı göster:
-> PlanFilm, Furkan Cavlak, https://github.com/furkancavlak/planfilm (ayrıntı `LICENSE` dosyasında).
+> **Lisans:** MIT. Kullanmak, değiştirmek, dağıtmak ve ticari işte kullanmak serbest; kopyalarda telif satırı
+> ve lisans metni kalır (ayrıntı `LICENSE` dosyasında).
 
-PlanFilm bir kat planını tarayıcıda düzeltip Blender ile görselleştirmeye yarar. Yerel çalışır. İlk deneme için `examples/avlu.json` hazır gelir. Aşağıdaki iki görüntü bu örnekten, isteğe bağlı doku paketiyle üretildi.
+PlanFilm bir kat planını tarayıcıda düzeltip Blender ile görselleştirmeye yarar. Varsayılan akış yereldir. İsteğe bağlı model desteği, izninizle çizim görsellerini seçtiğiniz sağlayıcıya iletir. İlk deneme için `examples/avlu.json` hazır gelir. Aşağıdaki iki görüntü bu örnekten, isteğe bağlı doku paketiyle üretildi.
 
 ![Avlu örnek dairesinin salonu](docs/example-interior.png)
 
@@ -59,9 +58,12 @@ Yalnızca önizleme özetindeki seçenekler uygulanır. Özel süre, konuşma, m
 
 ### Neler otomatik okunur?
 
+- Tek katlı, dokulu satış planlarında ilk okuma kapanmazsa okuyucu duvar kalınlığını ve eşik çizgilerini tekrar inceler. Giriş okunu, kapı yayını ve renkli sahanlığı değerlendirir. Dış duvarlar arasındaki genişliği girin. Veranda dahil toplam genişlik, oda ölçeğini değiştirebilir.
+- Renkli ve eğik cepheli bazı çizimlerde dış duvarlar ve pencereler eğik kalabilir. Zemin küçük dikdörtgenlerden oluşur. Eğik duvarda kapı ve korkuluk desteklenmez. Önizlemede özellikle köşeleri, iç bölmeleri ve mobilyaları kontrol edin. Turun çalışması, bütün odaların doğru okunduğu anlamına gelmez.
 - Okuyucu aynı sayfadaki katları, yatay ve düşey duvarları, kapı yaylarını ve cam çizgilerini arar. Sık basamaklar merdiveni, düzenli döşeme çizgileri ve korkuluklar yan terasları bulmaya yardımcı olur. Düz, okunaklı, ölçeği katlar arasında değişmeyen çizimler en iyi sonucu verir. Ölçü çizgileri, taramalar ve ince duvarlar hata kaynağıdır.
-- Tek katlı, dikdörtgen dış hatlı CAD çizimlerinde okuyucu paralel ince duvar çizgilerini de arar. Açık mutfak, yemek alanı ve salon etiketleri netse aralarına duvar eklemeden yerleşim alanları önerebilir. Ölçüyü ve dış sınırı orijinal paftayla karşılaştırın. Açık teraslar, kapı açılış yönü, cam yükseklikleri ve mobilya konumları birebir aktarılmayabilir.
+- CAD çizimlerinde okuyucu paralel ince duvarları ve kapı boşluklarıyla ayrılmış parçaları arar. L biçimli evlerde dışarıda kalan köşeyi açık tutmaya çalışır. Açık mutfak, yemek alanı ve salon etiketleri netse aralarına duvar eklemeden yerleşim alanları önerebilir. Ölçüyü ve dış sınırı orijinal paftayla karşılaştırın. Açık teraslar, kapı açılış yönü, cam yükseklikleri ve mobilya konumları birebir aktarılmayabilir.
 - Oda yazıları için yerel Tesseract kullanılabilir. Türkçe ve İngilizce dil verilerini destekler. Windows’ta Tesseract yoksa sistemin OCR özelliği denenir. OCR olmadan geometri okunabilir. Yazısı çözülemeyen alanlar numaralandırılır.
+- **Kat sınırı uyarısı** çıkarsa o katta otomatik eşya yerleşimi yapılmaz. Zemin kat belirsizse otomatik yürüyüş de önerilmez. Editörde duvarları, oda sınırlarını ve girişleri çizimle karşılaştırın. Diğer katları ayrıca inceleyebilirsiniz.
 - **Yerleşim önerisi** oda adı, boş alan, kapı ve geçişlere göre gruplar seçer. Masa çevresindeki sandalye çizgileri ve yan yana iki yatak da seçime yardımcı olur. Tek tek eşyaların modeli, sayısı ve konumu değişebilir. Giriş ve geçişler doğrulanabiliyorsa zemin katta bir yürüyüş rotası eklenir. Bu aşama Blender çalıştırmaz.
 - **Cephe pencereleri** isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
 - **Geçiş önerileri** ayrı bir seçimdir ve başlangıçta kapalıdır. Yeterli yer varsa geniş terasın mevcut camına bir kapı veya yatak odasıyla giyinme odası arasına bir geçiş önerilir. Bu öneriler turuncu görünür. Teras kapısı seçildiğinde tek cam üç açıklığa ayrılır. Bir kapı ve iki yan cam oluşur.
@@ -97,7 +99,7 @@ Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışm
 ### Kendi çiziminiz
 
 1. **Plan yükle** ile JPG veya PNG seçip gerçek genişliği girin. Algılanan duvarları ve oda zeminlerini inceleyin. Her katta en az bir oda olmalı. Eksik pencereleri **Kapı / pencere** aracıyla ekleyin.
-2. **Rota çiz** ile zemin katta, planda aşağıdan yukarı girilen yatay dış duvarı bulun. Yeşil kapıya dokunun. Kapı yoksa duvara tıklayın. Studio, 95 cm genişliğinde bir kapı önerir.
+2. **Rota çiz** ile zemin kattaki dış kapıyı seçin. Dört cepheden de giriş yapabilirsiniz. Yeşil ok kameranın ilerleyeceği yönü gösterir. Kapı yoksa duvara tıklayın. Studio, 95 cm genişliğinde bir kapı önerir.
 3. Geçilecek noktaları sırayla tıklayın. **Kapı ekle** ile iç duvarlara yeni geçişler ekleyebilirsiniz. Dönüşlerde ara duraklar bırakın. **Geri al** son işlemi geri alır.
 4. **Rotayı kontrol et** ile süreyi ve varışları görün. Duvar ya da eşya çakışması varsa belirtilen durağı düzeltin. **Rotayı kaydet** ile onaylayın. **Plandan yürüyüşe** ile çekimi başlatın. Stüdyo, taranan plandan kapı veya yürüyüş rotası tahmin etmez.
 
@@ -120,6 +122,12 @@ python -m planfilm tour examples/avlu.json --walk --quality draft --out local/ou
 Değişiklikler planın yeni bir sürümünü oluşturur. Eski çıktılar listeden kalkar. Yeniden render almadan önce gereken dosyaları indirin.
 
 ## Kendi ajanınızla çalışma
+
+**Yükleyince başlat** · Plan ekranında Claude Code ile Opus 5.5 veya Codex ile Astra 6.3 seçin. Kendi bilgisayarınızda kurulu resmi araçta oturum açın ve çizim paylaşımını etkinleştirin. Yeni bir JPG veya PNG seçince mimar çizimi inceler. Genişliği girip devam ettiğinizde iç mimar yerleşimleri karşılaştırır. Blender varsa görsel eleştirmen taslak kareye bakar. Öneriyi kaydetmek ve son çıktıyı almak için onayınız gerekir.
+
+Model kullanımı kendi hesabınızın kotasını tüketebilir veya ücret doğurabilir. [Bağlantı, gizlilik ve sınırlar](docs/model-agents.md) bölümüne bakın.
+
+**Harici istemciden yönetim**
 
 [Ajan bağlantısı kılavuzu](docs/mcp.md) yerel MCP kurulumunu anlatır. Windows’ta önce `setup-mcp.cmd`, ardından `start.cmd` çalıştırın. **Ajan bağla** bölümünden ayarı kopyalayıp MCP istemcinize ekleyin. Erişimi açınca ajan kayıtlı planı okuyabilir ve haritada incelemeniz için rota önerebilir. **Bir rendera izin ver** ile güncel sürüm için tek iş başlatabilir. Yeni plan yüklediğinizde erişim kapanır. Bağlı istemci bulut kullanıyorsa plan verilerini sağlayıcısına iletebilir.
 
@@ -190,4 +198,4 @@ python -m planfilm advise local/draft.json --image local/example.jpg --model qwe
 
 ## Lisans
 
-[PlanFilm lisansı](LICENSE) MIT metnine ek bir kaynak gösterme koşulu içerir. Herkese açık tanıtım ve dağıtımlarda PlanFilm, Furkan Cavlak ve [depo bağlantısını](https://github.com/furkancavlak/planfilm) birlikte belirtin.
+PlanFilm [MIT lisansı](LICENSE) ile dağıtılır. Depoyla birlikte indirilen üçüncü taraf dokular ve modeller kendi lisanslarını taşır.

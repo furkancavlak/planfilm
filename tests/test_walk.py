@@ -47,15 +47,17 @@ class AvluWalkTests(unittest.TestCase):
         pins = [(i, s) for i, s in enumerate(shots, 1) if "room" in s]
         self.assertEqual(
             [(i, s["label"], s["start"]) for i, s in pins],
-            [(7, "Salon", 685), (8, "Açık mutfak", 865), (9, "Yatak odası", 1105)],
+            [(7, "Salon", 685), (8, "Açık mutfak", 853), (9, "Yatak odası", 1089)],
         )
         for _, shot in pins:
             with self.subTest(room=shot["label"]):
                 room = plan["floors"][shot["floor"]]["rooms"][shot["room"]]
                 self.assertEqual(room["name"], shot["label"])
                 x, y, width, depth = room["rect"]
+                # The chapter starts once the camera is in the room or its doorway.
                 eye = poses[shot["start"] - 1].eye
-                self.assertTrue(x < eye[0] < x + width and y < eye[1] < y + depth, eye)
+                g = 0.12
+                self.assertTrue(x - g < eye[0] < x + width + g and y - g < eye[1] < y + depth + g, eye)
 
 
 class WalkTests(unittest.TestCase):

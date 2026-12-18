@@ -1,6 +1,6 @@
 // The large catalogue is always a rendered example. Only the approval step
 // displays actual samples from the uploaded geometry.
-export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy}){
+export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,ready=()=>false}){
   const tabs={plan:'Plan',model:'Mobilya',detail:'Doku',environment:'Çevre',light:'Işık'}
   const lights={
     draft:{name:'Gün ışığı',description:'Geniş ve yumuşak gün ışığı. Taslak ve yüksek kalitede aynı ışık kullanılır.',image:'day'},
@@ -11,10 +11,168 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   const supportsCinema=kind=>['interior','clip'].includes(kind)
   const preview=(category,id)=>'/catalog/'+category+'-'+id+'.webp'
   const category=()=>tab==='environment'?'environment':tab==='light'?'quality':'furnishing'
-  function options(){
+  // Manual scene picks (shot, quality, style, floor); the look rows are counted separately.
+  function picks(){
     const values={...overrides}
     if($('floor').value!=='')values.floor=Number($('floor').value)
     return values
+  }
+  function options(){
+    const values=picks()
+    if(Object.keys(look).length)values.look={...look}
+    const chosen=openingValue()
+    if(chosen!=null)values.opening=chosen
+    if(pack)values.pack=pack
+    return values
+  }
+  // Look rows: floor, walls, facade, light. No value means "the model chooses" (or "unchanged" without a model).
+  let look={}
+  const lookRows=[['floor','lookFloor','Zemin'],['walls','lookWalls','Duvar'],['facade','lookFacade','Cephe'],['light','lookLight','Işık']]
+  // Opening of the showcase, explore and walk films: '' (model/unchanged), classic or staged,
+  // plus the staged camera. Kept across steps; sent only while the chosen film supports it.
+  let opening='',openingCamera='auto'
+  // Furniture pack ("Mobilya grubu"): '' (model/unchanged) or a catalogue id. A pack
+  // overrides the furnishing style card, which is dimmed while one applies.
+  let pack=''
+  const packCatalog=()=>catalog.pack&&typeof catalog.pack==='object'&&Object.keys(catalog.pack).length?catalog.pack:null
+  const packName=id=>typeof packCatalog()?.[id]?.label==='string'?packCatalog()[id].label:null
+  // The pack in force: the user's choice, else the one the plan already carries.
+  const activePack=()=>{const id=pack||(typeof base?.pack==='string'?base.pack:'');return packName(id)?id:''}
+  function paintPack(auto){
+    const cat=packCatalog()
+    $('lookPack').hidden=!cat
+    $('lookPackText').hidden=!cat
+    const active=activePack()
+    const pick=$('pickModel')
+    pick.classList.toggle('overridden',!!active)
+    pick.title=active?'Mobilya grubu seçili; mobilyayı bu grup belirler.':''
+    if(!cat)return
+    const chips=node('div',null,'look-chips')
+    for(const value of ['',...Object.keys(cat).filter(packName)]){
+      const on=pack===value,item=value?cat[value]:null
+      const b=button('',()=>{if(busy())return;pack=value;paintLooks();refresh()},on)
+      b.type='button'
+      b.dataset.look='pack:'+value
+      b.setAttribute('aria-pressed',String(on))
+      const missing=item&&item.downloaded===false
+      if(item)b.title=(typeof item.detail==='string'?item.detail:'')+
+        (missing?' Modeller bu bilgisayarda yok; kodla çizilen mobilya kullanılır.':'')
+      b.append(node('span',value?packName(value):auto))
+      if(missing)b.append(node('small','model yok','missing'))
+      chips.append(b)
+    }
+    const row=$('lookPack')
+    row.setAttribute('aria-label','Mobilya grubu')
+    row.replaceChildren(node('span','Mobilya grubu','look-label'),chips)
+    $('lookPackText').textContent=active?
+      packName(active)+' seçili: mobilyayı bu grup belirler, mobilya tarzı kartı kullanılmaz. Zemin ve duvar seçimin yine geçerli.':
+      ready()?'Mobilya grubunu model isteğine göre seçer; seçmezse mobilya tarzı kullanılır.':'Mobilya tarzı kartı kullanılır.'
+  }
+  const openingCatalog=()=>catalog.opening&&typeof catalog.opening==='object'&&catalog.opening.builds?catalog.opening:null
+  const openingFilm=kind=>!!kind&&Array.isArray(openingCatalog()?.films)&&openingCatalog().films.includes(kind)
+  // The edited film cuts between its own setups: its opening has a build but no camera.
+  const cameraFilm=kind=>{const list=openingCatalog()?.cameraFilms;return !Array.isArray(list)||list.includes(kind)}
+  function openingValue(){
+    if(!opening||!openingFilm(matched?.kind??$('kind').value))return null
+    if(opening!=='staged')return opening
+    return openingCamera==='auto'||!cameraFilm(matched?.kind??$('kind').value)?'staged':{build:'staged',camera:openingCamera}
+  }
+  const hex=v=>typeof v==='string'&&/^#?[0-9a-fA-F]{6}$/.test(v)?'#'+v.replace('#',''):null
+  const lookCatalog=()=>catalog.look&&typeof catalog.look==='object'?catalog.look:null
+  function lookName(key,id){
+    const v=lookCatalog()?.[key]?.[id]
+    return typeof v==='string'?v:typeof v?.label==='string'?v.label:id
+  }
+  function swatch(key,id){
+    const tones=catalog.lookSwatches?.[key]?.[id]
+    if(key==='floor'&&Array.isArray(tones)){
+      const s=node('span',null,'planks')
+      for(const t of tones.map(hex).filter(Boolean).slice(0,4)){const i=node('i');i.style.background=t;s.append(i)}
+      return s.children.length?s:null
+    }
+    if(key==='walls'&&hex(tones)){const s=node('span',null,'paint');s.style.background=hex(tones);return s}
+    if(key==='facade'&&Array.isArray(tones)){
+      const s=node('span',null,'facade')
+      for(const t of tones.map(hex).filter(Boolean).slice(0,3)){const i=node('i');i.style.background=t;s.append(i)}
+      return s.children.length?s:null
+    }
+    return null
+  }
+  function lookDetail(){
+    const id=look.light,v=id?lookCatalog()?.light?.[id]:null
+    if(v&&typeof v.detail==='string')return lookName('light',id)+' · '+v.detail
+    return ready()?'Işığı model isteğine göre seçer.':'Işık olduğu gibi kalır.'
+  }
+  function paintLooks(){
+    const cat=lookCatalog()
+    $('sceneLook').hidden=!cat
+    if(!cat)return
+    const auto=ready()?'Model seçsin':'Değiştirme'
+    $('lookMode').textContent=ready()?'Seçmediğini model belirler':'Seçmediğin görünüş değişmez'
+    const focus=document.activeElement?.dataset?.look
+    for(const [key,id,title] of lookRows){
+      const items=cat[key]&&typeof cat[key]==='object'?Object.keys(cat[key]):[]
+      const chips=node('div',null,'look-chips')
+      for(const value of ['',...items]){
+        const on=(look[key]||'')===value
+        const b=button('',()=>{
+          if(busy())return
+          if(value)look[key]=value
+          else delete look[key]
+          paintLooks()
+          refresh()
+        },on)
+        b.type='button'
+        b.dataset.look=key+':'+value
+        b.setAttribute('aria-pressed',String(on))
+        if(value&&typeof cat[key][value]?.detail==='string')b.title=cat[key][value].detail
+        const s=value?swatch(key,value):null
+        if(s)b.append(s)
+        b.append(node('span',value?lookName(key,value):auto))
+        chips.append(b)
+      }
+      const row=$(id)
+      row.setAttribute('aria-label',title)
+      row.replaceChildren(node('span',title,'look-label'),chips)
+    }
+    $('lookLightText').textContent=lookDetail()
+    paintOpening(auto)
+    paintPack(auto)
+    if(focus)document.querySelector(`[data-look="${CSS.escape(focus)}"]`)?.focus({preventScroll:true})
+  }
+  // The "Açılış" row, and its "Kamera" row for a staged build; shown only for its films.
+  function chipRow(id,title,entries,current,pick,data){
+    const chips=node('div',null,'look-chips')
+    for(const [value,label,detail] of entries){
+      const on=current===value
+      const b=button('',()=>{if(busy())return;pick(value);paintLooks();refresh()},on)
+      b.type='button'
+      b.dataset.look=data+':'+value
+      b.setAttribute('aria-pressed',String(on))
+      if(detail)b.title=detail
+      b.append(node('span',label))
+      chips.append(b)
+    }
+    const row=$(id)
+    row.setAttribute('aria-label',title)
+    row.replaceChildren(node('span',title,'look-label'),chips)
+  }
+  function paintOpening(auto){
+    const cat=openingCatalog(),shown=!!cat&&openingFilm(matched?.kind)
+    const camera=shown&&cameraFilm(matched?.kind)
+    $('lookOpening').hidden=!shown
+    $('lookCamera').hidden=!camera||opening!=='staged'
+    $('lookOpeningText').hidden=!shown
+    if(!shown)return
+    const text=v=>typeof v?.label==='string'?v.label:null
+    const builds=Object.entries(cat.builds).filter(([,v])=>text(v)).map(([k,v])=>[k,v.label,v.detail])
+    chipRow('lookOpening','Açılış',[['',auto,''],...builds],opening,v=>{opening=v},'opening')
+    const cameras=Object.entries(cat.cameras||{}).filter(([,v])=>text(v)).map(([k,v])=>[k,v.label,v.detail])
+    if(opening==='staged'&&camera)chipRow('lookCamera','Kamera',cameras,openingCamera,v=>{openingCamera=v},'camera')
+    const detail=opening==='staged'&&camera?cat.cameras?.[openingCamera]?.detail:opening?cat.builds[opening]?.detail:null
+    $('lookOpeningText').textContent=opening&&typeof detail==='string'?
+      text(cat.builds[opening])+' · '+detail:
+      ready()?'Açılışı model isteğine göre seçer.':'Açılış olduğu gibi kalır.'
   }
   function switchTo(next){
     if(busy()||!matched)return
@@ -49,9 +207,11 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       quality==='cinema'?'Sinematik ışık ve alan derinliği uygulanır.':'Işık sekmesinde gün ışığı ve sinematik çekimi karşılaştır.':
       planOnly(kind)?'Bu çekimde bahçe görünmez. İç mekân veya tur seçerek çevreyi de gör.':
       'Turun ışığı ve kamera hareketleri çekime göre ayarlanır.'
-    $('autoScene').textContent=Object.keys(options()).length?'Metinden seç':'Otomatik'
-    $('autoScene').classList.toggle('manual',!!Object.keys(options()).length)
+    $('autoScene').textContent=Object.keys(picks()).length?'Metinden seç':'Otomatik'
+    $('autoScene').classList.toggle('manual',!!Object.keys(picks()).length)
     $('autoScene').title='Elle seçimleri temizle ve yazdığım isteği kullan'
+    paintOpening(ready()?'Model seçsin':'Değiştirme')
+    paintPack(ready()?'Model seçsin':'Değiştirme')
   }
   function gallery(){
     const key=category()
@@ -82,6 +242,10 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       return b
     }))
     $('lookText').textContent=tab==='detail'?'Döşeme, ahşap ve halı detayı. Kartı seçtiğinde mobilya tarzı da değişir.':current.description
+    // A furniture pack overrides the style cards: dim them and say so in one line.
+    const overridden=key==='furnishing'&&!!activePack()
+    row.classList.toggle('overridden',overridden)
+    if(overridden)$('lookText').textContent=packName(activePack())+' mobilya grubu seçili; bu tarz mobilyada kullanılmaz.'
     const selectedCard=row.querySelector('.active')
     if(selectedCard&&row.scrollWidth>row.clientWidth){
       const offset=selectedCard.getBoundingClientRect().left-row.getBoundingClientRect().left
@@ -163,12 +327,18 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     selectedFloor=0
     refresh()
   }
+  paintLooks()
   $('pack').hidden=textures.complete
   $('pack').textContent='Katalog taranmış dokularla hazırlandı. Bu kurulumda eksik dokular için yerleşik malzemeler kullanılır.'
   return {
     async begin(plan,uploaded){
       base=plan
       overrides={}
+      look={}
+      opening=''
+      openingCamera='auto'
+      pack=''
+      paintLooks()
       matched=null
       selectedFloor=0
       tab=uploaded?'plan':'model'
@@ -190,5 +360,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       return options()
     },
     refresh,
+    // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
+    looks:paintLooks,
   }
 }

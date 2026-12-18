@@ -384,6 +384,20 @@ def _adjacent_glass(shade, strip, center, half, ppm, junctions, openings):
     return result
 
 
+def _solid_across(shade, center, half, opening):
+    """Reject arcs drawn against a continuous solid wall, e.g. shower trays."""
+    trim = (opening.end - opening.start) // 8
+    core = shade[
+        max(0, center - half) : center + half + 1, opening.start + trim : opening.end - trim
+    ]
+    if not core.size or core.shape[0] < 5:
+        return False
+    # Thin sill and dimension lines can cross real doors. Require a broad,
+    # uninterrupted dark band, not just several thin parallel strokes.
+    dense = (core < 135).mean(axis=1) >= 0.90
+    return any(end - start > len(dense) / 2 for start, end in _runs(dense))
+
+
 def detect_openings(gray, floor, *, resampled=False):
     """Return editable v1 openings indexed by each proposal's original wall."""
     if not floor.get("walls") or not floor.get("px_per_m") or "source_box" not in floor:
@@ -419,6 +433,8 @@ def detect_openings(gray, floor, *, resampled=False):
             # Short arcs in a cupboard symbol can resemble a door leaf.
             # At this width require a clear quarter circle against the wall.
             if opening.swing and end - start < 0.68 and opening.score < 4.35:
+                continue
+            if opening.kind == "door" and _solid_across(shade, center, half, opening):
                 continue
             if end - start < minimum or any(
                 opening.start < left and opening.end > right for left, right in junctions

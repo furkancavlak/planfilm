@@ -47,8 +47,14 @@ class StudioChoicesTests(unittest.TestCase):
 
     def test_catalogue_matches_packaged_images_and_validated_keys(self):
         catalog = self.request("/api/catalog")
-        self.assertEqual(set(catalog), {"groups", "environment", "furnishing"})
+        self.assertEqual(
+            set(catalog),
+            {"groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack"},
+        )
         for name, options in catalog.items():
+            # Covered in test_director_job and test_flow.
+            if name in ("look", "lookSwatches", "opening", "pack"):
+                continue
             self.assertEqual(len(options), 10)
             if name == "groups":
                 continue

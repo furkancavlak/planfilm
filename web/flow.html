@@ -22,6 +22,7 @@
 <main>
   <div class="workspace">
     <section id="stage" aria-label="Görsel alanı">
+     <div id="view">
       <div id="visual"><img class="cover" src="example-interior.png" alt="Avlu örneğinin salonu ve mutfağı"></div>
       <div id="tabs"></div>
       <div id="lookbook" hidden>
@@ -36,6 +37,7 @@
       <div id="caption"><small>Örnek proje</small><strong>Avlu <span> / </span> İç mekân</strong></div>
       <div id="frames"></div>
       <div id="loading" role="status" hidden></div>
+     </div>
     </section>
     <div class="panel">
       <section id="plan">
@@ -53,6 +55,32 @@
           <input type="number" min="1" max="100" step="any" inputmode="decimal" placeholder="Örn. 12,5" id="width">
         </label>
         <p id="match" hidden></p>
+        <fieldset id="ai" class="ai">
+          <legend>Öneri ajanları</legend>
+          <div class="ai-pick">
+            <label><input type="radio" name="aiProvider" value="local" checked><span><b>Yerel</b><em>Varsayılan</em></span></label>
+            <label><input type="radio" name="aiProvider" value="claude"><span><b>Claude Code</b><em>Opus 5.5</em></span></label>
+            <label><input type="radio" name="aiProvider" value="codex"><span><b>Codex</b><em>Astra 6.3</em></span></label>
+            <label><input type="radio" name="aiProvider" value="fable"><span><b>Fable 5.2</b><em>Claude Code</em></span></label>
+          </div>
+          <p id="aiLocal" class="ai-note">Öneriler bu bilgisayarda hazırlanır. Dışarı veri gönderilmez.</p>
+          <div id="aiAccount" class="ai-account" hidden>
+            <div class="ai-row"><span id="aiState" class="ai-state">Durum kontrol ediliyor…</span><button type="button" id="aiRefresh">Yenile</button></div>
+            <p id="aiMessage" class="ai-note" hidden></p>
+            <p id="aiGuide" class="ai-guide" hidden></p>
+            <button type="button" id="aiLogin" class="ai-login" hidden></button>
+            <ul class="ai-share">
+              <li>Çizim (yalnız pikselleri), sayısal özetler, yerleşim şemaları ve Blender taslağı sağlayıcıya gider. Yazdığın istek, dosya adı ve meta veri gönderilmez.</li>
+              <li>Önizlemeyi modelle hazırlarsan yazdığın istek, plan, sahne seçimleri ve Blender kareleri de sağlayıcıya gider. Dosya adı yine gönderilmez.</li>
+              <li>Çizimdeki özel bilgileri (ad, adres, imza) önce kapat.</li>
+              <li>Hesabının kotası kullanılır, ek ücret doğabilir.</li>
+              <li>PlanFilm parola, anahtar veya token istemez, saklamaz.</li>
+            </ul>
+            <label class="ack"><input type="checkbox" id="aiConsent"><span>Bu sekme kapanana kadar seçeceğim yeni JPG/PNG çizimlerin <b id="aiConsentName"></b> hesabımla incelenmesini ve önizleme istediğimde sahnenin bu modelle hazırlanmasını onaylıyorum.</span></label>
+            <p id="aiReady" class="ai-note"></p>
+          </div>
+        </fieldset>
+        <div id="aiRun" class="ai-run" aria-live="polite" hidden></div>
         <button class="primary" id="next" hidden>Devam et <i data-icon="right"></i></button>
         <div id="alternate"><span>veya</span></div>
         <button id="sample" class="sample"><img src="example-iso.png" alt=""><span>Avlu örneğini dene<em>Hazır planla başla</em></span><i data-icon="right"></i></button>
@@ -63,6 +91,8 @@
         <small>02 &nbsp; / &nbsp; İstek</small>
         <h1 tabindex="-1">Nasıl görünsün?</h1>
         <p id="summary"></p>
+        <p id="outlineNotice" class="warning" role="status" hidden></p>
+        <div id="direction" class="direction" hidden></div>
         <label for="prompt">İstediğin sahneyi anlat</label>
         <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
         <div id="suggestions">
@@ -77,12 +107,27 @@
           <label>Kalite<select id="quality"></select></label>
         </div>
         <div id="sceneHint" aria-live="polite"></div>
+        <div id="sceneLook" class="scene-look" hidden>
+          <div class="scene-head"><strong>Görünüş</strong><span id="lookMode"></span></div>
+          <div id="lookPack" class="look-row" role="group" hidden></div>
+          <p id="lookPackText" class="look-detail" hidden></p>
+          <div id="lookFloor" class="look-row" role="group"></div>
+          <div id="lookWalls" class="look-row" role="group"></div>
+          <div id="lookFacade" class="look-row" role="group"></div>
+          <div id="lookLight" class="look-row" role="group"></div>
+          <p id="lookLightText" class="look-detail"></p>
+          <div id="lookOpening" class="look-row" role="group" hidden></div>
+          <div id="lookCamera" class="look-row look-sub" role="group" hidden></div>
+          <p id="lookOpeningText" class="look-detail" hidden></p>
+        </div>
         <details id="prefs">
           <summary>Kat ve yerleşim</summary>
           <label>Kat<select id="floor"></select></label>
           <div id="extras"></div>
         </details>
         <div id="pack" hidden></div>
+        <p id="aiWait" class="ai-wait" hidden></p>
+        <p id="directNote" class="direct-note" hidden></p>
         <button class="primary" id="preview">Önizlemeyi hazırla <i data-icon="right"></i></button>
         <button class="link" data-back="1">Planı değiştir</button>
       </section>
@@ -90,9 +135,28 @@
         <small>03 &nbsp; / &nbsp; Önizleme</small>
         <h1 tabindex="-1">Sahneyi kontrol et</h1>
         <p id="description"></p>
+        <div id="director" class="director" hidden>
+          <div class="director-head"><strong id="directorTitle">Yönetmen</strong><span id="directorBadge" class="badge"></span></div>
+          <p id="directorStage" class="director-stage" role="status"></p>
+          <ol id="directorSteps" class="ai-stages" aria-label="Yönetmen aşamaları"></ol>
+          <div id="directorEnd"></div>
+          <div id="directorCompare" hidden></div>
+          <div id="directorRounds" class="director-rounds"></div>
+          <div class="director-actions">
+            <button type="button" id="directorCancel" class="director-stop">Durdur ve isteğe dön</button>
+            <button type="button" id="directorLocal" class="director-local" hidden>Yerel önizlemeyle devam et</button>
+          </div>
+        </div>
         <div id="styles"></div>
         <dl id="specs"></dl>
+        <div id="reviewGate" class="gate" role="alert" hidden>
+          <strong id="gateTitle">Üretimden önce incele</strong>
+          <div id="gateReasons"></div>
+          <label class="ack"><input type="checkbox" id="ack">Nedenleri okudum, bu haliyle devam etmek istiyorum</label>
+        </div>
+        <div id="critique" aria-live="polite"></div>
         <div id="notices"></div>
+        <div id="reviewDirection" class="direction" hidden></div>
         <p class="hint" id="impact"></p>
         <button id="finish" class="primary"></button>
         <button class="link" data-back="2">İsteği değiştir</button>
@@ -110,7 +174,7 @@
       <div id="error" role="alert" hidden></div>
     </div>
   </div>
-  <footer><span><i data-icon="lock"></i> Planın bu bilgisayarda işlenir.</span><span id="engine"></span></footer>
+  <footer><span><i data-icon="lock"></i> <span id="privacy">Planın bu bilgisayarda işlenir.</span></span><span id="engine"></span></footer>
 </main>
 </body>
 </html>
