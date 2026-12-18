@@ -69,7 +69,9 @@ class AutomaticLayoutTests(unittest.TestCase):
         self.assertEqual({item["rect"][1] // 4 for item in beds}, {0, 1})
         plan["floors"][0]["walls"].pop()
         items = suggest_layout(plan)["floors"][0]["items"]
-        self.assertEqual(sum(i["kind"] == "bed" for i in items), 1)
+        # One bed for the merged room; a double bed whose side table would be walled in
+        # by the wardrobe is replaced by a smaller template, so a single bed counts.
+        self.assertEqual(sum(i["kind"] in ("bed", "single") for i in items), 1)
 
     def test_unmarked_narrow_entrance_is_a_hall_only_in_the_proposal(self):
         plan = apartment()

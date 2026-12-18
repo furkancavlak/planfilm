@@ -69,7 +69,9 @@ def furnish(scene, model, plan, staged=False):
         parts[obj["item_id"]].append(obj)
     motion = placements(plan)
     model.collection("14 | Living room")
-    reveal = 97 if len(plan["floors"]) > 1 else 187
+    import staging
+
+    reveal = staging.reveal(plan)
     early = staged and len(plan["floors"]) == 1
     for i, meshes in sorted(parts.items()):
         if early:

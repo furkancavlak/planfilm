@@ -10,7 +10,7 @@ def draw_path(scene, plan, entry, height):
     lens.clip_start = 0.035
     lens.clip_end = 350
     lens.dof.use_dof = True
-    for frame, shot in enumerate(camera_path(plan, entry, height), 1):
+    for frame, shot in enumerate(camera_path(plan, entry, height, living=True), 1):
         if HOLD_START < frame < FRAMES:
             continue
         x, y, z = shot.eye

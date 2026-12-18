@@ -29,6 +29,8 @@ _BONUS = 0.5
 _RES = 0.1
 _BODY = 0.25
 _WALL_BODY = 0.1
+# Half of the narrowest walkway the critic accepts (it measures 28 cm to the nearest solid).
+_PASS = 0.28
 
 _ALTERNATIVES = (
     {
@@ -100,6 +102,13 @@ def _gap(a, b):
     dx = max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], 0)
     dy = max(a[1] - b[1] - b[3], b[1] - a[1] - a[3], 0)
     return math.hypot(dx, dy)
+
+
+def _shared(a, b):
+    """Overlap area of two rectangles."""
+    ox = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    oy = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    return max(ox, 0.0) * max(oy, 0.0)
 
 
 def _contains(rect, point):
@@ -259,7 +268,8 @@ def _seating_rows(tier, cx, width, depth, behind):
     sy = reach - (low + high) / 2
     if sy >= 0.9:
         yield ("float",), sy, []
-    if sy >= 1.4:
+    # A console behind a floating sofa needs a walkway round one end of the sofa.
+    if sy >= 1.4 and max(cx - sw / 2, width - cx - sw / 2) >= 0.75:
         size = min(sw - 0.2, 1.6)
         yield ("float", "console"), sy, [("counter", cx - size / 2, sy - 0.45, size, 0.4, 180)]
     sy = reach - low
@@ -457,6 +467,14 @@ class _Flow:
         for opening in level["openings"]:
             self._aperture(base, level, opening)
         self.base = base
+        # The room alone: its own edge is a boundary, whatever lies beyond an open edge.
+        edge = _PASS
+        cell = bytearray(b"\x01") * (self.nx * self.ny)
+        if w > 2 * edge + _RES and d > 2 * edge + _RES:
+            self._fill(cell, (x + edge, y + edge, w - 2 * edge, d - 2 * edge), 0, 0)
+            for wall in level["walls"]:
+                self._wall(cell, wall)
+        self.cell = cell
         self.portals = self._portals(level, index, rect)
         i0, i1, j0, j1 = self._range(rect, 0)
         self.inside = [j * self.nx + i for j in range(j0, j1 + 1) for i in range(i0, i1 + 1)]
@@ -588,7 +606,39 @@ class _Flow:
                         stack.append(j)
         return label
 
+    def contained(self, existing, items):
+        """Every new piece keeps open floor within reach inside the room's own boundary.
+
+        The art critic judges each room on its own, so a pocket that is only
+        connected through a neighbouring open room still counts as unusable.
+        """
+        cells = bytearray(self.cell)
+        for item in list(existing) + list(items):
+            if item["kind"] != "rug":
+                self._fill(cells, item["rect"], 1, _PASS)
+        label = self._labels(cells)
+        sizes = defaultdict(int)
+        for i in self.inside:
+            if label[i]:
+                sizes[label[i]] += 1
+        if not sizes:
+            return True
+        main = max(sizes, key=sizes.get)
+        for item in items:
+            if item["kind"] in ("plant", "tv", "stairs", "car", "rug"):
+                continue
+            i0, i1, j0, j1 = self._range(item["rect"], 0.55)
+            if not any(
+                label[j * self.nx + i] == main
+                for j in range(j0, j1 + 1)
+                for i in range(i0, i1 + 1)
+            ):
+                return False
+        return True
+
     def ok(self, existing, items):
+        if not self.contained(existing, items):
+            return False
         if not self.portals:
             return True
         before = self.before
@@ -635,6 +685,8 @@ class _Room:
         doors += [landing for landing in _landings(level) if _overlap(landing, self.rect)]
         windows = autolayout._obstacles(level, self.rect)[2]
         self.obstacles = walls, doors, windows
+        # A cell edge is not a wall where two rooms join openly: only drawn walls count.
+        self.slanted = _slanted(level, self.rect)
         self.doors = doors
         self.glass = [glass for glass, _ in windows]
         self.protected = ctx.protected(floor, self.rect) + autolayout._open_approaches(level, cell)
@@ -648,6 +700,21 @@ class _Room:
     def fits(self, items, existing=()):
         view = dict(self.level, items=self.level["items"] + list(existing))
         return autolayout._fits_items(view, items, self.obstacles, self.protected)
+
+    def backed(self, items):
+        """Whether every TV unit stands within 30 cm of a drawn wall (as the critic measures)."""
+        if self.slanted:
+            return True
+        walls = self.obstacles[0]
+        for item in items:
+            if item["kind"] != "tv":
+                continue
+            x, y, w, d = item["rect"]
+            probe = (x - 0.3, y - 0.3, w + 0.6, d + 0.6)
+            # A wall corner grazing the probe is not a wall behind the unit.
+            if not any(_shared(probe, wall) >= 0.1 for wall in walls):
+                return False
+        return True
 
     def flows(self, items):
         if self._flow is None:
@@ -890,6 +957,8 @@ def _design(room, prefer, avoid):
                     continue
                 seen.add(key)
                 if not _coherent(items, room.interior) or not room.fits(items):
+                    continue
+                if not room.backed(items):
                     continue
                 value = _score(room, items) + _BONUS * len(tags & prefer)
                 if key == avoid:

@@ -31,6 +31,12 @@ def floor_end(index, count):
     return PLAN_END + round((index + 1) * (FLOORS_END - PLAN_END) / count)
 
 
+def walls_end(index, count):
+    """Last frame the walls of storey ``index`` rise; its windows are fitted after."""
+    start, end = floor_end(index - 1, count) + 1, floor_end(index, count)
+    return end - min(12, (end - start) // 3)
+
+
 def _swept(rect, dx=0, dy=0):
     x, y, w, h = rect
     return x + min(dx, 0), y + min(dy, 0), x + w + max(dx, 0), y + h + max(dy, 0)

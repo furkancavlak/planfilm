@@ -109,6 +109,7 @@ def wizard_previews():
     names |= {f"facade-{k}" for k in ("base", *looks.FACADES)}
     names |= {f"pack-{k}" for k in brief.PACKS}
     names |= {f"env-{f}-{e}" for f in ("base", *looks.FACADES) for e in ENVIRONMENTS}
+    names |= {f"env-{f}-{e}-pool" for f in ("base", *looks.FACADES) for e in ENVIRONMENTS}
     folder = ROOT / "web" / "catalog" / "preview"
     return sorted(n for n in names if (folder / (n + ".webp")).is_file())
 

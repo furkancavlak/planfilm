@@ -80,7 +80,10 @@ class StudioChoicesTests(unittest.TestCase):
         self.assertEqual(sorted(planned), names)
         manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(manifest), names)
-        self.assertLess(sum((OUT / (n + ".webp")).stat().st_size for n in names), 6 * 1024 * 1024)
+        self.assertLess(sum((OUT / (n + ".webp")).stat().st_size for n in names), 8 * 1024 * 1024)
+        # Every garden of the Çevre step also exists with the pool ("Havuz ekle").
+        gardens = [n for n in names if n.startswith("env-") and not n.endswith("-pool")]
+        self.assertEqual(sorted(n + "-pool" for n in gardens), [n for n in names if n.endswith("-pool")])
         self.assertEqual(self.request("/catalog/preview/room-walnut-sage.webp")[8:12], b"WEBP")
         for bad in ("manifest.json", "room-teak-sage.webp", "../flow.html", "../model-avlu.webp", "pack-base.webp"):
             self.request("/catalog/preview/" + bad, status=404)

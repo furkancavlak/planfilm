@@ -847,9 +847,9 @@ def direct(
             f"{base['score']} → {chosen['score']}. Plan yalnızca onayınla değişir."
         )
     elif base["score"] is None and len(candidates) > 1:
-        summary = "Karşılaştırma kanıtı yok. Temel yerleşim korundu."
+        summary = "Karşılaştırma kanıtı yok. Otomatik öneri temel yerleşim."
     else:
-        summary = "Temel yerleşim korundu."
+        summary = "Otomatik öneri temel yerleşim: daha iyi bir yerleşim bulunamadı."
     if trust["blocking"]:
         summary += (
             " Oda işlevleri çoğunlukla tahmin; puanlar bu tahminlere dayanır. "
@@ -887,6 +887,40 @@ def direct(
     return report, plans
 
 
+# Designer notes that only say nothing needed changing. interior_agent writes them as plain
+# strings (no flag in the envelope), so the exact sentence endings are matched. Nobody can
+# "fix" these, so they never block: they stay visible as notes.
+_INFO_ENDINGS = (
+    "daha iyi bir yerleşim bulunamadı, temel öneri korundu.",
+    "elle eklenmiş eşyalar korundu, bu odaya öneri yapılmadı.",
+)
+
+
+def _informational(line):
+    return isinstance(line, str) and line.rstrip().endswith(_INFO_ENDINGS)
+
+
+def _layout_name(report, key):
+    if key == BARE:
+        return "Boş plan (eşyasız)"
+    c = next((c for c in report.get("candidates", []) if c.get("id") == key), None)
+    return c.get("label") if c and c.get("label") else "Temel yerleşim"
+
+
+def _variant_summary(report, variant, selected):
+    """Say which layout the preview really uses; the director's own pick is mentioned apart."""
+    old = report.get("summary") or ""
+    if variant == selected:
+        return old
+    tail = old[old.index(" Oda işlevleri") :] if " Oda işlevleri" in old else ""
+    mine = _layout_name(report, variant)
+    if selected == BASELINE:
+        auto_part = "Otomatik öneri temel yerleşimdi."
+    else:
+        auto_part = f"Otomatik öneri: {_layout_name(report, selected)}."
+    return f"Senin seçtiğin yerleşim uygulanıyor: {mine}. {auto_part}{tail}"
+
+
 def for_variant(report, variant):
     """Copy of ``report`` for the variant actually previewed.
 
@@ -902,6 +936,7 @@ def for_variant(report, variant):
         applied=variant not in (BASELINE, BARE),
         recommended=variant == selected,
     )
+    out["summary"] = _variant_summary(out, variant, selected)
     if variant == selected or "common" not in out:
         return out
     reasons, issues = list(out["common"]), list(out.get("context", []))
@@ -912,7 +947,9 @@ def for_variant(report, variant):
         if c is None:
             reasons.append("Önizlenen yerleşim raporda bulunamadı.")
         else:
-            reasons += c.get("reasons", []) + _warnings(c, out["common"])
+            notes = _warnings(c, out["common"])
+            reasons += c.get("reasons", []) + [n for n in notes if not _informational(n)]
+            issues += [n for n in notes if _informational(n)]
     reasons = _unique(reasons)
     out.update(
         reasons=reasons,
@@ -952,7 +989,7 @@ def protected(plan, detail):
 def failed(error):
     """Visible report when the pipeline itself could not finish. Keeps the baseline."""
     reason = "Sanat yönetimi tamamlanamadı: " + (str(error)[:200] or type(error).__name__)
-    return _static([_step("director", "error", reason)], [reason], [], "Temel yerleşim korundu.")
+    return _static([_step("director", "error", reason)], [reason], [], "Otomatik öneri temel yerleşim.")
 
 
 def review_draft(images, plan, *, review_frames=_AUTO):

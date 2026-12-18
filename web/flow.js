@@ -143,6 +143,14 @@ function fold(title,lines){
   d.append(node('summary',title),list)
   return d
 }
+// Says which layout is really used when the user's pick differs from the automatic one.
+function layoutSummary(report,key){
+  if(!key||key===report.selected)return report.summary
+  const name=k=>k==='bare'?'Boş plan (eşyasız)':(findCandidate(report,k)?.label||'Temel yerleşim')
+  const auto=report.selected==='baseline'?'Otomatik öneri temel yerleşimdi.':'Otomatik öneri: '+name(report.selected)+'.'
+  const tail=/ Oda işlevleri.*$/.exec(report.summary||'')?.[0]||''
+  return 'Senin seçtiğin yerleşim uygulanıyor: '+name(key)+'. '+auto+tail
+}
 // origin: model provider id when the report came from a real model, otherwise local heuristics.
 // choice: variant to preselect (the user's earlier manual pick wins over any proposal).
 function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin=null,choice=null}={}){
@@ -171,13 +179,15 @@ function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin
     select.onchange=()=>{
       ai.manual=select.value
       const next=beforeAfter(report,select.value);compare.replaceWith(next);compare=next
+      summary.textContent=layoutSummary(report,select.value)
       overview()
     }
     label.append(select)
     el.append(label)
   }
   if(compare)el.append(compare)
-  el.append(node('p',report.summary,'direction-summary'))
+  const summary=node('p',layoutSummary(report,pick&&many?(chosen||report.variant||report.selected):report.variant),'direction-summary')
+  el.append(summary)
   if(!gated&&report.reasons.length)el.append(fold(report.reasons.length+' inceleme nedeni · önizlemede onay istenir',report.reasons))
   if(report.issues.length)el.append(fold(report.issues.length+' not',report.issues))
   const details=node('details')
@@ -724,6 +734,9 @@ function review(){
   if(typeof pack==='string')line('Mobilya grubu',pack+(catalog.pack[s.pack].downloaded===false?' · modeller yok, kodla çizilir':''))
   const facade=lookLabel('facade',s.look?.facade)
   if(facade)line('Cephe',facade)
+  // The pool is built only in films that show the garden; say so either way.
+  if(['walk','edit','explore','showcase','tour','exterior'].includes(s.kind))
+    line('Havuz',s.pool?'Var · giriş yolunun yanında':'Yok')
   const opening=openingText(s.opening)
   if(opening)line('Açılış',opening)
   if(s.frames)line('Süre',(s.frames/24).toLocaleString('tr-TR',{maximumFractionDigits:1})+' sn · MP4')

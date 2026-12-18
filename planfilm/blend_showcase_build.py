@@ -10,6 +10,7 @@ import explore_site
 import staging
 from mathutils import Matrix
 from showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
+from showcase import walls_end as storey_walls_end
 
 
 def _key(obj, field, value, frame):
@@ -351,7 +352,7 @@ def build(scene, model, plan, entry, staged=False):
         start = floor_end(i - 1, len(levels)) + 1
         end = floor_end(i, len(levels))
         top = i == len(levels) - 1
-        walls_end = end - min(12, (end - start) // 3)
+        walls_end = storey_walls_end(i, len(levels))
         before = set(scene.objects)
         model.floors(level, [r["rect"] for r in level["rooms"] if i and r["kind"] == "stairs"])
         slab = set(scene.objects) - before

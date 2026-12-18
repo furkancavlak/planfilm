@@ -441,7 +441,9 @@ class FlowPage(unittest.TestCase):
         self.assertIn("look:planLook(finish)", block(self.js, "function planView("))
         # Çevre keeps the confirmed facade: garden photos, card thumbnails and preloading.
         scene = read("scene.js")
-        self.assertIn("const name='env-'+(look.facade||'base')+'-'+id", scene)
+        self.assertIn("const name='env-'+(look.facade||'base')+'-'+id+(pool?'-pool':'')", scene)
+        # "Havuz ekle" swaps in the same garden with the pool, and step 03 says whether it is built.
+        self.assertIn("'Havuz',s.pool?'Var · giriş yolunun yanında':'Yok'", block(self.js, "function review("))
         self.assertIn("catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null", scene)
         self.assertIn("tab==='environment'&&gardenPhoto(id)||", scene)
         self.assertIn("if(key==='environment')hero.querySelector('img')?.setAttribute('src',src(id))", scene)

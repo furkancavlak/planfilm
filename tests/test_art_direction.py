@@ -370,7 +370,7 @@ class Revisions(unittest.TestCase):
             issue = "Kadraj zayıf." if n == 1 else "Masa sıkışık."
             return {"score": 60 + n, "issues": [issue], "review": True}
 
-        offer = [envelope(self.proposal, review=["Salon: temel öneri korundu."])]
+        offer = [envelope(self.proposal, review=["Salon: daha iyi bir yerleşim bulunamadı, temel öneri korundu."])]
         return ad.direct(
             None, self.bare, self.baseline, assess=critic, proposals=lambda b, s: offer
         )
@@ -387,11 +387,17 @@ class Revisions(unittest.TestCase):
         self.assertTrue(same["recommended"])
         self.assertFalse(same["applied"])
 
+        self.assertNotIn("Senin seçtiğin", same["summary"])
+        self.assertNotIn("korundu", same["summary"])
+
         other = ad.for_variant(report, "oneri-1")
+        self.assertTrue(other["summary"].startswith("Senin seçtiğin yerleşim uygulanıyor: Sohbet ve TV düzeni."))
+        self.assertIn("Otomatik öneri temel yerleşimdi", other["summary"])
         self.assertTrue(other["applied"])
         self.assertFalse(other["recommended"])
         self.assertIn("Sohbet ve TV düzeni · Masa sıkışık.", other["reasons"])
-        self.assertIn("Sohbet ve TV düzeni · Salon: temel öneri korundu.", other["reasons"])
+        # "Nothing better found" is a note, not a defect the user could fix.
+        self.assertNotIn("Sohbet ve TV düzeni · Salon: daha iyi bir yerleşim bulunamadı, temel öneri korundu.", other["reasons"])
         self.assertNotIn("Temel yerleşim · Kadraj zayıf.", other["reasons"])
 
         bare = ad.for_variant(report, ad.BARE)
@@ -584,16 +590,35 @@ class StudioFlow(unittest.TestCase):
         def even(raw, plan):
             return {"score": 70, "issues": [], "review": False}
 
-        offer = [envelope(self.proposal, review=["Salon: temel öneri korundu."])]
+        offer = [envelope(self.proposal, review=["Salon: daha iyi bir yerleşim bulunamadı, temel öneri korundu."])]
         token = self.upload(assess=even, proposals=lambda b, s: offer)["token"]
         plain = self.preview(token)
         self.assertEqual(plain["direction"]["variant"], ad.BASELINE)
         self.assertFalse(plain["direction"]["reasons"])
         other = self.preview(token, variant="oneri-1")
-        self.assertIn(
-            "Sohbet ve TV düzeni · Salon: temel öneri korundu.", other["direction"]["reasons"]
-        )
-        self.assertTrue(other["direction"]["review"])
+        note = "Sohbet ve TV düzeni · Salon: daha iyi bir yerleşim bulunamadı, temel öneri korundu."
+        self.assertNotIn(note, other["direction"]["reasons"])
+        self.assertFalse(other["direction"]["review"])
+        self.assertIn(note, other["direction"]["issues"])
+
+    def test_non_recommended_variant_still_blocks_on_real_findings(self):
+        def critic(raw, plan):
+            if len(plan["floors"][0]["items"]) == 1:
+                return {"score": 70, "issues": [], "review": False}
+            return {"score": 70, "issues": ["Masa sıkışık."], "review": True}
+
+        offer = [
+            envelope(
+                self.proposal,
+                review=["Salon: daha iyi bir yerleşim bulunamadı, temel öneri korundu.",
+                        "Salon: odanın işlevi belirsiz, boş bırakıldı. Oda türünü seçin."],
+            )
+        ]
+        token = self.upload(assess=critic, proposals=lambda b, s: offer)["token"]
+        other = self.preview(token, variant="oneri-1")["direction"]
+        self.assertIn("Sohbet ve TV düzeni · Masa sıkışık.", other["reasons"])
+        self.assertIn("Sohbet ve TV düzeni · Salon: odanın işlevi belirsiz, boş bırakıldı. Oda türünü seçin.", other["reasons"])
+        self.assertTrue(other["review"])
 
 
 if __name__ == "__main__":

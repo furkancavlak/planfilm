@@ -208,9 +208,10 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     if(key==='kind'&&id&&!supportsCinema(id)&&overrides.quality==='cinema')delete overrides.quality
     refresh()
   }
-  // Çevre shows the house with the facade chosen one question earlier, when that photo exists.
+  // Çevre shows the house with the facade chosen one question earlier, when that photo exists,
+  // and with the reflecting pool while "Havuz ekle" is chosen.
   function gardenPhoto(id){
-    const name='env-'+(look.facade||'base')+'-'+id
+    const name='env-'+(look.facade||'base')+'-'+id+(pool?'-pool':'')
     return Array.isArray(catalog.previews)&&catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null
   }
   function tile(id,title,group,key,label){
@@ -250,7 +251,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const hero=$('hero')
     const caption=node('div')
     const info=tab==='light'?'Avlu örneği · '+catalog.furnishing[matched.furnishing].name+' · Ege':
-      tab==='environment'&&gardenPhoto(selected)?'Örnek ev · Avlu örneği · Cephe: '+(look.facade?lookName('facade',look.facade):'mevcut'):
+      tab==='environment'&&gardenPhoto(selected)?'Örnek ev · Avlu örneği · Cephe: '+(look.facade?lookName('facade',look.facade):'mevcut')+(pool?' · Havuzlu':''):
       'Avlu örneği · Blender'
     caption.append(node('small',info),node('strong',title))
     hero.replaceChildren(picture(src(selected),title+' örneği'),caption)

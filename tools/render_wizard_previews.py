@@ -13,6 +13,7 @@ Groups (file names under web/catalog/preview/):
     pack-<id>                       furniture pack, the "model" card camera     (4)
     facade-<id|base>                exterior, walk frame 340                    (5)
     env-<facade|base>-<environment> the same exterior in every environment      (5 x 10)
+    env-<facade|base>-<env>-pool    the same garden with the reflecting pool     (5 x 10)
 
 "base" means the answer "Değiştirme": the example as it is. light-base is room-base-base
 and pack-base is the existing model-<style> card, so neither is rendered twice.
@@ -64,6 +65,13 @@ def jobs():
             if facade != "base":
                 choices["look"] = {"facade": facade}
             yield f"env-{facade}-{environment}", "env", choices, "walk"
+    # "Havuz ekle" in the Çevre step: the same gardens with site.pool, so the click shows it.
+    for facade in ("base", *looks.FACADES):
+        for environment in ENVIRONMENTS:
+            choices = {"environment": environment, "site": {"pool": True}}
+            if facade != "base":
+                choices["look"] = {"facade": facade}
+            yield f"env-{facade}-{environment}-pool", "pool", choices, "walk"
 
 
 def scene_for(plan, choices, view):
@@ -98,8 +106,8 @@ def command(blender, view, source, frame):
     ]
 
 
-# The 50 garden views share one folder budget (about 6 MB in all) with the rest.
-QUALITY = {"env": 72}
+# The 100 garden views (with and without the pool) share one folder budget (about 8 MB in all) with the rest.
+QUALITY = {"env": 72, "pool": 72}
 
 
 def to_webp(png, target, quality=80):
@@ -112,7 +120,7 @@ def to_webp(png, target, quality=80):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*", help="Optional subset of preview names")
-    parser.add_argument("--group", choices=("room", "light", "facade", "pack", "env"), action="append")
+    parser.add_argument("--group", choices=("room", "light", "facade", "pack", "env", "pool"), action="append")
     parser.add_argument("--force", action="store_true", help="Render again even if the file exists")
     parser.add_argument("--list", action="store_true", help="Print the matrix and exit")
     parser.add_argument("--out", type=Path, default=OUT)

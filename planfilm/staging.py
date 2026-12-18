@@ -15,9 +15,9 @@ falls back to a plain import outside the package.
 """
 
 if __package__:
-    from .showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end
+    from .showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end, walls_end
 else:  # Blender imports the scripts directly.
-    from showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end
+    from showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end, walls_end
 
 KEY = "opening"
 CHOICES = {
@@ -123,6 +123,87 @@ def timeline(count):
         "plan_fade": (PLAN_END + 8, levels[0]["bricks"] - 2),
         "labels_fade": (PLAN_END + 1, PLAN_END + 10),
     }
+
+
+STOREY_REVEAL = 97  # Ground furniture of a house with an upper storey, as before.
+
+
+def reveal(plan):
+    """First frame the ground-floor furniture shows, for the classic and storey cases.
+
+    A single-storey house shows its furniture once its walls stand, so the rooms
+    stand furnished under the open sky while the roof closes (it used to appear a
+    frame after the roof had closed, which hid every piece). With an upper storey the
+    slab covers the ground floor, so the old frame is kept. The staged opening of a
+    single-storey house lowers each piece by itself, see ``arrivals``.
+    """
+    return STOREY_REVEAL if len(plan["floors"]) > 1 else walls_end(0, 1) + 1
+
+
+def _roof_edge(level_rooms):
+    """Callable ``frame -> y`` of the rear-to-front roof edge, as the build draws it."""
+    cells = [r for r in level_rooms if r["kind"] != "terrace"] or level_rooms
+    rear = min(r["rect"][1] for r in cells)
+    front = max(r["rect"][1] + r["rect"][3] for r in cells)
+    start, end = FLOORS_END + 1, ROOF_END - 6
+    return lambda t: rear + (front - rear) * ease(t, start, end), end
+
+
+def _covered(edge, last, y):
+    """First frame the roof edge has passed plan depth ``y``."""
+    return next((t for t in range(FLOORS_END + 1, last + 1) if edge(t) >= y), last)
+
+
+def arrivals(plan):
+    """``{item index: (first frame seen, first frame covered by the roof or slab)}``.
+
+    Ground pieces of a single-storey house under a roof that closes front to back. A
+    house with an upper storey is covered by its slab as the ground furniture shows,
+    so its list is the top storey's pieces, which appear once its walls stand.
+    """
+    levels = plan["floors"]
+    top = len(levels) - 1
+    level = levels[top]
+    edge, last = _roof_edge(level["rooms"])
+    first, final = timeline(len(levels))["furniture"]
+    seen = {}
+    for i, item in enumerate(level.get("items", [])):
+        if item["kind"] == "rug":
+            continue
+        y = item["rect"][1] + item["rect"][3] / 2
+        covered = _covered(edge, last, y)
+        if top:
+            start = timeline(len(levels))["boards"][0] + 20 if enabled(plan) else floor_end(top, len(levels))
+        elif enabled(plan):
+            # blend_showcase_room._arrive: lowered 14 frames ahead of the roof edge.
+            start = max(first, min(final - 10, covered - 14) + i % 3)
+        else:
+            start = reveal(plan)
+        seen[i] = (start, covered)
+    return seen
+
+
+def furnished_frame(plan):
+    """Frame of the build with most furniture visible from above, or None.
+
+    A piece counts while it has arrived and the roof edge has not yet reached it. Of
+    the frames sharing the highest count the first is returned: pitched roofs lay whole
+    slopes at once, so the earliest frame is the one with the most open sky. A different
+    plan, storey count or opening moves it with the real timeline.
+    """
+    try:
+        seen = arrivals(plan)
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    if not seen:
+        return None
+    frames = range(PLAN_END + 1, ROOF_END - 5)
+    counts = [sum(a <= t < b for a, b in seen.values()) for t in frames]
+    best = max(counts)
+    if best == 0:
+        return None
+    peak = [t for t, n in zip(frames, counts) if n == best]
+    return peak[0]
 
 
 def courses(u, height):

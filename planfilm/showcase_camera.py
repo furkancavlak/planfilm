@@ -4,12 +4,13 @@ import math
 from typing import NamedTuple
 
 if __package__:
-    from . import opening_camera, orient, site_layout, staging
+    from . import opening_camera, orient, showcase_hold, site_layout, staging
     from . import showcase as timing
 else:  # Blender imports the scripts directly.
     import opening_camera
     import orient
     import showcase as timing
+    import showcase_hold
     import site_layout
     import staging
 
@@ -71,25 +72,29 @@ def _along(path, lengths, distance):
     return path[-1]
 
 
-def camera_path(plan, entry, height):
+def camera_path(plan, entry, height, *, living=False):
     """Yield frame 1 through 600, with no extrapolation past the last waypoint.
 
     The crane is designed for a front (+Y) entrance. For a side or top entrance
     the move is sampled in the turned copy and every shot is turned back, so the
     camera approaches the facade that actually holds the door.
+
+    ``living`` is for the showcase film itself: its closing hold then stands in the
+    living room instead of at the end of the entrance walk. Walk and explore films
+    join their own routes to this path and keep the entrance walk (the default).
     """
     turned, frame = orient.canonical(plan)
     if frame is None:
-        yield from _front_path(plan, entry, height)
+        yield from _front_path(plan, entry, height, living)
         return
     back = frame.inverse()
     entry = (*frame.point(entry), *entry[2:])
     turn = math.radians(frame.turn)
-    for shot in _front_path(turned, entry, height):
+    for shot in _front_path(turned, entry, height, living):
         yield shot._replace(eye=(*back.point(shot.eye), shot.eye[2]), yaw=shot.yaw + turn)
 
 
-def _front_path(plan, entry, height):
+def _front_path(plan, entry, height, living=False):
     levels = plan["floors"]
     site = site_layout.bounds(levels)
     tour = plan["tour"]
@@ -97,10 +102,16 @@ def _front_path(plan, entry, height):
     for point in tour["path"]:
         if not path or point != path[-1]:
             path.append(point)
-    lengths = [math.dist(a, b) for a, b in zip(path, path[1:])]
     target = tour.get("target", levels[0].get("camera", {}).get("target"))
     if target is None:
         target = ((site[0] + site[2]) / 2, (site[1] + site[3]) / 2, 1.18)
+    # The entrance walk ends in the hall facing a wall for many plans: when it does not
+    # end in the living room, the walk continues to a composed view of the seating.
+    entrance_target = target
+    hold_lens = None
+    if living:
+        path, target, hold_lens = showcase_hold.living_hold(plan, path, target)
+    lengths = [math.dist(a, b) for a, b in zip(path, path[1:])]
     start = timing.APPROACH_END + 1
     duration = timing.SETTLE_END - start
     dolly = min(0.10, lengths[-1])
@@ -143,7 +154,10 @@ def _front_path(plan, entry, height):
         distance = travel * (1 - (1 - u) ** 3) + dolly * creep
         eye = tuple(path[-1]) if creep == 1 else _along(path, lengths, distance)
         turn = _ease(frame, start, timing.ENTRY_END + 16)
-        pitch, aim = _angles(eye, target)
+        # Look through the door first, then swing to the living room once inside.
+        swing = _ease(frame, timing.ENTRY_END, timing.SETTLE_END)
+        looking = _point(entrance_target, target, swing)
+        pitch, aim = _angles(eye, looking)
         # Unwrap the yaw before interpolation so a rearward target cannot
         # cause a complete revolution as the camera passes its centre line.
         yaw += math.remainder(aim - yaw, math.tau)
@@ -151,7 +165,7 @@ def _front_path(plan, entry, height):
             eye,
             _mix(math.radians(88), pitch, turn),
             yaw * turn,
-            23,
-            _mix(3.6, max(0.6, math.dist(eye, target)), turn),
+            23 if hold_lens is None else _mix(23, hold_lens, swing),
+            _mix(3.6, max(0.6, math.dist(eye, looking)), turn),
             _mix(shot.aperture, 5.6, turn),
         )

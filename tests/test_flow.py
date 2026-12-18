@@ -293,12 +293,17 @@ class Brief(unittest.TestCase):
                     moved = drafts.samples(after["settings"], after["plan"])
                 self.assertEqual(after["settings"]["frames"], before["settings"]["frames"] + extra)
                 fixed = 2 if kind == "showcase" else 1
+                if kind == "showcase":
+                    # The furnished first frame depends on the opening: compare it with
+                    # the same staged opening on the unchanged timeline.
+                    staged = brief.prepare(self.plan, "", {"kind": kind, "opening": "staged"})
+                    first = drafts.samples(staged["settings"], staged["plan"])
                 self.assertEqual(moved[:fixed], [n + extra for n in first[:fixed]])
         # Today's numbers are unchanged.
         showcase_now = brief.prepare(self.plan, "", {"kind": "showcase"})
         self.assertEqual(showcase_now["settings"]["frames"], showcase.FRAMES)
         self.assertEqual(drafts.samples(showcase_now["settings"], showcase_now["plan"]),
-                         [92, 332, 530])
+                         [133, 332, 530])
         walk_now = brief.prepare(self.plan, "", {"kind": "walk"})
         self.assertEqual(drafts.samples(walk_now["settings"], walk_now["plan"])[:2], [155, 362])
 

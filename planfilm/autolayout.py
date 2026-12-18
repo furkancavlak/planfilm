@@ -152,6 +152,17 @@ _LONG = {
     ),
 }
 
+# One row of fixtures along a single wall for cells too shallow for the compact group
+# (a bath about 2.3 m by 1.4 m): shower, toilet and basin side by side.
+_NARROW = {
+    "bath": (
+        (2.2, 0.8),
+        ("shower", 0.09, 0.05, 0.73, 0.7, 0),
+        ("toilet", 0.88, 0.05, 0.60, 0.58, 0),
+        ("sink", 1.54, 0.05, 0.53, 0.46, 0),
+    ),
+}
+
 # Furniture with room to approach it for cells too small for a full group.
 _COMPACT = {
     "living": (
@@ -645,10 +656,22 @@ def _place(level, room, templates, protected):
     obstacles = _obstacles(level, rect)
     protected = protected + _open_approaches(level, room)
     kitchen = room["kind"] == "kitchen"
+    living = room["kind"] == "living"
+    bedroom = room["kind"] == "bedroom"
+    soft = None
     for size, template in templates:
         fallback, best = None, None
         for items in rooms._placements(rect, size, template):
             if _fits_items(level, items, obstacles, protected):
+                if living or bedroom:
+                    # Keep the first fit only when no position backs the TV (or the bed
+                    # heads) onto a drawn wall, as the layout rules ask.
+                    if _wall_backed(obstacles[0], items, living) and (
+                        living or _usable(level, rect, obstacles[0], items)
+                    ):
+                        return items
+                    fallback = fallback or items
+                    continue
                 if not kitchen:
                     return items
                 # A kitchen run belongs against a drawn wall, not along the
@@ -659,9 +682,133 @@ def _place(level, room, templates, protected):
                 if gap is not None and (best is None or gap < best[0] - 1e-6):
                     best = gap, items
                 fallback = fallback or items
+        if bedroom and fallback and not best:
+            # Poorly placed here: a smaller template may still be placed properly.
+            soft = soft or fallback
+            continue
         if best or fallback:
             return best[1] if best else fallback
+    if soft:
+        return soft
+    if room["kind"] in _NARROW:
+        # Too shallow for the usual approach zone in front of the door: a single row of
+        # fixtures may use the outer part of it, with 50 cm kept clear at the door itself.
+        walls, doors, windows = obstacles
+        obstacles = walls, [_near_door(door) for door in doors], windows
+        size, *template = _NARROW[room["kind"]]
+        best = None
+        for items in rooms._placements(rect, size, template):
+            if _fits_items(level, items, obstacles, protected):
+                # Keep the row against a wall so the floor in front stays one open band.
+                gap = min(_rect_gap(item["rect"], wall) for item in items for wall in walls)
+                if best is None or gap < best[0] - 1e-6:
+                    best = gap, items
+        if best:
+            return best[1]
     return []
+
+
+def _rect_gap(a, b):
+    dx = max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], 0)
+    dy = max(a[1] - b[1] - b[3], b[1] - a[1] - a[3], 0)
+    return max(dx, dy)
+
+
+def _near_door(zone, depth=0.5):
+    """The half of a door's approach zone that touches the door."""
+    x, y, w, d = zone
+    if d >= w:
+        return x, y + d / 2 - depth, w, 2 * depth
+    return x + w / 2 - depth, y, 2 * depth, d
+
+
+def _overlap_area(a, b):
+    return max(0.0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])) * max(
+        0.0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    )
+
+
+def _usable(level, room_rect, walls, items):
+    """Every new piece has open floor within 55 cm that joins the room's main walkway.
+
+    Mirrors how a room is judged on its own: a walkway needs 28 cm to the nearest solid
+    on each side, and a piece that only touches a sealed-off pocket cannot be used.
+    """
+    step, keep, near = 0.1, 0.28, 0.55
+    x0, y0, w, d = room_rect
+    nx, ny = max(1, int(w / step)), max(1, int(d / step))
+    solid = [i["rect"] for i in list(level["items"]) + list(items) if i["kind"] != "rug"]
+    solid = [r for r in solid if _overlap(r, room_rect)]
+    blockers = [(r, keep) for r in solid] + [(wall, keep) for wall in walls]
+    free = [[False] * nx for _ in range(ny)]
+    for j in range(ny):
+        py = y0 + (j + 0.5) * d / ny
+        for i in range(nx):
+            px = x0 + (i + 0.5) * w / nx
+            free[j][i] = (
+                x0 + 0.23 <= px <= x0 + w - 0.23
+                and y0 + 0.23 <= py <= y0 + d - 0.23
+                and not any(
+                    r[0] - g < px < r[0] + r[2] + g and r[1] - g < py < r[1] + r[3] + g
+                    for r, g in blockers
+                )
+            )
+    label = [[0] * nx for _ in range(ny)]
+    sizes, count = {}, 0
+    for j in range(ny):
+        for i in range(nx):
+            if not free[j][i] or label[j][i]:
+                continue
+            count += 1
+            label[j][i], stack, size = count, [(j, i)], 0
+            while stack:
+                cj, ci = stack.pop()
+                size += 1
+                for nj, ni in ((cj + 1, ci), (cj - 1, ci), (cj, ci + 1), (cj, ci - 1)):
+                    if 0 <= nj < ny and 0 <= ni < nx and free[nj][ni] and not label[nj][ni]:
+                        label[nj][ni] = count
+                        stack.append((nj, ni))
+            sizes[count] = size
+    if not sizes:
+        return False
+    main = max(sizes, key=sizes.get)
+    for item in items:
+        if item["kind"] in ("rug", "plant", "tv", "stairs"):
+            continue
+        x, y, iw, idp = item["rect"]
+        if not any(
+            label[j][i] == main
+            and x - near <= x0 + (i + 0.5) * w / nx <= x + iw + near
+            and y - near <= y0 + (j + 0.5) * d / ny <= y + idp + near
+            for j in range(ny)
+            for i in range(nx)
+        ):
+            return False
+    return True
+
+
+def _wall_backed(walls, items, living):
+    """Every TV unit (living) or bed head (bedroom) has a drawn wall right behind it."""
+    for item in items:
+        x, y, w, d = item["rect"]
+        if living and item["kind"] == "tv":
+            probe = (x - 0.3, y - 0.3, w + 0.6, d + 0.6)
+            if not any(_overlap_area(probe, wall) >= 0.1 for wall in walls):
+                return False
+        elif not living and item["kind"] in ("bed", "single"):
+            # Rotation 0 faces down, so the head is the top edge; 90 faces left, etc.
+            strip = {
+                0: (x, y - 0.18, w, 0.18),
+                90: (x + w, y, 0.18, d),
+                180: (x, y + d, w, 0.18),
+                270: (x - 0.18, y, 0.18, d),
+            }.get(item.get("rotation", 0) % 360)
+            # Half of the head's length must lie within 18 cm of a wall (3 cm of it inside).
+            if strip and not any(
+                _overlap_area(strip, wall) >= 0.5 * 0.03 * max(strip[2], strip[3]) for wall in walls
+            ):
+                return False
+    return True
 
 
 _RUN = ("counter", "sink", "cabinet")

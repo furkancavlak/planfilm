@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import cinematography, edit, showcase, walk
+from . import cinematography, edit, showcase, staging, walk
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
 from .engine import write
@@ -171,7 +171,8 @@ def _interior_frame(plan, end):
 
 # Sample frames as (shot, frames after that shot's first frame). Read against the film's
 # own timeline, so a longer staged opening moves them with the shots: today they are
-# walk 155 and 362, showcase 92, 332 and 530.
+# walk 155 and 362, showcase 92, 332 and 530. The showcase's first frame moves to the
+# furnished build (see staging.furnished_frame) when the plan has furniture to show.
 _WALK_SAMPLES = (("Çatı", 10), ("Yaklaşma", 73))
 _SHOWCASE_SAMPLES = (("structure", 43), ("approach", 43), ("living", 49))
 
@@ -188,6 +189,13 @@ def _timeline(module, plan):
     try:
         return module.events(plan) if plan else None
     except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
+def _furnished(plan):
+    try:
+        return staging.furnished_frame(plan) if plan else None
+    except _FAILED:
         return None
 
 
@@ -214,7 +222,15 @@ def samples(settings, plan=None):
     if kind == "showcase":
         rows = _timeline(showcase, plan)
         found = _shot_frames(rows, "name", _SHOWCASE_SAMPLES) if rows else None
-        return found or [92, 332, 530]
+        found = found or [92, 332, 530]
+        # The first frame is the build as the user checks it: walls up, rooms furnished
+        # and still open to the sky. A bare walls-rising frame cannot show furniture.
+        furnished = _furnished(plan)
+        if furnished and rows:
+            # A retimed opening moves the roof; the furnished build moves with it.
+            roof = next((r["start"] for r in rows if r.get("name") == "roof"), None)
+            furnished += 0 if roof is None else roof - (showcase.FLOORS_END + 1)
+        return [furnished, *found[1:]] if furnished else found
     if end:
         return [round(end * f) for f in (0.17, 0.52, 0.86)]
     return []
