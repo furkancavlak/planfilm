@@ -156,7 +156,10 @@ def _door_clearances(level):
         offset, width = opening["offset"], opening["width"]
         along = width / 2 + 0.12
         # Swing direction is not stored. Reserve approach space on both sides.
-        across = (max(0.85, width) if kind == "door" else 0.8) + thickness / 2
+        # A door wider than 1.3 m is a pair of leaves (or a slider): each leaf
+        # sweeps only half the opening, so do not reserve the full width.
+        leaf = width / 2 if width >= 1.3 else width
+        across = (max(0.85, leaf) if kind == "door" else 0.8) + thickness / 2
         if abs(end_x - x) > abs(end_y - y):
             center = x + math.copysign(offset, end_x - x)
             yield center - along, y - across, 2 * along, 2 * across

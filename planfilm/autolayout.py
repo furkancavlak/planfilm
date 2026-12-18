@@ -644,11 +644,90 @@ def _place(level, room, templates, protected):
     rect = room["rect"]
     obstacles = _obstacles(level, rect)
     protected = protected + _open_approaches(level, room)
+    kitchen = room["kind"] == "kitchen"
     for size, template in templates:
+        fallback, best = None, None
         for items in rooms._placements(rect, size, template):
             if _fits_items(level, items, obstacles, protected):
-                return items
+                if not kitchen:
+                    return items
+                # A kitchen run belongs against a drawn wall, not along the
+                # open edge to a dining or living room, and as close to it as
+                # fits. Keep the first fit only when no orientation of this
+                # template backs onto a wall.
+                gap = _backed(level, items)
+                if gap is not None and (best is None or gap < best[0] - 1e-6):
+                    best = gap, items
+                fallback = fallback or items
+        if best or fallback:
+            return best[1] if best else fallback
     return []
+
+
+_RUN = ("counter", "sink", "cabinet")
+
+
+def _backed(level, items):
+    """Widest gap behind the run when every counter, sink and cabinet has a wall
+    behind most of its back, else None."""
+    walls = list(rooms._wall_footprints(level["walls"]))
+    reach = 0.3
+    widest = 0.0
+    for item in items:
+        if item["kind"] not in _RUN:
+            continue
+        x, y, w, d = item["rect"]
+        turn = item.get("rotation", 0) % 360
+        # Rotation 0 faces down, so its back is the top edge; 90 faces left, etc.
+        probe = {
+            0: (x, y - reach, w, reach),
+            90: (x + w, y, reach, d),
+            180: (x, y + d, w, reach),
+            270: (x - reach, y, reach, d),
+        }.get(turn)
+        if probe is None:
+            return None
+        axis = 0 if turn in (0, 180) else 1
+        length = probe[axis + 2]
+        behind = [wall for wall in walls if _overlap(probe, wall)]
+        covered = max(
+            (
+                min(probe[axis] + length, wall[axis] + wall[axis + 2]) - max(probe[axis], wall[axis])
+                for wall in behind
+            ),
+            default=0,
+        )
+        if covered < 0.5 * length:
+            return None
+        depth = 1 - axis
+        if turn in (0, 270):
+            # Back on the low side: distance from the wall's far face to the item.
+            gap = min(item["rect"][depth] - (wall[depth] + wall[depth + 2]) for wall in behind)
+        else:
+            gap = min(wall[depth] - (item["rect"][depth] + item["rect"][depth + 2]) for wall in behind)
+        widest = max(widest, gap)
+    return widest
+
+
+def _open_to_dining(level, group):
+    """The kitchen shares an unwalled edge with a dining room: it needs no table of its own."""
+    cells = [level["rooms"][i]["rect"] for i in group]
+    for other in level["rooms"]:
+        if other["kind"] != "dining":
+            continue
+        for rect in cells:
+            for axis, edge, low, high, _ in _shared_edge(rect, other["rect"]):
+                if high - low >= 1.0 and not _partitioned(level, axis, edge, low, high):
+                    return True
+    return False
+
+
+def _without_dinette(templates):
+    """Drop a kitchen's own table and chairs; island stools stay with their island."""
+    for size, items in templates:
+        if any(item[0] == "table" for item in items):
+            items = [item for item in items if item[0] not in ("table", "chair")]
+        yield size, items
 
 
 def _objects_clear(level, a, b, margin):
@@ -1135,14 +1214,16 @@ def suggest_layout(plan):
                 _overlap(cell["rect"], item["rect"]) for cell in cells for item in level["items"]
             ):
                 continue
+            dinette = not (cells[0]["kind"] == "kitchen" and _open_to_dining(level, group))
             for i, cell in zip(group, cells):
                 protected = rooms._route_segments(plan, floor, cell["rect"], existing_walk)
                 if floor == 0:
                     protected.extend(approach)
+                templates = _templates(cell["kind"], cell["name"], cell.get("layout_hint"))
                 added = _place(
                     level,
                     cell,
-                    _templates(cell["kind"], cell["name"], cell.get("layout_hint")),
+                    templates if dinette else _without_dinette(templates),
                     protected,
                 )
                 if (

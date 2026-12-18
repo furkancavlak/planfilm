@@ -1,5 +1,6 @@
 """Local axis-aligned tracing with overlays reported in source pixels."""
 
+import re
 from pathlib import Path
 from struct import error as StructError
 
@@ -481,6 +482,50 @@ def _recover_fills(ink, width_m, panels, decks, ppm):
 
 def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     """Trace a drawing, scaling every storey by the widest plan's span."""
+    return number_twins(_analyze(path, width_m))
+
+
+def number_twins(plan):
+    """Give separate rooms that share one printed title their own names.
+
+    The Studio and the contract treat cells with the same name as one room. Three
+    walled bedrooms all read as "Yatak odası" must not become one 39 m² zone, so
+    the second and later rooms in reading order become "Yatak odası 2", "… 3".
+    Cells of one room tiled into several rectangles (not separated by a wall)
+    keep their shared name, and so do slivers cut off by inclined walls: only a
+    group of at least 1 m² and a quarter of the largest one counts as a room.
+    """
+    from .autolayout import _room_groups
+
+    for level in plan["floors"]:
+        rooms = level["rooms"]
+        found = {}
+        for group in _room_groups(level):
+            found.setdefault(rooms[group[0]]["name"], []).append(group)
+        used = {room["name"] for room in rooms}
+        for name, groups in found.items():
+            if len(groups) < 2 or _UNREAD.fullmatch(name):
+                continue
+            area = {id(g): sum(rooms[i]["rect"][2] * rooms[i]["rect"][3] for i in g) for g in groups}
+            floor_area = max(1.0, 0.25 * max(area.values()))
+            groups = [g for g in groups if area[id(g)] >= floor_area]
+            groups.sort(
+                key=lambda g: min((round(rooms[i]["rect"][1], 1), rooms[i]["rect"][0]) for i in g)
+            )
+            n = 2
+            for group in groups[1:]:
+                while f"{name} {n}" in used:
+                    n += 1
+                used.add(f"{name} {n}")
+                for i in group:
+                    rooms[i]["name"] = f"{name} {n}"
+    return plan
+
+
+_UNREAD = re.compile(r"Oda \d+")
+
+
+def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
