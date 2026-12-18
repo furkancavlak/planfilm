@@ -147,14 +147,14 @@ def _wall_footprints(walls):
         )
 
 
-def _door_clearances(level):
+def _door_clearances(level, along_margin=0.12):
     for opening in level["openings"]:
         kind = opening["kind"]
         if kind == "window":
             continue
         x, y, end_x, end_y, thickness = level["walls"][opening["wall"]]
         offset, width = opening["offset"], opening["width"]
-        along = width / 2 + 0.12
+        along = width / 2 + along_margin
         # Swing direction is not stored. Reserve approach space on both sides.
         # A door wider than 1.3 m is a pair of leaves (or a slider): each leaf
         # sweeps only half the opening, so do not reserve the full width.

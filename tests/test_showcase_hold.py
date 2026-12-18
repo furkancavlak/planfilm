@@ -46,6 +46,42 @@ def hall_and_living():
     return dict(version=1, name="Hol ve salon", floors=[ground], tour=tour)
 
 
+def narrow_hall():
+    """A 1.6 m deep hall behind the front door, a wall straight ahead, living room beside."""
+    walls = [
+        [0, 5.1, 9, 5.1, 0.2],
+        [9, 5.1, 9, 0, 0.2],
+        [9, 0, 0, 0, 0.2],
+        [0, 0, 0, 5.1, 0.2],
+        [0, 3.5, 2.4, 3.5, 0.15],
+        [2.4, 0, 2.4, 3.5, 0.15],
+    ]
+    ground = dict(
+        name="Zemin",
+        height=3.0,
+        walls=walls,
+        rooms=[
+            dict(name="Hol", kind="hall", rect=[0, 3.5, 2.4, 1.6]),
+            dict(name="Yatak", kind="bedroom", rect=[0, 0, 2.4, 3.5]),
+            dict(name="Mutfak", kind="kitchen", rect=[2.4, 0, 6.6, 2.0]),
+            dict(name="Salon", kind="living", rect=[2.4, 2.0, 6.6, 3.1]),
+        ],
+        items=[
+            dict(kind="sofa", rect=[6.0, 4.0, 2.0, 0.9], rotation=0),
+            dict(kind="coffee", rect=[5.6, 3.0, 1.0, 0.6]),
+            dict(kind="tv", rect=[3.4, 2.1, 1.6, 0.4], rotation=0),
+            dict(kind="rug", rect=[5.2, 2.8, 3.0, 1.6]),
+        ],
+        openings=[dict(kind="door", wall=0, offset=1.2, width=1.0)],
+    )
+    tour = dict(
+        entry=0,
+        path=[[1.2, 7.7, 1.5], [1.2, 5.26, 1.5], [1.2, 4.9, 1.5], [1.2, 4.55, 1.5]],
+        target=[1.2, 1.55, 1.25],
+    )
+    return dict(version=1, name="Dar hol", floors=[ground], tour=tour)
+
+
 def shots(plan, living=True):
     entry = validate_tour(plan)
     height = sum(level["height"] for level in plan["floors"])
@@ -79,8 +115,8 @@ class LivingHoldTests(unittest.TestCase):
         # Same hold from the first held frame to the last; lens settled by then.
         self.assertEqual(len({frames[i] for i in range(529, 601)}), 1)
         self.assertNotEqual(last.lens, 23)
-        # The doorway frames still look straight through the door.
-        before, after = frames[400], frames[432]
+        # The approach still looks straight at the door; inside, the camera turns early.
+        before, after = frames[390], frames[432]
         self.assertLess(abs(math.remainder(before.yaw - 0, math.tau)), 0.2)
         self.assertGreater(abs(after.yaw), 0.0)
 
@@ -121,6 +157,60 @@ class LivingHoldTests(unittest.TestCase):
         self.assertGreater(len(moved), len(path))
 
 
+def _wall_share(level, shot, reach=2.0, rays=15):
+    """Share of the frame's width, as rays, whose first wall is nearer than ``reach``."""
+    half = math.degrees(math.atan(18 / shot.lens))
+    near = 0
+    for i in range(rays):
+        bearing = math.radians(-math.degrees(shot.yaw) - half + 2 * half * i / (rays - 1))
+        end = (
+            shot.eye[0] + math.sin(bearing) * reach,
+            shot.eye[1] - math.cos(bearing) * reach,
+            shot.eye[2],
+        )
+        try:
+            _check_walls(level, [tuple(shot.eye), end])
+        except ValueError:
+            near += 1
+    return near / rays
+
+
+class EntranceWalkTests(unittest.TestCase):
+    """After the front door the camera must not face the hall wall it walks along."""
+
+    def setUp(self):
+        self.plan = narrow_hall()
+        self.level = self.plan["floors"][0]
+        self.shots = shots(self.plan)
+
+    def test_hold_extends_the_walk_along_the_hall(self):
+        old = self.plan["tour"]
+        path, _, _ = showcase_hold.living_hold(self.plan, old["path"], old["target"])
+        self.assertGreater(len(path), len(old["path"]))
+
+    def test_no_frame_inside_is_mostly_wall_close_ahead(self):
+        inside = [n for n in range(showcase.APPROACH_END + 1, showcase.HOLD_START)
+                  if self.shots[n].eye[1] < 4.8]
+        self.assertGreater(len(inside), 40)
+        shares = {n: _wall_share(self.level, self.shots[n]) for n in inside}
+        # The straight-on walk filled the whole frame for a dozen frames.
+        self.assertLess(max(shares.values()), 0.7, max(shares, key=shares.get))
+        self.assertEqual([n for n, v in shares.items() if v > 0.5][4:], [])
+
+    def test_the_turn_into_the_house_is_not_a_whip_pan(self):
+        limit = math.radians(5.6)
+        for n in range(showcase.APPROACH_END + 1, showcase.HOLD_START):
+            turn = abs(math.remainder(self.shots[n + 1].yaw - self.shots[n].yaw, math.tau))
+            self.assertLessEqual(turn, limit + 1e-9, n)
+
+    def test_walk_that_already_ends_in_the_living_room_is_untouched(self):
+        # The entrance walk without a hold extension keeps its own timing.
+        plan = json.loads(AVLU.read_text(encoding="utf-8-sig"))
+        shot = shots(plan)
+        self.assertAlmostEqual(shot[showcase.APPROACH_END + 20].yaw, shots(plan, living=False)[
+            showcase.APPROACH_END + 20].yaw, places=6)
+
+
 class FurnishedDraftTests(unittest.TestCase):
     def setUp(self):
         self.plan = json.loads(AVLU.read_text(encoding="utf-8-sig"))
@@ -137,21 +227,47 @@ class FurnishedDraftTests(unittest.TestCase):
         tall["floors"].append(deepcopy(tall["floors"][0]))
         self.assertEqual(staging.reveal(tall), 97)
 
-    def test_first_sample_is_the_frame_with_most_furniture_under_open_sky(self):
-        for opening in ("classic", "staged"):
-            with self.subTest(opening=opening):
-                plan = dict(self.plan, opening=opening)
-                frame = staging.furnished_frame(plan)
-                seen = staging.arrivals(plan)
-                count = lambda t: sum(a <= t < b for a, b in seen.values())
-                best = max(count(t) for t in range(showcase.PLAN_END + 1, showcase.ROOF_END - 5))
-                self.assertGreaterEqual(best, 8)
-                self.assertEqual(count(frame), best)
-                self.assertTrue(staging.reveal(plan) <= frame < showcase.ROOF_END - 6)
-                settings = dict(kind="showcase", frames=showcase.FRAMES)
-                first, second, last = drafts.samples(settings, plan)
-                self.assertEqual(first, frame)
-                self.assertEqual((second, last), (332, 530))
+    def test_classic_first_sample_is_the_frame_with_most_furniture_under_open_sky(self):
+        plan = dict(self.plan, opening="classic")
+        frame = staging.furnished_frame(plan)
+        seen = staging.arrivals(plan)
+        count = lambda t: sum(a <= t < b for a, b in seen.values())
+        best = max(count(t) for t in range(showcase.PLAN_END + 1, showcase.ROOF_END - 5))
+        self.assertGreaterEqual(best, 8)
+        self.assertEqual(count(frame), best)
+        self.assertTrue(staging.reveal(plan) <= frame < showcase.ROOF_END - 6)
+        settings = dict(kind="showcase", frames=showcase.FRAMES)
+        first, second, last = drafts.samples(settings, plan)
+        self.assertEqual(first, frame)
+        self.assertEqual((second, last), (332, 530))
+
+    def test_staged_first_sample_is_never_a_low_outside_frame(self):
+        # The staged camera stays outside at about two metres while the furniture
+        # arrives: that frame shows a half-built house, not the rooms.
+        plan = dict(self.plan, opening="staged")
+        frame = staging.furnished_frame(plan)
+        settings = dict(kind="showcase", frames=showcase.FRAMES)
+        first, second, last = drafts.samples(settings, plan)
+        self.assertNotEqual(first, frame)
+        self.assertEqual((second, last), (332, 530))
+        shot = shots(plan)[first]
+        height = sum(level["height"] for level in plan["floors"])
+        # Either over the walls looking down into them, or inside the house.
+        above = shot.eye[2] >= height + drafts.ABOVE and shot.pitch <= drafts.STEEP
+        rows = {r["name"]: r for r in showcase.events(plan) if r["object"] == "shot"}
+        placing = rows["placement"]["start"] <= first <= rows["placement"]["end"]
+        self.assertTrue(above or placing, (first, shot))
+
+    def test_staged_first_sample_uses_an_overhead_frame_when_one_exists(self):
+        plan = dict(self.plan, opening="staged")
+        seen = staging.arrivals(plan)
+        wanted = min(a for a, _ in seen.values()) + 1
+        original = drafts._from_above
+        drafts._from_above = lambda plan: (lambda frame: frame == wanted)
+        try:
+            self.assertEqual(drafts._furnished(plan), wanted)
+        finally:
+            drafts._from_above = original
 
     def test_staged_pieces_land_inside_the_furniture_window(self):
         plan = dict(self.plan, opening="staged")

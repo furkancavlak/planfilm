@@ -173,6 +173,21 @@ def books(model, x, y, z, k):
     model.datum = base
 
 
+def fridge(model, w, d):
+    """A fridge-freezer column at the end of a kitchen run: white doors, bottom freezer."""
+    b = model.box
+    a, half = w / 2, d / 2
+    h = 1.84
+    b(0, 0.012, 0, w - 0.05, d - 0.07, 0.07, "black")
+    b(0, 0, 0.07, w, d, h - 0.07, "ceramic", 0.014)
+    # The seam between fridge and freezer doors and the shadow gap above the plinth.
+    b(0, -half - 0.001, 0.64, w - 0.01, 0.006, 0.008, "black")
+    # Tall pull on the fridge door, short one on the freezer drawer, both on the same side.
+    b(-a + 0.06, -half - 0.02, 0.86, 0.022, 0.03, 0.62, "black", 0.008)
+    b(-a + 0.06, -half - 0.02, 0.30, 0.022, 0.03, 0.26, "black", 0.008)
+    b(0, 0, h - 0.004, w - 0.02, d - 0.02, 0.006, "ceramic")
+
+
 def build(model, kind, w, d, storey, room=None):
     b, c = model.box, model.round
     a, half_depth = w / 2, d / 2
@@ -256,6 +271,8 @@ def build(model, kind, w, d, storey, room=None):
         plant(model, w * 0.338, 0, 0.656, min(d * 0.811, w * 0.291), 0.457, 12)
         c(w * 0.119, 0, 0.656, 0.178, 0.178, 0.23, "ceramic", ball=True)
         c(w * 0.119, 0, 0.831, 0.077, 0.077, 0.098, "ceramic")
+    elif kind == "cabinet" and room == "kitchen" and 0.55 <= w <= 0.82:
+        fridge(model, w, d)
     elif kind in ("island", "counter", "cabinet", "tv", "sink"):
         tall = kind == "cabinet"
         h = min(2.19, storey - 0.2) if tall else 0.435 if kind == "tv" else 0.90

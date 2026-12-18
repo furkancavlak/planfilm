@@ -15,11 +15,14 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blend_decor
+import blend_doors
 import blend_furniture
 import blend_lighting
 import blend_materials
 import blend_packs
 import blend_stairs
+import doors
 import looks
 import packs
 
@@ -277,6 +280,15 @@ class Model:
                 )
                 a += width
 
+    def _entry(self, level, op):
+        """True for the tour's entrance door: films hang it themselves (blend_facade.leaf)."""
+        floors = self.plan.get("floors") or []
+        entry = (self.plan.get("tour") or {}).get("entry")
+        if not floors or level is not floors[0] or type(entry) is not int:
+            return False
+        openings = level.get("openings", [])
+        return 0 <= entry < len(openings) and openings[entry] is op
+
     def walls(self, level, view):
         self.collection("02 | Structure & joinery")
         full = level["height"]
@@ -375,6 +387,17 @@ class Model:
                     b(m, 0, 0, w, t + 0.015, 0.009, "ash")
                     if head < cut:
                         b(m, 0, head - 0.05, w, depth, 0.05, mat)
+                    if view == "interior" and not self._entry(level, op):
+                        # Every drawn door gets a leaf, standing open so no route is blocked.
+                        layout = doors.hang(
+                            level,
+                            i,
+                            op,
+                            self.plan,
+                            ground=level is (self.plan.get("floors") or [None])[0],
+                        )
+                        if layout:
+                            blend_doors.build(self, self.datum, layout, min(cut, head))
             wall(a, end)
         self.datum = IDENTITY
         if self.look.get("facade"):
@@ -552,6 +575,7 @@ def furnish(model, level):
         blend_furniture.build(model, it["kind"], w, d, level["height"], room)
     if hasattr(model, "item_id"):
         del model.item_id
+    blend_decor.dress(model, level, frame)
     if model.pack:
         blend_packs.report(model)
     model.datum = IDENTITY

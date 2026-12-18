@@ -1,7 +1,7 @@
 """Masonry, plaster coat and paint on the wall material, for the staged opening.
 
 The finished wall shader is kept untouched and mixed in last. Before it, a grey
-cement plaster climbs the walls from the footing, and before that the walls are bare
+light plaster climbs the walls from the footing, and before that the walls are bare
 block masonry with mortar joints. The coursing is laid out in world space along each
 face, so a rising storey shows whole courses being laid. Both fronts are animated
 values; after the paint they sit far past the house, so every wall ends on exactly
@@ -13,7 +13,7 @@ from staging import BLOCK, COURSE, JOINT, ease
 
 BRICK = ((0.50, 0.17, 0.085), (0.42, 0.13, 0.065))
 MORTAR = (0.25, 0.24, 0.22)
-PLASTER = (0.30, 0.295, 0.28)
+PLASTER = (0.70, 0.68, 0.63)
 
 
 def _key(socket, value, frame):
@@ -155,7 +155,7 @@ def stage(mat, plaster, paint, height, rear, front, facade=None, span=None):
     bump.invert = True
     n.set(masonry.inputs["Normal"], bump.outputs[0])
 
-    # Cement plaster: mid grey, trowel marks and damp patches.
+    # Fresh light lime plaster: warm off-white, trowel marks and faint damp patches.
     patch = n("TexNoise", Scale=1.6, Detail=3.0)
     n.set(patch.inputs["Vector"], geo.outputs["Position"])
     damp = n("MapRange", **{"From Min": 0.35, "From Max": 0.7, "To Min": 0.8, "To Max": 1.06})

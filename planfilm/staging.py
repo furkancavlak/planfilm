@@ -120,9 +120,23 @@ def timeline(count):
         # Done before the garden has grown in, so no grey end is left beside it.
         "facade_paint": (ROOF_END - 2, ROOF_END + 22),
         # The coloured plan stays on the slab while the masonry grows out of its poché.
-        "plan_fade": (PLAN_END + 8, levels[0]["bricks"] - 2),
+        "plan_fade": plan_fade(levels[0]),
         "labels_fade": (PLAN_END + 1, PLAN_END + 10),
     }
+
+
+def plan_fade(ground):
+    """Frames over which the coloured plan leaves the slab.
+
+    It is gone before the walls reach window sill height (about 0.9 m of a 3 m storey,
+    a third of the rise on the eased clock). A window opening then looks onto a bare
+    screed floor, not onto a translucent plan sheet that reads as a pane of glass
+    hanging in the hole.
+    """
+    start, bricks = ground["start"], ground["bricks"]
+    end = start + round(0.33 * (bricks - start))
+    a = PLAN_END + 8
+    return (a, max(a + 4, min(end, bricks - 2)))
 
 
 STOREY_REVEAL = 97  # Ground furniture of a house with an upper storey, as before.

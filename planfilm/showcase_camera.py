@@ -72,6 +72,21 @@ def _along(path, lengths, distance):
     return path[-1]
 
 
+def _limit_turn(shots, rate=math.radians(5.5)):
+    """Cap the heading change per frame, starting the turn early enough to reach the aim.
+
+    The walk into the house is fast, so turning from the entrance wall to the seating
+    in the few frames of the hall is a whip pan. A backward pass spreads the turn over
+    the frames before it, so the camera still faces along the walk when it needs to.
+    """
+    yaws = [shot.yaw for shot in shots]
+    for i in range(len(yaws) - 2, -1, -1):
+        yaws[i] = min(yaws[i + 1] + rate, max(yaws[i + 1] - rate, yaws[i]))
+    for i in range(1, len(yaws)):
+        yaws[i] = min(yaws[i - 1] + rate, max(yaws[i - 1] - rate, yaws[i]))
+    return [shot._replace(yaw=yaw) for shot, yaw in zip(shots, yaws)]
+
+
 def camera_path(plan, entry, height, *, living=False):
     """Yield frame 1 through 600, with no extrapolation past the last waypoint.
 
@@ -109,6 +124,8 @@ def _front_path(plan, entry, height, living=False):
     # end in the living room, the walk continues to a composed view of the seating.
     entrance_target = target
     hold_lens = None
+    # Metres walked when the door is behind the camera: the tour's own entrance walk.
+    arrival = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
     if living:
         path, target, hold_lens = showcase_hold.living_hold(plan, path, target)
     lengths = [math.dist(a, b) for a, b in zip(path, path[1:])]
@@ -148,6 +165,7 @@ def _front_path(plan, entry, height, living=False):
         )
 
     yaw = 0.0
+    shots = []
     for frame in range(start, timing.FRAMES + 1):
         u = min(1, (frame - start) / duration)
         creep = _ease(frame, timing.SETTLE_END, timing.HOLD_START - 1)
@@ -156,16 +174,28 @@ def _front_path(plan, entry, height, living=False):
         turn = _ease(frame, start, timing.ENTRY_END + 16)
         # Look through the door first, then swing to the living room once inside.
         swing = _ease(frame, timing.ENTRY_END, timing.SETTLE_END)
+        heading = turn
+        if arrival < sum(lengths) - 1e-6:
+            # The living hold extends the walk down the hall. Aiming at the entrance
+            # wall while moving along it filled the frame with that wall, so turn to
+            # the seating as soon as the door is behind, whatever the clock says.
+            swing = max(swing, _ease(distance, arrival - 0.3, arrival + 0.7))
+            # The heading was also scaled by ``turn`` (which runs to ENTRY_END + 16), so
+            # the camera kept facing the entrance wall for the first strides inside.
+            heading = max(turn, swing)
         looking = _point(entrance_target, target, swing)
         pitch, aim = _angles(eye, looking)
         # Unwrap the yaw before interpolation so a rearward target cannot
         # cause a complete revolution as the camera passes its centre line.
         yaw += math.remainder(aim - yaw, math.tau)
-        yield Shot(
+        shots.append(Shot(
             eye,
             _mix(math.radians(88), pitch, turn),
-            yaw * turn,
+            yaw * heading,
             23 if hold_lens is None else _mix(23, hold_lens, swing),
             _mix(3.6, max(0.6, math.dist(eye, looking)), turn),
             _mix(shot.aperture, 5.6, turn),
-        )
+        ))
+    if arrival < sum(lengths) - 1e-6:
+        shots = _limit_turn(shots)
+    yield from shots

@@ -213,6 +213,16 @@ _COMPACT = {
     "closet": ((1.43, 1.91), ("cabinet", 0.15, 0.15, 0.53, 1.58, 270)),
 }
 
+# A shallow living cell: sofa and coffee table facing a TV unit across the long side.
+_COMPACT_TV = (
+    (3.30, 1.95),
+    ("sofa", 0.12, 0.15, 0.75, 1.65, 270),
+    ("coffee", 1.10, 0.60, 0.42, 0.75, 270),
+    ("tv", 2.88, 0.38, 0.38, 1.20, 90),
+)
+# Templates that are used only when they are wall-backed, never as a fallback.
+_STRICT = {_COMPACT_TV[0]}
+
 _STAIR_LAYOUT = (
     (2.14, 3.42),
     (
@@ -567,6 +577,11 @@ def _templates(kind, name, hint=None):
         yield size, items
     if group:
         yield rooms._LAYOUTS[group][2:]
+    if kind == "living":
+        # A cell too shallow for the salon group still gets a TV, but only where the
+        # unit backs onto a drawn wall (see _STRICT).
+        size, *items = _COMPACT_TV
+        yield size, items
     if kind in _COMPACT:
         size, *items = _COMPACT[kind]
         yield size, items
@@ -661,16 +676,24 @@ def _place(level, room, templates, protected):
     soft = None
     for size, template in templates:
         fallback, best = None, None
+        if kitchen and size == _COMPACT["kitchen"][0]:
+            # A small kitchen is one continuous run on a drawn wall, fridge and all,
+            # before the two-piece fallback is considered.
+            run = _kitchen_run(level, room, protected)
+            if run:
+                return run
         for items in rooms._placements(rect, size, template):
             if _fits_items(level, items, obstacles, protected):
                 if living or bedroom:
                     # Keep the first fit only when no position backs the TV (or the bed
                     # heads) onto a drawn wall, as the layout rules ask.
                     if _wall_backed(obstacles[0], items, living) and (
-                        living or _usable(level, rect, obstacles[0], items)
+                        (living and size not in _STRICT)
+                        or _usable(level, rect, obstacles[0], items)
                     ):
                         return items
-                    fallback = fallback or items
+                    if size not in _STRICT:
+                        fallback = fallback or items
                     continue
                 if not kitchen:
                     return items
@@ -681,7 +704,6 @@ def _place(level, room, templates, protected):
                 gap = _backed(level, items)
                 if gap is not None and (best is None or gap < best[0] - 1e-6):
                     best = gap, items
-                fallback = fallback or items
         if bedroom and fallback and not best:
             # Poorly placed here: a smaller template may still be placed properly.
             soft = soft or fallback
@@ -854,6 +876,157 @@ def _backed(level, items):
             gap = min(wall[depth] - (item["rect"][depth] + item["rect"][depth + 2]) for wall in behind)
         widest = max(widest, gap)
     return widest
+
+
+# Pieces of a kitchen run: (kind, narrowest, widest) along the wall. A counter wider than
+# 0.93 m is drawn with a hob. The tall cabinet is the fridge-freezer column.
+_RUN_DEPTH = 0.60
+_RUN_PIECES = {
+    "fridge": ("cabinet", 0.66, 0.76),
+    "hob": ("counter", 0.96, 1.25),
+    "work": ("counter", 0.45, 0.90),
+    "sink": ("sink", 0.78, 1.10),
+}
+# Orders along the wall, longest first: hob and sink with a worktop between them.
+_RUN_ORDERS = (
+    ("fridge", "work", "hob", "work", "sink", "work"),
+    ("fridge", "hob", "work", "sink", "work"),
+    ("fridge", "hob", "work", "sink"),
+    ("hob", "work", "sink", "work"),
+    ("fridge", "hob", "sink"),
+    ("hob", "work", "sink"),
+    ("hob", "sink"),
+)
+_RUN_LONGEST = 4.5
+
+
+def _run_sides(level, rect, walls):
+    """Free stretches of drawn wall along a cell's four edges.
+
+    Yields (rotation, face, low, high): the room-side face of the wall, the stretch along
+    it and the rotation of a piece that stands against it (rotation 0 faces down, so its
+    back is the top edge; 90 faces left, and so on).
+    """
+    x, y, w, d = rect
+    reach = 0.12
+    for rotation, axis, edge in ((0, 1, y), (180, 1, y + d), (270, 0, x), (90, 0, x + w)):
+        cross = 1 - axis
+        low, high = rect[cross] + 0.03, rect[cross] + rect[cross + 2] - 0.03
+        spans = []
+        for wall in walls:
+            if wall[axis + 2] > 0.5 or not wall[axis] - reach <= edge <= wall[axis] + wall[axis + 2] + reach:
+                continue
+            spans.append((max(low, wall[cross]), min(high, wall[cross] + wall[cross + 2])))
+        spans = sorted(span for span in spans if span[1] - span[0] > 0.3)
+        merged = []
+        for a, b in spans:
+            if merged and a <= merged[-1][1] + 0.12:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        if not merged:
+            continue
+        face_walls = [
+            wall
+            for wall in walls
+            if wall[axis + 2] <= 0.5 and wall[axis] - reach <= edge <= wall[axis] + wall[axis + 2] + reach
+        ]
+        # The face is where the wall's thickness ends inside the room.
+        if rotation in (0, 270):
+            face = max(wall[axis] + wall[axis + 2] for wall in face_walls)
+        else:
+            face = min(wall[axis] for wall in face_walls)
+        for a, b in merged:
+            # Start and stop at the walls that close the stretch, not inside their thickness.
+            for wall in walls:
+                if wall[cross + 2] <= 0.5 and wall[axis] - 0.7 < edge < wall[axis] + wall[axis + 2] + 0.7:
+                    end = wall[cross] + wall[cross + 2]
+                    if a - 0.3 < end <= a + 0.3:
+                        a = max(a, end)
+                    if b - 0.3 <= wall[cross] < b + 0.3:
+                        b = min(b, wall[cross])
+            if b - a > 0.3:
+                yield rotation, face, a, b
+
+
+def _run_widths(order, length):
+    """Widths filling ``length`` m exactly: worktops first, then the sink, then the hob."""
+    widths = [_RUN_PIECES[name][1] for name in order]
+    spare = length - sum(widths)
+    if spare < -1e-9:
+        return None
+    for names in (("work",), ("sink",), ("hob",), ("fridge",)):
+        for i, name in enumerate(order):
+            if name in names and spare > 1e-9:
+                add = min(spare, _RUN_PIECES[name][2] - widths[i])
+                widths[i] += add
+                spare -= add
+    return widths if spare < 0.2 else None
+
+
+def _run_items(order, widths, rotation, face, start):
+    items, along = [], start
+    face += 0.004 if rotation in (0, 270) else -0.004
+    for name, width in zip(order, widths):
+        kind = _RUN_PIECES[name][0]
+        if rotation in (0, 180):
+            rect = [along, face if rotation == 0 else face - _RUN_DEPTH, width, _RUN_DEPTH]
+        else:
+            rect = [face if rotation == 270 else face - _RUN_DEPTH, along, _RUN_DEPTH, width]
+        items.append({"kind": kind, "rotation": rotation, "rect": [round(v, 6) for v in rect]})
+        along += width
+    return items
+
+
+def _relaxed(level, rect):
+    """Door zones as the run sees them: the opening itself stays clear, and a jamb may be
+    touched by 12 cm of trim, so a run can end at a door on the next wall."""
+    return [door for door in rooms._door_clearances(level, -0.12) if _overlap(rect, door)]
+
+
+def _kitchen_run(level, room, protected):
+    """One continuous run of base units, hob, sink and fridge against a drawn wall.
+
+    The run keeps to the free stretches of wall (no door zone, no window behind the
+    fridge), is as long as the wall and the room allow, and never stands on its own in
+    the open floor. Returns the new items, or an empty list when no wall can take it.
+    """
+    rect = room["rect"]
+    walls, doors, windows = _obstacles(level, rect)
+    # Units stand on the drawn wall face itself, not 3 cm off it as loose furniture does.
+    walls = [(x + 0.03, y + 0.03, w - 0.06, d - 0.06) for x, y, w, d in walls]
+    for obstacles in (
+        (walls, doors, windows),
+        (walls, _relaxed(level, rect), windows),
+    ):
+        best = None
+        for rotation, face, low, high in _run_sides(level, rect, walls):
+            span = high - low
+            cap = min(span, _RUN_LONGEST)
+            for rank, order in enumerate(_RUN_ORDERS):
+                minimum = sum(_RUN_PIECES[name][1] for name in order)
+                length = cap
+                while length >= minimum - 1e-9:
+                    widths = _run_widths(order, length)
+                    if widths:
+                        total = sum(widths)
+                        for start in sorted({low, high - total}):
+                            items = _run_items(order, widths, rotation, face, start)
+                            if not _fits_items(level, items, obstacles, protected):
+                                continue
+                            corner = min(start - low, high - start - total)
+                            score = (
+                                len(order),
+                                round(total, 1),
+                                -round(corner, 2),
+                                -rank,
+                            )
+                            if best is None or score > best[0]:
+                                best = score, items
+                    length -= 0.1
+        if best:
+            return best[1]
+    return []
 
 
 def _open_to_dining(level, group):

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import cinematography, edit, showcase, staging, walk
+from . import cinematography, edit, showcase, showcase_camera, staging, tour, walk
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
 from .engine import write
@@ -192,11 +192,53 @@ def _timeline(module, plan):
         return None
 
 
+ABOVE = 0.8  # Metres the eye must stand over the wall tops to see into open rooms.
+STEEP = math.radians(70)  # Widest angle from straight down that still looks into them.
+
+
+def _from_above(plan):
+    """``frame -> bool``: the film's camera stands over the walls, looking down into them.
+
+    The classic crane hovers high over the house during the build; the staged opening
+    follows the facade at about two metres, outside, where furnished rooms are hidden
+    behind the walls however many pieces have arrived.
+    """
+    height = sum(level["height"] for level in plan["floors"])
+    shots = list(showcase_camera.camera_path(plan, tour.validate_tour(plan), height, living=True))
+    return lambda frame: (
+        shots[frame - 1].eye[2] >= height + ABOVE and shots[frame - 1].pitch <= STEEP
+    )
+
+
 def _furnished(plan):
+    """First frame that shows the most furniture, from a camera that can see it, or None."""
     try:
-        return staging.furnished_frame(plan) if plan else None
+        frame = staging.furnished_frame(plan) if plan else None
+        if frame is None:
+            return None
+        above = _from_above(plan)
+        if above(frame):
+            return frame
+        seen = staging.arrivals(plan)
+        best = None
+        for t in range(showcase.PLAN_END + 1, showcase.ROOF_END - 5):
+            if above(t):
+                count = sum(a <= t < b for a, b in seen.values())
+                if count and (best is None or count > best[0]):
+                    best = (count, t)
+        return best[1] if best else None
     except _FAILED:
         return None
+
+
+_FURNISHED_INSIDE = 456  # Showcase frame inside the living room, mid placement.
+
+
+def _has_furniture(plan):
+    try:
+        return bool(staging.arrivals(plan))
+    except _FAILED:
+        return False
 
 
 def samples(settings, plan=None):
@@ -230,7 +272,15 @@ def samples(settings, plan=None):
             # A retimed opening moves the roof; the furnished build moves with it.
             roof = next((r["start"] for r in rows if r.get("name") == "roof"), None)
             furnished += 0 if roof is None else roof - (showcase.FLOORS_END + 1)
-        return [furnished, *found[1:]] if furnished else found
+        if furnished:
+            return [furnished, *found[1:]]
+        if plan and _has_furniture(plan):
+            # No camera frame of this opening looks into the open rooms (the staged
+            # opening stays outside and low): check the furnished rooms from inside,
+            # where the sofa and table have just been placed.
+            placed = _shot_frames(rows, "name", (("placement", 23),)) if rows else None
+            return [placed[0] if placed else _FURNISHED_INSIDE, *found[1:]]
+        return found
     if end:
         return [round(end * f) for f in (0.17, 0.52, 0.86)]
     return []
