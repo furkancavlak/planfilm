@@ -839,6 +839,7 @@ function output(item){
   if(!film)files.append(download('Blender dosyası · BLEND',row.blend),download('3B model · GLB',row.glb))
   if(film&&['clip','orbit'].includes(kind))files.append(download('Blender dosyası · BLEND',row.motionBlend))
   if(kind==='assembly')files.append(download('Blender dosyası · BLEND',row.assemblyBlend))
+  if(film&&row[kind+'Blend'])files.append(download('Blender sahnesi · BLEND',row[kind+'Blend']))
 }
 const storageKey='planfilm-flow'
 async function monitor(){

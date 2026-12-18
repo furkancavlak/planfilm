@@ -303,6 +303,14 @@ def exterior_path(scene, plan, height):
         key(cam.data.dof, "focus_distance", (eye - focus).length, frame)
 
 
+def save_blend(path):
+    """Keep the film's scene with its textures packed in, so it opens on another computer."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(path.resolve()), compress=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
@@ -320,6 +328,7 @@ def main():
     modes.add_argument(
         "--edit", action="store_true", help="Edited film: separate setups cut together"
     )
+    parser.add_argument("--blend", type=Path, help="Also save the film's scene as a .blend")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
     parser.add_argument("--work", type=Path, help="Edited film: folder for the setup frames")
     parser.add_argument("--cuts", type=Path, help="Edited film: resolved setup list (JSON)")
@@ -480,6 +489,8 @@ def main():
         blend_motion.configure_movie(scene, args, end_frame)
         if args.exterior:
             scene.frame_start = 361
+        if args.blend:
+            save_blend(args.blend)
 
         def progress(scene, *_):
             if scene.frame_current % 12 == 0:

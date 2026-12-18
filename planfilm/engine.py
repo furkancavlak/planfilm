@@ -320,6 +320,8 @@ def render_tour(
             str(width),
             "--samples",
             str(samples),
+            "--blend",
+            str(clip.with_suffix(".blend")),
         ]
         if exterior:
             cmd.append("--exterior")
@@ -355,6 +357,10 @@ def render_tour(
             onstage("qa")
         size = check_motion(clip, width, frames=frames)
         os.replace(clip, output)
+        scene = clip.with_suffix(".blend")
+        kept = scene.is_file()
+        if kept:
+            os.replace(scene, output.with_suffix(".blend"))
     return {
         "file": output.name,
         "revision": digest(plan),
@@ -363,6 +369,7 @@ def render_tour(
         "frames": frames,
         "fps": 24,
         **({"events": events} if events is not None else {}),
+        **({"blend": True} if kept else {}),
         "seconds": round(time.monotonic() - started, 2),
     }
 

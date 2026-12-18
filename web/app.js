@@ -600,11 +600,11 @@ function preview(){
       {id:'still',label:'Görsel',url:out.url,blend:out.blend},
       {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
-      {id:'tour',label:'Tur',url:out.tour},
-      {id:'showcase',label:'Sunum',url:out.showcase,events:out.showcaseEvents},
-      {id:'explore',label:'Keşif',url:out.explore,events:out.exploreEvents},
-      {id:'walk',label:'Yürüyüş',url:out.walk,events:out.walkEvents},
-      {id:'exterior',label:'Bahçe',url:out.exterior},
+      {id:'tour',label:'Tur',url:out.tour,blend:out.tourBlend},
+      {id:'showcase',label:'Sunum',url:out.showcase,blend:out.showcaseBlend,events:out.showcaseEvents},
+      {id:'explore',label:'Keşif',url:out.explore,blend:out.exploreBlend,events:out.exploreEvents},
+      {id:'walk',label:'Yürüyüş',url:out.walk,blend:out.walkBlend,events:out.walkEvents},
+      {id:'exterior',label:'Bahçe',url:out.exterior,blend:out.exteriorBlend},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
     ].filter(item=>item.url)
     const selected=choices.find(item=>item.id===ui.media)||choices[0]

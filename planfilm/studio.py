@@ -217,6 +217,8 @@ class Workspace:
         for item in self.data["outputs"]:
             if item.get("tour"):
                 allow.add(item["file"] + ".mp4")
+                if item.get("blend"):
+                    allow.add(item["file"] + ".blend")
                 continue
             for kind in COMPANIONS:
                 if name := self.companion(item, kind):
@@ -263,6 +265,8 @@ class Workspace:
                         o[kind + "Events"] = rec.get("events", [])
                     o[kind + "Quality"] = rec["quality"]
                     o[kind] = prefix + ".mp4"
+                    if rec.get("blend"):
+                        o[kind + "Blend"] = prefix + ".blend"
                 elif rec.get("assembly"):
                     o["assemblyQuality"] = rec["quality"]
                     o["assembly"] = prefix + ".mp4"

@@ -122,6 +122,23 @@ class ShowcaseTests(unittest.TestCase):
             self.assertTrue(result["file"].startswith("kat-1-showcase-"))
             self.assertEqual((folder / result["file"]).read_bytes(), b"mp4")
 
+    def test_film_keeps_its_blender_scene_next_to_the_mp4(self):
+        def launch(cmd, **kwargs):
+            Path(cmd[cmd.index("--out") + 1]).write_bytes(b"mp4")
+            Path(cmd[cmd.index("--blend") + 1]).write_bytes(b"blend")
+            return SimpleNamespace(returncode=0)
+
+        with (
+            tempfile.TemporaryDirectory() as td,
+            patch("planfilm.engine.subprocess.run", side_effect=launch),
+            patch("planfilm.engine.check_motion", return_value=[960, 540]),
+        ):
+            folder = Path(td)
+            result = render_tour(self.plan, folder, blender="fake", showcase=True)
+            scene = (folder / result["file"]).with_suffix(".blend")
+            self.assertEqual(scene.read_bytes(), b"blend")
+            self.assertTrue(result["blend"])
+
     def test_bad_combination_or_type_never_launches_blender(self):
         with patch("planfilm.engine.subprocess.run") as run:
             for options in ({"showcase": 1}, {"showcase": True, "exterior": True}):

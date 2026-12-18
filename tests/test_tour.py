@@ -113,8 +113,10 @@ class RenderTourTests(unittest.TestCase):
                 def run(cmd, **kwargs):
                     self.assertEqual(Path(cmd[cmd.index("--python") + 1]).name, "blend_tour.py")
                     args = cmd[cmd.index("--") + 1 :]
-                    self.assertEqual(args[::2], ["--plan", "--out", "--width", "--samples"])
-                    self.assertEqual(args[-4:], ["--width", str(width), "--samples", str(samples)])
+                    self.assertEqual(
+                        args[::2], ["--plan", "--out", "--width", "--samples", "--blend"]
+                    )
+                    self.assertEqual(args[4:8], ["--width", str(width), "--samples", str(samples)])
                     self.assertEqual(json.loads(Path(args[1]).read_text(encoding="utf-8")), plan)
                     Path(args[3]).write_bytes(b"mp4")
                     return SimpleNamespace(returncode=0)
