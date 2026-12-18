@@ -57,8 +57,10 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       const missing=item&&item.downloaded===false
       if(item)b.title=(typeof item.detail==='string'?item.detail:'')+
         (missing?' Modeller bu bilgisayarda yok; kodla çizilen mobilya kullanılır.':'')
-      // Packs share their ids with the furnishing styles: the style card's render shows the mood.
-      if(value&&catalog.furnishing?.[value]){b.classList.add('has-image');b.append(picture(preview('model',value),''))}
+      // The pack's own sample render; without one, the style card of the same id shows the mood.
+      const photo=value&&Array.isArray(catalog.previews)&&catalog.previews.includes('pack-'+value)?'/catalog/preview/pack-'+value+'.webp':
+        value&&catalog.furnishing?.[value]?preview('model',value):null
+      if(photo){b.classList.add('has-image');b.append(picture(photo,''))}
       b.append(node('span',value?packName(value):auto))
       if(missing)b.append(node('small','model yok','missing'))
       chips.append(b)

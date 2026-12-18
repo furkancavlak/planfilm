@@ -19,7 +19,9 @@ let matchingWidth=null, active=null, critique=null
 // Request wizard: one question per screen. Only the display changes; the preview request is the same.
 let wiz=1
 // The stage gallery that belongs to each question; the plan otherwise.
-const wizTabs={1:'plan',2:'model',3:'detail',4:'plan',5:'environment',6:'plan',7:'plan'}
+const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'plan'}
+// Questions answered with a sample photo above the plan (renders of the Avlu example).
+const wizPhotos={2:'pack',3:'room',4:'facade',6:'light'}
 // Optional model agents. Labels name the exact model; the server never substitutes another one.
 const AI={claude:'Claude Code · Opus 5.5',codex:'Codex · Astra 6.3',fable:'Claude Code · Fable 5.2'}
 // Short model names for the director panel title.
@@ -293,7 +295,7 @@ async function run(task,msg){
   finally{locked=false;note('status');controls()}
 }
 function show(n){
-  if(n!==2)scene?.close()
+  if(n!==2){scene?.close();wizStage()}
   // Leaving the preview step stops a running director; its results are not applied.
   if(n!==3&&dirLive())dirCancel('Durduruldu. Plan değişmedi.')
   step=n
@@ -385,8 +387,10 @@ function planView(index=0,withRoute=false,before=false){
   svg.setAttribute('role','img')
   svg.setAttribute('aria-label',level.name+' kat planı')
   const route=withRoute&&index===0&&draft.settings.kind==='walk'?groundRoute(plan):null
+  // The chosen floor and wall finish colour the plan: live while choosing, then the preview's.
+  const finish=step===2?scene?.picked().look:step===3&&!before?draft?.settings?.look:null
   const opts={width:940,height:680,bounds:importBounds(level,route),zoom:1,dx:0,dy:0,labels:true,compact:true,
-    flagged:level.rooms.flatMap((r,i)=>r.kind==='other'?[i]:[])}
+    flagged:level.rooms.flatMap((r,i)=>r.kind==='other'?[i]:[]),look:planLook(finish)}
   draw(svg,level,opts)
   if(route)paintRoute(svg,route,opts.camera)
   svg.setAttribute('viewBox','0 0 940 680')
@@ -402,6 +406,12 @@ function planView(index=0,withRoute=false,before=false){
   if(view?.label)summary.unshift(view.missing?'Temel yerleşim gösteriliyor · '+view.label+' önizlemede uygulanır':'Yerleşim · '+view.label)
   if(route)summary.push(route.stops.length+' durak')
   $('frames').replaceChildren(node('span',summary.join(' · '),'metrics'))
+}
+// Swatch colours of a look for the plan drawing; plain #rrggbb only.
+function planLook(look){
+  const swatches=catalog?.lookSwatches||{},hex=v=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v)?v:null
+  const floor=Array.isArray(swatches.floor?.[look?.floor])?swatches.floor[look.floor].map(hex).filter(Boolean):[]
+  return {floor:floor.length?floor:null,walls:hex(swatches.walls?.[look?.walls])}
 }
 function frame(i){
   visual(picture(images[i].src,'Blender taslak karesi'))
@@ -496,6 +506,7 @@ function wizGo(n,focus=true){
   $('preview').hidden=!last
   $('request').querySelector('[data-back="1"]').hidden=at!==0
   scene.view(wizTabs[n])
+  wizPreload(n)
   if(last)wizPaint()
   if(focus){
     $('wizTitle').focus({preventScroll:true})
@@ -509,6 +520,51 @@ function wizMove(by){
 }
 $('wizNext').onclick=()=>wizMove(1)
 $('wizBack').onclick=()=>wizMove(-1)
+// Sample photo for the current question and answer, or null (no photo for it in this Studio).
+function wizSample(){
+  const kind=wizPhotos[wiz]
+  if(step!==2||!kind||!scene)return null
+  const {matched,look,active,packName}=scene.picked()
+  if(!matched)return null
+  const has=n=>Array.isArray(catalog.previews)&&catalog.previews.includes(n)
+  const file=n=>has(n)?'/catalog/preview/'+n+'.webp':null
+  const room='Örnek oda · Avlu örneği'
+  if(kind==='room')return {src:file(`room-${look.floor||'base'}-${look.walls||'base'}`),small:room,
+    name:[look.floor?lookLabel('floor',look.floor)+' zemin':'Mevcut zemin',look.walls?lookLabel('walls',look.walls)+' duvar':'Mevcut duvar'].join(' · ')}
+  if(kind==='light')return {src:file(look.light?'light-'+look.light:'room-base-base'),small:room,
+    name:look.light?lookLabel('light',look.light):'Mevcut ışık'}
+  if(kind==='facade')return {src:file('facade-'+(look.facade||'base')),small:'Örnek ev · Avlu örneği',
+    name:look.facade?lookLabel('facade',look.facade):'Mevcut cephe'}
+  // No pack: the furniture style's own card, rendered with the same camera as the packs.
+  const style=catalog.furnishing[matched.furnishing]
+  return active?{src:file('pack-'+active),small:room,name:packName(active)}:
+    {src:style?'/catalog/model-'+matched.furnishing+'.webp':null,small:room,name:style?style.name+' tarzı':''}
+}
+// The stage while choosing: the sample photo above the plan, the plan in the chosen finish.
+function wizStage(){
+  const plan=step===2&&!$('lookbook').hidden&&$('lookbook').classList.contains('showPlan')
+  const s=plan?wizSample():null,on=!!s?.src
+  $('stageSample').hidden=!on
+  $('stage').classList.toggle('with-sample',on)
+  if(on){
+    if($('sampleImg').getAttribute('src')!==s.src)$('sampleImg').src=s.src
+    $('sampleImg').alt=s.small+' · '+s.name
+    $('sampleSmall').textContent=s.small
+    $('sampleName').textContent=s.name
+  }
+  if(plan)planView(floor)
+}
+// Every answer's photo of a question is fetched on arrival, so a click swaps it at once.
+function wizPreload(n){
+  const kind=wizPhotos[n]
+  if(!kind||!Array.isArray(catalog.previews))return
+  for(const name of catalog.previews)if(name.startsWith(kind==='light'?'light-':kind+'-')||kind==='light'&&name==='room-base-base')
+    new Image().src='/catalog/preview/'+name+'.webp'
+}
+function wizChanged(){
+  wizPaint()
+  wizStage()
+}
 // The six answers on the last screen; each line goes back to its question.
 function wizPaint(){
   if(!scene||step!==2||wiz!==wizSteps().at(-1))return
@@ -1681,7 +1737,7 @@ async function init(){
   if(legacy())return
   window.addEventListener('hashchange',legacy)
   ;[state,catalog]=await Promise.all([api('state'),api('catalog')])
-  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizPaint})
+  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizChanged})
   $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
   $('engine').classList.toggle('online',state.blender)
   aiRestore()

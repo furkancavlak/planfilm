@@ -419,9 +419,30 @@ class FlowPage(unittest.TestCase):
         scene = read("scene.js")
         self.assertIn("view(next){", scene)
         self.assertIn("picked(){", scene)
-        self.assertIn("changed:wizPaint", self.js)
+        self.assertIn("changed:wizChanged", self.js)
         for cls in (".wiz-nav", ".wiz-bar", ".wiz-summary", ".wiz-cards"):
             self.assertIn(cls, self.css)
+
+    def test_wizard_stage_shows_sample_photos_and_finish_colours(self):
+        self.assertRegex(self.html, r'id="stageSample"[^>]*hidden')
+        self.assertIn("Örnek oda", self.visible)
+        sample = block(self.js, "function wizSample(")
+        for line in (
+            "`room-${look.floor||'base'}-${look.walls||'base'}`",
+            "'light-'+look.light:'room-base-base'",
+            "'facade-'+(look.facade||'base')",
+            "'pack-'+active",
+            "'/catalog/model-'+matched.furnishing+'.webp'",
+            "catalog.previews.includes(n)",
+        ):
+            self.assertIn(line, sample)
+        # Only names listed by the server become image addresses; colours are plain hex.
+        self.assertIn("/^#[0-9a-fA-F]{6}$/", block(self.js, "function planLook("))
+        self.assertIn("look:planLook(finish)", block(self.js, "function planView("))
+        plan = read("plan.js")
+        self.assertIn("/^#[0-9a-fA-F]{6}$/.test(v)", plan)
+        self.assertIn("url(#'+prefix+'planks)'", plan)
+        self.assertIn("stroke=\"${paint}\"", plan)
 
     def test_director_panel_and_contract(self):
         ids = set(self.markup.ids)

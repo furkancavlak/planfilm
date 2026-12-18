@@ -49,11 +49,11 @@ class StudioChoicesTests(unittest.TestCase):
         catalog = self.request("/api/catalog")
         self.assertEqual(
             set(catalog),
-            {"groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack"},
+            {"groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack", "previews"},
         )
         for name, options in catalog.items():
             # Covered in test_director_job and test_flow.
-            if name in ("look", "lookSwatches", "opening", "pack"):
+            if name in ("look", "lookSwatches", "opening", "pack", "previews"):
                 continue
             self.assertEqual(len(options), 10)
             if name == "groups":
@@ -67,6 +67,23 @@ class StudioChoicesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate({**self.ws.data["plan"], name: invalid})
         self.request("/catalog/../local/session.json", status=404)
+
+    def test_wizard_sample_photos_are_served_from_a_closed_list(self):
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        from render_wizard_previews import OUT, jobs
+
+        names = self.request("/api/catalog")["previews"]
+        planned = [name for name, *_ in jobs()]
+        # Every answer of the wizard has its photo; nothing outside the render matrix is listed.
+        self.assertEqual(sorted(planned), names)
+        manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(manifest), names)
+        self.assertLess(sum((OUT / (n + ".webp")).stat().st_size for n in names), 6 * 1024 * 1024)
+        self.assertEqual(self.request("/catalog/preview/room-walnut-sage.webp")[8:12], b"WEBP")
+        for bad in ("manifest.json", "room-teak-sage.webp", "../flow.html", "../model-avlu.webp", "pack-base.webp"):
+            self.request("/catalog/preview/" + bad, status=404)
 
     def test_visual_picker_cards_are_distinct_decodable_renders(self):
         from io import BytesIO

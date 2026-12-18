@@ -28,5 +28,6 @@ output/
 *.ifc
 !docs/example-*.png
 !web/catalog/*.webp
+!web/catalog/preview/*.webp
 approved-plans/
 session.json

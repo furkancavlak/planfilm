@@ -1,0 +1,747 @@
+{
+ "facade-base": {
+  "group": "facade",
+  "choices": {},
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.2,
+  "bytes": 65966,
+  "rendered": "2026-12-18 18:20"
+ },
+ "facade-bodrum": {
+  "group": "facade",
+  "choices": {
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.2,
+  "bytes": 68072,
+  "rendered": "2026-12-18 18:21"
+ },
+ "facade-ege": {
+  "group": "facade",
+  "choices": {
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.5,
+  "bytes": 76216,
+  "rendered": "2026-12-18 18:20"
+ },
+ "facade-iskandinav": {
+  "group": "facade",
+  "choices": {
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.4,
+  "bytes": 57728,
+  "rendered": "2026-12-18 18:21"
+ },
+ "facade-modern": {
+  "group": "facade",
+  "choices": {
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.4,
+  "bytes": 63676,
+  "rendered": "2026-12-18 18:20"
+ },
+ "light-day": {
+  "group": "light",
+  "choices": {
+   "look": {
+    "light": "day"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 20184,
+  "rendered": "2026-12-18 18:19"
+ },
+ "light-dusk": {
+  "group": "light",
+  "choices": {
+   "look": {
+    "light": "dusk"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.3,
+  "bytes": 21588,
+  "rendered": "2026-12-18 18:19"
+ },
+ "light-golden": {
+  "group": "light",
+  "choices": {
+   "look": {
+    "light": "golden"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.1,
+  "bytes": 22826,
+  "rendered": "2026-12-18 18:19"
+ },
+ "light-morning": {
+  "group": "light",
+  "choices": {
+   "look": {
+    "light": "morning"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.6,
+  "bytes": 21356,
+  "rendered": "2026-12-18 18:19"
+ },
+ "light-night": {
+  "group": "light",
+  "choices": {
+   "look": {
+    "light": "night"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 18672,
+  "rendered": "2026-12-18 18:19"
+ },
+ "pack-akdeniz": {
+  "group": "pack",
+  "choices": {
+   "pack": "akdeniz"
+  },
+  "camera": "model",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 8.2,
+  "bytes": 30944,
+  "rendered": "2026-12-18 18:21"
+ },
+ "pack-endustriyel": {
+  "group": "pack",
+  "choices": {
+   "pack": "endustriyel"
+  },
+  "camera": "model",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.9,
+  "bytes": 50518,
+  "rendered": "2026-12-18 18:21"
+ },
+ "pack-iskandinav": {
+  "group": "pack",
+  "choices": {
+   "pack": "iskandinav"
+  },
+  "camera": "model",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 7.9,
+  "bytes": 29366,
+  "rendered": "2026-12-18 18:21"
+ },
+ "pack-klasik": {
+  "group": "pack",
+  "choices": {
+   "pack": "klasik"
+  },
+  "camera": "model",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "seconds": 7.2,
+  "bytes": 30010,
+  "rendered": "2026-12-18 18:21"
+ },
+ "room-ash-base": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.6,
+  "bytes": 23394,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-ash-clay": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "clay"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 24052,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-ash-greige": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "greige"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.3,
+  "bytes": 23440,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-ash-sage": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "sage"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 23690,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-ash-stone": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "stone"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 23782,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-ash-warm": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "warm"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 23494,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-ash-white": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "ash",
+    "walls": "white"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 23186,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-base-base": {
+  "group": "room",
+  "choices": {
+   "look": {}
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24282,
+  "rendered": "2026-12-18 18:15"
+ },
+ "room-base-clay": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "clay"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.1,
+  "bytes": 25272,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-base-greige": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "greige"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.9,
+  "bytes": 24584,
+  "rendered": "2026-12-18 18:15"
+ },
+ "room-base-sage": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "sage"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.0,
+  "bytes": 24376,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-base-stone": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "stone"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24682,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-base-warm": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "warm"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.6,
+  "bytes": 24382,
+  "rendered": "2026-12-18 18:15"
+ },
+ "room-base-white": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "walls": "white"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24278,
+  "rendered": "2026-12-18 18:15"
+ },
+ "room-oak-base": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.3,
+  "bytes": 24282,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-clay": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "clay"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.0,
+  "bytes": 25258,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-greige": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "greige"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.1,
+  "bytes": 24670,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-sage": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "sage"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24456,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-stone": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "stone"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.5,
+  "bytes": 24662,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-warm": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "warm"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 24420,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-oak-white": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "oak",
+    "walls": "white"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.2,
+  "bytes": 24064,
+  "rendered": "2026-12-18 18:16"
+ },
+ "room-smoked-base": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24662,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-clay": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "clay"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 25392,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-greige": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "greige"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 24746,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-sage": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "sage"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 24696,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-stone": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "stone"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.6,
+  "bytes": 24680,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-warm": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "warm"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.4,
+  "bytes": 24816,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-smoked-white": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "smoked",
+    "walls": "white"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.8,
+  "bytes": 24550,
+  "rendered": "2026-12-18 18:18"
+ },
+ "room-walnut-base": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.5,
+  "bytes": 24862,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-clay": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "clay"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.4,
+  "bytes": 25552,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-greige": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "greige"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 24898,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-sage": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "sage"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.5,
+  "bytes": 24886,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-stone": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "stone"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 24992,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-warm": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "warm"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 5.7,
+  "bytes": 25006,
+  "rendered": "2026-12-18 18:17"
+ },
+ "room-walnut-white": {
+  "group": "room",
+  "choices": {
+   "look": {
+    "floor": "walnut",
+    "walls": "white"
+   }
+  },
+  "camera": "interior",
+  "rug": false,
+  "width": 864,
+  "samples": 20,
+  "seconds": 6.3,
+  "bytes": 24758,
+  "rendered": "2026-12-18 18:17"
+ }
+}

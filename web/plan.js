@@ -67,6 +67,12 @@ export function draw(svg,f,ui){
   const group=(type,i,body)=>`<g data-type="${type}" data-index="${i}">${body}</g>`
   const highlight='#008a7c', edge='#2e413f'
   let content='',labels='',marks='',selection='',focus=''
+  // Optional finish preview (request wizard): plank tones for wooden floors, one wall paint.
+  // Only plain #rrggbb colours reach the markup.
+  const tone=v=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v)?v:null
+  const planks=Array.isArray(ui.look?.floor)?ui.look.floor.map(tone).filter(Boolean).slice(0,4):[]
+  const paint=tone(ui.look?.walls)
+  const wooden=kind=>planks.length&&!['bath','terrace','stairs'].includes(kind)
   if(ui.dims){
     const [ox,oy,ww,hh]=bbox(f)
     const ruler=(a,b,n,r)=>`<g transform="translate(${a} ${b}) rotate(${r})">`+
@@ -94,7 +100,8 @@ export function draw(svg,f,ui){
     areas.set(name,part)
   })
   f.rooms.forEach(({rect:[a,b,c,d],kind,name},i)=>{
-    content+=group('rooms',i,rect(a,b,c,d,surfaces[kind]||'#f1ede5',0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,'url(#'+prefix+(kind==='bath'?'tile':'wood')+')',0,'pointer-events="none"'))
+    const fill=wooden(kind)?'url(#'+prefix+'planks)':surfaces[kind]||'#f1ede5'
+    content+=group('rooms',i,rect(a,b,c,d,fill,0,`fill-opacity="${overlay?.28:1}" stroke="#c4bfb3" stroke-width=".015"`)+rect(a,b,c,d,'url(#'+prefix+(kind==='bath'?'tile':'wood')+')',0,'pointer-events="none"'))
     if(selected('rooms',i)) selection+=rect(a,b,c,d,highlight,0,'fill-opacity=".12"')
     // Optional review cues: flagged rooms get a warm hatch, marked rooms a teal fill and outline.
     if(ui.flagged?.includes(i)) content+=rect(a,b,c,d,'url(#'+prefix+'flag)',0,`stroke="#bf6f2c" stroke-width="${1.3/scale}" stroke-dasharray="${5/scale} ${3.5/scale}" pointer-events="none"`)
@@ -126,7 +133,9 @@ export function draw(svg,f,ui){
   f.walls.forEach(([a,b,c,d,t],i)=>{
     const line=`M${a} ${b}L${c} ${d}`
     const color=f.parapets?.includes(i)?'#72817c':edge
-    content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
+    // A chosen paint shows as the wall's core between its dark faces.
+    const core=paint&&!f.parapets?.includes(i)&&!selected('walls',i)?path(line,`stroke="${paint}" stroke-linecap="square" stroke-width="${t*.62}" pointer-events="none"`):''
+    content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+core+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
   })
   f.openings.forEach(({wall,kind,width:u,offset,origin},i)=>{
     const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:origin==='concept'?'#a3460c':edge
@@ -141,6 +150,7 @@ export function draw(svg,f,ui){
   svg.innerHTML=`<defs>
     <pattern id="${prefix}wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
     <pattern id="${prefix}tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>
+    <pattern id="${prefix}planks" width="2.4" height="${planks.length*.23||.23}" patternUnits="userSpaceOnUse">${planks.map((c,k)=>rect(0,k*.23,2.4,.23,c)).join('')}</pattern>
     <pattern id="${prefix}flag" width=".3" height=".3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V.3" stroke="#c47a3a" opacity=".42" stroke-width=".045"/></pattern>
   </defs><g transform="translate(${tx} ${ty}) scale(${scale})">${content}
   <g pointer-events="none" fill="none" stroke="${highlight}" stroke-width="${2.2/scale}">${selection}</g>${focus?`

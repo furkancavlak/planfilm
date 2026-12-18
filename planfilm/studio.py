@@ -98,6 +98,20 @@ def look_swatches():
     )
 
 
+def wizard_previews():
+    """Sample photos of the request wizard that exist under web/catalog/preview.
+
+    Names come from the look and pack catalogues only (tools/render_wizard_previews.py
+    renders them), so a request can never name another file.
+    """
+    names = {f"room-{f}-{w}" for f in ("base", *looks.FLOORS) for w in ("base", *looks.WALLS)}
+    names |= {f"light-{k}" for k in looks.LIGHTS}
+    names |= {f"facade-{k}" for k in ("base", *looks.FACADES)}
+    names |= {f"pack-{k}" for k in brief.PACKS}
+    folder = ROOT / "web" / "catalog" / "preview"
+    return sorted(n for n in names if (folder / (n + ".webp")).is_file())
+
+
 def preserve_comparison(original, before):
     """Keep the last frame without making a valid render depend on extra storage."""
     try:
@@ -923,6 +937,7 @@ class Handler(BaseHTTPRequestHandler):
                         lookSwatches=look_swatches(),
                         opening=brief.opening_catalog(),
                         pack=brief.pack_catalog(),
+                        previews=wizard_previews(),
                     ),
                 )
             if p.startswith("/catalog/"):
@@ -940,6 +955,9 @@ class Handler(BaseHTTPRequestHandler):
                     for key in catalog
                 ):
                     return self.reply(200, path=ROOT / "web" / "catalog" / name)
+                if name.startswith("preview/") and name.endswith(".webp"):
+                    if name[len("preview/") : -len(".webp")] in wizard_previews():
+                        return self.reply(200, path=ROOT / "web" / "catalog" / name)
             if p == "/api/agent":
                 return self.reply(200, ws.agent_state())
             if p == "/api/connection":
