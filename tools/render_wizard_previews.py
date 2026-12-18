@@ -12,6 +12,7 @@ Groups (file names under web/catalog/preview/):
     light-<id>                      same camera, each light preset              (5)
     pack-<id>                       furniture pack, the "model" card camera     (4)
     facade-<id|base>                exterior, walk frame 340                    (5)
+    env-<facade|base>-<environment> the same exterior in every environment      (5 x 10)
 
 "base" means the answer "Değiştirme": the example as it is. light-base is room-base-base
 and pack-base is the existing model-<style> card, so neither is rendered twice.
@@ -34,6 +35,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from planfilm import looks  # noqa: E402
 from planfilm.agents import read_plan  # noqa: E402
 from planfilm.engine import find_blender, write  # noqa: E402
+from planfilm.environments import ENVIRONMENTS  # noqa: E402
 from render_scene_cards import CAMERAS  # noqa: E402
 
 OUT = ROOT / "web" / "catalog" / "preview"
@@ -55,6 +57,13 @@ def jobs():
         yield f"facade-{facade}", "facade", ({} if facade == "base" else {"look": {"facade": facade}}), "walk"
     for pack in PACKS:
         yield f"pack-{pack}", "pack", {"pack": pack}, "model"
+    # Çevre step: the facade confirmed one step earlier stays on the house in every garden.
+    for facade in ("base", *looks.FACADES):
+        for environment in ENVIRONMENTS:
+            choices = {"environment": environment}
+            if facade != "base":
+                choices["look"] = {"facade": facade}
+            yield f"env-{facade}-{environment}", "env", choices, "walk"
 
 
 def scene_for(plan, choices, view):
@@ -89,17 +98,21 @@ def command(blender, view, source, frame):
     ]
 
 
-def to_webp(png, target):
+# The 50 garden views share one folder budget (about 6 MB in all) with the rest.
+QUALITY = {"env": 72}
+
+
+def to_webp(png, target, quality=80):
     from PIL import Image
 
     with Image.open(png) as image:
-        image.convert("RGB").save(target, "WEBP", quality=80, method=6)
+        image.convert("RGB").save(target, "WEBP", quality=quality, method=6)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*", help="Optional subset of preview names")
-    parser.add_argument("--group", choices=("room", "light", "facade", "pack"), action="append")
+    parser.add_argument("--group", choices=("room", "light", "facade", "pack", "env"), action="append")
     parser.add_argument("--force", action="store_true", help="Render again even if the file exists")
     parser.add_argument("--list", action="store_true", help="Print the matrix and exit")
     parser.add_argument("--out", type=Path, default=OUT)
@@ -134,9 +147,10 @@ def main():
             if code or not rendered.is_file():
                 print(log.read_text(encoding="utf-8", errors="replace")[-2000:])
                 raise SystemExit(f"Blender failed for {name}")
-            to_webp(rendered, target)
+            to_webp(rendered, target, QUALITY.get(group, 80))
             seconds = round(time.monotonic() - start, 1)
             manifest[name] = dict(group=group, choices=choices, camera=view, rug=view != "interior", width=WIDTH, samples=SAMPLES,
+                                  quality=QUALITY.get(group, 80),
                                   seconds=seconds, bytes=target.stat().st_size,
                                   rendered=time.strftime("%Y-%m-%d %H:%M"))
             manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), ensure_ascii=False, indent=1) + "\n",

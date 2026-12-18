@@ -1,4 +1,824 @@
 {
+ "env-base-alpin": {
+  "group": "env",
+  "choices": {
+   "environment": "alpin"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.1,
+  "bytes": 40512,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-avlu": {
+  "group": "env",
+  "choices": {
+   "environment": "avlu"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 11.4,
+  "bytes": 50566,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-ege": {
+  "group": "env",
+  "choices": {
+   "environment": "ege"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.4,
+  "bytes": 52218,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-japon": {
+  "group": "env",
+  "choices": {
+   "environment": "japon"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.8,
+  "bytes": 52070,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-kir": {
+  "group": "env",
+  "choices": {
+   "environment": "kir"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.4,
+  "bytes": 59096,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-koru": {
+  "group": "env",
+  "choices": {
+   "environment": "koru"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.5,
+  "bytes": 39970,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-base-lavanta": {
+  "group": "env",
+  "choices": {
+   "environment": "lavanta"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.9,
+  "bytes": 50608,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-modern": {
+  "group": "env",
+  "choices": {
+   "environment": "modern"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.0,
+  "bytes": 34228,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-base-sonbahar": {
+  "group": "env",
+  "choices": {
+   "environment": "sonbahar"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.6,
+  "bytes": 63934,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-base-vaha": {
+  "group": "env",
+  "choices": {
+   "environment": "vaha"
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 6.3,
+  "bytes": 40746,
+  "rendered": "2026-12-18 18:28"
+ },
+ "env-bodrum-alpin": {
+  "group": "env",
+  "choices": {
+   "environment": "alpin",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.3,
+  "bytes": 41640,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-avlu": {
+  "group": "env",
+  "choices": {
+   "environment": "avlu",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 53014,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-bodrum-ege": {
+  "group": "env",
+  "choices": {
+   "environment": "ege",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.5,
+  "bytes": 50090,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-japon": {
+  "group": "env",
+  "choices": {
+   "environment": "japon",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 51518,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-kir": {
+  "group": "env",
+  "choices": {
+   "environment": "kir",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 56598,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-koru": {
+  "group": "env",
+  "choices": {
+   "environment": "koru",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 42616,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-bodrum-lavanta": {
+  "group": "env",
+  "choices": {
+   "environment": "lavanta",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.5,
+  "bytes": 50154,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-modern": {
+  "group": "env",
+  "choices": {
+   "environment": "modern",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.3,
+  "bytes": 33296,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-sonbahar": {
+  "group": "env",
+  "choices": {
+   "environment": "sonbahar",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 65054,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-bodrum-vaha": {
+  "group": "env",
+  "choices": {
+   "environment": "vaha",
+   "look": {
+    "facade": "bodrum"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 6.9,
+  "bytes": 39210,
+  "rendered": "2026-12-18 18:32"
+ },
+ "env-ege-alpin": {
+  "group": "env",
+  "choices": {
+   "environment": "alpin",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 49596,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-ege-avlu": {
+  "group": "env",
+  "choices": {
+   "environment": "avlu",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.2,
+  "bytes": 59088,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-ege-ege": {
+  "group": "env",
+  "choices": {
+   "environment": "ege",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.4,
+  "bytes": 57016,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-ege-japon": {
+  "group": "env",
+  "choices": {
+   "environment": "japon",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 57580,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-ege-kir": {
+  "group": "env",
+  "choices": {
+   "environment": "kir",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.4,
+  "bytes": 64464,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-ege-koru": {
+  "group": "env",
+  "choices": {
+   "environment": "koru",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.2,
+  "bytes": 48732,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-ege-lavanta": {
+  "group": "env",
+  "choices": {
+   "environment": "lavanta",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 9.0,
+  "bytes": 58754,
+  "rendered": "2026-12-18 18:27"
+ },
+ "env-ege-modern": {
+  "group": "env",
+  "choices": {
+   "environment": "modern",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 42596,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-ege-sonbahar": {
+  "group": "env",
+  "choices": {
+   "environment": "sonbahar",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.6,
+  "bytes": 69270,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-ege-vaha": {
+  "group": "env",
+  "choices": {
+   "environment": "vaha",
+   "look": {
+    "facade": "ege"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 6.7,
+  "bytes": 47146,
+  "rendered": "2026-12-18 18:31"
+ },
+ "env-iskandinav-alpin": {
+  "group": "env",
+  "choices": {
+   "environment": "alpin",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.8,
+  "bytes": 37002,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-avlu": {
+  "group": "env",
+  "choices": {
+   "environment": "avlu",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.8,
+  "bytes": 45270,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-ege": {
+  "group": "env",
+  "choices": {
+   "environment": "ege",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.4,
+  "bytes": 42580,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-japon": {
+  "group": "env",
+  "choices": {
+   "environment": "japon",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.5,
+  "bytes": 41172,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-kir": {
+  "group": "env",
+  "choices": {
+   "environment": "kir",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 47318,
+  "rendered": "2026-12-18 18:34"
+ },
+ "env-iskandinav-koru": {
+  "group": "env",
+  "choices": {
+   "environment": "koru",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.8,
+  "bytes": 35710,
+  "rendered": "2026-12-18 18:34"
+ },
+ "env-iskandinav-lavanta": {
+  "group": "env",
+  "choices": {
+   "environment": "lavanta",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 43234,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-modern": {
+  "group": "env",
+  "choices": {
+   "environment": "modern",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.7,
+  "bytes": 28834,
+  "rendered": "2026-12-18 18:34"
+ },
+ "env-iskandinav-sonbahar": {
+  "group": "env",
+  "choices": {
+   "environment": "sonbahar",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 54808,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-iskandinav-vaha": {
+  "group": "env",
+  "choices": {
+   "environment": "vaha",
+   "look": {
+    "facade": "iskandinav"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 6.9,
+  "bytes": 35220,
+  "rendered": "2026-12-18 18:33"
+ },
+ "env-modern-alpin": {
+  "group": "env",
+  "choices": {
+   "environment": "alpin",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.3,
+  "bytes": 38526,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-modern-avlu": {
+  "group": "env",
+  "choices": {
+   "environment": "avlu",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.7,
+  "bytes": 48752,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-modern-ege": {
+  "group": "env",
+  "choices": {
+   "environment": "ege",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.8,
+  "bytes": 47114,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-modern-japon": {
+  "group": "env",
+  "choices": {
+   "environment": "japon",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.8,
+  "bytes": 46502,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-modern-kir": {
+  "group": "env",
+  "choices": {
+   "environment": "kir",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.9,
+  "bytes": 52870,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-modern-koru": {
+  "group": "env",
+  "choices": {
+   "environment": "koru",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.3,
+  "bytes": 39422,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-modern-lavanta": {
+  "group": "env",
+  "choices": {
+   "environment": "lavanta",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 9.2,
+  "bytes": 45914,
+  "rendered": "2026-12-18 18:29"
+ },
+ "env-modern-modern": {
+  "group": "env",
+  "choices": {
+   "environment": "modern",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 7.9,
+  "bytes": 30654,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-modern-sonbahar": {
+  "group": "env",
+  "choices": {
+   "environment": "sonbahar",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 8.0,
+  "bytes": 60294,
+  "rendered": "2026-12-18 18:30"
+ },
+ "env-modern-vaha": {
+  "group": "env",
+  "choices": {
+   "environment": "vaha",
+   "look": {
+    "facade": "modern"
+   }
+  },
+  "camera": "walk",
+  "rug": true,
+  "width": 864,
+  "samples": 20,
+  "quality": 72,
+  "seconds": 6.7,
+  "bytes": 36520,
+  "rendered": "2026-12-18 18:30"
+ },
  "facade-base": {
   "group": "facade",
   "choices": {},

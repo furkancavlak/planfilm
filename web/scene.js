@@ -194,11 +194,16 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     if(key==='kind'&&id&&!supportsCinema(id)&&overrides.quality==='cinema')delete overrides.quality
     refresh()
   }
+  // Çevre shows the house with the facade chosen one question earlier, when that photo exists.
+  function gardenPhoto(id){
+    const name='env-'+(look.facade||'base')+'-'+id
+    return Array.isArray(catalog.previews)&&catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null
+  }
   function tile(id,title,group,key,label){
     const b=$(id)
     const caption=node('span')
     caption.append(node('em',title),node('strong',label))
-    b.replaceChildren(picture(preview(group,key),''),caption)
+    b.replaceChildren(picture(group==='environment'&&gardenPhoto(key)||preview(group,key),''),caption)
     b.setAttribute('aria-pressed',String(tab===group||group==='model'&&tab==='detail'))
     b.onclick=()=>switchTo(group)
   }
@@ -226,11 +231,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const entries=key==='quality'?lights:catalog[key]
     const selected=key==='quality'?(matched.quality==='cinema'?'cinema':'draft'):matched[key]
     const current=entries[selected]
-    const src=id=>tab==='light'?preview('light-'+entries[id].image,matched.furnishing):preview(tab,id)
+    const src=id=>tab==='environment'&&gardenPhoto(id)||(tab==='light'?preview('light-'+entries[id].image,matched.furnishing):preview(tab,id))
     const title=tab==='detail'?current.name+' · Döşeme':current.name
     const hero=$('hero')
     const caption=node('div')
-    const info=tab==='light'?'Avlu örneği · '+catalog.furnishing[matched.furnishing].name+' · Ege':'Avlu örneği · Blender'
+    const info=tab==='light'?'Avlu örneği · '+catalog.furnishing[matched.furnishing].name+' · Ege':
+      tab==='environment'&&gardenPhoto(selected)?'Örnek ev · Avlu örneği · Cephe: '+(look.facade?lookName('facade',look.facade):'mevcut'):
+      'Avlu örneği · Blender'
     caption.append(node('small',info),node('strong',title))
     hero.replaceChildren(picture(src(selected),title+' örneği'),caption)
     $('lookName').textContent=({model:'Mobilya tarzı',detail:'Kumaş ve malzeme',environment:'Çevre tasarımı',light:'Işık karşılaştırması'})[tab]
@@ -241,6 +248,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       const chosen=id===selected&&(key!=='environment'||matched.gardenActive)
       const b=button('',()=>{
         if(key==='quality'&&!supportsCinema(matched.kind))return
+        // The garden photo swaps at once; the choice itself follows the usual round trip.
+        if(key==='environment')hero.querySelector('img')?.setAttribute('src',src(id))
         choose(key,id==='draft'&&matched.quality==='final'?'final':id)
       },chosen)
       b.dataset.id=id

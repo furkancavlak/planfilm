@@ -556,6 +556,12 @@ function wizStage(){
 }
 // Every answer's photo of a question is fetched on arrival, so a click swaps it at once.
 function wizPreload(n){
+  // Çevre: every garden with the facade just confirmed.
+  if(n===5&&Array.isArray(catalog.previews)){
+    const facade='env-'+(scene.picked().look.facade||'base')+'-'
+    for(const name of catalog.previews)if(name.startsWith(facade))new Image().src='/catalog/preview/'+name+'.webp'
+    return
+  }
   const kind=wizPhotos[n]
   if(!kind||!Array.isArray(catalog.previews))return
   for(const name of catalog.previews)if(name.startsWith(kind==='light'?'light-':kind+'-')||kind==='light'&&name==='room-base-base')

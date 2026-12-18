@@ -439,6 +439,13 @@ class FlowPage(unittest.TestCase):
         # Only names listed by the server become image addresses; colours are plain hex.
         self.assertIn("/^#[0-9a-fA-F]{6}$/", block(self.js, "function planLook("))
         self.assertIn("look:planLook(finish)", block(self.js, "function planView("))
+        # Çevre keeps the confirmed facade: garden photos, card thumbnails and preloading.
+        scene = read("scene.js")
+        self.assertIn("const name='env-'+(look.facade||'base')+'-'+id", scene)
+        self.assertIn("catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null", scene)
+        self.assertIn("tab==='environment'&&gardenPhoto(id)||", scene)
+        self.assertIn("if(key==='environment')hero.querySelector('img')?.setAttribute('src',src(id))", scene)
+        self.assertIn("const facade='env-'+(scene.picked().look.facade||'base')+'-'", block(self.js, "function wizPreload("))
         plan = read("plan.js")
         self.assertIn("/^#[0-9a-fA-F]{6}$/.test(v)", plan)
         self.assertIn("url(#'+prefix+'planks)'", plan)
