@@ -426,3 +426,14 @@ class PortableSourceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OcrStatusTests(unittest.TestCase):
+    def test_status_reports_turkish_separately_from_fallback(self):
+        for discovered, expected in (
+            (None, {"available": False, "turkish": False}),
+            (("tesseract", "eng"), {"available": True, "turkish": False}),
+            (("tesseract", "tur+eng"), {"available": True, "turkish": True}),
+        ):
+            with patch.object(reader, "_tesseract", return_value=discovered):
+                self.assertEqual(reader.tesseract_status(), expected)

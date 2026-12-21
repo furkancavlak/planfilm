@@ -135,6 +135,14 @@ def _tesseract():
     return None
 
 
+def tesseract_status():
+    engine = _tesseract()
+    return {
+        "available": engine is not None,
+        "turkish": engine is not None and "tur" in engine[1].split("+"),
+    }
+
+
 def _tsv_lines(tsv):
     lines = defaultdict(list)
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
