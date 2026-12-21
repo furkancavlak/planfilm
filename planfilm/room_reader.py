@@ -105,15 +105,27 @@ def _run(command, data=None):
     return ""
 
 
+_WINDOWS = os.name == "nt"
+_POSIX_TESSERACT_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
+
+
 @lru_cache(maxsize=1)
 def _tesseract():
     executable = shutil.which("tesseract")
-    if os.name == "nt" and not executable:
+    if _WINDOWS and not executable:
         program_files = os.environ.get("ProgramFiles")
         if program_files:
             local = Path(program_files) / "Tesseract-OCR" / "tesseract.exe"
             if local.is_file():
                 executable = str(local)
+    if not _WINDOWS and not executable:
+        # Homebrew (Apple Silicon, then Intel) and distribution packages, for a Studio
+        # started from Finder or a desktop launcher with a short PATH.
+        for folder in _POSIX_TESSERACT_DIRS:
+            local = Path(folder) / "tesseract"
+            if local.is_file() and os.access(local, os.X_OK):
+                executable = str(local)
+                break
     if not executable:
         return None
     languages = set(_run([executable, "--list-langs"]).splitlines())
@@ -175,7 +187,7 @@ $rows = foreach ($line in $result.Lines) {
 
 
 def _windows_lines(png):
-    powershell = shutil.which("powershell.exe") if os.name == "nt" else None
+    powershell = shutil.which("powershell.exe") if _WINDOWS else None
     if not powershell:
         return []
     script = base64.b64encode(_WINDOWS_OCR.encode("utf-16-le")).decode("ascii")

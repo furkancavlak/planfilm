@@ -379,6 +379,8 @@ class CommandTests(unittest.TestCase):
             patch.object(providers.shutil, "which", side_effect=lambda n: self.found.get(n))
         )
         self.enterContext(patch.object(providers.Path, "home", return_value=self.base / "home"))
+        # Hermetic on a Mac or Linux machine that has the real CLIs installed.
+        self.enterContext(patch.object(providers, "_POSIX_SYSTEM_DIRS", ()))
 
     def touch(self, relative):
         path = self.npm / relative
@@ -600,6 +602,8 @@ class WhichTests(unittest.TestCase):
             patch.object(providers.shutil, "which", side_effect=lambda n: self.found.get(n))
         )
         self.enterContext(patch.object(providers.Path, "home", return_value=self.base / "home"))
+        # Hermetic on a Mac or Linux machine that has the real CLIs installed.
+        self.enterContext(patch.object(providers, "_POSIX_SYSTEM_DIRS", ()))
         self.enterContext(
             patch.dict(os.environ, PATH=os.pathsep.join(["relative-bin", str(self.folder)]))
         )

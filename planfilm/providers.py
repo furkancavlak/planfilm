@@ -392,9 +392,17 @@ def _command(provider: str) -> list[str] | None:
             if local.is_file():
                 found = str(local)
                 break
+    if not found and os.name != "nt":
+        found = _posix_fallback(provider)
     if not found:
         return None
     path = Path(found).absolute()
+    if os.name != "nt" and _node_script(path):
+        # npm links a ``#!/usr/bin/env node`` script; a short PATH may lack node.
+        node = path.parent / "node"
+        launcher = str(node) if node.is_file() else _which("node")
+        if launcher:
+            return [str(Path(launcher).absolute()), str(path)]
     if path.suffix.lower() not in {".cmd", ".bat"}:
         return [str(path)]
     native, script = _SHIMS[provider]
@@ -406,6 +414,32 @@ def _command(provider: str) -> list[str] | None:
         if launcher:
             return [str(Path(launcher).absolute()), str(path.parent / script)]
     return [str(path)]
+
+
+# A Studio opened from Finder or a desktop launcher gets a short PATH without Homebrew,
+# npm or the native installers, so their usual folders are checked as well.
+_POSIX_SYSTEM_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
+
+
+def _node_script(path: Path) -> bool:
+    try:
+        return path.resolve().suffix.lower() in {".js", ".mjs", ".cjs"}
+    except (OSError, RuntimeError):
+        return False
+
+
+def _posix_fallback(name: str) -> str | None:
+    home = Path.home()
+    folders = [home / ".local" / "bin"]
+    if name == "claude":
+        folders.append(home / ".claude" / "local")
+    folders += [home / ".npm-global" / "bin", home / ".volta" / "bin", home / ".bun" / "bin"]
+    folders += [Path(p) for p in _POSIX_SYSTEM_DIRS]
+    for folder in folders:
+        candidate = folder / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
 
 
 def _which(name: str) -> str | None:
