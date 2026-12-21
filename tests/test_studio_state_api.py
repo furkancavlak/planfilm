@@ -23,6 +23,9 @@ class StateApiTests(unittest.TestCase):
         root = self.enterContext(TemporaryDirectory())
         self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
         self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
+        # No real OCR query: the reader status is covered by test_platforms.OcrStatusTests.
+        self.enterContext(patch("planfilm.room_reader.ocr_status",
+                                return_value={"reader": "windows", "turkish": True}))
         self.enterContext(patch.dict(os.environ, PLANFILM_INSTANCE="tok123"))
         self.server = self.enterContext(make_server(root, 0))  # ephemeral port
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -36,10 +39,11 @@ class StateApiTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         state = json.loads(response.read())
         self.assertLessEqual(EXISTING, set(state), EXISTING - set(state))
-        self.assertEqual(set(state) - EXISTING, {"app", "instance", "tesseract"})
+        self.assertEqual(set(state) - EXISTING, {"app", "instance", "tesseract", "ocr"})
         self.assertEqual(state["app"], "planfilm")
         self.assertEqual(state["instance"], "tok123")
         self.assertTrue(state["blender"])
+        self.assertEqual(state["ocr"], {"reader": "windows", "turkish": True})
 
 
 if __name__ == "__main__":

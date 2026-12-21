@@ -143,6 +143,84 @@ def tesseract_status():
     }
 
 
+# Read-only: lists the OCR languages Windows has installed, recognizes nothing.
+_WINDOWS_LANGUAGES = r"""
+$ErrorActionPreference = 'Stop'
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+foreach ($language in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
+    [Console]::WriteLine($language.LanguageTag)
+}
+"""
+
+
+@lru_cache(maxsize=1)
+def _windows_languages():
+    """Tags of the built-in Windows reader's languages: () when there is no reader on
+    this system, None when Windows could not be asked (the answer is unknown)."""
+    powershell = shutil.which("powershell.exe") if _WINDOWS else None
+    if not powershell:
+        return ()
+    script = base64.b64encode(_WINDOWS_LANGUAGES.encode("utf-16-le")).decode("ascii")
+    try:
+        result = subprocess.run(
+            [powershell, "-NoProfile", "-NonInteractive", "-EncodedCommand", script],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=8,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    text = result.stdout.decode("utf-8-sig", errors="replace")
+    return tuple(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _turkish_tag(tag):
+    tag = tag.lower()
+    return tag == "tr" or tag.startswith("tr-")
+
+
+def _choose_reader():
+    """The one choice of room-name reader, used by _ocr_lines and by ocr_status.
+
+    Returns (reader, turkish, tesseract): reader is "tesseract", "windows" or "none";
+    turkish is None when Windows could not report its languages; tesseract is the
+    (executable, languages) pair or None. The reader that can read Turkish wins:
+    Tesseract with "tur", else the Windows reader when it lists "tr", else Tesseract
+    with English only, else the Windows reader with its own languages. When Windows
+    does not answer, Tesseract stays first, as before. Off Windows the language query
+    never runs (_windows_languages returns () there).
+    """
+    tesseract = _tesseract()
+    if tesseract and "tur" in tesseract[1].split("+"):
+        return "tesseract", True, tesseract
+    languages = _windows_languages()
+    if languages and any(_turkish_tag(tag) for tag in languages):
+        return "windows", True, tesseract
+    if tesseract:
+        return "tesseract", False, tesseract
+    if languages is None:
+        return "windows", None, None
+    if languages:
+        return "windows", False, None
+    return "none", False, None
+
+
+def _tesseract_reads():
+    """True when Tesseract is the chosen reader (its tuned extra passes then run)."""
+    return _choose_reader()[0] == "tesseract"
+
+
+def ocr_status():
+    """Which reader names the rooms of a drawing here, and whether it reads Turkish."""
+    reader, turkish, _ = _choose_reader()
+    return {"reader": reader, "turkish": turkish}
+
+
 def _tsv_lines(tsv):
     lines = defaultdict(list)
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -215,7 +293,11 @@ def _ocr_lines(image, psm=11):
     if not encoded:
         return []
     png = data.tobytes()
-    tesseract = _tesseract()
+    reader, _, tesseract = _choose_reader()
+    if reader == "windows":
+        lines = _windows_lines(png)
+        if lines or not tesseract:
+            return lines
     if tesseract:
         exe, languages = tesseract
         result = _run(
@@ -224,7 +306,7 @@ def _ocr_lines(image, psm=11):
         )
         if result:
             return _tsv_lines(result)
-    return _windows_lines(png)
+    return _windows_lines(png) if reader != "windows" else []
 
 
 # Words that are close to an alias but name no room on their own. A lone
@@ -671,7 +753,7 @@ def _carve(rooms, floor, image, left, top, ppm, labels, boxes, unknown, candidat
     """
     pool = [*labels, *(hit for found in candidates.values() for hit in found)]
     reread = None
-    if _tesseract():
+    if _tesseract_reads():
 
         def reread(box):
             return _room_crop(image, box, left, top, ppm)
@@ -751,12 +833,12 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
     clean = _unline(image, ppm)
     labels = _scan(image, left, top)
     labels.extend(_scan(clean, left, top))
-    if 23 <= ppm < 32 and _tesseract():
+    if 23 <= ppm < 32 and _tesseract_reads():
         scale = min(4.3, 2900 / max(image.shape))
         sharp = cv2.addWeighted(image, 2, cv2.GaussianBlur(image, (3, 3), 0.78), -1, 0)
         enlarged = cv2.resize(sharp, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
         labels.extend(_labels(_ocr_lines(enlarged), left, top, scale))
-    if textured and _tesseract() and np.mean((image > 140) & (image < 243)) > 0.35:
+    if textured and _tesseract_reads() and np.mean((image > 140) & (image < 243)) > 0.35:
         # Remove variations in wood and tile backgrounds before reading dark type.
         size = round(0.155 * ppm) | 1
         pen = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
@@ -776,7 +858,7 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
         ]
         for i in unknown
     }
-    if _tesseract():
+    if _tesseract_reads():
         # Downscaled or recompressed scans lose small labels on the whole
         # floor. Re-read unread rooms as normalized, cleaned tiles batched in
         # one or two OCR calls. A tile hit must not also fall inside any other

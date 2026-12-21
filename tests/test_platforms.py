@@ -424,11 +424,11 @@ class PortableSourceTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class OcrStatusTests(unittest.TestCase):
+    def setUp(self):
+        reader._windows_languages.cache_clear()
+        self.addCleanup(reader._windows_languages.cache_clear)
+
     def test_status_reports_turkish_separately_from_fallback(self):
         for discovered, expected in (
             (None, {"available": False, "turkish": False}),
@@ -437,3 +437,104 @@ class OcrStatusTests(unittest.TestCase):
         ):
             with patch.object(reader, "_tesseract", return_value=discovered):
                 self.assertEqual(reader.tesseract_status(), expected)
+
+    # (Tesseract found, Windows languages, expected ocr_status). Windows languages:
+    # None = Windows did not answer, () = no Windows reader (or not Windows at all).
+    TABLE = (
+        (("tesseract", "tur+eng"), ("en-US",), {"reader": "tesseract", "turkish": True}),
+        (("tesseract", "tur"), None, {"reader": "tesseract", "turkish": True}),
+        # This PC: an English-only Tesseract beside Windows with Turkish.
+        (("tesseract", "eng"), ("en-US", "tr"), {"reader": "windows", "turkish": True}),
+        (("tesseract", "eng"), ("tr-TR",), {"reader": "windows", "turkish": True}),
+        (("tesseract", "eng"), ("en-US",), {"reader": "tesseract", "turkish": False}),
+        (("tesseract", "eng"), None, {"reader": "tesseract", "turkish": False}),
+        (("tesseract", "eng"), (), {"reader": "tesseract", "turkish": False}),
+        (None, ("en-US", "tr"), {"reader": "windows", "turkish": True}),
+        (None, ("en-US", "de-DE"), {"reader": "windows", "turkish": False}),
+        (None, ("tra",), {"reader": "windows", "turkish": False}),
+        (None, None, {"reader": "windows", "turkish": None}),
+        (None, (), {"reader": "none", "turkish": False}),
+    )
+
+    def test_reader_prefers_the_one_that_reads_turkish(self):
+        for discovered, languages, expected in self.TABLE:
+            with self.subTest(discovered=discovered, languages=languages), \
+                    patch.object(reader, "_tesseract", return_value=discovered), \
+                    patch.object(reader, "_windows_languages", return_value=languages) as asked:
+                self.assertEqual(reader.ocr_status(), expected)
+                choice = reader._choose_reader()
+                self.assertEqual({"reader": choice[0], "turkish": choice[1]}, expected)
+                self.assertEqual(reader._tesseract_reads(), expected["reader"] == "tesseract")
+                if discovered and "tur" in discovered[1]:
+                    asked.assert_not_called()  # Tesseract with Turkish needs no Windows query
+
+    def test_reading_path_uses_the_chosen_reader(self):
+        import numpy as np
+
+        image = np.full((8, 8), 255, dtype=np.uint8)
+        tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        tsv += "5\t1\t1\t1\t1\t1\t1\t2\t3\t4\t90\tSalon\n"
+        word = [[reader._Word("Oda", 1, 2, 3, 4, 60)]]
+        for discovered, languages, from_windows, from_tesseract, expected, calls in (
+            # The status says windows: Windows reads first, Tesseract is not run.
+            (("tesseract", "eng"), ("en-US", "tr"), word, tsv, "Oda", (1, 0)),
+            # Windows reads nothing: the English Tesseract still gets its chance.
+            (("tesseract", "eng"), ("en-US", "tr"), [], tsv, "Salon", (1, 1)),
+            # The status says tesseract: Tesseract first, Windows only as fallback.
+            (("tesseract", "eng"), ("en-US",), word, tsv, "Salon", (0, 1)),
+            (("tesseract", "eng"), None, word, "", "Oda", (1, 1)),
+            (None, ("en-US", "tr"), word, tsv, "Oda", (1, 0)),
+            (None, (), [], tsv, None, (1, 0)),
+        ):
+            with self.subTest(discovered=discovered, languages=languages, windows=bool(from_windows)), \
+                    patch.object(reader, "_tesseract", return_value=discovered), \
+                    patch.object(reader, "_windows_languages", return_value=languages), \
+                    patch.object(reader, "_windows_lines", return_value=from_windows) as windows, \
+                    patch.object(reader, "_run", return_value=from_tesseract) as run:
+                lines = reader._ocr_lines(image)
+                self.assertEqual(lines[0][0].text if lines else None, expected)
+                self.assertEqual((windows.call_count, run.call_count), calls)
+                if run.called:
+                    self.assertIn(discovered[1], run.call_args.args[0])
+
+    def test_windows_languages_are_listed_without_recognizing_anything(self):
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            return SimpleNamespace(returncode=0, stdout="\ufeffen-US\r\ntr\r\n".encode("utf-8"))
+
+        with patch.object(reader, "_WINDOWS", True), \
+                patch.object(reader.shutil, "which", return_value="powershell.exe"), \
+                patch.object(reader.subprocess, "run", side_effect=run):
+            self.assertEqual(reader._windows_languages(), ("en-US", "tr"))
+        self.assertEqual(len(calls), 1)
+        self.assertIn("-EncodedCommand", calls[0])
+        self.assertIn("AvailableRecognizerLanguages", reader._WINDOWS_LANGUAGES)
+        self.assertNotIn("Recognize" + "Async", reader._WINDOWS_LANGUAGES)
+
+    def test_windows_languages_unknown_or_absent(self):
+        for which, outcome, expected in (
+            (None, None, ()),  # no PowerShell: no Windows reader
+            ("powershell.exe", SimpleNamespace(returncode=1, stdout=b""), None),
+            ("powershell.exe", OSError("boom"), None),
+            ("powershell.exe", reader.subprocess.TimeoutExpired("powershell", 8), None),
+        ):
+            reader._windows_languages.cache_clear()
+            effect = outcome if isinstance(outcome, BaseException) else None
+            with self.subTest(which=which, outcome=outcome), \
+                    patch.object(reader, "_WINDOWS", True), \
+                    patch.object(reader.shutil, "which", return_value=which), \
+                    patch.object(reader.subprocess, "run", return_value=outcome, side_effect=effect) as run:
+                self.assertEqual(reader._windows_languages(), expected)
+                if which is None:
+                    run.assert_not_called()
+
+    def test_other_systems_have_no_windows_reader(self):
+        with patch.object(reader, "_WINDOWS", False), patch.object(reader.subprocess, "run") as run:
+            self.assertEqual(reader._windows_languages(), ())
+        run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

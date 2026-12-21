@@ -29,6 +29,7 @@ class RoomReaderTests(unittest.TestCase):
         self.gray = np.full((600, 500), 255, dtype=np.uint8)
         self.floor = {"source_box": [100, 240, 240, 160], "px_per_m": 40, "rooms": []}
         self.enterContext(patch.object(reader, "_tesseract", return_value=None))
+        self.enterContext(patch.object(reader, "_windows_languages", return_value=()))
 
     def read(self, rooms, labels=()):
         self.floor["rooms"] = rooms
@@ -274,6 +275,7 @@ class RoomReaderTests(unittest.TestCase):
         }
         with (
             patch.object(reader, "_tesseract", return_value=("tesseract", "eng")),
+            patch.object(reader, "_windows_languages", return_value=()),  # no real Windows query
             patch.object(reader, "_mosaic_labels", return_value=hits) as mosaic,
             patch.object(reader, "_room_crop", return_value=[]) as crop,
         ):

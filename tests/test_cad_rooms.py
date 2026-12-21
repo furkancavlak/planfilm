@@ -82,6 +82,7 @@ class Strip:
         source = deepcopy(self.floor)
         with (
             patch.object(reader, "_tesseract", return_value=None),
+            patch.object(reader, "_windows_languages", return_value=()),  # no real Windows query
             patch.object(reader, "_scan", return_value=list(self.labels)),
         ):
             result = reader.read_rooms(self.image, self.floor, 0, **options)
@@ -232,6 +233,7 @@ class UntitledCellTests(unittest.TestCase):
         self.assertEqual(split.flagged, {1, 2})
         with (
             patch.object(reader, "_tesseract", return_value=None),
+            patch.object(reader, "_windows_languages", return_value=()),  # no real Windows query
             patch.object(reader, "_scan", return_value=list(plan.labels)),
         ):
             result = reader.read_rooms(plan.image, plan.floor, 0)
@@ -268,6 +270,7 @@ class UntitledCellTests(unittest.TestCase):
 
         with (
             patch.object(reader, "_tesseract", return_value=("tesseract", "eng")),
+            patch.object(reader, "_windows_languages", return_value=()),  # no real Windows query
             patch.object(reader, "_scan", return_value=list(plan.labels)),
             patch.object(reader, "_room_crop", side_effect=crop),
             patch.object(reader, "_mosaic_labels", return_value={}),

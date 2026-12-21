@@ -146,6 +146,7 @@ class ReadRoomsTexturedTests(unittest.TestCase):
             ],
         }
         self.enterContext(patch.object(reader, "_tesseract", return_value=("tesseract", "tur+eng")))
+        self.enterContext(patch.object(reader, "_windows_languages", return_value=()))
         self.enterContext(patch.object(reader, "_room_crop", return_value=[]))
         self.enterContext(patch.object(reader, "_mosaic_labels", return_value={}))
 

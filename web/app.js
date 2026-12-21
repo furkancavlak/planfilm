@@ -143,12 +143,15 @@ function status(){
     'Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir.'
   $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
     (ui.quality==='draft'?'540p':'1080p')+' · '+tip+' Cephe ve peyzaj temsilidir.'
+  // Room-name reading as a whole (Windows reader or Tesseract); shown only when the user can act.
   const ocr = $('ocrStatus')
-  if (ocr && state.tesseract) {
-    ocr.hidden = false
-    ocr.textContent = state.tesseract.turkish ? 'Tesseract: Türkçe hazır'
-      : state.tesseract.available ? 'Tesseract: Türkçe dil paketi eksik'
-      : 'Tesseract: kullanılabilir OCR bulunamadı'
+  if (ocr) {
+    const reader = state.ocr && state.ocr.reader, turkish = state.ocr && state.ocr.turkish
+    ocr.textContent = reader === 'none' ? 'Çizimdeki oda adları otomatik okunamıyor; odaları elle adlandırabilirsin. Otomatik okuma için Tesseract kur.'
+      : turkish !== false ? ''
+      : reader === 'windows' ? 'Oda adlarındaki Türkçe harfler okunamayabilir: Windows Ayarlar > Saat ve dil > Dil bölümünden Türkçe ekle.'
+      : 'Oda adlarındaki Türkçe harfler okunamayabilir: Tesseract için Türkçe dil paketini kur.'
+    ocr.hidden = !ocr.textContent
   }
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'

@@ -111,11 +111,11 @@ def cli():
                 pass
         return
     if a.command == "doctor":
-        from .room_reader import tesseract_status
+        from .room_reader import ocr_status, tesseract_status
         from .studio import local_models
 
         exe = find_blender()
-        return dict(blender=str(exe) if exe else None, models=local_models(), tesseract=tesseract_status())
+        return dict(blender=str(exe) if exe else None, models=local_models(), tesseract=tesseract_status(), ocr=ocr_status())
     if a.command == "trace":
         require(
             a.out.suffix.lower() == ".json" and a.image.resolve() != a.out.resolve(),

@@ -142,4 +142,6 @@ language data. For an existing Tesseract installation, install the language pack
 - Debian/Ubuntu: `sudo apt install tesseract-ocr-tur`
 
 If Tesseract is missing, install `tesseract` first. Restart Studio after installing
-the language pack so it checks again. Windows can also use its built-in OCR.
+the language pack so it checks again. On Windows, unless Tesseract has Turkish data, room names are read
+by the built-in Windows reader when it has Turkish (`ocr.reader` is then `windows`); add the Turkish
+language in Settings > Time & language > Language.

@@ -222,6 +222,7 @@ class ReadRoomsIntegrationTests(unittest.TestCase):
         source = deepcopy(floor)
         with (
             patch.object(reader, "_tesseract", return_value=None),
+            patch.object(reader, "_windows_languages", return_value=()),  # no real Windows query
             patch.object(reader, "_scan", return_value=[bedroom_label()]),
         ):
             result = reader.read_rooms(image, floor, 0, open_plan=True)

@@ -273,7 +273,7 @@ class Workspace:
         return self.exe
 
     def state(self):
-        from .room_reader import tesseract_status
+        from .room_reader import ocr_status, tesseract_status
 
         with self.lock:
             self.blender()
@@ -403,6 +403,7 @@ class Workspace:
                 ),
                 blender=bool(self.exe),
                 tesseract=tesseract_status(),
+                ocr=ocr_status(),
                 saved=self.state_file.exists(),
                 progress=self._progress(),
                 models=self.models,
