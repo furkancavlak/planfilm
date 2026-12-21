@@ -353,6 +353,9 @@ body[data-page="2"] #visual svg{margin-top:50px;height:calc(100% - 190px)}
 .ai-stages li.failed{background:#fff1ec;color:#963e28}
 .ai-stages li.stopped{background:#fcf3e3;color:#785020}
 .ai-stages li.skipped{background:none;border:1px dashed #c9d0ca;color:var(--muted);font-weight:500}
+.ai-command>div{display:flex;align-items:center;gap:8px;margin-top:6px;padding:8px 10px;border:1px solid var(--edge);border-radius:9px}
+.ai-command code{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere;user-select:all}
+.ai-command button{flex:none;color:var(--teal);font-weight:650;font-size:12px}
 .ai-login.quiet{border-color:var(--edge);color:var(--muted);font-weight:600}
 .ai-run{scroll-margin-top:12px}
 .ai-wait{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:12px 0 0;padding:8px 12px;border-radius:9px;background:#e4efff;color:#24518a;font-size:13px}

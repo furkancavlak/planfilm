@@ -435,8 +435,14 @@ class FakeProcess:
         return self.code
 
 
-class LoginTests(unittest.TestCase):
+class WindowsLoginTests(unittest.TestCase):
+    """The console path; os.name is patched so it is covered on every system."""
+
+    OPENED = {"window": True, "command": None}
+
     def setUp(self):
+        tempfile.gettempdir()  # resolved before os.name changes
+        self.enterContext(patch.object(providers.os, "name", "nt"))
         self.enterContext(patch.dict(providers._LOGINS, clear=True))
         self.enterContext(
             patch.object(providers, "_command", side_effect=lambda name: [f"{name}-bin"])
@@ -446,14 +452,15 @@ class LoginTests(unittest.TestCase):
         )
 
     def test_starts_official_login_in_visible_terminal_once(self):
-        self.assertIsNone(providers.login("claude"))
-        self.assertIsNone(providers.login("claude"))
+        self.assertEqual(providers.login("claude"), self.OPENED)
+        self.assertEqual(providers.login("claude"), self.OPENED)
         self.popen.assert_called_once()
         args, options = self.popen.call_args
         self.assertEqual(args[0], ["claude-bin", "auth", "login"])
         self.assertNotIn("stdout", options)
-        if os.name == "nt":
-            self.assertEqual(options["creationflags"], subprocess.CREATE_NEW_CONSOLE)
+        self.assertEqual(
+            options["creationflags"], getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+        )
         providers.login("codex")
         self.assertEqual(self.popen.call_args[0][0], ["codex-bin", "login"])
 
@@ -470,10 +477,116 @@ class LoginTests(unittest.TestCase):
 
     def test_quick_success_and_missing_cli(self):
         self.popen.return_value = FakeProcess(0)
-        self.assertIsNone(providers.login("codex"))
+        self.assertEqual(providers.login("codex"), self.OPENED)
         providers._command.side_effect = lambda name: None
         with self.assertRaisesRegex(ValueError, "kurulu değil"):
             providers.login("claude")
+
+
+@unittest.skipIf(os.name == "nt", "macOS and Linux terminals")
+class PosixLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(self.temp)))
+        self.enterContext(patch.dict(providers._LOGINS, clear=True))
+        self.enterContext(patch.dict(os.environ))
+        for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "DISPLAY", "WAYLAND_DISPLAY"):
+            os.environ.pop(name, None)
+        self.cli = ["/opt/with space/claude"]
+        self.enterContext(patch.object(providers, "_command", side_effect=lambda name: self.cli))
+
+    def popen(self, *results):
+        """Fake terminals; one given as (process, True) runs the script, which removes itself."""
+        waiting = list(results)
+        self.text = None
+
+        def start(arguments, **options):
+            process, runs = waiting.pop(0)
+            if runs:
+                script = Path(arguments[-1])
+                self.mode = script.stat().st_mode & 0o777
+                self.text = script.read_text(encoding="utf-8")
+                script.unlink()
+            return process
+
+        return self.enterContext(patch.object(providers.subprocess, "Popen", side_effect=start))
+
+    def scripts(self):
+        return list(self.temp.glob("planfilm-login-*"))
+
+    def test_macos_opens_terminal_with_a_private_script(self):
+        popen = self.popen((FakeProcess(0), True))
+        with patch.object(providers.sys, "platform", "darwin"):
+            result = providers.login("fable")
+        self.assertEqual(
+            result, {"window": True, "command": "'/opt/with space/claude' auth login"}
+        )
+        self.assertEqual(popen.call_args[0][0][:-1], ["/usr/bin/open", "-a", "Terminal"])
+        self.assertTrue(popen.call_args[0][0][-1].endswith(".command"))
+        self.assertEqual(self.mode, 0o700)
+        self.assertIn(result["command"] + "\n", self.text)
+
+    def test_command_is_returned_when_no_window_opens(self):
+        self.popen((FakeProcess(1), False))
+        with patch.object(providers.sys, "platform", "darwin"):
+            result = providers.login("codex")
+        self.assertEqual(result, {"window": False, "command": "'/opt/with space/claude' login"})
+        self.assertEqual(self.scripts(), [])
+
+    def test_a_window_that_never_runs_the_script_is_not_reported_as_open(self):
+        os.environ["DISPLAY"] = ":0"
+        for platform in ("darwin", "linux"):
+            with (
+                self.subTest(platform=platform),
+                patch.object(providers.sys, "platform", platform),
+                patch.object(providers, "_which", side_effect=lambda name: f"/usr/bin/{name}"),
+                patch.object(providers, "LOGIN_START", 0.2),
+            ):
+                popen = self.popen((FakeProcess(0), False))
+                result = providers.login("claude")
+                self.assertFalse(result["window"])
+                self.assertIn("auth login", result["command"])
+                popen.assert_called_once()
+                self.assertEqual(self.scripts(), [])
+
+    def test_linux_without_a_display_starts_nothing(self):
+        popen = self.popen()
+        with patch.object(providers.sys, "platform", "linux"):
+            self.assertFalse(providers.login("claude")["window"])
+        popen.assert_not_called()
+        self.assertEqual(self.scripts(), [])
+
+    def test_linux_tries_the_next_terminal_and_opens_one_window(self):
+        os.environ["DISPLAY"] = ":0"
+        found = {"konsole": "/usr/bin/konsole", "xterm": "/usr/bin/xterm"}
+        popen = self.popen((FakeProcess(1), False), (FakeProcess(), True))
+        with (
+            patch.object(providers.sys, "platform", "linux"),
+            patch.object(providers, "_which", side_effect=found.get),
+        ):
+            self.assertTrue(providers.login("claude")["window"])
+            self.assertTrue(providers.login("claude")["window"])
+        self.assertEqual(
+            [call[0][0][:-1] for call in popen.call_args_list],
+            [[path, "-e", "/bin/sh"] for path in found.values()],
+        )
+
+    def test_script_runs_the_cli_with_its_own_settings_folder_and_removes_itself(self):
+        log = self.temp / "log.txt"
+        cli = self.temp / "fake cli"
+        cli.write_text(
+            f'#!/bin/sh\necho "$CLAUDE_CONFIG_DIR|$*" > "{log}"\nexit 1\n', encoding="utf-8"
+        )
+        cli.chmod(0o700)
+        self.cli = [str(cli)]
+        os.environ["CLAUDE_CONFIG_DIR"] = "/tmp/it's mine"
+        # A bare shell stands in for the terminal window and does not pass the variable on.
+        shell = lambda script: [["/usr/bin/env", "-u", "CLAUDE_CONFIG_DIR", "/bin/sh", script]]
+        with patch.object(providers, "_terminals", side_effect=shell):
+            self.assertTrue(providers.login("claude")["window"])
+        providers._LOGINS["claude"].wait(timeout=10)
+        self.assertEqual(log.read_text(encoding="utf-8"), "/tmp/it's mine|auth login\n")
+        self.assertEqual(self.scripts(), [])
 
 
 class ParsingTests(unittest.TestCase):

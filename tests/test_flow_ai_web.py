@@ -131,6 +131,17 @@ class FlowPage(unittest.TestCase):
         for secret in ("password", "apiKey", "api_key", "Authorization", "localStorage"):
             self.assertNotIn(secret, self.js)
 
+    def test_login_command_is_shown_as_text_with_a_copy_button(self):
+        login = block(self.js, "async function aiLogin(")
+        self.assertIn("res.window===false?", login)
+        self.assertIn("if(!already)ai.loginCommand=null", login)
+        account = block(self.js, "function aiAccount(")
+        self.assertIn("$('aiCommand').hidden=!installed||!ai.loginCommand", account)
+        self.assertIn("$('aiCommandText').textContent=ai.loginCommand||''", account)
+        self.assertIn("navigator.clipboard.writeText($('aiCommandText').textContent)", self.js)
+        for name in ("aiCommand", "aiCommandText", "aiCommandCopy"):
+            self.assertIn(f'id="{name}"', self.html)
+
     def test_no_html_injection_paths(self):
         # The only innerHTML is the fixed SVG icon table.
         self.assertEqual(self.js.count("innerHTML"), 1)

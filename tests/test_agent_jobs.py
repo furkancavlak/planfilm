@@ -130,7 +130,13 @@ class AgentJobTests(unittest.TestCase):
             "codex": dict(installed=False, connected=False, model="gpt-6.3-astra", message="Yok"),
         }
         self.logins = []
-        self.providers.login = self.logins.append
+        self.login_result = {"window": True, "command": None}
+
+        def login(provider):
+            self.logins.append(provider)
+            return self.login_result
+
+        self.providers.login = login
         self.providers.validate = lambda provider: None
         self.enterContext(
             patch.dict(
@@ -439,8 +445,13 @@ class AgentJobTests(unittest.TestCase):
         self.assertEqual(self.request("/api/ai/login", {"provider": "claude"}, revision=False)[0], 400)
         self.assertEqual(self.request("/api/ai/login", {"provider": "other"})[0], 400)
         self.assertEqual(self.logins, [])
-        self.assertEqual(self.request("/api/ai/login", {"provider": "codex"}), (200, {"started": True}))
-        self.assertEqual(self.logins, ["codex"])
+        for result in (self.login_result, {"window": False, "command": "codex login"}):
+            self.login_result = result
+            self.assertEqual(
+                self.request("/api/ai/login", {"provider": "codex"}),
+                (200, {"started": True, **result}),
+            )
+        self.assertEqual(self.logins, ["codex", "codex"])
 
         def refuse(provider):
             raise ValueError("Giriş başlatılamadı.")
