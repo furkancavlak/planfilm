@@ -25,6 +25,7 @@ import blend_stairs
 import doors
 import looks
 import packs
+import render_device
 
 IDENTITY = Matrix.Identity(4)
 
@@ -508,19 +509,12 @@ def setup(scene, model, level, args, holes):
             scene.cycles.use_denoising_gpu = True
         scene.cycles.filter_width = 1.13
 
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    for backend in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
-        try:
-            prefs.compute_device_type = backend
-            prefs.refresh_devices()
-        except (TypeError, RuntimeError):
-            continue
-        if any(d.type == backend for d in prefs.devices):
-            for d in prefs.devices:
-                d.use = d.type == backend
-            scene.cycles.device = "GPU"
-            print("PlanFilm:", backend)
-            break
+    addon = bpy.context.preferences.addons.get("cycles")
+    if addon is None:
+        scene.cycles.device = "CPU"
+        print("PlanFilm: CPU")
+    else:
+        render_device.choose(addon.preferences, scene)
 
 
 def export_glb(model, path):

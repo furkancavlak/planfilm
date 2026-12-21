@@ -2,9 +2,11 @@
 
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,46 +22,136 @@ from .walk import events as walk_events
 from .walk import validate_walk
 
 
+MISSING_BLENDER = (
+    "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin."
+    if os.name == "nt"
+    else "Blender bulunamadı. PLANFILM_BLENDER ile Blender programının tam yolunu seçin."
+)
+
+# Program names inside a Blender folder: Windows, Linux tarball, macOS app bundle.
+_PROGRAMS = ("blender.exe", "blender", "Blender.app/Contents/MacOS/Blender")
+_LTS = (4, 5)
+
+
+def _usable_blender(path):
+    try:
+        return (
+            path.is_absolute()
+            and path.name.lower() in {"blender", "blender.exe"}
+            and path.is_file()
+            and os.access(path, os.X_OK)
+        )
+    except (OSError, ValueError):
+        return False
+
+
+def _program(path):
+    """A macOS ``Blender.app`` bundle stands for the program inside it."""
+    if path.suffix.lower() == ".app":
+        return path / "Contents" / "MacOS" / "Blender"
+    return path
+
+
+def _blender_version(text):
+    """Last ``major.minor[.patch]`` in a folder name such as ``blender-4.5.3-linux-x64``."""
+    found = re.findall(r"(?<![\d.])(\d{1,2})\.(\d{1,2})(?:\.(\d{1,3}))?(?![\d])", text)
+    return tuple(int(n or 0) for n in found[-1]) if found else None
+
+
+def _prefer_lts(paths, base):
+    """Blender 4.5 LTS first, then unversioned folders, then the newest other version."""
+
+    def key(path):
+        try:
+            text = path.relative_to(base).as_posix()
+        except ValueError:
+            text = path.as_posix()
+        version = _blender_version(text)
+        if version is None:
+            return (1, (), text)
+        rank = 0 if version[:2] == _LTS else 2
+        return (rank, tuple(-n for n in version), text)
+
+    return sorted(paths, key=key)
+
+
+def _portable_blenders(folder):
+    """Blender unpacked under ``local/blender`` (any OS layout, up to two folders deep)."""
+    found = []
+    for depth in ("", "*/", "*/*/"):
+        for program in _PROGRAMS:
+            found.extend(folder.glob(depth + program))
+        found.extend(p / "Contents/MacOS/Blender" for p in folder.glob(depth + "*.app"))
+    unique = list(dict.fromkeys(found))
+    return _prefer_lts(unique, folder)
+
+
+def _system_blenders(platform=None, home=None, root=None):
+    """Standard installation places for this operating system, most likely first.
+
+    ``home`` and ``root`` (the file-system root) exist so tests can use a fake tree.
+    """
+    platform = sys.platform if platform is None else platform
+    home = Path.home() if home is None else Path(home)
+    root = Path("/") if root is None else Path(root)
+    if platform == "win32":
+        bases = [
+            Path(os.environ.get("PROGRAMFILES", "C:/Program Files")),
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
+        ]
+        candidates = []
+        for base in bases:
+            candidates.extend(
+                sorted(base.glob("Blender Foundation/Blender */blender.exe"), reverse=True)
+            )
+        return candidates
+    if platform == "darwin":
+        candidates = []
+        # Homebrew's cask and the official disk image both install to /Applications.
+        for apps in (root / "Applications", home / "Applications"):
+            bundles = [apps / "Blender.app"] + sorted(apps.glob("Blender*.app"))
+            candidates.extend(
+                _program(p) for p in _prefer_lts(list(dict.fromkeys(bundles)), apps)
+            )
+        return candidates
+    candidates = [root / p for p in ("snap/bin", "usr/local/bin", "usr/bin")]
+    candidates = [folder / "blender" for folder in candidates]
+    for base in (root / "opt", home):
+        folders = _prefer_lts(sorted(base.glob("blender*")), base)
+        candidates.extend(folder / "blender" for folder in folders)
+    return candidates
+
+
 def find_blender():
     """Prefer an explicit override, then the local install, PATH and system locations."""
-
-    def usable(path):
-        try:
-            return (
-                path.is_absolute()
-                and path.name.lower() in {"blender", "blender.exe"}
-                and path.is_file()
-                and os.access(path, os.X_OK)
-            )
-        except (OSError, ValueError):
-            return False
-
-    explicit = Path(os.getenv("PLANFILM_BLENDER", "").strip())
-    if usable(explicit):
-        return explicit
+    explicit = os.getenv("PLANFILM_BLENDER", "").strip()
+    if explicit:
+        explicit = _program(Path(explicit))
+        if _usable_blender(explicit):
+            return explicit
     try:
         saved = (ROOT / "local/blender-path.txt").read_text(encoding="utf-8-sig").strip()
     except (OSError, UnicodeError):
         saved = ""
-    local = Path(saved)
-    if usable(local):
-        return local
+    if saved and "\n" not in saved:
+        local = _program(Path(saved))
+        if not local.is_absolute():
+            # A downloader may record the path relative to the project folder.
+            local = ROOT / local
+        if _usable_blender(local):
+            return local
+    portable = next(
+        (p for p in _portable_blenders(ROOT / "local" / "blender") if _usable_blender(p)), None
+    )
+    if portable:
+        return portable
     path = shutil.which("blender")
     if path:
         # Blender runs in a temporary work directory, so PATH entries must be absolute.
         found = Path(path).absolute()
-        if usable(found):
+        if _usable_blender(found):
             return found
-    bases = [
-        Path(os.environ.get("PROGRAMFILES", "C:/Program Files")),
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs",
-    ]
-    candidates = [Path("/Applications/Blender.app/Contents/MacOS/Blender")]
-    for base in bases:
-        candidates.extend(
-            sorted(base.glob("Blender Foundation/Blender */blender.exe"), reverse=True)
-        )
-    return next((p for p in candidates if usable(p)), None)
+    return next((p for p in _system_blenders() if _usable_blender(p)), None)
 
 
 def write(path, data):
@@ -141,7 +233,7 @@ def render(
         "Kurulum animasyonu için izometrik klip seçin.",
     )
     exe = blender or find_blender()
-    require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
+    require(exe, MISSING_BLENDER)
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -277,7 +369,7 @@ def render_tour(
         plan, quality, presentation=showcase or explore or walk, walk=walk
     )
     exe = blender or find_blender()
-    require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
+    require(exe, MISSING_BLENDER)
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -463,7 +555,7 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     """
     width, samples = tour_options(plan, quality, presentation=True, edit=True)
     exe = blender or find_blender()
-    require(exe, "Blender bulunamadı. PLANFILM_BLENDER ile blender.exe yolunu seçin.")
+    require(exe, MISSING_BLENDER)
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
