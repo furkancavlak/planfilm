@@ -16,6 +16,8 @@ Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir f
 <img src="https://img.shields.io/badge/Python-3.11%2B-50ad9c?style=flat-square" alt="Python 3.11 ve üstü">
 <img src="https://img.shields.io/badge/Blender-4.5%20LTS-50ad9c?style=flat-square" alt="Blender 4.5 LTS">
 <a href="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml/badge.svg" alt="Denetimler"></a>
+<a href="https://github.com/furkancavlak/planfilm/stargazers"><img src="https://img.shields.io/github/stars/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=y%C4%B1ld%C4%B1z" alt="Yıldız"></a>
+<a href="https://github.com/furkancavlak/planfilm/forks"><img src="https://img.shields.io/github/forks/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=kopya" alt="Kopya"></a>
 
 </div>
 
