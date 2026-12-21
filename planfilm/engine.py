@@ -33,6 +33,13 @@ _PROGRAMS = ("blender.exe", "blender", "Blender.app/Contents/MacOS/Blender")
 _LTS = (4, 5)
 
 
+def child_env():
+    """Environment for Blender and child Pythons: their prints reach our logs as UTF-8
+    whatever the code page (cp1252 on GitHub's Windows runners). Blender's own Python
+    may ignore these, so its scripts also reconfigure their streams (see utf8_stdio)."""
+    return dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+
+
 def _usable_blender(path):
     try:
         return (
@@ -286,6 +293,7 @@ def render(
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 timeout=7200 if movie and quality == "cinema" else 1800,
+                env=child_env(),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         if result.returncode:
@@ -437,7 +445,8 @@ def render_tour(
                     timeout=max(21600, frames * (30 if quality == "final" else 10))
                     if walk
                     else 21600,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=child_env(),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except subprocess.TimeoutExpired as error:
                 raise ValueError(
@@ -512,7 +521,8 @@ def _blender_run(cmd, cwd, log_path, timeout):
             cwd=cwd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=child_env(),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         killed = []
         timer = threading.Timer(timeout, lambda: (killed.append(True), process.kill()))

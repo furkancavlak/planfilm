@@ -163,7 +163,10 @@ class ExploreTests(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import explore,json,sys; print(json.dumps(explore.events(json.loads(sys.stdin.read()))))",
+                # Bytes in, ASCII JSON out: like Blender's read_text(encoding="utf-8-sig"),
+                # independent of the console code page (cp1252 on Windows runners).
+                "import explore,json,sys; "
+                "print(json.dumps(explore.events(json.loads(sys.stdin.buffer.read().decode('utf-8-sig')))))",
             ],
             cwd=ROOT / "planfilm",
             capture_output=True,

@@ -9,7 +9,7 @@ from pathlib import Path
 from . import cinematography, edit, showcase, showcase_camera, staging, tour, walk
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
-from .engine import write
+from .engine import child_env, write
 from .walk import JOIN
 
 _FAILED = (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError)
@@ -334,6 +334,7 @@ def render(exe, root, result):
                 args,
                 cwd=tmp,
                 timeout=300,
+                env=child_env(),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.STDOUT,

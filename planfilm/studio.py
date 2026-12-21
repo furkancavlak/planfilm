@@ -55,6 +55,23 @@ STATIC = {
     "/design.js": "design.js",
     "/studio.css": "studio.css",
 }
+# Served types that must not depend on the operating system's registry.
+MIME_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".svg": "image/svg+xml",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".glb": "model/gltf-binary",
+    ".txt": "text/plain; charset=utf-8",
+    ".log": "text/plain; charset=utf-8",
+}
 
 
 def tour_mode(record):
@@ -865,9 +882,11 @@ class Handler(BaseHTTPRequestHandler):
         if path:
             if not path.is_file():
                 return self.reply(404, {"error": "Dosya bulunamadı."})
-            mimetype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-            if path.suffix == ".js":
-                mimetype = "text/javascript; charset=utf-8"
+            # A fixed table first: on Windows mimetypes reads the registry, which may lack
+            # .webp or map .js to text/plain, and nosniff then makes the browser refuse it.
+            mimetype = MIME_TYPES.get(path.suffix.lower()) or (
+                mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            )
             length = path.stat().st_size
         else:
             payload = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")

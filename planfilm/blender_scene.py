@@ -595,6 +595,13 @@ def window_landscape(model, plan, view, floor):
 
 
 def main():
+    # The engine reads this script's prints as UTF-8; Blender's Python would otherwise
+    # write the code page (cp1252 on Windows runners) or fail on Turkish letters.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--floor", type=int, default=0)

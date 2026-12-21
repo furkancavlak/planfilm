@@ -769,7 +769,8 @@ def main(argv=None, local=None, manifest=None):
     except OSError as exc:
         log(f"File error: {exc}")
         report, code = {"ok": False, "error": f"File error: {exc}", "code": 7}, 7
-    print(json.dumps(report, ensure_ascii=False), flush=True)
+    # ASCII JSON: a non-ASCII path survives whatever decoding the reader uses.
+    print(json.dumps(report), flush=True)
     return code
 
 

@@ -231,11 +231,23 @@ def cli():
     )
 
 
+def utf8_streams():
+    """Pipes get UTF-8 whatever the code page (cp1252 on GitHub's Windows runners), and
+    a character the stream still cannot carry is replaced instead of raising."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 if __name__ == "__main__":
+    utf8_streams()
     try:
         data = cli()
         if data is not None:
-            print(json.dumps(data, ensure_ascii=False, allow_nan=False))
+            # ASCII JSON: a path such as "örnek klasör" survives any reader's decoding.
+            print(json.dumps(data, allow_nan=False))
     except (OSError, ValueError, RuntimeError, TypeError, KeyError) as e:
-        print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
+        print(json.dumps({"error": str(e)}), file=sys.stderr)
         sys.exit(1)

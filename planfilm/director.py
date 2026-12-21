@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import agents, art_direction, brief, cinematography, creative, looks, providers
 from . import creative_layout as layout
-from .engine import write
+from .engine import child_env, write
 from .environments import ENVIRONMENTS
 from .furnishings import FURNISHINGS
 from .oblique_layout import crosses_wall
@@ -914,7 +914,7 @@ def _render(exe, root, plan, floor, cinema=False):
         try:
             proc = subprocess.run(
                 args, cwd=work, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=child_env(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except subprocess.TimeoutExpired as exc:
             raise ValueError("Blender taslak kareyi 5 dakikada hazırlayamadı.") from exc

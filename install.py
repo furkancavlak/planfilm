@@ -39,6 +39,15 @@ ASK_BLENDER = ("Blender bulunamadı. Film üretmek için Blender 4.5 LTS şimdi 
 EXIT_OK, EXIT_UNEXPECTED, EXIT_PYTHON, EXIT_PACKAGES, EXIT_STUDIO, EXIT_USAGE = 0, 1, 2, 3, 4, 64
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
 CHECK_ENV = {"PYTHONDONTWRITEBYTECODE": "1"}
+# Every child gets these: a child Python then writes UTF-8 to our pipes whatever the
+# console code page (cp1252 on GitHub's Windows runners), and we decode UTF-8.
+CHILD_ENV = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+
+
+def child_env(extra=None):
+    env = dict(os.environ, **CHILD_ENV)
+    env.update(extra or {})
+    return env
 
 # --stop decisions (see stop_decision)
 NO_RECORD, KILL, FOREIGN, FOREIGN_PID, KILL_STALE, DROP_STALE, DROP_UNPROVEN, DROP_INVALID = (
@@ -329,9 +338,8 @@ def emit(report):
 
 
 def run(cmd, timeout=900, env=None):
-    full = dict(os.environ, **env) if env else None
     return subprocess.run(
-        [str(c) for c in cmd], cwd=str(ROOT), stdin=subprocess.DEVNULL, capture_output=True, env=full,
+        [str(c) for c in cmd], cwd=str(ROOT), stdin=subprocess.DEVNULL, capture_output=True, env=child_env(env),
         text=True, encoding="utf-8", errors="replace", timeout=timeout, creationflags=NO_WINDOW,
     )
 
@@ -340,7 +348,7 @@ def run_streaming(cmd, timeout):
     """Like run(), but the child's stderr goes straight to ours (progress stays visible)."""
     return subprocess.run(
         [str(c) for c in cmd], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=None,
-        text=True, encoding="utf-8", errors="replace", timeout=timeout, creationflags=NO_WINDOW,
+        env=child_env(), text=True, encoding="utf-8", errors="replace", timeout=timeout, creationflags=NO_WINDOW,
     )
 
 
@@ -403,7 +411,7 @@ def start_attached(cmd):
         out = sys.stderr.fileno()
     except (AttributeError, ValueError, OSError):
         out = subprocess.DEVNULL
-    return subprocess.Popen(cmd, cwd=str(ROOT), stdout=out)
+    return subprocess.Popen(cmd, cwd=str(ROOT), stdout=out, env=child_env())
 
 
 def wait_attached(proc):
@@ -616,7 +624,7 @@ def start_studio(py, port, workspace, log, instance):
     if workspace:
         cmd += ["--workspace", str(Path(workspace).expanduser().resolve())]
     log.parent.mkdir(exist_ok=True)
-    env = dict(os.environ, PLANFILM_INSTANCE=instance)
+    env = child_env({"PLANFILM_INSTANCE": instance})  # studio.log is read back as UTF-8
     with open(str(log), "ab") as out:
         kwargs = dict(cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env)
         if os.name != "nt":

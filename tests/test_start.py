@@ -17,6 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 FAKE_INSTALL = (
     "import json, os, sys\n"
     "from pathlib import Path\n"
+    "sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # as the real install.py does\n"
     "Path('argv.json').write_text(json.dumps({'argv': sys.argv[1:], 'pythonpath': os.environ.get('PYTHONPATH')}))\n"
     "print('fake-install ' + ' '.join(sys.argv[1:]))\n"
     "sys.exit(int(os.environ.get('FAKE_EXIT', '0')))\n"
