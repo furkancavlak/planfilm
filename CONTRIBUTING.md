@@ -1,0 +1,95 @@
+# Contributing to PlanFilm
+
+English · [Türkçe](CONTRIBUTING.tr.md)
+
+Thank you for looking. PlanFilm is a small project, and help of every size is welcome, including help that needs no code at all.
+
+## Ways to help without writing code
+
+- **Try it and report what happened.** Install PlanFilm, try the Avlu example or your own drawing, and [open a bug report](https://github.com/furkancavlak/planfilm/issues/new/choose) when something goes wrong. The form asks for the output of `python install.py --check`, which changes nothing on your computer.
+- **Test it on a real Mac.** The checks run on macOS in the cloud, but reports from real Macs are still missing. See [issue #4](https://github.com/furkancavlak/planfilm/issues/4).
+- **Show what you made.** Post a picture or a film in [Show and tell](https://github.com/furkancavlak/planfilm/discussions/categories/show-and-tell).
+- **Improve the wording.** If a sentence in the README, the manual or the Studio is unclear, say so in an issue or send a change.
+
+Questions go to [Q&A in Discussions](https://github.com/furkancavlak/planfilm/discussions/categories/q-a). Please do not attach drawings you want to keep private: the repository is public.
+
+## Where to start
+
+- Issues labelled [`good first issue`](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and self-contained.
+- Issues labelled [`roadmap`](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap) are the larger directions. Comment on one before you start, so the work is not done twice.
+
+## Setting up for development
+
+You need Git and Python 3.11 or newer. Blender 4.5 LTS is only needed for pictures and films.
+
+```sh
+git clone https://github.com/furkancavlak/planfilm.git
+cd planfilm
+python install.py --no-start
+```
+
+On Windows use `py -3 install.py --no-start`; on macOS and Linux `python3` if `python` is not found. This creates the `.venv` folder and installs the packages without starting the Studio. Other options: `--blender` downloads Blender 4.5 LTS into `local/blender`, `--mcp` adds the packages for the MCP server (some MCP tests are skipped without them), and `--help` lists them all. [INSTALL.md](INSTALL.md) explains each one.
+
+Run the tests and the plan check with the Python inside `.venv`:
+
+```sh
+# Windows
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+.venv\Scripts\python.exe -m planfilm inspect examples/avlu.json
+
+# macOS and Linux
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m planfilm inspect examples/avlu.json
+```
+
+For a quick render once Blender is installed: `.venv/bin/python -m planfilm render examples/avlu.json --view top --quality draft --out local/out` (on Windows `.venv\Scripts\python.exe` instead). The picture lands in `local/out`.
+
+## The code in five lines
+
+All of these live in [`planfilm/`](planfilm/), except the web pages in [`web/`](web/).
+
+- `vision.py` reads a drawing and makes a first draft of the plan.
+- `agents.py` checks that a plan is valid.
+- `adviser.py` only suggests limited changes; a suggestion is never applied to the source plan without the user's approval.
+- `studio.py` and `web/` run the Studio, where the user edits and reviews.
+- `engine.py` sends the checked plan to Blender and checks the outputs; the `blend_*.py` files build the scene, the lights, the furniture and the motion.
+
+The plan format is described in [docs/contract.txt](docs/contract.txt).
+
+## Rules for a change
+
+The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for these:
+
+- Say in one or two sentences what changed and why, and link the issue.
+- The tests and `python -m planfilm inspect examples/avlu.json` pass.
+- If you changed a Blender script, render one example frame and look at it. Use `examples/avlu.json` for visual tests.
+- Do not commit personal drawings, model outputs, absolute paths from your computer, or keys. `local/` is ignored by Git for this reason.
+- If a shared data format changes, update `docs/contract.txt`, the code that writes it, the code that reads it and the tests together.
+- AI assistance is welcome. Mention it in the pull request.
+
+## What the checks do
+
+Every pull request runs the [PlanFilm checks](.github/workflows/verify.yml) on GitHub:
+
+- **contracts** (Ubuntu): installs the packages, runs the tests and `inspect examples/avlu.json`, compiles the Python files, checks the JavaScript in `web/` and runs the MCP tests.
+- **tests** (Ubuntu, macOS, Windows): runs the tests; on Windows it also runs the encoding tests on the old code page.
+- **install** (Ubuntu, macOS, Windows): starts the Studio with `install.py`, checks it and stops it.
+- **render** (Ubuntu, macOS, Windows): downloads the official Blender 4.5 LTS from a folder whose name has a space and a Turkish letter, and renders a draft of the example on the CPU.
+
+If this is your first contribution, a maintainer has to approve the run before the checks start. That is a GitHub safety setting, not a judgement of your change.
+
+## README panels
+
+The pictures in the README are generated. Their templates and words are in [`tools/readme/`](tools/readme/), and `tools/readme/build.py` renders them to the `.webp` files in `.github/readme/`. Never edit those `.webp` files by hand: change the template or the words and build again. After you change a link in the README, run:
+
+```sh
+python tools/readme/check_links.py README.md README.tr.md
+```
+
+## Licence
+
+PlanFilm is under the [MIT licence](LICENSE). By sending a contribution you agree that it is published under the same licence.
+
+## Language
+
+Issues and pull requests in English or Turkish are both fine.

@@ -185,6 +185,8 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 
 Smaller open tasks, such as the English interface and reports from real Macs, are in the [issues](https://github.com/furkancavlak/planfilm/issues). Have an idea or found a problem? [Open one](https://github.com/furkancavlak/planfilm/issues/new).
 
+Questions go to [Discussions](https://github.com/furkancavlak/planfilm/discussions); how to help, with or without code, is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Built in the open
 
 PlanFilm is MIT licensed: you may use, change and share it, also for paid work, as long as the copyright line and licence text stay in the copies. It was made by Furkan Cavlak, who shares his work on [YouTube](https://www.youtube.com/@furkancavlak).

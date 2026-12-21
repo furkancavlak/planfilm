@@ -1,0 +1,24 @@
+name: Idea or request / Fikir ya da istek
+description: Something PlanFilm could do, or do better. / PlanFilm'in yapabileceği ya da daha iyi yapabileceği bir şey.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want to do? / Ne yapmak istiyorsun?
+      description: Describe it in your own words; no technical terms needed. / Kendi sözlerinle anlat; teknik terim gerekmez.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter, and who is it for? / Neden önemli, kimin işine yarar?
+    validations:
+      required: false
+  - type: textarea
+    id: example
+    attributes:
+      label: Anything that shows it (optional) / Bunu gösteren bir şey (isteğe bağlı)
+      description: A sketch, a screenshot, a link to a similar tool. This repository is public, so attach only what you are happy to share. / Bir eskiz, ekran görüntüsü, benzer bir aracın bağlantısı. Depo herkese açık; yalnızca paylaşmaktan çekinmediğin şeyleri ekle.
+    validations:
+      required: false

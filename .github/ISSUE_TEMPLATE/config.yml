@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and help / Soru ve yardım
+    url: https://github.com/furkancavlak/planfilm/discussions/categories/q-a
+    about: Ask how to do something, or get help with an install. / Bir şeyi nasıl yapacağını sor ya da kurulum için yardım al.
+  - name: Show what you made / Yaptığını göster
+    url: https://github.com/furkancavlak/planfilm/discussions/categories/show-and-tell
+    about: Share a picture or a film you made with PlanFilm. / PlanFilm ile yaptığın bir görseli ya da filmi paylaş.
+  - name: Report a security problem privately / Güvenlik sorununu gizli bildir
+    url: https://github.com/furkancavlak/planfilm/security/advisories/new
+    about: Do not open a public issue for a security problem. / Güvenlik sorunu için herkese açık konu açma.

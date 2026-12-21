@@ -185,6 +185,8 @@ Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir:
 
 İngilizce arayüz ve gerçek Mac'lerden deneme raporları gibi daha küçük açık işler [konularda (issues)](https://github.com/furkancavlak/planfilm/issues) duruyor. Bir fikrin mi var, bir sorun mu buldun? [Konu aç](https://github.com/furkancavlak/planfilm/issues/new).
 
+Sorular [Discussions](https://github.com/furkancavlak/planfilm/discussions) bölümüne; kodla ya da kodsuz nasıl katkı verebileceğin [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md) içinde.
+
 ## Açıkta geliştirildi
 
 PlanFilm MIT lisanslıdır: kullanmak, değiştirmek ve paylaşmak, ücretli işte kullanmak da serbesttir; kopyalarda telif satırı ve lisans metni kalır. Furkan Cavlak hazırladı, çalışmalarını [YouTube'da](https://www.youtube.com/@furkancavlak) paylaşıyor.
