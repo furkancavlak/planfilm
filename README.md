@@ -156,21 +156,27 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 | [The look of the renders (Turkish)](docs/art-direction.md) | [Making the tour (Turkish)](docs/tur-yapim.md) | [Camera motion (Turkish)](docs/tur-hareket.md) |
 | [Gardens and landscape (Turkish)](docs/tur-peyzaj.md) | [Tour automation (Turkish)](docs/tur-otomasyon.md) | [How these README panels are made](tools/readme/) |
 
-## What's next
+## What's ready, what's next
 
-The open work is tracked as issues, so you can follow it, comment on it or pick one up.
+**Ready today**
 
-| Planned | Where |
-|---|---|
-| English interface for the Studio | [#1](https://github.com/furkancavlak/planfilm/issues/1) |
-| A setup card in the Studio that downloads Blender and the material pack | [#2](https://github.com/furkancavlak/planfilm/issues/2) |
-| Signing in to Claude Code or Codex from the Studio on macOS and Linux | [#3](https://github.com/furkancavlak/planfilm/issues/3) |
-| Test reports from real Macs | [#4](https://github.com/furkancavlak/planfilm/issues/4) |
-| English version of the manual | [#5](https://github.com/furkancavlak/planfilm/issues/5) |
-| Sharper README footage and real Studio screenshots | [#6](https://github.com/furkancavlak/planfilm/issues/6) |
-| Turkish room names on macOS and Linux | [#7](https://github.com/furkancavlak/planfilm/issues/7) |
+- [x] Ten furniture styles and ten gardens
+- [x] Realistic pictures and a home tour film, made in Blender
+- [x] Runs on your own computer
+- [x] Your agent in three separate roles: architect, interior designer and critic
+- [x] A seven-question wizard; the scene changes with every click
+- [x] One click puts a ready furniture set into an empty room
 
-Found a problem or want something that is not on the list? [Open an issue](https://github.com/furkancavlak/planfilm/issues/new). The ones marked [good first issue](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small enough to start with.
+**Planned**
+
+- [ ] The surroundings modelled from the home's real plot ([#8](https://github.com/furkancavlak/planfilm/issues/8))
+- [ ] A virtual tour you can walk through on the web ([#9](https://github.com/furkancavlak/planfilm/issues/9))
+- [ ] Better lighting and camera work ([#10](https://github.com/furkancavlak/planfilm/issues/10))
+- [ ] Clients decorate the interior on the web with one click ([#11](https://github.com/furkancavlak/planfilm/issues/11))
+- [ ] A photorealistic film look ([#12](https://github.com/furkancavlak/planfilm/issues/12))
+- [ ] And many more ideas: [see everything on the roadmap](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
+
+Smaller open tasks, such as the English interface and reports from real Macs, are in the [issues](https://github.com/furkancavlak/planfilm/issues). Have an idea or found a problem? [Open one](https://github.com/furkancavlak/planfilm/issues/new).
 
 ## Built in the open
 

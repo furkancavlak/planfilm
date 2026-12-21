@@ -156,21 +156,27 @@ Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir:
 | [Görünüş ilkeleri](docs/art-direction.md) | [Turun yapımı](docs/tur-yapim.md) | [Kamera hareketi](docs/tur-hareket.md) |
 | [Bahçe ve peyzaj](docs/tur-peyzaj.md) | [Tur otomasyonu](docs/tur-otomasyon.md) | [Bu README panelleri nasıl yapılıyor](tools/readme/) |
 
-## Sırada ne var
+## Hazır olanlar, sırada olanlar
 
-Açık işler konu (issue) olarak tutuluyor; takip edebilir, yorum yazabilir ya da birini üstlenebilirsin.
+**Şu an hazır**
 
-| Planlanan | Nerede |
-|---|---|
-| Studio için İngilizce arayüz | [#1](https://github.com/furkancavlak/planfilm/issues/1) |
-| Studio'da Blender'ı ve doku paketini indiren Kurulum kartı | [#2](https://github.com/furkancavlak/planfilm/issues/2) |
-| Mac ve Linux'ta Studio'dan Claude Code ya da Codex'e giriş | [#3](https://github.com/furkancavlak/planfilm/issues/3) |
-| Gerçek Mac'lerden deneme raporları | [#4](https://github.com/furkancavlak/planfilm/issues/4) |
-| Kılavuzun İngilizcesi | [#5](https://github.com/furkancavlak/planfilm/issues/5) |
-| Daha net tanıtım görüntüleri ve gerçek Studio ekran görüntüleri | [#6](https://github.com/furkancavlak/planfilm/issues/6) |
-| Mac ve Linux'ta Türkçe oda adları | [#7](https://github.com/furkancavlak/planfilm/issues/7) |
+- [x] 10 mobilya tarzı ve 10 bahçe seçeneği
+- [x] Blender'da gerçekçi görsel ve ev turu filmi
+- [x] Kendi bilgisayarında çalışır
+- [x] Ajanın mimar, iç mimar ve eleştirmen olarak üç ayrı rol üstlenir
+- [x] 7 soruluk sihirbaz; her tıklamada sahne anında değişir
+- [x] Boş bir odaya tek tıkla hazır eşya takımı koyar
 
-Bir sorun mu buldun, listede olmayan bir şey mi istiyorsun? [Konu aç](https://github.com/furkancavlak/planfilm/issues/new). [good first issue](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) etiketliler başlamak için yeterince küçük.
+**Gelecekte eklenecekler**
+
+- [ ] Evin gerçek parselinden çevre modeli ([#8](https://github.com/furkancavlak/planfilm/issues/8))
+- [ ] Web üzerinden sanal tur olarak gezilebilme ([#9](https://github.com/furkancavlak/planfilm/issues/9))
+- [ ] Daha iyi ışık ve kamera çekimleri ([#10](https://github.com/furkancavlak/planfilm/issues/10))
+- [ ] Müşterinin webden tek tıkla içini dekore edebilmesi ([#11](https://github.com/furkancavlak/planfilm/issues/11))
+- [ ] Fotogerçekçi film görünümü ([#12](https://github.com/furkancavlak/planfilm/issues/12))
+- [ ] Ve daha pek çok fikir: [yol haritasının tamamı](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
+
+İngilizce arayüz ve gerçek Mac'lerden deneme raporları gibi daha küçük açık işler [konularda (issues)](https://github.com/furkancavlak/planfilm/issues) duruyor. Bir fikrin mi var, bir sorun mu buldun? [Konu aç](https://github.com/furkancavlak/planfilm/issues/new).
 
 ## Açıkta geliştirildi
 
