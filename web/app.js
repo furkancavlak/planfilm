@@ -143,6 +143,13 @@ function status(){
     'Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir.'
   $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
     (ui.quality==='draft'?'540p':'1080p')+' · '+tip+' Cephe ve peyzaj temsilidir.'
+  const ocr = $('ocrStatus')
+  if (ocr && state.tesseract) {
+    ocr.hidden = false
+    ocr.textContent = state.tesseract.turkish ? 'Tesseract: Türkçe hazır'
+      : state.tesseract.available ? 'Tesseract: Türkçe dil paketi eksik'
+      : 'Tesseract: kullanılabilir OCR bulunamadı'
+  }
   $('engine').hidden=!!state.blender
   $('engine').textContent='Render için Blender kurulumunu kontrol et.'
   showTextures(state.textures)

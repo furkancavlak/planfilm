@@ -36,7 +36,7 @@ class StateApiTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         state = json.loads(response.read())
         self.assertLessEqual(EXISTING, set(state), EXISTING - set(state))
-        self.assertEqual(set(state) - EXISTING, {"app", "instance"})
+        self.assertEqual(set(state) - EXISTING, {"app", "instance", "tesseract"})
         self.assertEqual(state["app"], "planfilm")
         self.assertEqual(state["instance"], "tok123")
         self.assertTrue(state["blender"])

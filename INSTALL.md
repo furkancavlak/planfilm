@@ -132,3 +132,14 @@ Work through the TODO list above, starting with step 1, and finish with step 8.
   - macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/<REPO>/main/kur.sh | sh`
   - Windows PowerShell: `irm https://raw.githubusercontent.com/<REPO>/main/kur.ps1 | iex`
 - Anywhere: `python install.py` (stop it later with `python install.py --stop`).
+
+## Turkish room labels on macOS and Linux
+
+`python -m planfilm doctor` and Studio report whether Tesseract has the Turkish
+language data. For an existing Tesseract installation, install the language pack:
+
+- macOS (Homebrew): `brew install tesseract-lang`
+- Debian/Ubuntu: `sudo apt install tesseract-ocr-tur`
+
+If Tesseract is missing, install `tesseract` first. Restart Studio after installing
+the language pack so it checks again. Windows can also use its built-in OCR.

@@ -273,6 +273,8 @@ class Workspace:
         return self.exe
 
     def state(self):
+        from .room_reader import tesseract_status
+
         with self.lock:
             self.blender()
             report = inspect(self.data["plan"])
@@ -400,6 +402,7 @@ class Workspace:
                     woodland=(textures / "daylight" / "autumn_forest_04.hdr").is_file(),
                 ),
                 blender=bool(self.exe),
+                tesseract=tesseract_status(),
                 saved=self.state_file.exists(),
                 progress=self._progress(),
                 models=self.models,
