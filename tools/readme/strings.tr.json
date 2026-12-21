@@ -1,6 +1,9 @@
 {
   "common.example": "Örnek ev",
 
+  "social.sub1": "Ücretsiz ve açık kaynak.",
+  "social.sub2": "Kendi bilgisayarında çalışır.",
+
   "hero.chip": "Ücretsiz · kendi bilgisayarında",
   "hero.h1a": "Kat planından",
   "hero.h1b": "yürüyüş filmine",

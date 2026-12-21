@@ -35,3 +35,4 @@ reference/
 .claude/
 !.github/readme/**/*.webp
 !.github/readme/*.webp
+!.github/social-preview.png

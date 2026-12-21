@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+/* Social preview card, 1280x640 rendered at 1x. Often seen ~500 px wide, so
+   everything is large; all content stays inside the central 1200x560. */
+.card.social{width:1280px;height:640px;border-radius:0;
+  display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:40px;align-items:center;
+  padding:68px 64px 68px 76px;
+  background:
+    radial-gradient(circle,#ffffff0d 1.1px,transparent 1.5px) 0 0/24px 24px,
+    radial-gradient(70% 90% at 82% 50%,#11685e40,transparent 70%),
+    linear-gradient(160deg,#16302a,#0d1917 60%);
+  box-shadow:none}
+.card.social::before{opacity:.35}
+.left{display:flex;flex-direction:column;height:100%}
+.mark{font-size:38px;gap:16px;letter-spacing:-1px}
+.mark svg{width:42px;height:45px}
+h1{margin-top:auto;font-size:74px;white-space:nowrap;line-height:1.02;font-weight:700;letter-spacing:-3px;
+  font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
+h1 span{display:block}
+h1 span+span{color:var(--accent)}
+.sub{margin-top:28px;font-size:33px;line-height:1.25;color:#dde6e2;font-weight:600}
+.url{margin-top:auto;font-size:24px;color:var(--dim);font-weight:600;letter-spacing:.2px}
+.stage{position:relative}
+.stage .glow{left:4%;right:4%;bottom:-50px;height:180px}
+.hole{width:440px;height:440px;border-radius:22px;box-shadow:0 0 0 2px #ffffff2a,0 24px 60px #0008}
+.chip{position:absolute;left:18px;bottom:18px;height:50px;padding:0 20px;gap:11px;font-size:25px;font-weight:700;
+  color:#fff;background:#0d1917cc;box-shadow:inset 0 0 0 1px #ffffff2a}
+.chip b{width:10px;height:10px}
+</style>
+</head>
+<body>
+<div class="card social">
+  <div class="left">
+    <div class="mark"><svg viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 0l16 9-16 9zm0 3 8 4.5v15L1 27zm11 6 5 3 16-9v8l-13 7v7l-3 2-5-3z"/></svg>PlanFilm</div>
+    <h1><span data-s="hero.h1a"></span><span data-s="hero.h1b"></span></h1>
+    <p class="sub"><span data-s="social.sub1"></span><br><span data-s="social.sub2"></span></p>
+    <div class="url mono">github.com/furkancavlak/planfilm</div>
+  </div>
+  <div class="stage">
+    <div class="glow"></div>
+    <div class="frame hole"><img src="../../docs/example-interior.png" alt=""></div>
+    <div class="chip"><b></b><span data-s="common.example"></span></div>
+  </div>
+</div>
+<script src="mode.js"></script>
+</body>
+</html>

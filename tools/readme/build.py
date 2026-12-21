@@ -67,8 +67,8 @@ def browser() -> str:
 PROFILE = Path(tempfile.mkdtemp(prefix="planfilm-readme-"))
 
 
-def shoot(page: str, out: Path, size: tuple[int, int], **params) -> Image.Image:
-    """Screenshot a panel page at 2x with a transparent background."""
+def shoot(page: str, out: Path, size: tuple[int, int], scale: int = SCALE, **params) -> Image.Image:
+    """Screenshot a panel page (2x by default) with a transparent background."""
     url = (HERE / page).as_uri() + "#" + quote(urlencode(params))
     if out.exists():
         out.unlink()
@@ -77,7 +77,7 @@ def shoot(page: str, out: Path, size: tuple[int, int], **params) -> Image.Image:
             browser(), "--headless=new", "--disable-gpu", "--hide-scrollbars",
             "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files",
             f"--user-data-dir={PROFILE}", f"--screenshot={out}",
-            f"--window-size={size[0]},{size[1]}", f"--force-device-scale-factor={SCALE}",
+            f"--window-size={size[0]},{size[1]}", f"--force-device-scale-factor={scale}",
             "--default-background-color=00000000", "--virtual-time-budget=5000", url,
         ],
         check=True, capture_output=True,
@@ -324,6 +324,58 @@ def grids(lang: str, work: Path) -> None:
     still("katalog.html", (800, 600), "bahceler", lang, work, set="gardens")
 
 
+SOCIAL = ROOT / ".github" / "social-preview.png"
+SOCIAL_MAX = 900 * 1024
+
+
+def save_png(img: Image.Image, out: Path, limit: int = SOCIAL_MAX) -> None:
+    """Opaque PNG; palette-reduce only if the full-colour file is over the limit."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img = img.convert("RGB")
+    img.save(out, optimize=True)
+    for colours in (256, 192, 128):
+        if out.stat().st_size <= limit:
+            return
+        img.quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(out, optimize=True)
+    if out.stat().st_size > limit:
+        sys.exit(f"{out.name} is over {limit // 1024} KB")
+
+
+def social_sheet(card: Image.Image) -> None:
+    """The English card as a timeline shows it: 1280, 500 and 240 px on dark and white, plus a square centre crop."""
+    widths, pad = (1280, 500, 240), 40
+    rows = []
+    for bg in ((13, 17, 23), (255, 255, 255)):
+        h = card.height + 2 * pad
+        row = Image.new("RGB", (sum(widths) + pad * (len(widths) + 1) + 640 + pad, h), bg)
+        x = pad
+        for w in widths:
+            small = card.resize((w, w * card.height // card.width), Image.LANCZOS)
+            row.paste(small, (x, pad))
+            x += w + pad
+        side = card.height
+        left = (card.width - side) // 2
+        row.paste(card.crop((left, 0, left + side, side)), (x, pad))
+        rows.append(row)
+    sheet = Image.new("RGB", (rows[0].width, sum(r.height for r in rows)))
+    sheet.paste(rows[0], (0, 0))
+    sheet.paste(rows[1], (0, rows[0].height))
+    PROOF.mkdir(parents=True, exist_ok=True)
+    sheet.save(PROOF / "social-onizleme.png", optimize=True)
+    print(f"  {(PROOF / 'social-onizleme.png').relative_to(ROOT)}")
+
+
+def social(lang: str, work: Path) -> None:
+    img = shoot("social.html", work / "social.png", (1280, 640), scale=1, lang=lang).convert("RGB")
+    if img.size != (1280, 640):
+        sys.exit(f"social card is {img.size}, not 1280x640")
+    target = SOCIAL if lang == "en" else PROOF / f"social-{lang}.png"
+    save_png(img, target)
+    print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
+    if lang == "en":
+        social_sheet(img)
+
+
 PANELS = {  # name: (function, has words)
     "pills": (pills, False),
     "hero": (hero, True),
@@ -336,6 +388,7 @@ PANELS = {  # name: (function, has words)
     "kurulum": (lambda l, w: still("kurulum.html", (800, 500), "kurulum", l, w), True),
     "mozaik": (lambda l, w: still("mozaik.html", (800, 600), "mozaik", None, w, 86), False),
     "nasil": (lambda l, w: still("nasil.html", (800, 500), "nasil", l, w), True),
+    "social": (social, True),  # .github/social-preview.png (en) and local/readme-prova/social-tr.png
 }
 
 
