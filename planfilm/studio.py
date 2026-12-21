@@ -249,8 +249,15 @@ class Workspace:
         if frames and 1 <= (frame := int(frames[-1]) - offset) <= total:
             return dict(frame=frame, total=total)
 
+    def blender(self):
+        """The Blender to use; looked up again while none is known (installed after start)."""
+        if self.exe is None:
+            self.exe = find_blender()
+        return self.exe
+
     def state(self):
         with self.lock:
+            self.blender()
             report = inspect(self.data["plan"])
             floors = report["floors"]
             joined = {}
@@ -610,7 +617,7 @@ class Workspace:
             render_options(plan, *args, movie=movie)
         with self.lock:
             self._check_revision(expected, plan)
-            require(self.exe, "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
+            require(self.blender(), "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
             self.approval = None
             # JSON round trips in a browser can turn 1.0 into 1. Render the saved
@@ -717,7 +724,7 @@ class Workspace:
                     self.connected and not self.busy and not self.pending,
                     "Önce bağlantıyı açın ve bekleyen öneriyi inceleyin.",
                 )
-                require(self.exe, "Blender kurulumunu kontrol edin.")
+                require(self.blender(), "Blender kurulumunu kontrol edin.")
                 self.approval = expected
             elif action == "revoke":
                 self.approval = None
@@ -971,7 +978,15 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/ai/status":
                 return self.reply(200, ws.ai.status())
             if p == "/api/state":
-                return self.reply(200, ws.state())
+                # app and instance let install.py prove which Studio owns the port.
+                return self.reply(
+                    200,
+                    dict(
+                        ws.state(),
+                        app="planfilm",
+                        instance=os.environ.get("PLANFILM_INSTANCE", ""),
+                    ),
+                )
             if p == "/api/example":
                 return self.reply(200, read_plan(EXAMPLE))
             if p in ("/example-interior.png", "/example-iso.png"):

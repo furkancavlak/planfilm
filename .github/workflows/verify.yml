@@ -1,10 +1,16 @@
 name: PlanFilm checks
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   contracts:
@@ -17,6 +23,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Shell launchers are executable in git
+        run: |
+          git ls-files -s start.sh PlanFilm.command kur.sh
+          test "$(git ls-files -s start.sh PlanFilm.command kur.sh | grep -c '^100755 ')" -eq 3
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: python -m planfilm inspect examples/avlu.json
@@ -27,3 +37,122 @@ jobs:
       - run: node --input-type=module --check < web/design.js
       - run: python -m pip install -r requirements-mcp.txt
       - run: python -m unittest discover -s tests -p test_mcp.py -v
+
+  tests:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+
+  install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start Studio
+        run: |
+          python install.py --no-open --port 8871 | tail -n 1 > start.json
+          cat start.json
+          python -c "import json; r = json.load(open('start.json')); assert r['ok'] and r['studio']['running'] and r['studio']['reused'] is False, r"
+      - name: Check
+        run: |
+          python install.py --check --port 8871 | tail -n 1 > check.json
+          cat check.json
+          python -c "import json; r = json.load(open('check.json')); assert r['ok'] and r['studio']['running'], r"
+      - name: Stop
+        run: |
+          python install.py --stop --port 8871 | tail -n 1 > stop.json
+          cat stop.json
+          python -c "import json; r = json.load(open('stop.json')); assert r['stopped'] and r['endpoint_down'], r"
+      - name: Studio log
+        if: failure()
+        run: cat local/studio.log || true
+
+  render:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      PLANFILM_DEVICE: CPU
+    defaults:
+      run:
+        shell: bash
+        working-directory: "örnek klasör/planfilm"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: "örnek klasör/planfilm"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: UTF-8 locale
+        if: runner.os != 'Windows'
+        run: |
+          echo "LANG=C.UTF-8" >> "$GITHUB_ENV"
+          echo "LC_ALL=C.UTF-8" >> "$GITHUB_ENV"
+      - name: Headless libraries for Blender
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+      - name: Venv Python path
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then py=.venv/Scripts/python.exe; else py=.venv/bin/python; fi
+          echo "VENV_PY=$py" >> "$GITHUB_ENV"
+      - name: Install with the official Blender download
+        run: |
+          python install.py --blender --no-start | tail -n 1 > blender.json
+          cat blender.json
+          python -c "import json; r = json.load(open('blender.json', encoding='utf-8')); b = r['blender']; print('download:', b.get('download')); assert r['ok'] and b['found'], r; print('Blender', b['version'], 'at', b['path'])"
+      - name: Doctor
+        run: |
+          "$VENV_PY" -m planfilm doctor
+      - name: Draft render
+        run: |
+          "$VENV_PY" -m planfilm render examples/avlu.json --view top --quality draft --out local/out
+      - name: Check render outputs
+        run: |
+          ls -la local/out
+          "$VENV_PY" - <<'EOF'
+          from pathlib import Path
+          out = Path("local/out")
+          for ext in ("png", "glb", "blend"):
+              assert list(out.rglob("*." + ext)), "no ." + ext + " in local/out"
+          logs = "".join(p.read_text(encoding="utf-8", errors="replace") for p in out.rglob("*.log"))
+          assert "PlanFilm: CPU" in logs, logs[-4000:]
+          print("PNG, GLB and BLEND present; Blender rendered on the CPU")
+          EOF
+      - name: Upload render
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.os }}
+          path: "örnek klasör/planfilm/local/out"
+          if-no-files-found: warn

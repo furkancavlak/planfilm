@@ -1,58 +1,61 @@
 @echo off
+rem PlanFilm for Windows: double-click to install and open Studio in this window.
+rem Thin wrapper: finds Python 3.11+ and runs install.py --ask --foreground.
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
 set "PYTHONHOME="
 set "PYTHONPATH="
-set "VENV_PY=.venv\Scripts\python.exe"
 set "CHECK_PY=import sys; sys.exit(sys.version_info < (3, 11))"
-if exist "%VENV_PY%" goto check
+rem The first argument may be one launcher switch; every other argument goes to install.py.
+set "MODE=--ask --foreground"
+if /i "%~1"=="--avlu" (
+  set "MODE=--ask --foreground --workspace local/avlu-studio --port 8858"
+  shift
+) else if /i "%~1"=="--install-mcp" (
+  set "MODE=--mcp --no-start"
+  shift
+)
+set "EXTRA="
+:collect
+if "%~1"=="" goto collected
+set EXTRA=%EXTRA% %1
+shift
+goto collect
+:collected
 
 py.exe -3 -c "%CHECK_PY%" >nul 2>&1
 if not errorlevel 1 (
-  py.exe -3 -m venv .venv
-) else (
-  python.exe -c "%CHECK_PY%" >nul 2>&1
-  if errorlevel 1 goto missing
-  python.exe -m venv .venv
+  py.exe -3 install.py %MODE%%EXTRA%
+  goto done
 )
-if errorlevel 1 goto broken
+python.exe -c "%CHECK_PY%" >nul 2>&1
+if not errorlevel 1 (
+  python.exe install.py %MODE%%EXTRA%
+  goto done
+)
 
-:check
-"%VENV_PY%" -c "%CHECK_PY%" >nul 2>&1
-if errorlevel 1 goto broken
-rem Recheck requirements even if an older launcher left a ready marker.
-echo Checking PlanFilm packages. The first run may take a few minutes.
-"%VENV_PY%" -m pip --require-virtualenv --disable-pip-version-check install -q -r requirements.txt
-if errorlevel 1 goto failed
-"%VENV_PY%" -c "import cv2, numpy, PIL"
-if errorlevel 1 goto broken
-if /i "%~1"=="--install-mcp" goto mcp
-if /i "%~1"=="--avlu" goto avlu
-"%VENV_PY%" -m planfilm studio --open
-if not errorlevel 1 exit /b 0
-echo PlanFilm Studio could not start. Check port 8848.
-goto failed
-
-:avlu
-"%VENV_PY%" -m planfilm studio --workspace local/avlu-studio --port 8858 --open
-if not errorlevel 1 exit /b 0
-echo Avlu could not start. Check port 8858.
-goto failed
-
-:mcp
-echo Installing the optional local MCP bridge.
-"%VENV_PY%" -m pip --require-virtualenv --disable-pip-version-check install -q -r requirements-mcp.txt
-if errorlevel 1 goto failed
-"%VENV_PY%" -c "from mcp.server.fastmcp import FastMCP"
-if errorlevel 1 goto failed
-echo MCP ready. Open Studio with start.cmd.
-exit /b 0
-
-:missing
-echo Install Python 3.11 or newer with the py launcher or add python.exe to PATH.
-goto failed
-:broken
-echo Check Python 3.11 or newer and the project .venv. Rename a broken .venv and retry.
-:failed
+echo PlanFilm icin Python 3.11 veya daha yenisi gerekli; bu bilgisayarda bulunamadi.
+where winget.exe >nul 2>&1
+if errorlevel 1 goto link
+set "ANSWER="
+set /p "ANSWER=Python 3.12 simdi winget ile kurulsun mu? [E/H] "
+if /i not "%ANSWER%"=="E" if /i not "%ANSWER%"=="evet" goto link
+winget.exe install -e --id Python.Python.3.12 --scope user
+if errorlevel 1 goto link
+echo Python kuruldu. Bu pencereyi kapatip start.cmd dosyasini yeniden calistir.
 pause
 exit /b 1
+
+:link
+echo Python 3.12'yi https://www.python.org/downloads/windows/ adresinden indirip kur,
+echo kurulumda "Add python.exe to PATH" kutusunu isaretle, sonra start.cmd dosyasini yeniden calistir.
+pause
+exit /b 1
+
+:done
+set "RC=%errorlevel%"
+if "%RC%"=="0" exit /b 0
+echo.
+echo PlanFilm tamamlanamadi (cikis kodu %RC%). Yukaridaki [planfilm] satirlarina bak.
+pause
+exit /b %RC%

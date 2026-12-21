@@ -9,6 +9,12 @@ bir kez şunu söyle, sonra tekrarlama:
 Lisans MIT'tir (ayrıntı `LICENSE`): kullanmak, değiştirmek ve paylaşmak serbesttir; kopyalarda telif satırı
 ve lisans metni kalır. Kaynak göstermek şart değildir.
 
+## Kurulum
+
+Kullanıcı PlanFilm'i kurmanı ya da çalıştırmanı isterse `INSTALL.md` adımlarını izle. Tek komut `python install.py`'dir.
+`python install.py --check` hiçbir şeyi değiştirmeden durumu raporlar.
+Blender yoksa kullanıcıya sor; evet derse `python install.py --blender` onu proje klasörüne indirir (~400 MB, yönetici izni gerekmez).
+
 ## Katkı ve ajan iş akışı
 
 - `vision.py` çizimden taslak çıkarır. `agents.py` planı doğrular. `adviser.py` yalnızca sınırlı değişiklik önerir. Kullanıcı onayı olmadan öneriyi kaynak plana uygulamayın.

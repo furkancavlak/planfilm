@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 import webbrowser
 from pathlib import Path
@@ -17,6 +18,8 @@ def cli():
     live.add_argument("--port", type=int, default=8848)
     live.add_argument("--workspace", type=Path, default=ROOT / "local" / "studio")
     live.add_argument("--open", action="store_true")
+    # Set by install.py so `--stop` can prove from the command line which Studio it started.
+    live.add_argument("--instance", default="", help=argparse.SUPPRESS)
     sub.add_parser("doctor", help="Blender ve yerel model kontrolü")
     scan = sub.add_parser("trace", help="PNG/JPEG planı oku")
     scan.add_argument("image", type=Path)
@@ -95,6 +98,8 @@ def cli():
     if a.command == "studio":
         from .studio import make_server
 
+        if a.instance:
+            os.environ["PLANFILM_INSTANCE"] = a.instance
         with make_server(a.workspace, a.port) as s:
             url = f"http://127.0.0.1:{s.server_port}/"
             print(f"PlanFilm · Furkan Cavlak · {url}", flush=True)

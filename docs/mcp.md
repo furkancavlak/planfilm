@@ -10,6 +10,12 @@ PlanFilm’in isteğe bağlı MCP bağlantısı, bir ajanın açık projeyi okum
 4. İstemcide PlanFilm’i etkinleştirin. Studio’da **Ajan bağla → Erişimi aç** seçeneğine basın.
 5. Ajana “PlanFilm’de açık olan planın adını, kat sayısını ve denetim uyarılarını söyle” yazın. Bu adım için Blender gerekmez.
 
+## macOS ve Linux’ta ilk kurulum
+
+1. Terminal’de PlanFilm klasöründe `./start.sh --mcp --no-start` çalıştırın. İlk kurulum için internet gerekir.
+2. `./start.sh` ile Studio’yu açın. Studio çalışır durumda kalsın.
+3. Windows’taki 3–5. adımları aynen izleyin. Kopyalanan ayarda Python yolu `.venv/bin/python` olur.
+
 Kopyalanan ayar bu bilgisayardaki Python’u ve `run_mcp.py` dosyasını kullanır. PlanFilm’i taşırsanız ya da Studio portunu değiştirirseniz ayarı yeniden kopyalayın. Yerel dosya yollarını içeren bu ayarı paylaşmayın.
 
 **Gizlilik.** Bağlantı yalnızca aynı bilgisayarda çalışan Studio’ya gider. Planın oda adları, ölçüleri ve notları MCP istemcisine iletilir. İstemciniz bulut modeli kullanıyorsa bu verileri kendi sağlayıcısına gönderebilir. Özel çizimlerde istemcinin veri paylaşım ayarlarını önceden kontrol edin. İşiniz bittiğinde Studio’da erişimi kapatın. Studio yeniden başlatıldığında erişim kapalıdır.
