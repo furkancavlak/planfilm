@@ -31,7 +31,7 @@ const aiOrder=Object.keys(aiStages)
 const aiEnd={done:'Hazır',error:'Hata',cancelled:'Durduruldu'}
 const aiGuides={
   claude:['Claude Code bu bilgisayarda bulunamadı. Resmî kurulumu yap, terminalde bir kez “claude” yazıp aç, sonra Yenile’ye bas.',
-    'https://docs.anthropic.com/en/docs/claude-code/setup','Claude Code kurulum rehberi'],
+    'https://code.claude.com/docs/en/setup','Claude Code kurulum rehberi'],
   codex:['Codex bu bilgisayarda bulunamadı. Resmî kurulumu yap, terminalde bir kez “codex” yazıp aç, sonra Yenile’ye bas.',
     'https://github.com/openai/codex','Codex kurulum rehberi']
 }

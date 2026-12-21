@@ -87,6 +87,6 @@ PlanFilm sessiz 3B kaynak klibi ve kare numaralı olay listesini üretir. Komut 
 | 433–480 | Koltuk ve sehpanın durduğu karede kısa kumaş ve ahşap sesi |
 | 481–600 | Sakin oda sesi, istenirse düşük seviyede müzik |
 
-İlk adaylar [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) ve [RPG Audio](https://kenney.nl/assets/rpg-audio) içindeki CC0 efektler. Her ses için indirilen dosyanın kaynağını ve lisansını kaydet. Ortam ve müzik için kullanım izni açıklanmış kayıt seç. YouTube yayını için ses, metin, birleştirme ve son kalite kontrolünü FC Youtube Editör’de yap. Eksik motor adımlarını motorun iş listesine ekle.
+İlk adaylar [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) ve [RPG Audio](https://kenney.nl/assets/rpg-audio) içindeki CC0 efektler. Her ses için indirilen dosyanın kaynağını ve lisansını kaydet. Ortam ve müzik için kullanım izni açıklanmış kayıt seç. Ses, metin, birleştirme ve son kalite kontrolü PlanFilm’in dışında, kendi kurgu aracınızda yapılır.
 
 **Teslim kontrolü.** İki planda da zaman çizelgesini, engelli rotayı ve eksik kareden kurtarmayı dene. Çıktıların çözünürlüğünü ve süresini doğrula. Kaynak planın onaylanmış sürümü korunmalı. Açık yayın öncesinde bağımlılık lisanslarını, [PlanFilm lisansını](../LICENSE) ve örnek verilerin izinlerini ayrı incele.

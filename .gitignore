@@ -31,3 +31,7 @@ output/
 !web/catalog/preview/*.webp
 approved-plans/
 session.json
+reference/
+.claude/
+!.github/readme/**/*.webp
+!.github/readme/*.webp

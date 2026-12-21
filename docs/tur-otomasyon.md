@@ -57,7 +57,7 @@ Tur bilgisi olan planlarda Studio altı durum satırı gösteriyor. Kamera ve ro
 - Geçerli yolda sıfır çakışma bekle. Koridoru kapatarak denemeyi tekrarla. Geçiş kalmadığında sistem engeli göstermeli ve tam çekimi başlatmamalı.
 - Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik klip korunsun. İsteğe bağlı yeni `showcase` modu 25 saniye ve 600 kare olsun.
 - Her modda 24 kare/sn, tam kare sayısı, seçilen çözünürlük ve tüm karelerin okunabilirliği doğrulansın. Beklenmedik donma, boş kare veya kapanan görüş incelemeye ayrılsın. Kamera 529–600 arasında bilerek sabit tutulur. Bu bölümde konum değişmemesi hata sayılmasın.
-- Tanılama ile son üretimi ayrı kaydet. Başarısız işi teslim listesine alma. YouTube için doğrulanmış 3B klibi FC Youtube Editör’e kaynak olarak aktar. Ses, yazı, birleştirme ve son kontroller motor zincirinde kalsın.
+- Tanılama ile son üretimi ayrı kaydet. Başarısız işi teslim listesine alma. Doğrulanmış 3B klibi kurgu aracınıza kaynak olarak aktarın. Ses, yazı ve birleştirme PlanFilm’in dışında kalır.
 
 ## Araç ve lisans kararları
 
