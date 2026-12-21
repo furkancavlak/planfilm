@@ -12,7 +12,7 @@ window.S={
 "btn.kilavuz": "Kılavuzu oku",
 "agent.bar1": "Ajanın",
 "agent.you": "Sen",
-"agent.sentence": "Şu depoyu indir, içindeki INSTALL.md dosyasını oku ve PlanFilm'i benim için kur: github.com/furkancavlakcom/​planfilm",
+"agent.sentence": "Şu depoyu indir, içindeki INSTALL.md dosyasını oku ve PlanFilm'i benim için kur: github.com/furkancavlak/​planfilm",
 "agent.bar2": "Kurulum",
 "agent.p1": "Python bulundu",
 "agent.p2": "Paketler kuruldu",

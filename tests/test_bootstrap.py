@@ -70,7 +70,7 @@ case "$1" in
          : > "$last/install.py"; : > "$last/.gitignore"; mkdir -p "$last/.github" ;;
   -C) shift 2
       case "$1" in
-        remote) printf '%s\n' "${FAKE_ORIGIN:-https://github.com/furkancavlakcom/planfilm.git}" ;;
+        remote) printf '%s\n' "${FAKE_ORIGIN:-https://github.com/furkancavlak/planfilm.git}" ;;
         status) if [ -n "$FAKE_DIRTY" ]; then echo " M install.py"; fi ;;
       esac ;;
 esac
@@ -139,7 +139,7 @@ class KurShBehaviourTests(unittest.TestCase):
         self.fakes("git", "curl", "tar", "python3")
         result, log = self.kur()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlakcom/planfilm.git", log)
+        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlak/planfilm.git", log)
         self.assertNotIn("curl", log)
         self.assertTrue((self.target() / "install.py").is_file())
         self.assertIn("python install.py --ask --foreground", log)
@@ -188,7 +188,7 @@ class KurShBehaviourTests(unittest.TestCase):
         self.fakes("curl", "tar", "python3")
         result, log = self.kur()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("curl -fsSL https://github.com/furkancavlakcom/planfilm/archive/refs/heads/main.tar.gz", log)
+        self.assertIn("curl -fsSL https://github.com/furkancavlak/planfilm/archive/refs/heads/main.tar.gz", log)
         self.assertIn("tar -xzf -", log)
         self.assertTrue((self.target() / "install.py").is_file())
         self.assertEqual([p.name for p in self.home.iterdir()], ["PlanFilm"], "no staging folder left behind")
@@ -220,9 +220,9 @@ class KurShBehaviourTests(unittest.TestCase):
     def test_clean_clone_of_this_repository_is_pulled(self):
         self.fakes("git", "python3")
         self.existing_clone()
-        _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlakCom/planfilm.git")
+        _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlak/planfilm.git")
         self.assertIn("pull --ff-only", log)
-        _result, log = self.kur(FAKE_ORIGIN="https://github.com/furkancavlakcom/planfilm", FAKE_DIRTY="1")
+        _result, log = self.kur(FAKE_ORIGIN="https://github.com/furkancavlak/planfilm", FAKE_DIRTY="1")
         self.assertEqual(log.count("pull --ff-only"), 1, "a dirty tree must not be pulled")
 
 
@@ -263,7 +263,7 @@ class KurPs1BehaviourTests(unittest.TestCase):
         system32 = str(Path(os.environ.get("SYSTEMROOT", "C:/Windows")) / "System32")
         full = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "PLANFILM_DIR", "HOME")}
         full.update(PATH=str(self.bin) + ";" + system32, USERPROFILE=str(self.home), FAKE_LOG=str(self.log),
-                    FAKE_START=str(self.start), FAKE_ORIGIN="https://github.com/furkancavlakcom/planfilm.git",
+                    FAKE_START=str(self.start), FAKE_ORIGIN="https://github.com/furkancavlak/planfilm.git",
                     KUR_PS1=str(REPO / "kur.ps1"))
         full.update(env)
         result = subprocess.run(
@@ -281,7 +281,7 @@ class KurPs1BehaviourTests(unittest.TestCase):
 
     def test_fresh_install_clones_via_staging_and_runs_start_cmd(self):
         result, log = self.kur()
-        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlakcom/planfilm.git", log)
+        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlak/planfilm.git", log)
         self.assertTrue((self.target() / "install.py").is_file(), result.stdout + result.stderr)
         self.assertEqual(self.entries(), ["PlanFilm"])
         self.assertIn("start-cmd", log)
@@ -320,7 +320,7 @@ class KurPs1BehaviourTests(unittest.TestCase):
         self.assertIn("remote get-url origin", log)
         self.assertNotIn("pull", log)
         self.assertIn("start-cmd", log)
-        _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlakCom/planfilm.git")
+        _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlak/planfilm.git")
         self.assertIn("pull --ff-only", log)
 
 

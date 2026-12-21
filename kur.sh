@@ -3,7 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/<REPO>/main/kur.sh | sh
 # Downloads PlanFilm into ~/PlanFilm (override with PLANFILM_DIR), then installs and opens Studio.
 # Never uses sudo; never deletes or overwrites a non-empty folder it did not create.
-REPO="furkancavlakcom/planfilm"
+REPO="furkancavlak/planfilm"
 BRANCH="main"
 
 say() { echo "[kur] $*" >&2; }

@@ -14,7 +14,7 @@
 
   "agent.bar1": "Your agent",
   "agent.you": "You",
-  "agent.sentence": "Download this repository, read its INSTALL.md and set PlanFilm up for me: github.com/furkancavlakcom/\u200bplanfilm",
+  "agent.sentence": "Download this repository, read its INSTALL.md and set PlanFilm up for me: github.com/furkancavlak/\u200bplanfilm",
   "agent.bar2": "Setup",
   "agent.p1": "Python found",
   "agent.p2": "Packages installed",

@@ -4,7 +4,7 @@
 # Needs no execution policy change. Never deletes or overwrites a non-empty folder it did not create.
 # ASCII only on purpose: PowerShell 5.1 misreads UTF-8 files without a BOM.
 & {
-$REPO = "furkancavlakcom/planfilm"
+$REPO = "furkancavlak/planfilm"
 $BRANCH = "main"
 
 function Say($text) { Write-Host "[kur] $text" }

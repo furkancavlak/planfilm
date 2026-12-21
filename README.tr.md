@@ -15,7 +15,7 @@ Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir f
 <img src="https://img.shields.io/badge/lisans-MIT-50ad9c?style=flat-square" alt="Lisans: MIT">
 <img src="https://img.shields.io/badge/Python-3.11%2B-50ad9c?style=flat-square" alt="Python 3.11 ve üstü">
 <img src="https://img.shields.io/badge/Blender-4.5%20LTS-50ad9c?style=flat-square" alt="Blender 4.5 LTS">
-<a href="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml/badge.svg" alt="Denetimler"></a>
+<a href="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml/badge.svg" alt="Denetimler"></a>
 
 </div>
 
@@ -24,7 +24,7 @@ Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir f
 Bilgisayarında Claude Code ya da Codex gibi bir yapay zekâ yardımcısı varsa aşağıdaki cümleyi kopyalayıp ona yapıştır. Kurulumu o yapar, sonra her şeyi tarayıcındaki PlanFilm ekranından yönetirsin.
 
 ```text
-Şu depoyu indir, içindeki INSTALL.md dosyasını oku ve PlanFilm'i benim için kur: https://github.com/furkancavlakcom/planfilm
+Şu depoyu indir, içindeki INSTALL.md dosyasını oku ve PlanFilm'i benim için kur: https://github.com/furkancavlak/planfilm
 ```
 
 <div align="center">
@@ -102,11 +102,11 @@ Depoyu indir, sonra PlanFilm'i bilgisayarına uygun yoldan başlat. Kendi Python
 Ya da önce indirmeden, terminalde tek satırla. Ev klasöründe `PlanFilm` adlı bir klasöre kurar.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.sh | sh
+curl -fsSL https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.sh | sh
 ```
 
 ```powershell
-irm https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.ps1 | iex
+irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 ```
 
 | Gerekenler | Not |

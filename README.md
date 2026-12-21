@@ -15,7 +15,7 @@ A free app that turns a floor plan drawing into a furnished home and a film that
 <img src="https://img.shields.io/badge/licence-MIT-50ad9c?style=flat-square" alt="Licence: MIT">
 <img src="https://img.shields.io/badge/Python-3.11%2B-50ad9c?style=flat-square" alt="Python 3.11 or newer">
 <img src="https://img.shields.io/badge/Blender-4.5%20LTS-50ad9c?style=flat-square" alt="Blender 4.5 LTS">
-<a href="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml/badge.svg" alt="Checks"></a>
+<a href="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml/badge.svg" alt="Checks"></a>
 
 </div>
 
@@ -24,7 +24,7 @@ A free app that turns a floor plan drawing into a furnished home and a film that
 If you use an AI coding assistant such as Claude Code or Codex, copy this sentence and paste it in. It does the setup, then you run everything from the PlanFilm page in your browser.
 
 ```text
-Download this repository, read its INSTALL.md and set PlanFilm up for me: https://github.com/furkancavlakcom/planfilm
+Download this repository, read its INSTALL.md and set PlanFilm up for me: https://github.com/furkancavlak/planfilm
 ```
 
 <div align="center">
@@ -102,11 +102,11 @@ Download the repository, then start PlanFilm the way your computer prefers. It s
 Or one line in a terminal, without downloading first. It installs into a `PlanFilm` folder in your home folder.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.sh | sh
+curl -fsSL https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.sh | sh
 ```
 
 ```powershell
-irm https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.ps1 | iex
+irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 ```
 
 | You need | Notes |

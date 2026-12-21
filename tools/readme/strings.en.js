@@ -12,7 +12,7 @@ window.S={
 "btn.kilavuz": "Read the guide",
 "agent.bar1": "Your agent",
 "agent.you": "You",
-"agent.sentence": "Download this repository, read its INSTALL.md and set PlanFilm up for me: github.com/furkancavlakcom/​planfilm",
+"agent.sentence": "Download this repository, read its INSTALL.md and set PlanFilm up for me: github.com/furkancavlak/​planfilm",
 "agent.bar2": "Setup",
 "agent.p1": "Python found",
 "agent.p2": "Packages installed",

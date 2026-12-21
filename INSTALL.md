@@ -128,7 +128,7 @@ Work through the TODO list above, starting with step 1, and finish with step 8.
 - macOS: double-click `PlanFilm.command` (the first time: right-click it, choose Open, then Open).
 - Linux: run `./start.sh` in a terminal (non-interactive, like an agent run).
 - One line in a terminal, without cloning first. `<REPO>` is the GitHub repository (for example
-  `furkancavlakcom/planfilm`); it installs into `~/PlanFilm` or `%USERPROFILE%\PlanFilm`:
+  `furkancavlak/planfilm`); it installs into `~/PlanFilm` or `%USERPROFILE%\PlanFilm`:
   - macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/<REPO>/main/kur.sh | sh`
   - Windows PowerShell: `irm https://raw.githubusercontent.com/<REPO>/main/kur.ps1 | iex`
 - Anywhere: `python install.py` (stop it later with `python install.py --stop`).
