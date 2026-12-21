@@ -276,6 +276,9 @@ def build(model, kind, w, d, storey, room=None):
     elif kind in ("island", "counter", "cabinet", "tv", "sink"):
         tall = kind == "cabinet"
         h = min(2.19, storey - 0.2) if tall else 0.435 if kind == "tv" else 0.90
+        if kind == "sink":
+            # A sink may stand in a counter or island: two tops in one plane render black.
+            h += 0.001
         b(0, 0.024, 0, w - 0.08, d - 0.072, 0.127, "walnut")
         b(0, 0.009, 0.108, w - 0.024, d - 0.035, h - 0.16, "oak" if tall else "sage")
         n = max(1, round(w / 0.56))
