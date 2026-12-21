@@ -398,9 +398,10 @@ def _command(provider: str) -> list[str] | None:
         return None
     path = Path(found).absolute()
     if os.name != "nt" and _node_script(path):
-        # npm links a ``#!/usr/bin/env node`` script; a short PATH may lack node.
+        # npm links a ``#!/usr/bin/env node`` script; a short PATH may lack node, so look
+        # beside the script, on PATH, then in the same folders the CLIs are looked up in.
         node = path.parent / "node"
-        launcher = str(node) if node.is_file() else _which("node")
+        launcher = str(node) if node.is_file() else (_which("node") or _posix_fallback("node"))
         if launcher:
             return [str(Path(launcher).absolute()), str(path)]
     if path.suffix.lower() not in {".cmd", ".bat"}:

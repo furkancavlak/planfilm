@@ -114,6 +114,33 @@ class RenderDeviceTests(unittest.TestCase):
         # An unknown value keeps the normal order.
         self.assertEqual(self.choose(prefs, "linux", PLANFILM_DEVICE="Vulkan?"), ("OPTIX", "GPU"))
 
+    def test_blender_scene_style_import_and_call_end_to_end(self):
+        """blender_scene.py does `import render_device` from the planfilm folder and calls
+        choose(addon.preferences, scene) with the default log and environment; the render log
+        line it prints is what CI checks for."""
+        import contextlib
+        import importlib
+        import io
+        import sys
+
+        folder = str(ROOT / "planfilm")
+        sys.path.insert(0, folder)
+        self.addCleanup(sys.path.remove, folder)
+        sys.modules.pop("render_device", None)
+        self.addCleanup(sys.modules.pop, "render_device", None)
+        module = importlib.import_module("render_device")
+        self.assertEqual(Path(module.__file__).resolve(), ROOT / "planfilm" / "render_device.py")
+        prefs = FakeCyclesPrefs({"NONE", "OPTIX", "CUDA", "METAL"}, {"OPTIX": ["OPTIX"], "METAL": ["METAL"]})
+        bpy = SimpleNamespace(context=SimpleNamespace(preferences=SimpleNamespace(
+            addons={"cycles": SimpleNamespace(preferences=prefs)})))
+        for wanted, device, line in (("CPU", "CPU", "PlanFilm: CPU"), ("", "GPU", "PlanFilm: ")):
+            target = scene()
+            out = io.StringIO()
+            with patch.dict(os.environ, {"PLANFILM_DEVICE": wanted}), contextlib.redirect_stdout(out):
+                module.choose(bpy.context.preferences.addons.get("cycles").preferences, target)
+            self.assertEqual(target.cycles.device, device)
+            self.assertTrue(out.getvalue().startswith(line), out.getvalue())
+
     def test_scene_script_uses_shared_choice_and_open_denoiser(self):
         source = (ROOT / "planfilm" / "blender_scene.py").read_text(encoding="utf-8")
         self.assertIn("render_device.choose(", source)
@@ -235,6 +262,19 @@ class SystemBlenderTests(unittest.TestCase):
             )
             self.assertEqual(self.usable("win32"), [installed])
 
+    def test_windows_program_files_prefers_lts_over_newer(self):
+        with patch.dict(os.environ, PROGRAMFILES=str(self.fs), LOCALAPPDATA=str(self.home)):
+            new = self.executable(self.fs / "Blender Foundation" / "Blender 5.0" / "blender.exe")
+            old = self.executable(self.fs / "Blender Foundation" / "Blender 4.2" / "blender.exe")
+            lts = self.executable(self.fs / "Blender Foundation" / "Blender 4.5" / "blender.exe")
+            self.assertEqual(self.usable("win32"), [lts, new, old])
+
+    def test_windows_lts_wins_across_program_files_and_localappdata(self):
+        with patch.dict(os.environ, PROGRAMFILES=str(self.fs), LOCALAPPDATA=str(self.home)):
+            new = self.executable(self.fs / "Blender Foundation" / "Blender 5.0" / "blender.exe")
+            lts = self.executable(self.home / "Programs" / "Blender Foundation" / "Blender 4.5" / "blender.exe")
+            self.assertEqual(self.usable("win32"), [lts, new])
+
     def test_version_parsing(self):
         cases = {
             "blender-4.5.3-linux-x64/blender": (4, 5, 3),
@@ -296,6 +336,17 @@ class PosixCliTests(unittest.TestCase):
         self.assertEqual(providers._command("codex"), [str(link)])  # no node anywhere
         node = self.program(self.system / "node")
         self.assertEqual(providers._command("codex"), [str(node), str(link)])
+
+    @unittest.skipIf(os.name == "nt", "POSIX lookup (pathlib cannot fake a POSIX system on Windows)")
+    def test_node_from_the_fallback_folders_when_path_is_short(self):
+        # Finder-launched Studio: PATH has neither the CLI nor node; node lives in Homebrew.
+        cli = self.program(self.home / ".npm-global" / "bin" / "codex")
+        with patch.object(providers, "_node_script", return_value=True):
+            self.assertEqual(providers._command("codex"), [str(cli)])  # no node anywhere
+            node = self.program(self.system / "node")
+            self.assertEqual(providers._command("codex"), [str(node.absolute()), str(cli)])
+            beside = self.program(cli.parent / "node")
+            self.assertEqual(providers._command("codex"), [str(beside), str(cli)])
 
     def test_node_script_detection(self):
         self.assertTrue(providers._node_script(self.base / "cli.js"))

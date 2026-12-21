@@ -101,10 +101,10 @@ def _system_blenders(platform=None, home=None, root=None):
         ]
         candidates = []
         for base in bases:
-            candidates.extend(
-                sorted(base.glob("Blender Foundation/Blender */blender.exe"), reverse=True)
-            )
-        return candidates
+            candidates.extend(sorted(base.glob("Blender Foundation/Blender */blender.exe")))
+        # One order over every root: 4.5 LTS first (wherever it is), then the newest other version.
+        # The version comes from the last "x.y" in the path, i.e. the "Blender x.y" folder.
+        return _prefer_lts(list(dict.fromkeys(candidates)), Path(""))
     if platform == "darwin":
         candidates = []
         # Homebrew's cask and the official disk image both install to /Applications.
