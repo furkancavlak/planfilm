@@ -18,6 +18,11 @@ Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir f
 <a href="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml/badge.svg" alt="Denetimler"></a>
 <a href="https://github.com/furkancavlak/planfilm/stargazers"><img src="https://img.shields.io/github/stars/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=y%C4%B1ld%C4%B1z" alt="Yıldız"></a>
 <a href="https://github.com/furkancavlak/planfilm/forks"><img src="https://img.shields.io/github/forks/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=kopya" alt="Kopya"></a>
+<br>
+<img src="https://hits.sh/github.com/furkancavlak/planfilm.svg?style=flat-square&label=ziyaret&color=50ad9c" alt="Ziyaret">
+<img src="https://img.shields.io/github/last-commit/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=son%20g%C3%BCncelleme" alt="Son güncelleme">
+<a href="https://github.com/furkancavlak/planfilm/issues"><img src="https://img.shields.io/github/issues/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=a%C3%A7%C4%B1k%20konu" alt="Açık konu"></a>
+<a href="https://github.com/furkancavlak/planfilm/pulls"><img src="https://img.shields.io/badge/katk%C4%B1ya-a%C3%A7%C4%B1k-50ad9c?style=flat-square" alt="Katkıya açık"></a>
 
 </div>
 

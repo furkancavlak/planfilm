@@ -18,6 +18,11 @@ A free app that turns a floor plan drawing into a furnished home and a film that
 <a href="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlak/planfilm/actions/workflows/verify.yml/badge.svg" alt="Checks"></a>
 <a href="https://github.com/furkancavlak/planfilm/stargazers"><img src="https://img.shields.io/github/stars/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=stars" alt="Stars"></a>
 <a href="https://github.com/furkancavlak/planfilm/forks"><img src="https://img.shields.io/github/forks/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=forks" alt="Forks"></a>
+<br>
+<img src="https://hits.sh/github.com/furkancavlak/planfilm.svg?style=flat-square&label=visitors&color=50ad9c" alt="Visitors">
+<img src="https://img.shields.io/github/last-commit/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=last%20update" alt="Last update">
+<a href="https://github.com/furkancavlak/planfilm/issues"><img src="https://img.shields.io/github/issues/furkancavlak/planfilm?style=flat-square&color=50ad9c&label=open%20issues" alt="Open issues"></a>
+<a href="https://github.com/furkancavlak/planfilm/pulls"><img src="https://img.shields.io/badge/contributions-welcome-50ad9c?style=flat-square" alt="Contributions welcome"></a>
 
 </div>
 
