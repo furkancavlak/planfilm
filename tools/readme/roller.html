@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+.roles{padding:22px 20px 20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{padding:8px 8px 16px}
+.tile .frame{height:150px;border-radius:8px}
+.tile .txt{padding:12px 6px 0}
+.tile h3{font-size:20px;font-weight:700;letter-spacing:-.3px;margin-top:2px}
+.tile p{margin-top:5px;font-size:15.5px;line-height:1.38;color:var(--dim)}
+.plan{background:#eeede8}
+.plan svg{width:100%;height:100%;display:block}
+.vf{position:absolute;inset:14px;pointer-events:none}
+.vf i{position:absolute;width:18px;height:18px;border:2.5px solid #fff;opacity:.9}
+.vf i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}
+.vf i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.vf i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
+.vf i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+.foot{display:flex;align-items:center;gap:8px;margin-top:14px;padding:0 2px;flex-wrap:wrap}
+.foot .chip{color:var(--text)}
+.foot span.note{font-size:14px;color:var(--dim);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="card roles">
+  <div class="head"><span class="eyebrow" data-s="roles.title"></span><span class="count" data-s="roles.count"></span></div>
+  <div class="grid">
+    <div class="tile">
+      <div class="frame plan">
+        <!-- a stylised plan, drawn here: not a reading of any real drawing -->
+        <svg viewBox="0 0 240 150"><g fill="none" stroke="#2c3532" stroke-width="4" stroke-linecap="square">
+          <path d="M30 22H210V128H30Z"/><path d="M120 22V78M120 98V128M30 80H96M150 80H210"/></g>
+          <g fill="none" stroke="#2c3532" stroke-width="1.2" opacity=".55"><path d="M120 78a20 20 0 0 1 20 20"/><path d="M96 80a20 20 0 0 0 -20 -20"/></g>
+          <circle cx="170" cy="54" r="21" fill="#50ad9c22" stroke="#11685e" stroke-width="2.5" stroke-dasharray="5 4"/>
+          <circle cx="66" cy="104" r="15" fill="#50ad9c22" stroke="#11685e" stroke-width="2.5" stroke-dasharray="5 4"/></svg>
+      </div>
+      <div class="txt"><span class="eyebrow">1</span><h3 data-s="roles.r1t"></h3><p data-s="roles.r1d"></p></div>
+    </div>
+    <div class="tile">
+      <div class="frame"><img src="../../web/catalog/furnishing-avlu.webp" alt=""></div>
+      <div class="txt"><span class="eyebrow">2</span><h3 data-s="roles.r2t"></h3><p data-s="roles.r2d"></p></div>
+    </div>
+    <div class="tile">
+      <div class="frame"><img src="../../web/catalog/light-cinema-avlu.webp" alt=""><div class="vf"><i></i><i></i><i></i><i></i></div></div>
+      <div class="txt"><span class="eyebrow">3</span><h3 data-s="roles.r3t"></h3><p data-s="roles.r3d"></p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="chip"><b></b>Claude Code</span><span class="chip"><b></b>Codex</span><span class="note" data-s="roles.foot"></span></div>
+</div>
+<script src="mode.js"></script>
+</body>
+</html>

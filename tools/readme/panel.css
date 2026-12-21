@@ -1,0 +1,70 @@
+/* PlanFilm README panels. Palette taken from web/studio.css:
+   --teal #11685e (the .primary button), focus ring #50ad9c (accent on dark),
+   ink #223736 and toast #183c38 (deepened into the card surface),
+   stone #f5f6f3 (text), the 18px dot grid of the plan stage.
+   Panels are 800 CSS px wide and rendered at 2x; GitHub on a phone shows them at
+   about 45 %, so body text inside a panel is never smaller than 15px. */
+:root{
+  --card:#0d1917;
+  --card-top:#132420;
+  --edge:#ffffff17;
+  --edge-strong:#ffffff26;
+  --text:#f2f5f1;
+  --dim:#a9bab4;
+  --faint:#6f827c;
+  --accent:#50ad9c;
+  --teal:#11685e;
+  --radius:16px;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  font:16px/1.45 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,sans-serif;
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{background:transparent}
+body{width:max-content}
+
+.card{
+  position:relative;width:800px;overflow:hidden;
+  border-radius:var(--radius);
+  background:
+    radial-gradient(circle,#ffffff0b .85px,transparent 1.1px) 0 0/18px 18px,
+    linear-gradient(180deg,var(--card-top),var(--card) 46%);
+  box-shadow:inset 0 0 0 1px var(--edge),inset 0 1px 0 #ffffff12;
+}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 0,var(--card) 92%);opacity:.55}
+.card>*{position:relative}
+
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.5px}
+.mark svg{color:var(--accent);width:25px;height:27px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:999px;
+  font-size:13px;font-weight:600;color:var(--dim);background:#ffffff08;box-shadow:inset 0 0 0 1px var(--edge)}
+.chip b{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:0 2px 16px}
+.head .count{font-size:14px;color:var(--dim);font-weight:500}
+.head .count b{color:var(--text);font-weight:700}
+.tag{height:26px;display:inline-flex;align-items:center;padding:0 10px;border-radius:7px;
+  font-size:13px;font-weight:600;color:#fff;background:#0d1917c9;box-shadow:inset 0 0 0 1px #ffffff1f}
+.tag.on{background:var(--teal)}
+
+.frame{position:relative;border-radius:11px;overflow:hidden;background:#0a1412;
+  box-shadow:0 0 0 1px var(--edge-strong)}
+.frame>img{display:block;width:100%;height:100%;object-fit:cover}
+.glow{position:absolute;pointer-events:none;border-radius:50%;filter:blur(38px);
+  background:radial-gradient(closest-side,#50ad9c66,#11685e33 55%,transparent)}
+.tile{border-radius:12px;background:#ffffff06;box-shadow:inset 0 0 0 1px var(--edge)}
+.mono{font-family:var(--mono)}
+
+/* Layer modes, see mode.js */
+body.layer *{visibility:hidden}
+body.layer .card{background:transparent;box-shadow:none}
+body.layer .card::before{display:none}
+body.layer .show,body.layer .show *{visibility:visible}
+body.mask .hole{background:#fff!important;box-shadow:none!important}
+body.mask .hole>*{visibility:hidden!important}
+body.film .over{visibility:hidden}
+body.film .hole>img{visibility:hidden}

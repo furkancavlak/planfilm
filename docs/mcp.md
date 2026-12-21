@@ -45,7 +45,7 @@ Render türü (`kind`) için tek karede `still`, klipte `clip`, izometrik kurulu
 
 ## Elle kurulum ve sorun giderme
 
-Studio’yu [ilk çalıştırma adımlarıyla](../README.md#ilk-çalıştırma) açın. MCP’yi çalıştıracak Python ortamında, proje kökünden aşağıdaki komutu çalıştırın.
+Studio’yu [ilk çalıştırma adımlarıyla](kullanim.md#ilk-çalıştırma) açın. MCP’yi çalıştıracak Python ortamında, proje kökünden aşağıdaki komutu çalıştırın.
 
 ```sh
 python -m pip install -r requirements-mcp.txt

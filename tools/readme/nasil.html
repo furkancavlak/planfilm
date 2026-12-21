@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+.how{padding:22px 20px 22px}
+.row{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.row::before{content:"";position:absolute;left:40px;right:104px;top:31px;height:2px;
+  background:linear-gradient(90deg,#50ad9c,#50ad9c55)}
+.st{position:relative;display:flex;flex-direction:column;align-items:flex-start;height:100%}
+.dot{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;margin-left:9px;
+  background:#0f201d;box-shadow:inset 0 0 0 1px #50ad9c80,0 0 0 6px var(--card)}
+.dot svg{width:28px;height:28px;color:var(--accent)}
+.st.you .dot{background:var(--teal);box-shadow:inset 0 0 0 1px #ffffff30,0 0 0 6px var(--card)}
+.st.you .dot svg{color:#fff}
+.st .tile{margin-top:14px;width:100%;padding:12px 12px 13px;flex:1;display:flex;flex-direction:column}
+.st .eyebrow{font-size:12px}
+.st h3{margin-top:3px;font-size:18px;font-weight:700;letter-spacing:-.3px;line-height:1.2}
+.st p{margin-top:5px;font-size:15px;line-height:1.33;color:var(--dim)}
+.st code{margin-top:auto;padding-top:9px;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+</style>
+</head>
+<body>
+<div class="card how">
+  <div class="head"><span class="eyebrow" data-s="how.title"></span><span class="count" data-s="how.count"></span></div>
+  <div class="row">
+    <div class="st"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg></div>
+      <div class="tile"><span class="eyebrow">1</span><h3 data-s="how.s1t"></h3><p data-s="how.s1d"></p><code>JPG · PNG</code></div></div>
+    <div class="st"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h16v16H4zM12 4v9M4 13h8"/></svg></div>
+      <div class="tile"><span class="eyebrow">2</span><h3 data-s="how.s2t"></h3><p data-s="how.s2d"></p><code>vision.py · agents.py</code></div></div>
+    <div class="st you"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg></div>
+      <div class="tile"><span class="eyebrow">3</span><h3 data-s="how.s3t"></h3><p data-s="how.s3d"></p><code>studio.py · web/</code></div></div>
+    <div class="st"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></div>
+      <div class="tile"><span class="eyebrow">4</span><h3 data-s="how.s4t"></h3><p data-s="how.s4d"></p><code>engine.py · blend_*.py</code></div></div>
+    <div class="st"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
+      <div class="tile"><span class="eyebrow">5</span><h3 data-s="how.s5t"></h3><p data-s="how.s5d"></p><code>engine.py</code></div></div>
+  </div>
+</div>
+<script src="mode.js"></script>
+</body>
+</html>

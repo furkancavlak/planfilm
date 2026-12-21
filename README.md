@@ -1,201 +1,171 @@
-# PlanFilm
+<div align="center">
 
-> **Lisans:** MIT. Kullanmak, değiştirmek, dağıtmak ve ticari işte kullanmak serbest; kopyalarda telif satırı
-> ve lisans metni kalır (ayrıntı `LICENSE` dosyasında).
+<img src=".github/readme/lang-en-on.webp" height="36" alt="English">&nbsp;<a href="README.tr.md"><img src=".github/readme/lang-tr-off.webp" height="36" alt="Türkçe"></a>
 
-PlanFilm bir kat planını tarayıcıda düzeltip Blender ile görselleştirmeye yarar. Varsayılan akış yereldir. İsteğe bağlı model desteği, izninizle çizim görsellerini seçtiğiniz sağlayıcıya iletir. İlk deneme için `examples/avlu.json` hazır gelir. Aşağıdaki iki görüntü bu örnekten, isteğe bağlı doku paketiyle üretildi.
+<img src=".github/readme/en/hero.webp" width="800" alt="PlanFilm: from floor plan to walkthrough film. The camera turns slowly across the living room and open kitchen of the example home.">
 
-![Avlu örnek dairesinin salonu](docs/example-interior.png)
+A free app that turns a floor plan drawing into a furnished home and a film that walks through it.
 
-## İlk çalıştırma
+<a href="#tell-your-agent-it-installs"><img src=".github/readme/en/btn-kur.webp" height="44" alt="Install with your agent"></a>
+<a href="https://www.youtube.com/@furkancavlak"><img src=".github/readme/en/btn-video.webp" height="44" alt="Watch the video"></a>
+<a href="INSTALL.md"><img src=".github/readme/en/btn-kilavuz.webp" height="44" alt="Read the guide"></a>
 
-Python 3.11 veya üzeri ve render için Blender 4.5 LTS gerekir. Blender komut satırından bulunamıyorsa `PLANFILM_BLENDER` ortam değişkenine çalıştırılabilir dosyanın tam yolunu yazın. Windows’ta `start.cmd` proje klasörüne ayrı bir Python ortamı kurar ve Studio’yu açar. Sistem Blender’ı bulamazsa çalıştırılabilir dosyanın tam yolunu tek satır olarak `local/blender-path.txt` dosyasına da yazabilirsiniz. Diğer sistemlerde veya sanal ortamda şu komutları proje kökünde çalıştırın.
+**Windows** · **macOS** · **Linux** &nbsp;·&nbsp; free and open source, runs on your own computer
 
-```sh
-python -m pip install -r requirements.txt
-python -m planfilm doctor
-python -m planfilm studio --open
+<img src="https://img.shields.io/badge/licence-MIT-50ad9c?style=flat-square" alt="Licence: MIT">
+<img src="https://img.shields.io/badge/Python-3.11%2B-50ad9c?style=flat-square" alt="Python 3.11 or newer">
+<img src="https://img.shields.io/badge/Blender-4.5%20LTS-50ad9c?style=flat-square" alt="Blender 4.5 LTS">
+<a href="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml"><img src="https://github.com/furkancavlakcom/planfilm/actions/workflows/verify.yml/badge.svg" alt="Checks"></a>
+
+</div>
+
+## Tell your agent, it installs
+
+If you use an AI coding assistant such as Claude Code or Codex, copy this sentence and paste it in. It does the setup, then you run everything from the PlanFilm page in your browser.
+
+```text
+Download this repository, read its INSTALL.md and set PlanFilm up for me: https://github.com/furkancavlakcom/planfilm
 ```
 
-Tarayıcıda `http://127.0.0.1:8848/` açılır. Her yeni proje için ayrı klasör seçebilirsiniz. Örneğin `python -m planfilm studio --workspace local/ev2 --port 8849 --open`. Planı değiştirmeden önce saklamak istediğiniz sürümü ve çıktıları dışarı alın.
+<div align="center">
 
-## Dokular ve ışık
+<img src=".github/readme/en/ajan.webp" width="800" alt="Illustration in three cards: you paste the sentence, the agent installs what is needed, PlanFilm Studio opens in your browser.">
 
-Doku paketi kurulmadıysa yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 71 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
+</div>
 
-```sh
-python tools/fetch_materials.py --list
-python tools/fetch_materials.py --install
-python tools/fetch_materials.py --check
-```
+**Good to know:** the Studio, the page you work in, is in Turkish for now; there is no English interface yet. To try it without a drawing of your own, press **Avlu örneğini dene** ("try the Avlu example") on the first screen.
 
-**Sinematik** kalite iç mekânda yandan gelen güneşi, cam yansımalarını ve kamera hareketiyle değişen netliği kullanır. [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panoraması ışık ve yansımalar için temsili bir çevredir. Paketin eski sürümü kuruluysa `python tools/fetch_materials.py --install cinema` ile yalnızca 4K panoramayı ekleyin. Panorama yoksa mevcut gün ışığı ya da yerleşik gökyüzü kullanılır. Render sırasında dosya indirilmez.
+[→ What the agent does, step by step](INSTALL.md)
 
-## Sahne kartları
+## From plan to film, one flow
 
-**Mobilya** ve **Doku** aynı on tarzı iki mesafeden gösterir. Yakın plandaki kumaş ve ayak detayı, seçilen mobilya takımına aittir. Dokuyu seçmek o tarzı uygular. Bir odaya ayrıca takım yerleştirmek için ayrıntılı editörü açın.
+Upload a picture of the floor plan and type how wide the house is. PlanFilm finds the walls, rooms, doors and windows, furnishes the home and films a walk through it.
 
-**Çevre** on bahçe seçeneğini gösterir. Bahçenin kadraja ne kadar gireceği pencereye ve kameraya bağlıdır. **Işık** sekmesinde gün ışığı ve sinematik ışık, aynı mobilya ve Ege bahçesiyle karşılaştırılır. Sinematik kalite iç mekân görseli ve klibinde seçilebilir. Turların kendi kamera ve ışık ayarları vardır.
+<div align="center">
 
-Kartlar örnek Avlu planındaki Blender modellerinden üretilir. Kendi projenizin sahnesi **Önizleme** aşamasında hesaplanır. Model ve ışık kartlarını yeniden üretmek için taranmış malzeme paketi, Blender ve FFmpeg kurulu bir bilgisayarda `python tools/render_scene_cards.py` çalıştırın. Bahçe ve editör kartları için `python tools/render_catalog.py` kullanın.
+<img src=".github/readme/en/plandan-filme.webp" width="800" alt="Three steps: upload the drawing, pick a style and a garden, get the film. On the left the example plan rises into walls, the garden grows around it and the camera enters the kitchen.">
 
-## Dört adımda çıktı
+</div>
 
-1. **Plan** · JPG veya PNG yükleyin ve teraslar dahil en geniş katın toplam enini metre olarak yazın. PlanFilm JSON dosyasını, kayıtlı projeyi veya Avlu örneğini de açabilirsiniz.
-2. **İstek** · “Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.” gibi bir cümle yazın veya örneklerden birini seçin. Çevrimdışı yorumlayıcı Türkçe anahtar sözcükleri mevcut çekimlere, oda kameralarına, mobilya ve çevre seçeneklerine eşler. Mobilya, Doku, Çevre ve iç çekimlerde Işık sekmelerinden seçim yapabilirsiniz. Kartlarla ilerlemek için yazı yazmanız gerekmez. Elle seçimler önceliklidir. **Metinden seç** ile bunları sıfırlayın. **Kat ve yerleşim** altında pencere ve geçiş önerilerini ayrı ayrı açabilirsiniz.
-3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekim için üç taslak kare hazırlanır. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
-4. **Çıktı** · **Filmi oluştur** veya **Görseli oluştur** onayınızla plan kaydedilir ve yerel üretim başlar. Çıktı ekranından MP4 veya PNG indirin. Görsellerle birlikte GLB ve BLEND dosyaları da gelir. Üretim sırasında Studio sunucusunu açık tutun.
+[→ How the walkthrough is filmed (Turkish)](docs/tur-yapim.md)
 
-Yalnızca önizleme özetindeki seçenekler uygulanır. Özel süre, konuşma, müzik ve çizimde olmayan yeni yapılar serbest metinle üretilemez. Yürüyüş için doğrulanabilir bir zemin kat rotası gerekir. **Planı uygula ve editörde aç** ile önizlenen planı kaydedip rotayı kendiniz çizebilirsiniz. Üstteki **Editörü aç** doğrudan kayıtlı projeyi ayrı sekmede açar. Önceki bağlantılar da aynı editöre yönlenir.
+## Ten styles, ten gardens
 
-## Ayrıntılı editörde çizimden sunuma
+The furniture comes in ten styles, the garden in ten settings and the outside of the house in five facades. The cards below come from the app's own catalogue.
 
-1. **Plan yükle** ile JPG veya PNG seçin. Ölçek için teraslar dahil en geniş katın toplam enini metre olarak girin. **Planı önizle** ile katları ayrı ayrı inceleyin. Hazır PlanFilm JSON da açabilirsiniz.
-2. **Çizimle karşılaştır** ile duvarları orijinal çizimin üzerinde kontrol edin. Özellikle giriş kapısına, merdiven boşluğuna, kat sırasına ve belirsiz alanlara bakın. Yerleşim ve cephe önerilerini ayrı ayrı seçin. **Planı uygula** seçtiğiniz taslağı etkin projenin yerine kaydeder.
-3. İsterseniz yerel Ollama üzerinden yerleşim önerisi alın. Öneri mevcut planı ve varsa kaynak görseli yerel model servisine iletir. Oda türü ve adı, eşya ve kamera önerilerini inceleyip kabul veya reddedin. Duvar ve açıklık değişikliklerini siz yaparsınız.
-4. Üstten, izometrik veya iç mekân görünümünü seçin. Önce taslakla kadrajı kontrol edin. Yüksek kalite 1920 piksel genişliğinde çıktı verir. Sinematik iç mekân görüntüsü 2304 × 1440 piksel ve en fazla 128 örnektir. BLEND sahnesi dokuları saklar. GLB sadeleştirilmiş malzemelerle taşınabilir önizleme verir.
-5. Kamera hareketini veya izometrik kurulum animasyonunu seçin. Yüksek ve Sinematik kalitede MP4 klip 6 saniye, 24 kare/sn ve 1280 × 720 boyutundadır. Sinematik klipte kare başına örnek sayısı 8’den 32’ye çıkar. Kurulum sırası görsel sunum içindir.
+<div align="center">
 
-### Neler otomatik okunur?
+<img src=".github/readme/en/tarzlar.webp" width="800" alt="Ten furniture styles: Courtyard, Japandi, Scandinavian, Industrial, Retro, Mediterranean, Rustic, Art Deco, Minimal and Classic. Each card shows the same living room in that style.">
 
-- Tek katlı, dokulu satış planlarında ilk okuma kapanmazsa okuyucu duvar kalınlığını ve eşik çizgilerini tekrar inceler. Giriş okunu, kapı yayını ve renkli sahanlığı değerlendirir. Dış duvarlar arasındaki genişliği girin. Veranda dahil toplam genişlik, oda ölçeğini değiştirebilir.
-- Renkli ve eğik cepheli bazı çizimlerde dış duvarlar ve pencereler eğik kalabilir. Zemin küçük dikdörtgenlerden oluşur. Eğik duvarda kapı ve korkuluk desteklenmez. Önizlemede özellikle köşeleri, iç bölmeleri ve mobilyaları kontrol edin. Turun çalışması, bütün odaların doğru okunduğu anlamına gelmez.
-- Okuyucu aynı sayfadaki katları, yatay ve düşey duvarları, kapı yaylarını ve cam çizgilerini arar. Sık basamaklar merdiveni, düzenli döşeme çizgileri ve korkuluklar yan terasları bulmaya yardımcı olur. Düz, okunaklı, ölçeği katlar arasında değişmeyen çizimler en iyi sonucu verir. Ölçü çizgileri, taramalar ve ince duvarlar hata kaynağıdır.
-- CAD çizimlerinde okuyucu paralel ince duvarları ve kapı boşluklarıyla ayrılmış parçaları arar. L biçimli evlerde dışarıda kalan köşeyi açık tutmaya çalışır. Açık mutfak, yemek alanı ve salon etiketleri netse aralarına duvar eklemeden yerleşim alanları önerebilir. Ölçüyü ve dış sınırı orijinal paftayla karşılaştırın. Açık teraslar, kapı açılış yönü, cam yükseklikleri ve mobilya konumları birebir aktarılmayabilir.
-- Oda yazıları için yerel Tesseract kullanılabilir. Türkçe ve İngilizce dil verilerini destekler. Windows’ta Tesseract yoksa sistemin OCR özelliği denenir. OCR olmadan geometri okunabilir. Yazısı çözülemeyen alanlar numaralandırılır.
-- **Kat sınırı uyarısı** çıkarsa o katta otomatik eşya yerleşimi yapılmaz. Zemin kat belirsizse otomatik yürüyüş de önerilmez. Editörde duvarları, oda sınırlarını ve girişleri çizimle karşılaştırın. Diğer katları ayrıca inceleyebilirsiniz.
-- **Yerleşim önerisi** oda adı, boş alan, kapı ve geçişlere göre gruplar seçer. Masa çevresindeki sandalye çizgileri ve yan yana iki yatak da seçime yardımcı olur. Tek tek eşyaların modeli, sayısı ve konumu değişebilir. Giriş ve geçişler doğrulanabiliyorsa zemin katta bir yürüyüş rotası eklenir. Bu aşama Blender çalıştırmaz.
-- **Cephe pencereleri** isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
-- **Geçiş önerileri** ayrı bir seçimdir ve başlangıçta kapalıdır. Yeterli yer varsa geniş terasın mevcut camına bir kapı veya yatak odasıyla giyinme odası arasına bir geçiş önerilir. Bu öneriler turuncu görünür. Teras kapısı seçildiğinde tek cam üç açıklığa ayrılır. Bir kapı ve iki yan cam oluşur.
+<img src=".github/readme/en/bahceler.webp" width="800" alt="Ten gardens around the same house: Courtyard, Aegean, Lavender, Japanese, Mountain, Oasis, Autumn, Countryside, Modern and Woodland.">
 
-**Planı önizle** ile kat seçip **Çizimle karşılaştır** seçeneğini açın. Taralı alanlara veya listedeki adlarına tıklayarak yerlerini kontrol edin. Bir oda birden fazla dikdörtgenden oluşabilir. Alan sayacı bu parçaları ayrı sayar. **Rota** zemin kattaki kamera yolunu ve numaralı durakları gösterir. Mobilya ve rota, cephe pencereleri ve geçişler birbirinden bağımsız seçilir. **Planı uygula** seçiminize kadar mevcut çalışma korunur.
+</div>
 
-Küçültülmüş, yoğun çizimlerde okuyucu önce duvarları uygun ölçekte yeniden arar. Yazılar için kaynak çözünürlüğünü kullanır. Sıkıştırma yan yana camları birleştirebilir ve küçük yazıları silebilir. En iyi sonuç için orijinal görseli yükleyin. Çalışma alanındaki mevcut kaynak görseli tekrar okumak için Studio adresinin sonuna `#review` ekleyin. İçe aktarma ekranı kayıtlı çizimin ölçeğiyle yeni bir önizleme açar.
+[→ The look the pictures aim for (Turkish)](docs/art-direction.md)
 
-### Aynı çizimle devam etme
+## Daylight or cinematic
 
-Düzenlenmiş projeyi daha sonra aynı JPG veya PNG ile açmak için **Plan yükle → Bu çizimi yerelde hatırla** seçeneğini kullanın. Kayıt yalnızca seçilen çalışma klasörünün `approved-plans/` dizininde tutulur. Aynı dosyayı seçtiğinizde kayıtlı genişlik ve proje gelir. Yeni bir tarama için **Kayıtlı projeyi kullan** seçimini kaldırın. Dosya adı değişebilir. Görseli yeniden sıkıştırmak, kırpmak veya dönüştürmek eşleşmeyi kaldırır.
+Cinematic quality lights the room with low sun from the side, reflections in the glass and focus that shifts as the camera moves. A cinematic interior still is 2304 × 1440 pixels.
 
-Kayıt planı, yerleşimi ve varsa rotayı içerir. Render dosyalarını yedeklemez. Etkin proje ve kaynak aynı kalırsa mevcut çıktılar korunur. Özel planlarınızı, görselleri, kayıtları ve çıktı dizinlerini herkese açık depolara yüklemeyin.
+<div align="center">
 
-![Aynı dairenin izometrik görünümü](docs/example-iso.png)
+<img src=".github/readme/en/isik.webp" width="800" alt="The same living room in daylight and in cinematic light, slowly dissolving from one to the other.">
 
-Aynı planı ve kamerayı koruyup yeni bir iç mekân görüntüsü aldığınızda **Önce / sonra** düğmesiyle iki Blender çıktısını karşılaştırabilirsiniz. 1× düğmesiyle 2× veya 4× büyütün. Görüntüyü sürükleyerek dikiş, ahşap damarı ve yansıma gibi ayrıntılara bakın.
+</div>
 
-Ayrı bir yakın plan için proje JSON’unun bir kopyasında katın `camera` değerini değiştirin. Göz ve hedef konumlarını metreyle girin. Örneğin Avlu sahnesinde `"camera": {"eye": [4.42, 6.12, 1.05], "target": [1.92, 5.45, 0.68], "lens": 37}` ile koltuğa odaklanabilirsiniz. Yeni PNG’yi stüdyodaki ana iç mekân görüntüsünün yanına aynı kök adla, sonuna `-detail.png` ekleyerek kaydedin. Sayfayı yenilediğinizde **Detay** sekmesi görünür.
+[→ Textures and light in the manual (Turkish)](docs/kullanim.md#dokular-ve-ışık)
 
-Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü gerektirir. Stüdyoda dosya seçin veya PNG çıktısının yanında aynı kök ada `-photo.png` ekleyin. Bu özellik görsel üretmez. Dışarıda işlenmiş karelerde manzara, eşya ve mimari ayrıntılar değişebilir. Cephe, yükseklik ve malzeme bilgisi eksikse sonuç bir tasarım yorumudur. Ölçüleri uygulama öncesinde mimari projeden doğrulayın.
+## Your agent as architect, interior designer and critic
 
-## Plandan odaya kesintisiz yürüyüş
+This part is optional and off by default. If you connect Claude Code or Codex with your own account, three roles look at your drawing and your draft, and nothing is saved without your approval.
 
-**Yürüyüş** tek kamerayla çekilir. İlk 48 karede zemin kat planını görürsünüz. Katlar yükselir, çatı kapanır ve kamera bahçeden giriş kapısına yaklaşır. Kamera `tour.path` boyunca içeri girip 684. karede (28,5 saniye) giriş yolunu tamamlar. Ardından sizin belirlediğiniz noktalar arasında kesintisiz ilerler.
+<div align="center">
 
-### Hazır örnek
+<img src=".github/readme/en/roller.webp" width="800" alt="Three role cards: the architect reviews the drawing, the interior designer compares layouts, the visual critic looks at a Blender draft frame.">
 
-Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Ana ekranda **Avlu örneğini dene** ve **Yürüyüş** ile ilerleyin. Ayrıntılı editörde **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
+</div>
 
-[Avlu örneğinde](examples/avlu.json) **Taslak → Plandan yürüyüşe** ile sessiz, 50 saniyelik bir MP4 üretin. Salon 28,5, açık mutfak 36 ve yatak odası 46. saniyede başlar. **Plandan seç** ile doğrudan bir odaya geçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını indirir. Render süresi donanıma bağlıdır.
+Model calls go to the provider you chose and can use up your quota or cost money. Drawings are sent only after you turn sharing on. A separate MCP connection lets an outside agent read the open plan and suggest a route for you to review.
 
-### Kendi çiziminiz
+[→ Connection, privacy and limits (Turkish)](docs/model-agents.md) &nbsp;·&nbsp; [→ Connecting an agent over MCP (Turkish)](docs/mcp.md)
 
-1. **Plan yükle** ile JPG veya PNG seçip gerçek genişliği girin. Algılanan duvarları ve oda zeminlerini inceleyin. Her katta en az bir oda olmalı. Eksik pencereleri **Kapı / pencere** aracıyla ekleyin.
-2. **Rota çiz** ile zemin kattaki dış kapıyı seçin. Dört cepheden de giriş yapabilirsiniz. Yeşil ok kameranın ilerleyeceği yönü gösterir. Kapı yoksa duvara tıklayın. Studio, 95 cm genişliğinde bir kapı önerir.
-3. Geçilecek noktaları sırayla tıklayın. **Kapı ekle** ile iç duvarlara yeni geçişler ekleyebilirsiniz. Dönüşlerde ara duraklar bırakın. **Geri al** son işlemi geri alır.
-4. **Rotayı kontrol et** ile süreyi ve varışları görün. Duvar ya da eşya çakışması varsa belirtilen durağı düzeltin. **Rotayı kaydet** ile onaylayın. **Plandan yürüyüşe** ile çekimi başlatın. Stüdyo, taranan plandan kapı veya yürüyüş rotası tahmin etmez.
+## Install
 
-Bu editör zemin katta 1–99 durak alır. Katlar arası kesintisiz yürüyüş için [gelişmiş rota biçimi](docs/contract.txt) gerekir. Çok katlı projeler için aşağıdaki **Keşif turu** odalar arasında kesmelerle ilerler. Kamera denetimi tüm mobilya kenarlarını ve kapı kanatlarını garanti etmez. Yüksek kaliteden önce taslağı izleyin.
+Download the repository, then start PlanFilm the way your computer prefers. It sets up its own Python packages and opens in your browser at `http://127.0.0.1:8848/`.
 
-Komut satırında aynı örneği çalıştırmak için şu komutu kullanabilirsiniz.
+<div align="center">
+
+<img src=".github/readme/en/kurulum.webp" width="800" alt="Three platform cards: on Windows double-click start.cmd, on macOS double-click PlanFilm.command, on Linux run ./start.sh.">
+
+</div>
+
+Or one line in a terminal, without downloading first. It installs into a `PlanFilm` folder in your home folder.
 
 ```sh
-python -m planfilm tour examples/avlu.json --walk --quality draft --out local/out
+curl -fsSL https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.sh | sh
 ```
 
-## Mobilya ve çevre
-
-**Mobilya ve çevre** bölümünde üç ayrı seçim yapabilirsiniz. Önizlemeler örnek Avlu projesinin Blender kareleridir. Doku paketi ve ışık, kendi projenizdeki sonucu etkiler.
-
-- **Mobilya stili** ile 10 seçenek arasından döşeme, ahşap, koltuk ve masa biçimini belirleyin. Plan ölçüleri korunur.
-- **Çevre** ile 10 farklı üç boyutlu bahçeden birini seçin. Turlar ve bahçe klibi bu seçimi kullanır. Tek kare ve kısa iç mekân kliplerinde pencerelerden seçilen arazi ve ağaçlar görünür. Havuz ve yakın peyzaj tur sahnesinde kalır. Seçim yapmadığınızda bağımsız iç mekân çekimleri eski ışık ayarlarınızı korur.
-- **Oda takımı** ile seçili kattaki boş bir odaya hazır eşya grubu ekleyin. 10 seçenek bulunur. Öneriyi planda kontrol edip **Seçimi uygula** ile kaydedin. Başka bir oda için işlemi tekrarlayın. Sığmayan veya kapıyı kapatan bir grup reddedilebilir.
-
-Değişiklikler planın yeni bir sürümünü oluşturur. Eski çıktılar listeden kalkar. Yeniden render almadan önce gereken dosyaları indirin.
-
-## Kendi ajanınızla çalışma
-
-**Yükleyince başlat** · Plan ekranında Claude Code ile Opus 5.5 veya Codex ile Astra 6.3 seçin. Kendi bilgisayarınızda kurulu resmi araçta oturum açın ve çizim paylaşımını etkinleştirin. Yeni bir JPG veya PNG seçince mimar çizimi inceler. Genişliği girip devam ettiğinizde iç mimar yerleşimleri karşılaştırır. Blender varsa görsel eleştirmen taslak kareye bakar. Öneriyi kaydetmek ve son çıktıyı almak için onayınız gerekir.
-
-Model kullanımı kendi hesabınızın kotasını tüketebilir veya ücret doğurabilir. [Bağlantı, gizlilik ve sınırlar](docs/model-agents.md) bölümüne bakın.
-
-**Harici istemciden yönetim**
-
-[Ajan bağlantısı kılavuzu](docs/mcp.md) yerel MCP kurulumunu anlatır. Windows’ta önce `setup-mcp.cmd`, ardından `start.cmd` çalıştırın. **Ajan bağla** bölümünden ayarı kopyalayıp MCP istemcinize ekleyin. Erişimi açınca ajan kayıtlı planı okuyabilir ve haritada incelemeniz için rota önerebilir. **Bir rendera izin ver** ile güncel sürüm için tek iş başlatabilir. Yeni plan yüklediğinizde erişim kapanır. Bağlı istemci bulut kullanıyorsa plan verilerini sağlayıcısına iletebilir.
-
-## Bahçeden üst kata keşif turu
-
-Zemin katta **İç mekân → Keşif turu** seçin. Çekim bittikten sonra videonun altındaki menüden doğrudan bir odaya geçebilirsiniz. **Plandan seç** düğmesiyle katı açıp plandaki bir çekim numarasına tıklayabilirsiniz. Oklarla komşu bölümleri seçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını JSON olarak indirir.
-
-Keşif turu evi tamamlanmış haliyle gösterir. Kamera girişte plandaki rotayı izler. Her odada kısa bir kaydırma yapar, konum değiştirirken yeni bir çekime keser. Bahçe, cephe ve varsa yansıma havuzu aynı 3B ortamda üretilir. Havuz, giriş yolunun yanına yeterli alan olduğunda eklenen bir peyzaj önerisidir. Planda ölçülmüş bir yüzme havuzunu temsil etmez.
-
-Çekim sayısı plana göre değişir. Motor en fazla 24 çekimi katlar arasında paylaştırır. Örnek Avlu planı 9 bölüm ve 25,5 saniyedir. Aynı katta aynı isim ve türdeki hücrelerin en büyüğünü kullanır. Dar geçitler, 6 m² altındaki odalar, kısa kenarı 2,1 m altındaki alanlar, küvetsiz banyolar ve güvenli bir kamera kaydırması bulunamayan alanlar atlanabilir. Bağımsız çekimlerde duvarlar ve bazı yüksek eşyalar kontrol edilir. Yeni bir çizimde önce taslak alın ve her bölümün başı ile sonunu gözden geçirin.
-
-## Plandan salona 25 saniyelik sunum
-
-Örnek projede zemin katı ve **İç mekân** görünümünü seçin. Önce **Taslak** kalitede **25 sn sunum turu** düğmesine basın. Çekim bitince videonun altındaki bölüm adlarıyla istediğiniz ana atlayabilir, **Zaman çizelgesi** ile hareketlerin kare numaralarını indirebilirsiniz.
-
-| Studio seçimi | Komut seçeneği | Kayıt bağlantısının sonu | Kare |
-| --- | --- | --- | ---: |
-| Plandan yürüyüşe | `--walk` | `#1/interior/walk` | 684 + rota kareleri |
-| Keşif turu | `--explore` | `#1/interior/explore` | Plana göre |
-| 25 sn sunum turu | `--showcase` | `#1/interior/showcase` | 600 |
-| 15 sn villa turu | Varsayılan | `#1/interior/tour` | 360 |
-| 5 sn bahçe çekimi | `--exterior` | `#1/interior/exterior` | 120 |
-
-Beş çekim ve 6 saniyelik kamera klibi aynı plan sürümünde ayrı saklanır. İki sekmeden çalışıyorsanız eski sekme yeni kaydı değiştiremez. Sürüm uyarısı alırsanız yerel değişiklikleri JSON olarak indirin ve sayfayı yenileyin.
-
-```sh
-python -m planfilm tour examples/avlu.json --explore --quality draft --out local/out
-python -m planfilm tour examples/avlu.json --showcase --quality draft --out local/out
-python -m planfilm tour examples/avlu.json --quality draft --out local/out
-python -m planfilm tour examples/avlu.json --exterior --quality draft --out local/out
+```powershell
+irm https://raw.githubusercontent.com/furkancavlakcom/planfilm/main/kur.ps1 | iex
 ```
 
-Blender zemin kat çizimini aynı plandaki duvarlardan, açıklıklardan ve eşyalardan üretir. Sunumda kamera plana yaklaşır. Katlar yükselir, çatı arkadan öne kapanır. Kamera bahçeden içeri geçer. Salon eşyaları ilk anda gerçek boyutlarındadır. Yer varsa 6–12 cm kayarak otururlar. Son 5 saniye boyunca salonu tamamlanmış halde görürsünüz. Son 3 saniyede kamera sabit kalır.
+| You need | Notes |
+| --- | --- |
+| Python 3.11 or newer | The Windows launcher offers to install Python 3.12 if none is found. |
+| Blender 4.5 LTS | Needed for pictures and films, not for editing the plan. `python install.py --blender` downloads it into the project folder: about 400 MB, about 1.5 GB on disk, no admin rights. |
+| A graphics card | Optional. Without a supported GPU, Blender renders on the CPU, only slower. |
+| Material pack | Optional. `python install.py --materials` adds the CC0 textures (about 71 MB). |
 
-Her çekim 24 kare/sn, sessiz H.264 MP4 olarak üretilir. Taslak 960 × 540, yüksek kalite 1920 × 1080 çözünürlüktedir. Motor her kareyi okuyup boyutu ve görüntü içeriğini denetler.
+| If this happens | Do this |
+| --- | --- |
+| Blender is not found | Run `python install.py --blender`, or write the full path of your Blender on one line in `local/blender-path.txt`. |
+| Port 8848 is busy | Start on another port: `python install.py --port 8849`. |
+| macOS will not open `PlanFilm.command` | The first time, right-click it, choose Open, then Open again. |
+| You want to stop PlanFilm | `python install.py --stop`, or close the window if you started it with `start.cmd`. |
 
-Beş çekimde de arazi, ağaçlar ve çiçekler aynı 3B sahnededir. Ağaçların konumu katların sınırlarına göre belirlenir. Kamerayı hareket ettirdiğinizde yakın ve uzak bitkilerin birbirine göre konumu değişir. Gökyüzü ve ilkbahar bahçesi için harici bir arka plan dosyası gerekmez. Bağımsız iç mekân renderlarının ışık ayarları korunur.
+[→ Every installer option](INSTALL.md)
 
-Bahçe çekiminde kamera tamamlanmış evin önünde 44 derecelik bir yay çizerek alçalır. 120 karelik çekime stüdyo adresinde `#1/interior/exterior` ile erişebilirsiniz. Önce taslak alarak geniş parsellerde kadrajı ve bitkilerin görüşü kapatıp kapatmadığını kontrol edin.
+## Made with PlanFilm
 
-Studio’da kaydettiğiniz rotayı proje dosyasıyla birlikte indirebilirsiniz. Özel kamera çalışmaları için giriş, bakış ve kare bilgileri [plan biçiminde](docs/contract.txt) açıklanır.
+Every picture here is a Blender frame of the example home in the app's catalogue: different facades, gardens, styles and light.
 
-Duvar, açıklık ve dolap denetimi kamera merkezini izler. Diğer mobilyaları, kapı kanadını, objektifin görüş alanını ve dış yaklaşmayı taslakta gözden geçirin. Çatı, cephe, bahçe, ağaçlar, ışıklar, kapı kanadı ve yer varsa yansıma havuzu temsili tasarım öğeleridir. Parsel sınırı, kotlar ve gerçek peyzaj için vaziyet planını ayrıca doğrulayın.
+<div align="center">
 
-## Geliştirme planı
+<img src=".github/readme/mozaik.webp" width="800" alt="A mosaic of PlanFilm renders: a modern house with a pool, a stone house, a Bodrum house with blue shutters and lavender, living rooms in several styles, a sofa close-up and a dark timber house in autumn.">
 
-[25 saniyelik turun yapım planı](docs/tur-yapim.md) çekim sırasını, iki bilgisayardaki denemeleri ve kabul ölçütlerini anlatır. [Hareket belgesinde](docs/tur-hareket.md) Blender sahnesini görüntü üretmeden denetleme komutu da var.
+</div>
 
-## Komut satırı
+## How it works
 
-Kat numarası sıfırdan başlar. `inspect` ile alınan özeti `--revision` ile `render`, `motion` veya `tour` komutuna verirseniz plan değiştiğinde üretim durur. Kamera turu için `--assembly` seçeneğini kaldırın.
+A drawing becomes a plan you can check, and only the plan you approved goes to Blender. Each step is its own part of the code, so you can see where a result came from.
 
-```sh
-python -m planfilm inspect examples/avlu.json
-python -m planfilm render examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
-python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
-python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
-```
+<div align="center">
 
-Kendi çiziminizi `local/example.jpg` olarak kaydedip 12 yerine gerçek eni girin. İkinci komut isteğe bağlıdır ve ilgili görsel modelin Ollama'da kurulu olmasını gerektirir.
+<img src=".github/readme/en/nasil.webp" width="800" alt="Five steps joined by a line: drawing, reading walls and rooms, your check, the 3D scene in Blender, stills and film.">
 
-```sh
-python -m planfilm trace local/example.jpg --width 12 --out local/draft.json
-python -m planfilm advise local/draft.json --image local/example.jpg --model qwen3.5:2b --rounds 2 --out local/proposal.json
-```
+</div>
 
-[Plan biçimi](docs/contract.txt) metre kullanır. Yerel çalışma dosyalarını `local/` altında tutun. Testleri `python -m unittest discover -s tests -v` ile çalıştırın.
+[→ The plan format](docs/contract.txt) &nbsp;·&nbsp; [→ Notes for contributors (Turkish)](AGENTS.md)
 
-## Lisans
+## Find your way in
 
-PlanFilm [MIT lisansı](LICENSE) ile dağıtılır. Depoyla birlikte indirilen üçüncü taraf dokular ve modeller kendi lisanslarını taşır.
+| Use | Run | Build |
+| --- | --- | --- |
+| [Full manual (Turkish)](docs/kullanim.md) | [Installer and its options](INSTALL.md) | [Plan format](docs/contract.txt) |
+| [Agents and privacy (Turkish)](docs/model-agents.md) | [Connect an agent over MCP (Turkish)](docs/mcp.md) | [Notes for contributors (Turkish)](AGENTS.md) |
+| [The look of the renders (Turkish)](docs/art-direction.md) | [Making the tour (Turkish)](docs/tur-yapim.md) | [Camera motion (Turkish)](docs/tur-hareket.md) |
+| [Gardens and landscape (Turkish)](docs/tur-peyzaj.md) | [Tour automation (Turkish)](docs/tur-otomasyon.md) | [How these README panels are made](tools/readme/) |
+
+## Built in the open
+
+PlanFilm is MIT licensed: you may use, change and share it, also for paid work, as long as the copyright line and licence text stay in the copies. It was made by Furkan Cavlak, who shares his work on [YouTube](https://www.youtube.com/@furkancavlak).
+
+- Textures, panoramas and models come from [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) under CC0. They are downloaded on request into `local/` and are not part of this repository.
+- The roof shapes use a straight skeleton ported from Max Zhao's [gingerplan](https://github.com/mzhao1599/gingerplan) (MIT); the notice is in `planfilm/roofs.py`.
+- Rendering is done by [Blender](https://www.blender.org/), which you install separately.
+
+**What it is not.** PlanFilm makes presentation pictures and films, not construction drawings. Check the measurements and every opening with your architect before you build, and treat the roof, facade, garden and pool as illustrations. Clear, straight drawings work best; dimension lines, hatching, thin walls and low-quality scans often need correcting by hand.
+
+If PlanFilm was useful to you, a star on this repository helps other people find it.
+
+[MIT licence](LICENSE)

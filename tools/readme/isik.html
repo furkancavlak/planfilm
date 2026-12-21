@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+.light{height:504px;padding:22px 20px 20px}
+.cmp{position:relative;height:428px;border-radius:11px;overflow:hidden;box-shadow:0 0 0 1px var(--edge-strong)}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cmp .right{opacity:0}
+.div{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ffffffd9;box-shadow:0 0 18px #0008}
+.knob{position:absolute;top:50%;left:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;
+  background:#0d1917e6;box-shadow:0 0 0 2px #ffffffd9,0 6px 18px #0007;display:grid;place-items:center;color:#fff}
+.knob svg{width:20px;height:20px}
+.tags{position:absolute;left:14px;top:14px;display:flex;gap:6px}
+.cmp .tag{position:relative;height:30px;font-size:15px;padding:0 12px;overflow:hidden}
+.cmp .tag::before{content:"";position:absolute;inset:0;background:var(--teal);opacity:var(--on,0)}
+.cmp .tag{isolation:isolate}.cmp .tag::before{z-index:-1}
+#stack{display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<div id="stack">
+<template id="tpl">
+<div class="card light">
+  <div class="head"><span class="eyebrow" data-s="light.title"></span><span class="count" data-s="light.count"></span></div>
+  <div class="cmp">
+    <img class="left" src="../../web/catalog/light-day-japandi.webp" alt="">
+    <img class="right" src="../../web/catalog/light-cinema-japandi.webp" alt="">
+    <div class="tags"><span class="tag day" data-s="light.day"></span><span class="tag cin" data-s="light.cinema"></span></div>
+  </div>
+</div>
+</template>
+</div>
+<script>
+// The two catalog frames are not from the same camera, so a wipe would show a seam:
+// a slow dissolve instead. Day 0-2.5 s, fade to cinematic 2.5-4.5, hold, fade back 7-9.
+const T=9;
+const ramp=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a)));
+const ease=x=>x*x*(3-2*x);
+function render(card,t){
+  const v=ease(ramp(t,2.5,4.5))-ease(ramp(t,7,9));
+  card.querySelector('.right').style.opacity=v;
+  card.querySelector('.cin').style.setProperty('--on',v);
+  card.querySelector('.day').style.setProperty('--on',1-v);
+}
+function init(S,q){
+  const ts=(q.get('ts')||'0').split(',').map(Number);
+  const stack=document.getElementById('stack'),tpl=document.getElementById('tpl');
+  for(const t of ts){
+    const node=tpl.content.firstElementChild.cloneNode(true);
+    node.querySelectorAll('[data-s]').forEach(e=>e.textContent=S[e.dataset.s]??('??'+e.dataset.s));
+    stack.append(node);render(node,t);
+  }
+}
+</script>
+<script src="mode.js"></script>
+</body>
+</html>

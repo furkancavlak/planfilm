@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+/* Wordless, so it is built once for both languages. Every picture is a tracked catalog frame. */
+.mosaic{padding:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:118px 118px 118px;gap:8px}
+.grid .frame{border-radius:9px}
+.big{grid-column:1/3;grid-row:1/3}
+.wide{grid-column:3/5}
+</style>
+</head>
+<body>
+<div class="card mosaic">
+  <div class="grid">
+    <div class="frame big"><img src="../../web/catalog/preview/env-modern-ege-pool.webp" alt=""></div>
+    <div class="frame"><img src="../../web/catalog/preview/facade-ege.webp" alt=""></div>
+    <div class="frame"><img src="../../web/catalog/light-cinema-art-deco.webp" alt=""></div>
+    <div class="frame wide"><img src="../../web/catalog/preview/env-bodrum-lavanta.webp" alt="" style="object-position:50% 60%"></div>
+    <div class="frame"><img src="../../web/catalog/light-cinema-avlu.webp" alt=""></div>
+    <div class="frame"><img src="../../web/catalog/preview/env-iskandinav-sonbahar.webp" alt=""></div>
+    <div class="frame"><img src="../../web/catalog/detail-retro.webp" alt=""></div>
+    <div class="frame"><img src="../../web/catalog/preview/env-base-japon-pool.webp" alt=""></div>
+  </div>
+</div>
+<script src="mode.js"></script>
+</body>
+</html>
