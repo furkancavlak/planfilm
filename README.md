@@ -7,7 +7,7 @@
 A free app that turns a floor plan drawing into a furnished home and a film that walks through it.
 
 <a href="#tell-your-agent-it-installs"><img src=".github/readme/en/btn-kur.webp" height="44" alt="Install with your agent"></a>
-<a href="https://www.youtube.com/@furkancavlak"><img src=".github/readme/en/btn-video.webp" height="44" alt="Watch the video"></a>
+<a href="https://youtu.be/KnTww3LzX6o"><img src=".github/readme/en/btn-video.webp" height="44" alt="Watch the video"></a>
 <a href="INSTALL.md"><img src=".github/readme/en/btn-kilavuz.webp" height="44" alt="Read the guide"></a>
 
 **Windows** · **macOS** · **Linux** &nbsp;·&nbsp; free and open source, runs on your own computer

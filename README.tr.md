@@ -7,7 +7,7 @@
 Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir film çıkaran ücretsiz bir uygulama.
 
 <a href="#ajanına-söyle-kursun"><img src=".github/readme/tr/btn-kur.webp" height="44" alt="Ajanınla kur"></a>
-<a href="https://www.youtube.com/@furkancavlak"><img src=".github/readme/tr/btn-video.webp" height="44" alt="Videoyu izle"></a>
+<a href="https://youtu.be/KnTww3LzX6o"><img src=".github/readme/tr/btn-video.webp" height="44" alt="Videoyu izle"></a>
 <a href="docs/kullanim.md"><img src=".github/readme/tr/btn-kilavuz.webp" height="44" alt="Kılavuzu oku"></a>
 
 **Windows** · **macOS** · **Linux** &nbsp;·&nbsp; ücretsiz ve açık kaynak, kendi bilgisayarında çalışır
