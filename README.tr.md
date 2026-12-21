@@ -156,6 +156,22 @@ Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir:
 | [Görünüş ilkeleri](docs/art-direction.md) | [Turun yapımı](docs/tur-yapim.md) | [Kamera hareketi](docs/tur-hareket.md) |
 | [Bahçe ve peyzaj](docs/tur-peyzaj.md) | [Tur otomasyonu](docs/tur-otomasyon.md) | [Bu README panelleri nasıl yapılıyor](tools/readme/) |
 
+## Sırada ne var
+
+Açık işler konu (issue) olarak tutuluyor; takip edebilir, yorum yazabilir ya da birini üstlenebilirsin.
+
+| Planlanan | Nerede |
+|---|---|
+| Studio için İngilizce arayüz | [#1](https://github.com/furkancavlak/planfilm/issues/1) |
+| Studio'da Blender'ı ve doku paketini indiren Kurulum kartı | [#2](https://github.com/furkancavlak/planfilm/issues/2) |
+| Mac ve Linux'ta Studio'dan Claude Code ya da Codex'e giriş | [#3](https://github.com/furkancavlak/planfilm/issues/3) |
+| Gerçek Mac'lerden deneme raporları | [#4](https://github.com/furkancavlak/planfilm/issues/4) |
+| Kılavuzun İngilizcesi | [#5](https://github.com/furkancavlak/planfilm/issues/5) |
+| Daha net tanıtım görüntüleri ve gerçek Studio ekran görüntüleri | [#6](https://github.com/furkancavlak/planfilm/issues/6) |
+| Mac ve Linux'ta Türkçe oda adları | [#7](https://github.com/furkancavlak/planfilm/issues/7) |
+
+Bir sorun mu buldun, listede olmayan bir şey mi istiyorsun? [Konu aç](https://github.com/furkancavlak/planfilm/issues/new). [good first issue](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) etiketliler başlamak için yeterince küçük.
+
 ## Açıkta geliştirildi
 
 PlanFilm MIT lisanslıdır: kullanmak, değiştirmek ve paylaşmak, ücretli işte kullanmak da serbesttir; kopyalarda telif satırı ve lisans metni kalır. Furkan Cavlak hazırladı, çalışmalarını [YouTube'da](https://www.youtube.com/@furkancavlak) paylaşıyor.

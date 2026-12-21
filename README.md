@@ -156,6 +156,22 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 | [The look of the renders (Turkish)](docs/art-direction.md) | [Making the tour (Turkish)](docs/tur-yapim.md) | [Camera motion (Turkish)](docs/tur-hareket.md) |
 | [Gardens and landscape (Turkish)](docs/tur-peyzaj.md) | [Tour automation (Turkish)](docs/tur-otomasyon.md) | [How these README panels are made](tools/readme/) |
 
+## What's next
+
+The open work is tracked as issues, so you can follow it, comment on it or pick one up.
+
+| Planned | Where |
+|---|---|
+| English interface for the Studio | [#1](https://github.com/furkancavlak/planfilm/issues/1) |
+| A setup card in the Studio that downloads Blender and the material pack | [#2](https://github.com/furkancavlak/planfilm/issues/2) |
+| Signing in to Claude Code or Codex from the Studio on macOS and Linux | [#3](https://github.com/furkancavlak/planfilm/issues/3) |
+| Test reports from real Macs | [#4](https://github.com/furkancavlak/planfilm/issues/4) |
+| English version of the manual | [#5](https://github.com/furkancavlak/planfilm/issues/5) |
+| Sharper README footage and real Studio screenshots | [#6](https://github.com/furkancavlak/planfilm/issues/6) |
+| Turkish room names on macOS and Linux | [#7](https://github.com/furkancavlak/planfilm/issues/7) |
+
+Found a problem or want something that is not on the list? [Open an issue](https://github.com/furkancavlak/planfilm/issues/new). The ones marked [good first issue](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small enough to start with.
+
 ## Built in the open
 
 PlanFilm is MIT licensed: you may use, change and share it, also for paid work, as long as the copyright line and licence text stay in the copies. It was made by Furkan Cavlak, who shares his work on [YouTube](https://www.youtube.com/@furkancavlak).
