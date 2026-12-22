@@ -42,7 +42,7 @@ const aiKey='planfilm-ai'
 const PNG=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
 // pending: the one automatic start a file selection earns (consent given before choosing it).
 // Every later start for the same drawing is an explicit button press.
-const ai={provider:'local',consent:false,status:null,statusError:null,loginNote:null,job:null,
+const ai={provider:'local',consent:false,status:null,statusError:null,loginNote:null,loginCommand:null,job:null,
   pending:null,manual:null,checked:null,watch:0,request:0}
 // Back → Devam with the same drawing and width keeps the preview an agent is bound to
 // (the server keeps previews 15 minutes), so navigation never re-sends the drawing.
@@ -1243,12 +1243,16 @@ async function aiLogin(){
   const provider=ai.provider
   if(!(provider in AI)||locked)return
   const name=aiName(provider)
-  const watch=++ai.watch
+  const watch=++ai.watch,already=ai.status?.[provider]?.connected===true
+  ai.loginCommand=null
   $('aiLogin').disabled=true
   try{
     const res=await api('ai/login',{provider})
     if(res?.started!==true)throw Error('Giriş başlatılamadı.')
-    ai.loginNote=name+' girişi kendi penceresinde açıldı. Orada tamamla; durum kendiliğinden yenilenir.'
+    if(watch!==ai.watch||ai.provider!==provider)return
+    ai.loginCommand=typeof res.command==='string'?res.command:null
+    ai.loginNote=res.window===false?'Giriş terminalde başlatılamadı. Aşağıdaki komutla giriş yap; durum kendiliğinden yenilenir.':
+      name+' girişi kendi penceresinde açıldı. Orada tamamla; durum kendiliğinden yenilenir.'
   }catch(e){
     ai.loginNote=e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message
     aiAccount()
@@ -1260,7 +1264,13 @@ async function aiLogin(){
     await sleep(3000)
     if(watch!==ai.watch||ai.provider!==provider)return
     await aiStatus()
-    if(ai.status?.[provider]?.connected===true){ai.loginNote=null;aiAccount();return}
+    if(ai.status?.[provider]?.connected===true){
+      ai.loginNote=null
+      // Switching accounts starts out signed in, so the command must stay readable.
+      if(!already)ai.loginCommand=null
+      aiAccount()
+      return
+    }
   }
 }
 function aiAccount(){
@@ -1293,6 +1303,11 @@ function aiAccount(){
   $('aiLogin').textContent=connected?'Başka hesapla giriş yap':aiName(p)+' ile giriş yap'
   $('aiLogin').classList.toggle('quiet',connected)
   $('aiLogin').disabled=locked
+  $('aiCommand').hidden=!installed||!ai.loginCommand
+  if($('aiCommandText').textContent!==(ai.loginCommand||'')){
+    $('aiCommandText').textContent=ai.loginCommand||''
+    $('aiCommandCopy').textContent='Kopyala'
+  }
   $('aiConsentName').textContent=AI[p]
   $('aiConsent').checked=ai.consent
   $('aiReady').textContent=aiReady()?'Hazır · seçtiğin JPG/PNG çizimlerde ajanlar kendiliğinden başlar. Önizlemeyi de bu model hazırlar.':
@@ -1312,6 +1327,7 @@ for(const r of document.querySelectorAll('input[name="aiProvider"]')){
     ai.consent=false
     ai.pending=null
     ai.loginNote=null
+    ai.loginCommand=null
     ai.watch++
     aiSave()
     aiAccount()
@@ -1331,6 +1347,10 @@ $('aiConsent').onchange=()=>{
   aiRender()
 }
 $('aiRefresh').onclick=()=>aiStatus()
+$('aiCommandCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('aiCommandText').textContent);$('aiCommandCopy').textContent='Kopyalandı'}
+  catch{$('aiCommandCopy').textContent='Komutu seçip kopyala'}
+}
 $('aiLogin').onclick=aiLogin
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&ai.provider in AI&&state)aiStatus()

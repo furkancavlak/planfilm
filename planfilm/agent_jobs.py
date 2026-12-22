@@ -346,8 +346,8 @@ class AgentJobs:
         with self.ws.lock:
             require(expected, "Plan sürümü gerekli. Sayfayı yenileyin.")
             self.ws._check_revision(expected)
-        _module("providers").login(provider)
-        return dict(started=True)
+        result = _module("providers").login(provider)
+        return dict(started=True, window=result["window"], command=result["command"])
 
     def start(self, provider, consent, raw, expected):
         require(provider in PROVIDERS, "Bir ajan sağlayıcısı seçin.")

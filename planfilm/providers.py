@@ -16,9 +16,11 @@ import base64
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -32,6 +34,7 @@ ASK_TIMEOUT = 300
 STATUS_TIMEOUT = 15
 POLL_INTERVAL = 0.1
 LOGIN_SETTLE = 2.0
+LOGIN_START = 10.0
 OUTPUT_LIMIT = 8 * 1024 * 1024
 ERROR_LIMIT = 256 * 1024
 MAX_PROMPT = 200_000
@@ -64,6 +67,23 @@ _SHIMS = {
 # and nested-session policies intact, including when Studio itself runs in an agent.
 _INHERITED_SESSION = frozenset({"CLAUDE_CODE_SSE_PORT", "ENABLE_IDE_INTEGRATION"})
 
+# Where each CLI keeps its sign-in when the user moved it. A new terminal does not inherit
+# Studio's environment, so these are repeated there; otherwise status() would look elsewhere.
+_LOGIN_HOMES = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
+
+# Linux terminals and the option after which each one takes a program and its arguments.
+_LINUX_TERMINALS = (
+    ("x-terminal-emulator", "-e"),
+    ("gnome-terminal", "--"),
+    ("ptyxis", "--"),
+    ("konsole", "-e"),
+    ("xfce4-terminal", "-x"),
+    ("kitty", None),
+    ("alacritty", "-e"),
+    ("foot", None),
+    ("xterm", "-e"),
+)
+
 _LOGINS: dict[str, subprocess.Popen] = {}
 _LOGIN_LOCK = threading.Lock()
 
@@ -81,8 +101,12 @@ def status() -> dict:
     return entries
 
 
-def login(provider: str) -> None:
-    """Open the provider's own interactive sign-in in a visible terminal (user-requested)."""
+def login(provider: str) -> dict:
+    """Open the provider's own interactive sign-in in a visible terminal (user-requested).
+
+    ``window`` tells whether a terminal was opened. ``command`` is the same sign-in as a shell
+    command the user can run by hand; it is None on Windows, where the console always opens.
+    """
     _check_provider(provider)
     if provider == "fable":
         provider = "claude"
@@ -91,13 +115,18 @@ def login(provider: str) -> None:
     if command is None:
         raise ValueError(_missing(provider))
     arguments = ["auth", "login"] if provider == "claude" else ["login"]
+    if os.name != "nt":
+        return _login_posix(provider, [*command, *arguments])
+    opened = {"window": True, "command": None}
     with _LOGIN_LOCK:
         running = _LOGINS.get(provider)
         if running is not None and running.poll() is None:
-            return
-        options: dict = {"cwd": tempfile.gettempdir(), "env": _environment()}
-        if os.name == "nt":
-            options["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+            return opened
+        options: dict = {
+            "cwd": tempfile.gettempdir(),
+            "env": _environment(),
+            "creationflags": getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+        }
         try:
             process = subprocess.Popen([*command, *arguments], **options)
         except OSError as error:
@@ -106,9 +135,91 @@ def login(provider: str) -> None:
     try:
         code = process.wait(timeout=LOGIN_SETTLE)
     except subprocess.TimeoutExpired:
-        return
+        return opened
     if code:
         raise ValueError(f"{label} girişi başlatılamadı. Terminal penceresini kontrol edin.")
+    return opened
+
+
+def _login_posix(provider: str, command: list[str]) -> dict:
+    """Run the sign-in in a new terminal window; without one, only the command is returned."""
+    home = _LOGIN_HOMES[provider]
+    if value := os.environ.get(home):
+        command = ["env", f"{home}={value}", *command]
+    line = shlex.join(command)
+    with _LOGIN_LOCK:
+        running = _LOGINS.get(provider)
+        window = running is not None and running.poll() is None
+        if not window:
+            process = _open_terminal(line, LABELS[provider])
+            window = process is not None
+            if process is not None:
+                _LOGINS[provider] = process
+    return {"window": window, "command": line}
+
+
+def _terminals(script: str) -> list[list[str]]:
+    """Commands that open ``script`` in a terminal window, in order of preference."""
+    if sys.platform == "darwin":
+        return [["/usr/bin/open", "-a", "Terminal", script]]
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return []
+    found = ((_which(name), option) for name, option in _LINUX_TERMINALS)
+    return [
+        [path, *([option] if option else []), "/bin/sh", script] for path, option in found if path
+    ]
+
+
+def _open_terminal(line: str, label: str) -> subprocess.Popen | None:
+    """Start the first terminal that really runs the sign-in; None when none does.
+
+    A terminal can report success without running anything: macOS Terminal types the script's
+    path into the user's shell, where a stray key press breaks it. The script removes itself as
+    its first step, so its disappearance is the proof that the sign-in started.
+    """
+    try:
+        handle, name = tempfile.mkstemp(prefix="planfilm-login-", suffix=".command")
+    except OSError:
+        return None
+    script = Path(name)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(
+                "#!/bin/sh\n"
+                f"rm -f {shlex.quote(name)}\n"
+                f"{line}\n"
+                f"echo; echo {shlex.quote(f'{label} girişi bitti. Studio sayfasına dönebilirsin.')}\n"
+                "printf \"Kapatmak için Enter'a bas. \"\n"
+                "read -r _\n"
+            )
+        script.chmod(0o700)
+        for terminal in _terminals(name):
+            try:
+                process = subprocess.Popen(
+                    terminal,
+                    cwd=tempfile.gettempdir(),
+                    env=_environment(),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            except OSError:
+                continue
+            deadline = time.monotonic() + LOGIN_START
+            while script.exists():
+                if process.poll():
+                    break  # this terminal failed; try the next one
+                if time.monotonic() >= deadline:
+                    script.unlink(missing_ok=True)
+                    return None  # a window may be open, so do not open another
+                time.sleep(POLL_INTERVAL)
+            else:
+                return process
+    except OSError:
+        pass
+    script.unlink(missing_ok=True)
+    return None
 
 
 def validate(provider: str) -> None:
