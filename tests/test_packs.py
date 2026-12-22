@@ -59,6 +59,22 @@ class Switch(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agents.validate(dict(self.plan, pack=bad))
 
+    def test_load_reads_only_a_shipped_file_whatever_the_value(self):
+        """JSON values were already refused by the old membership test; this pins the explicit
+        str check and the stem lookup. Only Sneaky (not producible from JSON) told old from new."""
+        class Sneaky(str):
+            """A str that claims to equal every name (not reachable from JSON, but cheap to rule out)."""
+
+            def __eq__(self, other):
+                return True
+
+            __hash__ = str.__hash__
+
+        for bad in ("../klasik", "packs/klasik", "klasik\x00", "klasik.json", "KLASIK ",
+                    None, 3, 3.0, True, ["klasik"], {"klasik": 1}, ("klasik",), Sneaky("../../x")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "Mobilya paketi bulunamadı"):
+                packs.load({"pack": bad})
+
     def test_named_styles_keep_their_code_palette(self):
         # The pack switch reads brass and ceramic from overrides; no style may set them.
         from planfilm.furnishings import palette_overrides

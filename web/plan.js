@@ -2,10 +2,29 @@
 export const rooms = {living:'Salon',dining:'Yemek alanı',kitchen:'Mutfak',bedroom:'Yatak odası',bath:'Banyo',hall:'Hol',terrace:'Teras',study:'Çalışma odası',play:'Oyun odası',closet:'Giyinme',stairs:'Merdiven',other:'Diğer'}
 export const items = {sofa:'Kanepe',chair:'Sandalye',table:'Masa',coffee:'Sehpa',bed:'Çift kişilik yatak',single:'Tek kişilik yatak',desk:'Çalışma masası',cabinet:'Dolap',counter:'Tezgâh',island:'Ada',sink:'Lavabo',toilet:'Klozet',shower:'Duş',tub:'Küvet',plant:'Bitki',rug:'Halı',stairs:'Merdiven',car:'Otomobil',tv:'Televizyon'}
 export const openings = {door:'Kapı',window:'Pencere',passage:'Geçiş'}
+// The one check for an address that reaches a src or href: a file the Studio serves,
+// exactly /files/<name> on this origin, or a blob: made in this tab. Raw %, \, ?, # and the
+// names . and .. are refused before parsing, then the parsed URL must say the same thing.
+// Anything else gives '' and the caller leaves the element out.
+export function mediaURL(value){
+  if(typeof value!=='string'||value.length>2048||typeof location==='undefined')return ''
+  const origin=location.origin
+  if(value.startsWith('blob:'))return value.startsWith('blob:'+origin+'/')&&/^[\w-]+$/.test(value.slice(origin.length+6))?value:''
+  const name=/^\/files\/([^/\\%?#\s]+)$/.exec(value)?.[1]
+  if(!name||name==='.'||name==='..')return ''
+  try{
+    const url=new URL(value,origin)
+    return url.origin===origin&&url.pathname===value&&!url.search&&!url.hash?value:''
+  }catch{return ''}
+}
+// Model and director frames arrive as inline PNG data only (the server writes PNG).
+export const PNG_DATA=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
+export const pngData=v=>typeof v==='string'&&v.length<12e6&&PNG_DATA.test(v)?v:''
 export const escape = s => String(s ?? '').replace(/[<>&"']/g, c => '&#'+c.charCodeAt(0)+';')
 export const fmt = n => n.toLocaleString('tr-TR',{maximumFractionDigits:2})
 export const length = ([a,b,c,d]) => Math.hypot(c-a,d-b)
 export const bbox = f => {
+  f=clean(f)
   const points = f.walls.flatMap(([a,b,c,d])=>[[a,b],[c,d]])
   for (const {rect:[x,y,w,h]} of [...f.rooms,...f.items]) points.push([x,y],[x+w,y+h])
   if(!points.length) return [0,0,12,9]
@@ -55,13 +74,37 @@ function motif({kind,rect:[x,y,rw,rh],rotation=0}) {
   return `<g transform="translate(${x+rw/2} ${y+rh/2}) rotate(${rotation}) translate(${-w/2} ${-h/2})">${body}</g>`
 }
 
+// Everything draw() writes into markup passes through these first: geometry becomes a
+// finite number, ids become word characters, and names are escaped where they are shown.
+// A plan can come from another person and room names from OCR or a model.
+const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0}
+const nums=(v,n)=>Array.from({length:n},(_,i)=>num(Array.isArray(v)?v[i]:undefined))
+const list=v=>Array.isArray(v)?v:[]
+const text=v=>typeof v==='string'?v:String(v??'')
+function clean(f){
+  const walls=list(f.walls).map(w=>nums(w,5))
+  return {...f,
+    walls,
+    parapets:list(f.parapets).filter(Number.isInteger),
+    rooms:list(f.rooms).map(r=>({...r,name:text(r?.name),kind:text(r?.kind),rect:nums(r?.rect,4)})),
+    items:list(f.items).map(i=>({...i,kind:text(i?.kind),rotation:num(i?.rotation),rect:nums(i?.rect,4)})),
+    openings:list(f.openings).map(o=>({...o,kind:text(o?.kind),origin:text(o?.origin),
+      wall:Number.isInteger(o?.wall)&&o.wall>=0&&o.wall<walls.length?o.wall:-1,width:num(o?.width),offset:num(o?.offset)})),
+    source_box:f.source_box&&nums(f.source_box,4),
+    px_per_m:f.px_per_m&&num(f.px_per_m)}
+}
+
 export function draw(svg,f,ui){
-  const width=ui.width||svg.clientWidth,height=ui.height||svg.clientHeight,narrow=width<=720
-  const prefix=ui.patternPrefix||''
-  const [x,y,w,h]=ui.bounds,compact=ui.compact
+  f=clean(f)
+  const width=num(ui.width||svg.clientWidth),height=num(ui.height||svg.clientHeight),narrow=width<=720
+  const prefix=text(ui.patternPrefix).replace(/[^\w-]/g,'')
+  const [x,y,w,h]=nums(ui.bounds,4),compact=ui.compact,zoom=num(ui.zoom),dx=num(ui.dx),dy=num(ui.dy)
+  // The shape being drawn: {rect:[x,y,w,h]} or {line:[x1,y1,x2,y2]} in metres.
+  const [s1,s2,s3,s4]=nums(ui.sketch?.rect||ui.sketch?.line,4)
+  const sketch=ui.sketch?.rect?rect(s1,s2,s3,s4):ui.sketch?.line?path(`M${s1} ${s2}L${s3} ${s4}`):''
   const top=compact?12:narrow?51:69,bottom=compact?12:narrow?108:69,left=compact||narrow?0:56
-  const scale=ui.zoom*Math.min((width-left-(compact?24:narrow?64:134))/w,(height-top-bottom-(compact?12:narrow?48:72))/h)
-  const tx=(width+left-w*scale)/2-x*scale+ui.dx,ty=(height+top-bottom-h*scale)/2-y*scale+ui.dy
+  const scale=zoom*Math.min((width-left-(compact?24:narrow?64:134))/w,(height-top-bottom-(compact?12:narrow?48:72))/h)
+  const tx=(width+left-w*scale)/2-x*scale+dx,ty=(height+top-bottom-h*scale)/2-y*scale+dy
   ui.camera={tx,ty,scale}
   const selected=(type,i)=>ui.selected?.type===type && ui.selected.index===i
   const group=(type,i,body)=>`<g data-type="${type}" data-index="${i}">${body}</g>`
@@ -82,16 +125,17 @@ export function draw(svg,f,ui){
     if(ww*scale>90)marks+=ruler(tx+ox*scale,ty+oy*scale-d,ww*scale,0)
     if(hh*scale>90)marks+=ruler(tx+ox*scale-d,ty+(oy+hh)*scale,hh*scale,-90)
   }
-  if(ui.source && ui.url && f.source_box && f.px_per_m){
+  const href=mediaURL(ui.url)
+  if(ui.source && href && f.source_box && f.px_per_m){
     const [sx,sy,sw,sh]=f.source_box
-    content+=`<g transform="scale(${1/f.px_per_m})"><clipPath id="${prefix}panel">${rect(-.4*f.px_per_m,-.4*f.px_per_m,sw+.8*f.px_per_m,sh+.8*f.px_per_m,'black')}</clipPath><image href="${escape(ui.url)}" clip-path="url(#${prefix}panel)" x="${-sx}" y="${-sy}" opacity=".82" pointer-events="none"/></g>`
+    content+=`<g transform="scale(${1/f.px_per_m})"><clipPath id="${prefix}panel">${rect(-.4*f.px_per_m,-.4*f.px_per_m,sw+.8*f.px_per_m,sh+.8*f.px_per_m,'black')}</clipPath><image href="${escape(href)}" clip-path="url(#${prefix}panel)" x="${-sx}" y="${-sy}" opacity=".82" pointer-events="none"/></g>`
   }
   if(ui.lower && ui.underlay){
-    for(const [a,b,c,d,t] of ui.underlay.walls){
+    for(const [a,b,c,d,t] of list(ui.underlay.walls).map(w=>nums(w,5))){
       content+=path(`M${a} ${b}L${c} ${d}`,`stroke="#b45334" stroke-opacity=".6" stroke-width="${t}" stroke-dasharray=".16 .08" pointer-events="none"`)
     }
   }
-  const overlay=(ui.source && ui.url && f.source_box)||(ui.lower && ui.underlay)
+  const overlay=(ui.source && href && f.source_box)||(ui.lower && ui.underlay)
   const areas=new Map()
   f.rooms.forEach(({name,rect:[,,w,h]},i)=>{
     const part=areas.get(name)||{sum:0,index:i,max:0}
@@ -138,6 +182,7 @@ export function draw(svg,f,ui){
     content+=group('walls',i,path(line,`stroke="${selected('walls',i)?highlight:color}" stroke-linecap="square" stroke-width="${t}"`)+core+path(line,`stroke="transparent" stroke-width="${Math.max(t,9/scale)}"`))
   })
   f.openings.forEach(({wall,kind,width:u,offset,origin},i)=>{
+    if(wall<0)return
     const [a,b,c,d,t]=f.walls[wall],col=selected('openings',i)?highlight:origin==='concept'?'#a3460c':edge
     const transform=`translate(${a} ${b}) rotate(${Math.atan2(d-b,c-a)*180/Math.PI}) translate(${offset-u/2} 0)`
     let body=rect(0,-t/2-.01,u,t+.02,origin==='concept'?'#ed9251':paper)
@@ -146,7 +191,7 @@ export function draw(svg,f,ui){
     content+=group('openings',i,`<g transform="${transform}" stroke="${col}" stroke-width=".022">${body}${rect(0,-.15,u,.3,'transparent',0,'stroke="none"')}</g>`)
     if(selected('openings',i))selection+=rect(0,-t/2,u,t,'none',0,`transform="${transform}"`)
   })
-  if(ui.sketch)selection+=ui.sketch
+  selection+=sketch
   svg.innerHTML=`<defs>
     <pattern id="${prefix}wood" width="2.4" height=".46" patternUnits="userSpaceOnUse"><path d="M0 0h2.4M0 .23h2.4M0 0v.23M1.2 .23v.23" stroke="#946626" opacity=".115" stroke-width=".015"/></pattern>
     <pattern id="${prefix}tile" width=".45" height=".45" patternUnits="userSpaceOnUse"><path d="M0 .45V0h.45" fill="none" stroke="#6a939b" opacity=".22" stroke-width=".025"/></pattern>

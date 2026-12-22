@@ -9,7 +9,8 @@
 (function(){
   const q=new URLSearchParams(decodeURIComponent(location.hash.slice(1)));
   window.Q=q;
-  const lang=q.get('lang')||'tr';
+  // Only the languages build.py writes (LANGS); anything else falls back to Turkish.
+  const lang=['en','tr'].includes(q.get('lang'))?q.get('lang'):'tr';
   document.documentElement.lang=lang;
   const s=document.createElement('script');
   s.src='strings.'+lang+'.js';
@@ -22,7 +23,15 @@
     if(window.init)window.init(window.S,q);
     const m=q.get('mode'),b=document.body;
     if(m==='mask'){b.classList.add('layer','mask');document.querySelectorAll('.hole').forEach(e=>e.classList.add('show'))}
-    if(m==='layer'){b.classList.add('layer');document.querySelectorAll(q.get('sel')).forEach(e=>e.classList.add('show'))}
+    // sel is one or more class selectors such as ".s1 .act"; anything else shows nothing,
+    // and ready is still set below so the build never waits on a bad value.
+    const sel=q.get('sel')||'';
+    if(m==='layer'){
+      b.classList.add('layer');
+      if(/^\.[A-Za-z_][\w-]*(?:\s+\.[A-Za-z_][\w-]*)*$/.test(sel)){
+        try{document.querySelectorAll(sel).forEach(e=>e.classList.add('show'))}catch{}
+      }
+    }
     if(m==='film')b.classList.add('film');
     const pick=q.get('pick');
     if(pick)document.querySelectorAll('[data-pick]').forEach(e=>e.hidden=e.dataset.pick!==pick);

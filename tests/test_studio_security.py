@@ -1,0 +1,106 @@
+"""Studio over real HTTP: other origins are refused, only listed files are served, and a
+served file's type never comes from the system table (so nothing becomes text/html)."""
+
+import json
+import mimetypes
+import threading
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from planfilm.studio import make_server
+
+
+class StudioSecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
+        self.enterContext(patch("planfilm.room_reader.ocr_status",
+                                return_value={"reader": "windows", "turkish": True}))
+        self.server = self.enterContext(make_server(self.root, 0))  # ephemeral port
+        self.port = self.server.server_port
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        # One listed render: x.png, x.glb and x.blend are addressable, nothing else.
+        for name in ("x.png", "x.glb", "x.blend", "secret.txt", "plan-old.weird"):
+            (self.root / name).write_bytes(b"\x89PNG\r\n\x1a\n" if name.endswith(".png") else b"data")
+        self.server.workspace.data["outputs"] = [
+            dict(file="x", floor=0, view="iso", quality="draft", revision="r")
+        ]
+        # A source drawing whose suffix no table knows (an old or hand-edited session.json).
+        self.server.workspace.data["source"] = "plan-old.weird"
+
+    def request(self, method, path, headers=None, body=None):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            headers = {"Host": f"127.0.0.1:{self.port}", **(headers or {})}
+            if body is not None:
+                headers["Content-Length"] = str(len(body))
+            for key, value in headers.items():
+                if value is not None:
+                    conn.putheader(key, value)
+            conn.endheaders(body)
+            reply = conn.getresponse()
+            return reply.status, dict(reply.getheaders()), reply.read()
+        finally:
+            conn.close()
+
+    def test_other_origins_and_hosts_are_refused_for_every_route(self):
+        local = f"http://127.0.0.1:{self.port}"
+        refused = [
+            ("GET", "/api/state", {"Host": "evil.example"}),  # DNS rebinding
+            ("GET", "/api/state", {"Host": f"evil.example:{self.port}"}),
+            ("GET", "/api/state", {"Origin": "http://evil.example"}),
+            ("GET", "/api/state", {"Origin": "null"}),
+            ("GET", "/files/x.png", {"Sec-Fetch-Site": "cross-site"}),
+            ("GET", "/", {"Sec-Fetch-Site": "cross-site"}),
+            ("POST", "/api/plan?reset=1", {"Origin": "http://localhost:3000"}),
+            ("POST", "/api/plan?reset=1", {"Origin": "http://evil.example", "Content-Type": "text/plain"}),
+            ("POST", "/api/connection", {"Origin": "null"}),
+        ]
+        for method, path, headers in refused:
+            with self.subTest(method=method, path=path, headers=headers):
+                body = b"{}" if method == "POST" else None
+                status, _, data = self.request(method, path, headers, body)
+                self.assertEqual(status, 403)
+                self.assertIn("Yalnızca yerel", json.loads(data)["error"])
+        for headers in ({}, {"Origin": local}, {"Sec-Fetch-Site": "same-origin"},
+                        {"Host": f"localhost:{self.port}", "Origin": f"http://localhost:{self.port}"}):
+            with self.subTest(allowed=headers):
+                self.assertEqual(self.request("GET", "/api/state", headers)[0], 200)
+
+    def test_only_listed_files_are_served(self):
+        self.assertEqual(self.request("GET", "/files/x.png")[0], 200)
+        for path in (
+            "/files/secret.txt", "/files/session.json", "/files/../session.json",
+            "/files/%2e%2e/session.json", "/files/..%5csecret.txt", "/files/x.png/",
+            "/files/./x.png", "/files//x.png", "/files/X.PNG",
+            "/catalog/../planfilm/studio.py", "/catalog/preview/../../../planfilm/studio.webp",
+            "/catalog/environment-../../x.webp", "/../planfilm/studio.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.request("GET", path)[0], 404)
+
+    def test_types_come_from_the_fixed_table_or_download_as_bytes(self):
+        # A system table that calls everything HTML changes nothing.
+        with patch.object(mimetypes, "guess_type", return_value=("text/html", None)):
+            for path, expected in (
+                ("/files/x.png", "image/png"),
+                ("/files/x.glb", "model/gltf-binary"),
+                ("/files/x.blend", "application/octet-stream"),
+                ("/files/plan-old.weird", "application/octet-stream"),
+                ("/api/state", "application/json; charset=utf-8"),
+            ):
+                with self.subTest(path=path):
+                    status, headers, _ = self.request("GET", path)
+                    self.assertEqual((status, headers["Content-Type"]), (200, expected))
+                    self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+                    self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
+
+
+if __name__ == "__main__":
+    unittest.main()

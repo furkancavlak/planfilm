@@ -23,7 +23,7 @@
 // set=styles: web/catalog/model-<id>.webp; set=gardens: web/catalog/environment-<id>.webp.
 // Names: Turkish from the app (catalog.js, written by build.py), English from strings.en.json.
 function init(S,q){
-  const set=q.get('set')||'styles', items=CATALOG[set];
+  const set=q.get('set')==='gardens'?'gardens':'styles', items=CATALOG[set];
   const pic=set==='styles'?'model':'environment';
   document.getElementById('title').textContent=S[set+'.title'];
   document.getElementById('count').innerHTML=S[set+'.count'];
