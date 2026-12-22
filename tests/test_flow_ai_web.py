@@ -151,7 +151,8 @@ class FlowPage(unittest.TestCase):
         self.assertTrue(all(s.get("src") == "flow.js" for s in self.markup.scripts))
 
     def test_model_preview_is_png_data_only(self):
-        match = re.search(r"const PNG=/(.+)/\n", self.js)
+        # The shared check lives in plan.js (also run in Node by test_web_security).
+        match = re.search(r"export const PNG_DATA=/(.+)/\n", read("plan.js"))
         self.assertIsNotNone(match)
         pattern = re.compile(match[1].replace("\\/", "/"))
         self.assertTrue(pattern.fullmatch("data:image/png;base64,iVBORw0KGgo="))
@@ -162,7 +163,8 @@ class FlowPage(unittest.TestCase):
             'data:image/png;base64,AA" onerror="x',
         ):
             self.assertIsNone(pattern.fullmatch(bad), bad)
-        self.assertIn("PNG.test(r.preview)", self.js)
+        self.assertIn("import {draw,mediaURL,pngData} from './plan.js'", self.js)
+        self.assertIn("const aiPreview=r=>!!pngData(r.preview)", self.js)
         self.assertIn("if(aiPreview(r)){", block(self.js, "function aiProposal("))
 
     def test_http_contract_and_stages(self):
@@ -494,7 +496,7 @@ class FlowPage(unittest.TestCase):
             self.assertIn(text, self.js)
         self.assertIn("Yerel önizlemeyle devam et", self.visible)
         # Round frames pass the same PNG data check as every other model image.
-        self.assertIn("const dirImage=v=>typeof v==='string'&&v.length<12e6&&PNG.test(v)?v:null", self.js)
+        self.assertIn("const dirImage=v=>pngData(v)||null", self.js)
         self.assertIn("image:dirImage(r?.image)", self.js)
 
     def test_director_adopts_like_a_normal_preview(self):

@@ -1,5 +1,5 @@
 import {scenePicker} from './scene.js'
-import {draw} from './plan.js'
+import {draw,mediaURL,pngData} from './plan.js'
 import {groundRoute, paintRoute, importBounds} from './overlay.js'
 
 const $=id=>document.getElementById(id)
@@ -38,8 +38,9 @@ const aiGuides={
 // Fable runs through Claude Code, so it shares the Claude Code setup guidance.
 aiGuides.fable=aiGuides.claude
 const aiKey='planfilm-ai'
-// Model previews are only ever shown as inline PNG data.
-const PNG=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
+// Model previews, director and draft frames are only ever shown as inline PNG data (pngData);
+// files the Studio serves only as /files/<name> (mediaURL). Both live in plan.js.
+const frameImages=list=>Array.isArray(list)?list.filter(i=>i&&typeof i==='object'&&pngData(i.src)):[]
 // pending: the one automatic start a file selection earns (consent given before choosing it).
 // Every later start for the same drawing is an explicit button press.
 const ai={provider:'local',consent:false,status:null,statusError:null,loginNote:null,loginCommand:null,job:null,
@@ -282,7 +283,7 @@ function showDraft(d){
   review()
   const r=d.frameResult
   if(!r)return
-  images=r.images||[]
+  images=frameImages(r.images)
   if(images.length)frame(0)
   showCritique(r)
 }
@@ -785,8 +786,8 @@ async function sample(current){
   try{
     const res=await api('flow/frames',{ticket:current.ticket})
     current.frameResult=res
-    images=res.images
-    frame(0)
+    images=frameImages(res.images)
+    if(images.length)frame(0)
     showCritique(res)
   }catch(e){
     $('notices').append(node('p',e.message+' Şu an yalnızca planı görüyorsun.','problem'))
@@ -799,18 +800,21 @@ function artifacts(){
   const all=[]
   for(const row of state.outputs){
     for(const key of ['url','movie','assembly','walk','edit','showcase','explore','exterior','tour']){
-      if(!row[key])continue
+      if(!mediaURL(row[key]))continue
       const kind=key==='url'?row.view:key==='movie'?(row.view==='iso'?'orbit':'clip'):key
       all.push({row,kind,url:row[key],film:key!=='url'})
     }
   }
   return all
 }
+// Output links (as a list) only for an address mediaURL() accepts; otherwise none.
 function download(text,url,main=false){
+  url=mediaURL(url)
+  if(!url)return []
   const a=node('a',text,main?'primary':'link')
   a.href=url
   a.download=url.split('/').pop()
-  return a
+  return [a]
 }
 function output(item){
   const {row,kind,url,film}=item
@@ -835,11 +839,11 @@ function output(item){
     select.onchange=()=>output(all[select.value])
     files.append(select)
   }
-  files.append(download(film?'Filmi indir · MP4':'Görseli indir · PNG',url,true))
-  if(!film)files.append(download('Blender dosyası · BLEND',row.blend),download('3B model · GLB',row.glb))
-  if(film&&['clip','orbit'].includes(kind))files.append(download('Blender dosyası · BLEND',row.motionBlend))
-  if(kind==='assembly')files.append(download('Blender dosyası · BLEND',row.assemblyBlend))
-  if(film&&row[kind+'Blend'])files.append(download('Blender sahnesi · BLEND',row[kind+'Blend']))
+  files.append(...download(film?'Filmi indir · MP4':'Görseli indir · PNG',url,true))
+  if(!film)files.append(...download('Blender dosyası · BLEND',row.blend),...download('3B model · GLB',row.glb))
+  if(film&&['clip','orbit'].includes(kind))files.append(...download('Blender dosyası · BLEND',row.motionBlend))
+  if(kind==='assembly')files.append(...download('Blender dosyası · BLEND',row.assemblyBlend))
+  if(film&&row[kind+'Blend'])files.append(...download('Blender sahnesi · BLEND',row[kind+'Blend']))
 }
 const storageKey='planfilm-flow'
 async function monitor(){
@@ -902,7 +906,7 @@ $('recent').onclick=()=>{show(4);output(artifacts()[0])}
 // explicit provider choice and consent in this tab. Preview, gate and render approval are unchanged.
 // Opus and Fable are both served through Claude Code.
 const aiName=p=>p==='codex'?'Codex':'Claude Code'
-const aiPreview=r=>typeof r.preview==='string'&&r.preview.length<12e6&&PNG.test(r.preview)
+const aiPreview=r=>!!pngData(r.preview)
 function aiReady(){
   const s=ai.status?.[ai.provider]
   return ai.provider in AI&&ai.consent&&s?.installed===true&&s?.connected===true
@@ -1384,7 +1388,7 @@ const dirLive=()=>!!director.job&&!dirDone(director.job.stage)
 // A run that has not produced an adopted preview yet holds approval and the editor.
 const dirBlocking=()=>!!director.job&&!director.job.adopted&&!director.job.continued
 const dirAvailable=()=>director.supported&&aiReady()&&!!state?.blender
-const dirImage=v=>typeof v==='string'&&v.length<12e6&&PNG.test(v)?v:null
+const dirImage=v=>pngData(v)||null
 const dirText=(v,max=1500)=>typeof v==='string'&&v.trim()?v.trim().slice(0,max):''
 const dirLines=v=>Array.isArray(v)?v.map(x=>dirText(x,2000)).filter(Boolean).slice(0,20):[]
 // Film rounds: the tile captions of a contact sheet, in tile order.

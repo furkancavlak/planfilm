@@ -54,9 +54,9 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply}){
     $('designHelp').textContent=help[k]
     $('roomChoice').hidden=k!=='groups'
     list.innerHTML=Object.entries(catalog[k]).map(([key,v])=>{
-      const pic=k==='groups'?'':'<img alt="" src="/catalog/'+k+'-'+key+'.webp">'
-      const colors=v.colors?.map(c=>'<i style="background:'+c+'"></i>').join('')||''
-      return '<button data-choice="'+key+'">'+pic+'<b>'+esc(v.name)+'<span>'+colors+'</span></b><small>'+esc(v.description)+'</small></button>'
+      const pic=k==='groups'?'':'<img alt="" src="/catalog/'+esc(k+'-'+key)+'.webp">'
+      const colors=v.colors?.map(c=>(/^#[0-9a-fA-F]{6}$/.test(c)?'<i style="background:'+c+'"></i>':'')).join('')||''
+      return '<button data-choice="'+esc(key)+'">'+pic+'<b>'+esc(v.name)+'<span>'+colors+'</span></b><small>'+esc(v.description)+'</small></button>'
     }).join('')
     if(!rooms.length&&k==='groups')$('designHelp').textContent='Önce kat planı araçlarından Oda ile zemin alanını çiz.'
     paint()

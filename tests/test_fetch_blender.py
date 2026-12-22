@@ -89,7 +89,8 @@ class Server:
                 pass
 
             def do_GET(self):
-                path = owner.folder / self.path.lstrip("/")
+                # Only files directly in the served folder, looked up by name.
+                path = {p.name: p for p in owner.folder.iterdir()}.get(self.path.lstrip("/"))
                 rng = self.headers.get("Range")
                 owner.requests.append((self.path, rng))
                 if self.path in owner.redirects:
@@ -98,7 +99,7 @@ class Server:
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
-                if not path.is_file():
+                if path is None or not path.is_file():
                     self.send_error(404)
                     return
                 raw = path.read_bytes()
@@ -810,6 +811,27 @@ class DmgInstall(Case):
                                                "--url-base", server.url, manifest=self.manifest)
         self.assertEqual(code, 7)
         self.assertIn("macOS", report["error"])
+
+
+class FakeServerConfinement(Case):
+    def test_serves_only_files_directly_in_its_folder(self):
+        from http.client import HTTPConnection
+
+        self.serve("a.bin", b"ok")
+        (self.base / "secret.txt").write_bytes(b"secret")
+        with Server(self.served) as server:
+            for path, status in (("/a.bin", 200), ("/../secret.txt", 404), ("/%2e%2e/secret.txt", 404),
+                                 ("/..\\secret.txt", 404), ("/" + str(self.base / "secret.txt"), 404)):
+                conn = HTTPConnection("127.0.0.1", server.httpd.server_address[1], timeout=10)
+                try:
+                    conn.request("GET", path)
+                    reply = conn.getresponse()
+                    body = reply.read()
+                finally:
+                    conn.close()
+                with self.subTest(path=path):
+                    self.assertEqual(reply.status, status)
+                    self.assertNotIn(b"secret", body)
 
 
 if __name__ == "__main__":

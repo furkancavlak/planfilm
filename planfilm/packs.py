@@ -134,9 +134,12 @@ def load(plan):
     if not isinstance(plan, dict) or "pack" not in plan:
         return None
     name = plan["pack"]
-    if name not in available():
+    # The file is the shipped one whose stem equals the plan's value; the plan's text never
+    # becomes part of a path, so a name with separators, "..", NUL or a non-string fails here.
+    shipped = {p.stem: p for p in FOLDER.glob("*.json")} if FOLDER.is_dir() else {}
+    if not isinstance(name, str) or name not in shipped:
         raise ValueError("Mobilya paketi bulunamadı: " + str(name))
-    pack = json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
+    pack = json.loads(shipped[name].read_text(encoding="utf-8"))
     return check(pack)
 
 

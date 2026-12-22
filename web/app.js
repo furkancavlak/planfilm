@@ -1,5 +1,5 @@
 import {px,groundRoute,paintRoute,importBounds} from './overlay.js'
-import {draw,bbox,length,rooms,items,openings,fmt,escape as esc} from './plan.js'
+import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL} from './plan.js'
 import {openRoute} from './route.js'
 import {openDesign} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
@@ -380,6 +380,8 @@ function splitPhoto(){
 $('photoSplit').oninput=splitPhoto
 async function comparePhoto(src,before=false){
   const request=++photoRequest,image=new Image()
+  src=mediaURL(src)
+  if(!src){$('photoHint').textContent='Görsel açılamadı. Bir JPEG veya PNG dosyası seç.';return}
   $('photoHint').textContent='Görsel açılıyor…'
   image.src=src
   try{
@@ -414,12 +416,14 @@ function openPhoto(out,before=false){
   $('photoSplit').setAttribute('aria-label',before?'Önceki görüntünün payı':'Blender görüntüsünün payı')
   $('photoBase').alt=before?'Önceki render':'Blender iç mekân renderı'
   $('photoSample').alt=before?'Yeni render':'Temsili fotoğraf denemesi'
-  $('photoBase').src=before?out.before:out.url
+  const base=mediaURL(before?out.before:out.url)
+  if(base)$('photoBase').src=base;else $('photoBase').removeAttribute('src')
   $('photoHint').textContent='Blender görüntüsüyle karşılaştırmak için JPEG veya PNG seç. Dosya tarayıcında kalır.'
   $('photoDialog').showModal()
   fitPhoto()
   if(before)return comparePhoto(out.url,true)
-  if(typeof out.photo==='string'&&/^\/files\/[^/\\?#]+\.(png|jpe?g)$/i.test(out.photo))comparePhoto(out.photo)
+  const photo=mediaURL(out.photo)
+  if(/\.(png|jpe?g)$/i.test(photo))comparePhoto(photo)
 }
 $('photoPick').onclick=()=>$('photoFile').click()
 $('photoFile').onchange=e=>{
@@ -605,8 +609,8 @@ function preview(){
   const out=output(),box=$('preview')
   box.classList.remove('full')
   $('renderedQuality').textContent=''
-  if(out){
-    const choices=[
+  // Only outputs whose address passes mediaURL() are offered; an invalid one is left out.
+  const choices=out?[
       {id:'still',label:'Görsel',url:out.url,blend:out.blend},
       {id:'detail',label:'Detay',url:out.detail},
       {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
@@ -616,7 +620,8 @@ function preview(){
       {id:'walk',label:'Yürüyüş',url:out.walk,blend:out.walkBlend,events:out.walkEvents},
       {id:'exterior',label:'Bahçe',url:out.exterior,blend:out.exteriorBlend},
       {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
-    ].filter(item=>item.url)
+    ].map(item=>({...item,url:mediaURL(item.url),blend:mediaURL(item.blend)})).filter(item=>item.url):[]
+  if(choices.length){
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
     const movie=movieLabels[selected.id]
     const quality=out[selected.id+'Quality']||out.quality
@@ -624,11 +629,11 @@ function preview(){
     $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
     const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
     const media=movie?`<video src="${esc(selected.url)}" aria-label="${movie}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
-    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:out.glb]].filter(p=>p[1])
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:mediaURL(out.glb)]].filter(p=>p[1])
     box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
     if(selected.events?.length)addChapters(box,selected.events,selected.id)
     if(selected.id==='still'&&out.url&&ui.view==='interior'){
-      for(const before of out.before?[false,true]:[false]){
+      for(const before of mediaURL(out.before)?[false,true]:[false]){
         const button=document.createElement('button')
         button.id=before?'renderCompare':'photoCompare'
         button.innerHTML='<i>'+icon('split')+'</i>'+(before?'Önce / sonra':'Fotoğraf denemesi')
@@ -819,12 +824,12 @@ svg.onpointermove=e=>{
     else {obj.offset=shift(orig.offset,wallPosition(obj.wall,p)-wallPosition(obj.wall,[x,y]));clampOpening(obj)}
   }else if(tool==='rooms'){
     drag.obj={name:'Oda '+(floor().rooms.length+1),kind:'other',rect:[Math.min(x,p[0]),Math.min(y,p[1]),Math.abs(dx),Math.abs(dy)]}
-    ui.sketch=`<rect x="${drag.obj.rect[0]}" y="${drag.obj.rect[1]}" width="${Math.abs(dx)}" height="${Math.abs(dy)}"/>`
+    ui.sketch={rect:[drag.obj.rect[0],drag.obj.rect[1],Math.abs(dx),Math.abs(dy)]}
     $('hint').textContent=fmt(Math.abs(dx))+' × '+fmt(Math.abs(dy))+' m'
   }else{
     const a=tool==='ruler'||Math.abs(dx)>Math.abs(dy)?p[0]:x,b=tool==='ruler'||Math.abs(dy)>=Math.abs(dx)?p[1]:y
     drag.obj=[x,y,a,b,.16]
-    ui.sketch=`<path d="M${x} ${y}L${a} ${b}"/>`
+    ui.sketch={line:[x,y,a,b]}
     $('hint').textContent=fmt(length(drag.obj))+' m'
   }
   paint()

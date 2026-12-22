@@ -2,7 +2,6 @@
 
 import copy
 import json
-import mimetypes
 import os
 import re
 import shutil
@@ -69,6 +68,7 @@ MIME_TYPES = {
     ".mp4": "video/mp4",
     ".webm": "video/webm",
     ".glb": "model/gltf-binary",
+    ".blend": "application/octet-stream",
     ".txt": "text/plain; charset=utf-8",
     ".log": "text/plain; charset=utf-8",
 }
@@ -886,11 +886,10 @@ class Handler(BaseHTTPRequestHandler):
         if path:
             if not path.is_file():
                 return self.reply(404, {"error": "Dosya bulunamadı."})
-            # A fixed table first: on Windows mimetypes reads the registry, which may lack
-            # .webp or map .js to text/plain, and nosniff then makes the browser refuse it.
-            mimetype = MIME_TYPES.get(path.suffix.lower()) or (
-                mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-            )
+            # A fixed table only: on Windows mimetypes reads the registry, which may lack
+            # .webp, map .js to text/plain (nosniff then makes the browser refuse it) or
+            # name any suffix text/html. Whatever is not listed downloads as bytes.
+            mimetype = MIME_TYPES.get(path.suffix.lower(), "application/octet-stream")
             length = path.stat().st_size
         else:
             payload = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
