@@ -73,7 +73,7 @@ window.S={
 "inst.title": "Install",
 "inst.count": "Double-click, it opens in your browser",
 "inst.win": "Double-click the file. Closing the window stops PlanFilm.",
-"inst.mac": "Double-click the file. The first time: right-click, Open.",
+"inst.mac": "Double-click the file. If blocked: Privacy & Security, Open Anyway.",
 "inst.linux": "Run it in a terminal in the project folder.",
 "how.title": "How it works",
 "how.count": "You stay in control at every step",

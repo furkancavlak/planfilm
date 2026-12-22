@@ -127,7 +127,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | --- | --- |
 | Blender is not found | Run `python install.py --blender`, or write the full path of your Blender on one line in `local/blender-path.txt`. |
 | Port 8848 is busy | Start on another port: `python install.py --port 8849`. |
-| macOS will not open `PlanFilm.command` | The first time, right-click it, choose Open, then Open again. |
+| macOS will not open `PlanFilm.command` | Click Done, then go to System Settings > Privacy & Security, scroll down to Security and click Open Anyway. Once is enough. |
 | You want to stop PlanFilm | `python install.py --stop`, or close the window if you started it with `start.cmd`. |
 
 [→ Every installer option](INSTALL.md)

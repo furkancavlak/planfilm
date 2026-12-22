@@ -53,7 +53,7 @@ window.S={
 "inst.title": "Kurulum",
 "inst.count": "Çift tıkla, tarayıcında açılsın",
 "inst.win": "Dosyaya çift tıkla. Pencereyi kapatınca PlanFilm durur.",
-"inst.mac": "Dosyaya çift tıkla. İlk seferde sağ tık, Aç.",
+"inst.mac": "Dosyaya çift tıkla. Engellenirse: Gizlilik ve Güvenlik, Yine de Aç.",
 "inst.linux": "Terminalde proje klasöründe çalıştır.",
 "how.title": "Nasıl çalışır",
 "how.count": "Her adımda kontrol sende",

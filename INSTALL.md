@@ -125,7 +125,8 @@ Work through the TODO list above, starting with step 1, and finish with step 8.
 - Windows: double-click `start.cmd`. It finds Python 3.11+ (offers to install Python 3.12 with
   winget if there is none), asks once whether to download Blender, then runs Studio in that
   window; closing the window stops PlanFilm.
-- macOS: double-click `PlanFilm.command` (the first time: right-click it, choose Open, then Open).
+- macOS: double-click `PlanFilm.command`. If macOS blocks it the first time, click Done, then go to
+  System Settings > Privacy & Security, scroll down to Security and click Open Anyway.
 - Linux: run `./start.sh` in a terminal (non-interactive, like an agent run).
 - One line in a terminal, without cloning first. `<REPO>` is the GitHub repository (for example
   `furkancavlak/planfilm`); it installs into `~/PlanFilm` or `%USERPROFILE%\PlanFilm`:
