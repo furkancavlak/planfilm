@@ -351,8 +351,10 @@ class Model:
                 head = sill + op.get("height", 1.38 if win else 2.18)
                 b(m, 0, head, w, t, cut - head, "wall")
                 if sill:
-                    b(m, 0, 0, w, t, min(cut, sill), "wall")
-                    b(m, 0, min(cut, sill) - 0.03, w, t + 0.045, 0.03, "marble")
+                    # The wall ends just inside the marble: two top faces in one plane render black.
+                    top = min(cut, sill)
+                    b(m, 0, 0, w, t, top - min(0.001, top / 2), "wall")
+                    b(m, 0, top - 0.03, w, t + 0.045, 0.03, "marble")
                 if op["kind"] == "passage":
                     continue
                 mat = "black" if win else "oak"
