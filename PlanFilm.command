@@ -1,6 +1,7 @@
 #!/bin/sh
 # PlanFilm for macOS: double-click to install and open Studio in this Terminal window.
-# First run only: macOS Gatekeeper may block a downloaded script; right-click PlanFilm.command > Open > Open.
+# First run only: macOS Gatekeeper may block a downloaded script; click Done, then
+# System Settings > Privacy & Security > Open Anyway.
 cd "$(dirname "$0")" || exit 1
 for py in python3.13 python3.12 python3.11 python3 python; do
   if command -v "$py" >/dev/null 2>&1 &&

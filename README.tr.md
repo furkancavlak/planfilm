@@ -127,7 +127,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | --- | --- |
 | Blender bulunamıyor | `python install.py --blender` çalıştır ya da Blender'ın tam yolunu tek satır olarak `local/blender-path.txt` dosyasına yaz. |
 | 8848 portu dolu | Başka portta başlat: `python install.py --port 8849`. |
-| macOS `PlanFilm.command` dosyasını açmıyor | İlk seferde sağ tıkla, Aç'ı seç, sonra yine Aç'a bas. |
+| macOS `PlanFilm.command` dosyasını açmıyor | Bitti'ye bas, sonra Sistem Ayarları > Gizlilik ve Güvenlik sayfasında Güvenlik bölümüne inip Yine de Aç'a bas. Bir kez yeterli. |
 | PlanFilm'i durdurmak istiyorsun | `python install.py --stop` çalıştır ya da `start.cmd` ile açtıysan pencereyi kapat. |
 
 [→ Kurulumun bütün seçenekleri](INSTALL.md)
