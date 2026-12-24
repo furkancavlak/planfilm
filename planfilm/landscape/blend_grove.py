@@ -7,7 +7,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from .blend_woodland import specimen
-from .environments import GARDENS, environment, tones
+from .environments import CROWNS, GARDENS, environment, outside, tones
 
 GROUND = -0.43
 
@@ -216,6 +216,8 @@ def grove(model, site):
                     x = min(x, site.pool.right - site.pool.width - 0.72)
             height *= 1.12 if shape != "broadleaf" else min(1, garden.height)
             spread *= garden.spread
+        if getattr(model, "film", False):
+            x, y = outside((x, y), site.bounds, CROWNS[shape][0] * height)
         model.collection(f"Grove {index:02d} | {name}")
         root = bpy.data.objects.new(name, None)
         model.group.objects.link(root)

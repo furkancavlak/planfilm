@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import tempfile
 import unittest
@@ -76,6 +77,16 @@ class Shots(unittest.TestCase):
                 with self.subTest(garden=garden, shot=s.title):
                     share = film_shots.covered(s.eye0, (*spot, 4.6, shape), walls)
                     self.assertLessEqual(share, 0.10)
+
+    def test_crowns_stay_outside_the_walls(self):
+        outside, box = film_shots.environments.outside, (0, 0, 12, 8)
+        self.assertEqual(outside((20, 4), box, 2.5), (20, 4))
+        x, y = outside((13.5, -1.0), box, 2.5)
+        self.assertAlmostEqual(math.hypot(x - 12, y), 2.5)
+        self.assertGreater(x, 13.5)
+        self.assertLess(y, -1.0)
+        for garden, g in film_shots.environments.GARDENS.items():
+            self.assertLessEqual(set(g.trees), set(film_shots.environments.CROWNS), garden)
 
     def test_a_tree_before_the_door_counts_as_covering(self):
         walls = [(x, 8.0, 1.5) for x in range(13)]

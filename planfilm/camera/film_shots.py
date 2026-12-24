@@ -26,8 +26,6 @@ GARDEN, WHOLE = 6.0, 0.94
 TOTAL = 52  # seconds the rooms are stretched towards
 # The tree by the house may hide this share of the walls at most, in any view of it.
 COVER = 0.05
-# Crown radius and lower edge of the tree shapes, in shares of the height.
-CROWNS = {"broadleaf": (0.42, 0.30), "palm": (0.40, 0.35), "cypress": (0.13, 0.08), "spruce": (0.32, 0.08)}
 # What a close look is worth taking of, best first.
 CLOSE = {"table": "Yemek masası", "coffee": "Sehpa", "desk": "Çalışma masası", "island": "Mutfak adası", "bed": "Yatak"}
 KITCHEN = ("island", "counter", "stove", "sink", "fridge", "cabinet")
@@ -297,7 +295,7 @@ def chosen_rooms(plan):
 def covered(eye, tree, walls):
     """Share of the wall points a tree ``(x, y, height, shape)`` hides from the lens."""
     x, y, height, shape = tree
-    radius, low = (height * v for v in CROWNS[shape])
+    radius, low = (height * v for v in environments.CROWNS[shape])
     hidden = 0
     for px, py, pz in walls:
         dx, dy = px - eye[0], py - eye[1]
@@ -348,8 +346,11 @@ def tree_place(plan, cuts, usual=None):
          for step in range(int((house.front - house.rear + 6) / 0.8))),
         key=lambda p: math.dist(p, usual),
     )
+    box = (house.left, house.rear, house.right, house.front)
     best = None
     for place in [usual, *places]:
+        if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
+            continue  # its branches would come through the wall
         if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:
             continue
         if yard and yard.pool and place[1] > house.front:
@@ -358,7 +359,7 @@ def tree_place(plan, cuts, usual=None):
         worst = 0.0
         for eye in views:
             walls = front + (side[house.left] if eye[0] < house.left else side[house.right] if eye[0] > house.right else [])
-            near = math.dist(eye[:2], place) < CROWNS[shape][0] * height + 1.2
+            near = math.dist(eye[:2], place) < environments.CROWNS[shape][0] * height + 1.2
             worst = max(worst, 1.0 if near else covered(eye, (*place, height, shape), walls))
         if best is None or worst < best[0] - 1e-9:
             best = worst, place
