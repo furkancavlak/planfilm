@@ -2,9 +2,11 @@
 
 import math
 
-from planfilm import blend_explore_bath, blend_explore_light, blend_explore_study
 import bpy
+
+from planfilm import blend_explore_bath, blend_explore_study
 from planfilm import showcase, walk
+from planfilm.lighting import blend as lighting
 
 
 def _landing(model, levels):
@@ -55,7 +57,7 @@ def _reveal(scene, model, plan, args):
     # Keep them off the paper and out of the rising walls.
     scene.frame_set(showcase.FRAMES)
     before = set(scene.objects)
-    blend_explore_light.setup(scene, model, plan, args)
+    lighting.downlights(scene, model, plan, args)
     blend_explore_bath.setup(model, plan)
     blend_explore_study.setup(model, plan)
     _landing(model, plan["floors"])

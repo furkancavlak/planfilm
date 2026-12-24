@@ -11,7 +11,7 @@ class WindowLandscapeTests(unittest.TestCase):
         scene_stubs.isolate(
             self,
             "blend_furniture",
-            "blend_lighting",
+            "lighting.blend",
             "blend_materials",
             "blend_stairs",
             "blend_estate",

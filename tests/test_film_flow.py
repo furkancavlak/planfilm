@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from planfilm import agents, brief, edit, film_music, film_pack, film_shots, film_style, film_titles
+from planfilm import agents, brief, edit, film_music, film_pack, film_shots, film_style, grading
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -48,14 +48,14 @@ class Titles(unittest.TestCase):
     def test_titles_name_the_plan_and_end_in_the_closing(self):
         plan = styled()
         cuts = edit.setups(plan)
-        rows = film_titles.titles(plan, cuts)
+        rows = grading.titles(plan, cuts)
         text = json.dumps(rows, ensure_ascii=False, default=str)
-        self.assertIn(film_titles.OPENING, text)
+        self.assertIn(grading.OPENING, text)
         self.assertIn(plan["name"].replace("•", "·"), text)
 
     def test_font_comes_with_blender_or_not_at_all(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(film_titles.font_file(Path(tmp) / "blender.exe"))
+            self.assertIsNone(grading.font_file(Path(tmp) / "blender.exe"))
 
 
 class Music(unittest.TestCase):

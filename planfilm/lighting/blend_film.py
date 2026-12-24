@@ -10,10 +10,13 @@ import os
 import tempfile
 from pathlib import Path
 
-from planfilm import blend_lighting
 import bpy
-from planfilm import edit, film_shots, film_style
 from mathutils import Vector
+
+from planfilm import edit, film_shots, film_style
+
+from . import settings
+from .blend_rooms import curves
 
 SKY = "daylight/afternoon.hdr"
 # Horizontal position of the brightest cloud in that sky, in degrees of the picture.
@@ -26,7 +29,7 @@ class Film:
 
     def __init__(self, scene, plan, cuts):
         self.level = plan["floors"][0]
-        self.box = film_style.box(self.level)
+        self.box = settings.box(self.level)
         self.number = None
         self.exposure = 0.0
         self.lamps = {}
@@ -34,7 +37,7 @@ class Film:
             if obj.type == "LIGHT" and obj.name.startswith(("Softbox", "Window sky")):
                 keyed = [
                     p.co.y
-                    for c in blend_lighting._curves(obj.data)
+                    for c in curves(obj.data)
                     if c.data_path == "energy"
                     for p in c.keyframe_points
                 ]
@@ -45,7 +48,7 @@ class Film:
         for obj in root.children if root else ():
             x, y = obj.location.x, -obj.location.y
             if any(abs(x - a) < 0.01 and abs(y - b) < 0.01 for a, b in hidden):
-                for curve in list(blend_lighting._curves(obj)):
+                for curve in list(curves(obj)):
                     if curve.data_path == "hide_render":
                         curve.mute = True
                 obj.hide_render = True
@@ -58,7 +61,7 @@ def _direction(bearing, elevation):
 
 
 def _clear_keys(owner, path):
-    for curve in list(blend_lighting._curves(owner)):
+    for curve in list(curves(owner)):
         if curve.data_path == path:
             for point in reversed(list(curve.keyframe_points)):
                 curve.keyframe_points.remove(point)
@@ -82,8 +85,8 @@ def sky(scene, strength):
         back = nodes.new("ShaderNodeBackground")
         out = nodes.new("ShaderNodeOutputWorld")
         towards = math.atan2(
-            math.cos(math.radians(film_style.SKY_BEARING)),
-            math.sin(math.radians(film_style.SKY_BEARING)),
+            math.cos(math.radians(settings.SKY_BEARING)),
+            math.sin(math.radians(settings.SKY_BEARING)),
         )
         path = Path(material_root()) / SKY
         if path.is_file():
@@ -175,7 +178,7 @@ def _meter(scene, film):
                 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]
                 for k in range(0, len(px), 4)
             ]
-            stops, _ = film_style.meter(light, stops)
+            stops, _ = settings.meter(light, stops)
     render.resolution_percentage, render.filepath = saved
     film.exposure = stops
     print(f"PlanFilm: oda pozlaması {stops:.2f}", flush=True)
@@ -191,10 +194,10 @@ def _light(scene, film, setup, yaw):
             view.white_balance_temperature = 5600
             view.white_balance_tint = 10
     if room:
-        k = film_style.INSIDE
-        bearing = film_style.room_sun(film.level, setup.room, yaw)
+        k = settings.INSIDE
+        bearing = settings.room_sun(film.level, setup.room, yaw)
     else:
-        k = film_style.OUTSIDE
+        k = settings.OUTSIDE
         bearing = k["bearing"]
     sky(scene, k["sky"])
     sun(scene, film, bearing, k["elevation"], k["power"], k["color"])
@@ -202,7 +205,7 @@ def _light(scene, film, setup, yaw):
         for name, energy in film.lamps.items():
             lamp = scene.objects[name].data
             lamp.animation_data_clear()
-            lamp.energy = energy * film_style.LAMPS
+            lamp.energy = energy * settings.LAMPS
         film.dimmed = True
 
 
@@ -221,7 +224,7 @@ def place(scene, film, setup, i):
             math.tan(math.radians(pose.pitch)) * camera.data.lens / camera.data.sensor_width
         )
     _clear_keys(scene, "cycles.film_exposure")
-    scene.cycles.film_exposure = (film_style.INSIDE if room else film_style.OUTSIDE)["exposure"]
+    scene.cycles.film_exposure = (settings.INSIDE if room else settings.OUTSIDE)["exposure"]
     if film.number != setup.number:
         film.number = setup.number
         _light(scene, film, setup, edit.pose(setup, setup.frames // 2).yaw)

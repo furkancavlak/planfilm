@@ -2,9 +2,12 @@
 
 import math
 
-from planfilm import blend_lighting, blend_stairs
 import bpy
 from mathutils import Matrix
+
+from planfilm import blend_stairs
+
+from .blend_rooms import area
 
 
 def _panels(level, above):
@@ -47,7 +50,7 @@ def _light_panel(model, rect, ceiling):
     # Share the ground floor's daylight fill budget between a broad bounce
     # and soft pools of warm light. Narrow passages get one centered row.
     power = 1.02 * w * d
-    blend_lighting.area(model, (cx, cy, ceiling - 0.085), min(w, d) * 0.82, power * 0.84)
+    area(model, (cx, cy, ceiling - 0.085), min(w, d) * 0.82, power * 0.84)
     model.group.objects[-1].visible_glossy = False
     xs = (-0.312, 0.312) if w >= 2.1 else (0.0,)
     ys = (-0.312, 0.312) if d >= 2.1 else (0.0,)

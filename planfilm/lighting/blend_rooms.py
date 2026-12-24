@@ -211,7 +211,7 @@ def canopy(model, level, ray):
 
 
 def environment_path(cinema):
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     default = root.parent / "local" / "materials"
     folder = Path(
         os.environ.get("PLANFILM_MATERIALS", default if default.is_dir() else root / "materials")
@@ -288,7 +288,7 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
     key.data.energy = preset.sun_energy
     key.data.color = preset.sun_color
     key.data.angle = math.radians(preset.sun_angle)
-    from planfilm import blend_sun
+    from . import blend_sun
 
     if preset_id in blend_sun.SKY_GRADES:
         # A low sun: find a bearing that reaches the photographed floor, then paint
@@ -359,7 +359,7 @@ TOUR_EXTERIOR_LIFT = {"morning": 1.25, "golden": 1.3, "dusk": 2.6, "night": 3.4}
 TOUR_DRAWING_END = 48
 
 
-def _curves(id_data):
+def curves(id_data):
     """Every F-curve of an ID, for both legacy and layered (4.4+) actions."""
     anim = id_data.animation_data
     action = anim.action if anim else None
@@ -378,7 +378,7 @@ def _curves(id_data):
 def _remap(id_data, path, fn):
     """Apply fn(frame, value) to every key of one animated property. True if animated."""
     found = False
-    for curve in _curves(id_data):
+    for curve in curves(id_data):
         if curve.data_path != path:
             continue
         found = True
@@ -401,7 +401,7 @@ TOUR_PAPER_SHADE = {"dusk": 0.6, "night": 0.32}
 
 def _tour_low_sun(scene, levels, preset_id, settle):
     """One low-sun bearing for the whole film: front facade and ground floors in sun."""
-    from planfilm import blend_sun
+    from . import blend_sun
 
     key = scene.objects.get("Afternoon")
     west = scene.objects.get("West light")
@@ -445,7 +445,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
     preset = LIGHT_PRESETS[preset_id]
     evening = TOUR_EVENING.get(preset_id)
     west = scene.objects.get("West light")
-    from planfilm import blend_sun
+    from . import blend_sun
 
     low = None
     if settle and preset_id in blend_sun.SKY_GRADES:
@@ -462,7 +462,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
             if low:
                 # The exterior sun shares the interior key's low bearing.
                 ray, elevation = low
-                from planfilm import blend_sun
+                from . import blend_sun
 
                 gain = blend_sun.low_sun_energy(preset_id, gain, elevation)
             else:
@@ -508,7 +508,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
             continue
         if not obj.users_collection[0].name.startswith("15 |"):
             continue
-        # Upstairs fixtures from blend_explore_light follow the ground floor's preset.
+        # Upstairs fixtures from blend_downlights follow the ground floor's preset.
         if obj.data.type == "SPOT":
             if preset.spot_power:
                 obj.data.energy = preset.spot_power * 1.6
@@ -517,7 +517,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
             obj.data.energy = preset.bounce_density * (obj.data.size / 0.82) ** 2
             obj.data.color = LAMP_COLOR if preset.spot_power else preset.fill_color
     if evening and entry is not None:
-        from planfilm.blend_dusk import garden_lights
+        from .blend_dusk import garden_lights
 
         model.collection("12 | Evening garden")
         garden_lights(scene, model, levels, entry, 0.5 if preset_id == "dusk" else 0.35)

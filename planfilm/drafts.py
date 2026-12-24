@@ -349,14 +349,14 @@ def render(exe, root, result):
         require(proc.returncode == 0, "Blender taslak kareleri oluşturamadı.")
         images = []
         if kind == "edit" and film_style.enabled(result["plan"]):
-            from . import film_grade
+            from . import grading
 
             cuts = edit.setups(result["plan"])
             for n in frames:
                 file = target.with_suffix(f".{n:03}.png")
                 if file.is_file():
                     setup, i = edit.locate(cuts, n)
-                    os.replace(film_grade.grade_file(file, setup.subject, i), file)
+                    os.replace(grading.grade_file(file, setup.subject, i), file)
         for n in frames or [None]:
             file = target if n is None else target.with_suffix(f".{n:03}.png")
             require(file.is_file() and file.stat().st_size > 100, "Taslak kare eksik.")

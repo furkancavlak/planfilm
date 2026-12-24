@@ -9,6 +9,7 @@ the original shader. Runs inside Blender.
 """
 
 import bpy
+
 from planfilm.staging import BLOCK, COURSE, JOINT, ease
 
 BRICK = ((0.50, 0.17, 0.085), (0.42, 0.13, 0.065))

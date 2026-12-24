@@ -416,7 +416,7 @@ def main():
         height = assemble(scene, model, plan, entry, dusk=args.dusk)
         lighting(scene, model, plan["floors"][0], args)
     if args.dusk:
-        from planfilm.blend_dusk import dusk
+        from planfilm.lighting.blend import dusk
 
         dusk(scene, model, plan["floors"], entry)
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
@@ -441,7 +441,9 @@ def main():
     else:
         draw_path(scene, plan, entry, height)
     if preset:
-        studio.blend_lighting.tour_light(
+        from planfilm.lighting.blend import tour_light
+
+        tour_light(
             scene, model, plan["floors"], preset, entry, settle=settle or min(end_frame, 740)
         )
     if args.staged:

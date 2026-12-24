@@ -25,7 +25,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from planfilm import brief, edit, engine, film_grade, film_style, film_titles, looks  # noqa: E402
+from planfilm import brief, edit, engine, film_style, grading, looks  # noqa: E402
 from planfilm.environments import ENVIRONMENTS  # noqa: E402
 
 # facade -> furniture pack, and garden -> facade of the house that stands in it.
@@ -84,7 +84,7 @@ def draw(exe, plan, folder, wanted, width, samples):
         file = target.with_suffix(f".{n:03}.png")
         if film_style.enabled(plan):
             setup, i = edit.locate(cuts, n)
-            film_grade.grade_file(file, setup.subject, i).replace(file)
+            grading.grade_file(file, setup.subject, i).replace(file)
         file.replace(folder / f"{key}.png")
     return time.monotonic() - started
 
@@ -165,7 +165,7 @@ def main():
         times.update(dict.fromkeys(wanted, seconds / len(wanted)))
         record.write_text(json.dumps(times), encoding="utf-8")
         print(", ".join(wanted), f"{seconds:.0f} s", flush=True)
-    font = film_titles.font_file(exe)
+    font = grading.font_file(exe)
     board([folder], rows, font, folder / "pano.jpg")
     if args.beside:
         board([args.beside.resolve(), folder], rows, font, folder / "once-sonra.jpg")

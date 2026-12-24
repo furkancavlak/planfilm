@@ -2,9 +2,10 @@
 
 import math
 
-from planfilm import blend_furniture, blend_soft, blender_scene as studio
 import bpy
 from mathutils import Matrix, Vector
+
+from planfilm import blend_furniture, blend_soft, blender_scene as studio
 
 
 def _print(model, width, side):

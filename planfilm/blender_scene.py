@@ -19,7 +19,6 @@ from planfilm import (
     blend_decor,
     blend_doors,
     blend_furniture,
-    blend_lighting,
     blend_materials,
     blend_packs,
     blend_stairs,
@@ -29,6 +28,7 @@ from planfilm import (
     packs,
     render_device,
 )
+from planfilm.lighting import blend as lighting
 
 IDENTITY = Matrix.Identity(4)
 
@@ -389,7 +389,7 @@ class Model:
                     if sill + 0.03 < cut:
                         b(m, 0, min(cut, head) - 0.032, w, depth, 0.032, mat)
                     if view == "interior":
-                        blend_lighting.dress_window(self, level, m, w, t, sill, head)
+                        lighting.dress_window(self, level, m, w, t, sill, head)
                 else:
                     b(m, 0, 0, w, t + 0.015, 0.009, "ash")
                     if head < cut:
@@ -491,7 +491,7 @@ def setup(scene, model, level, args, holes):
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.55 if interior else 0.23
     if interior:
-        blend_lighting.interior(
+        lighting.interior(
             model, level, scene, key, args.cinema, landscape=getattr(args, "landscape", False)
         )
     scene.render.resolution_x = args.width

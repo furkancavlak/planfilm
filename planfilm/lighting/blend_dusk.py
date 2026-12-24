@@ -1,8 +1,9 @@
 """Optional architectural lighting study on the same tour geometry."""
 
 import bpy
-from planfilm.blend_lighting import area
 from mathutils import Vector
+
+from .blend_rooms import area
 
 
 def dusk(scene, model, levels, entry):

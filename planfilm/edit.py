@@ -23,7 +23,16 @@ import json
 import math
 from typing import NamedTuple
 
-from planfilm import cinematography, film_style, opening_camera, orient, showcase, site_layout, staging, tour
+from planfilm import (
+    cinematography,
+    film_style,
+    opening_camera,
+    orient,
+    showcase,
+    site_layout,
+    staging,
+    tour,
+)
 
 FPS = 24
 KEY = "edit"

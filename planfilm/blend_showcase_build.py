@@ -1,5 +1,8 @@
 """Native assembly for the optional 25-second tour. Runs inside Blender."""
 
+import bpy
+from mathutils import Matrix
+
 from planfilm import (
     blend_blueprint,
     blend_estate,
@@ -7,9 +10,7 @@ from planfilm import (
     blend_landscape,
     blender_scene as studio,
 )
-import bpy
 from planfilm import explore_site, staging
-from mathutils import Matrix
 from planfilm.showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
 from planfilm.showcase import walls_end as storey_walls_end
 

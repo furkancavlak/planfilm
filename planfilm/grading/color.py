@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import film_titles
+from . import titles as lettering
 
 # Glow strength by what the setup shows.
 GLOW = {"plan": 0.0, "build": 0.30, "exterior": 0.30, "room": 0.16, "detail": 0.16}
@@ -88,7 +88,7 @@ def grade_file(path, subject, index=0, finish=None):
 def folders(work, cuts, titles=None, font=None):
     """Finish every newly rendered setup folder once. Joined setups are left alone.
 
-    ``titles`` maps setup numbers to film_titles titles, drawn with the font file."""
+    ``titles`` maps setup numbers to titles of titles.py, drawn with the font file."""
     for s in cuts:
         folder = Path(work) / f"setup-{s.number:02}"
         done = folder / "done.json"
@@ -103,7 +103,7 @@ def folders(work, cuts, titles=None, font=None):
         def finish(f, title=title, last=last, frames=len(frames), subject=s.subject):
             i = int(f.stem)
             return grade_file(
-                f, subject, i, lambda im: film_titles.draw(im, title, i, frames, font, last)
+                f, subject, i, lambda im: lettering.draw(im, title, i, frames, font, last)
             )
 
         with ThreadPoolExecutor(min(6, os.cpu_count() or 2)) as pool:

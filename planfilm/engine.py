@@ -619,13 +619,13 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
         onstage("render", log_path, frames, 0)
     _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
     if film_style.enabled(plan):
-        from . import film_grade, film_music, film_titles
+        from . import film_music, grading
 
-        font = film_titles.font_file(exe)
+        font = grading.font_file(exe)
         if font is None:
             with log_path.open("a", encoding="utf-8") as log:
                 log.write("PlanFilm: Blender'ın Inter yazı tipi bulunamadı, film yazısız.\n")
-        film_grade.folders(work, cuts, film_titles.titles(plan, cuts), font)
+        grading.folders(work, cuts, grading.titles(plan, cuts), font)
         film_music.write(work / "music.wav", cuts)
     if onstage:
         onstage("qa")
@@ -642,7 +642,7 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     _blender_run(join_cmd, work, log_path, 3600)
     fade = 0
     if film_style.enabled(plan):
-        from .film_titles import FADE_OUT as fade
+        from .grading import FADE_OUT as fade
     size = check_motion(film, width, frames=frames, fade=fade)
     output = folder / f"{uid}.mp4"
     shutil.copyfile(film, output)

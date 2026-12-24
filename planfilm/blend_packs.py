@@ -11,8 +11,9 @@ unchanged. Anything that cannot be used falls back to the code-built piece.
 import math
 
 import bpy
-from planfilm import packs
 from mathutils import Matrix, Vector
+
+from planfilm import packs
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()
@@ -213,7 +214,7 @@ def _hang(model, slot, x, y, ceiling, lowest, footprint, index=None):
 
 
 def pendant(model, x, y, start, ceiling, size):
-    """Replace blend_lighting.pendant over a table (size 0.49) or an island (0.32)."""
+    """Replace the lighting section's pendant over a table (size 0.49) or an island (0.32)."""
     slot = "island_pendant" if size < 0.4 else "pendant"
     # The code globe ends 0.21 m under ``start``; a model hangs no lower (walk clearance).
     return _hang(model, slot, x, y, ceiling, start - 0.21, 1.2 if slot == "pendant" else 0.8)

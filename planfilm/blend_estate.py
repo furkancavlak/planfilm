@@ -4,10 +4,11 @@ import math
 import random
 
 import bpy
+from mathutils import Matrix, Vector
+
 from planfilm import explore_site
 from planfilm.blend_materials import transmission
 from planfilm.environments import GARDENS, borders, environment, paving, tones
-from mathutils import Matrix, Vector
 
 LAWN_Z = -0.43
 

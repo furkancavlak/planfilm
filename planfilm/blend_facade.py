@@ -3,8 +3,9 @@
 import math
 
 import bpy
-from planfilm.blend_lighting import area
 from mathutils import Matrix
+
+from planfilm.lighting.blend import area
 from planfilm.showcase import DOOR_TRAVEL
 
 

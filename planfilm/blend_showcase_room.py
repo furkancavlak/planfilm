@@ -2,8 +2,9 @@
 
 from collections import defaultdict
 
-from planfilm import blender_scene as studio
 import bpy
+
+from planfilm import blender_scene as studio
 from planfilm.showcase import SETTLE_END, placements
 
 

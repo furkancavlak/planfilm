@@ -16,6 +16,7 @@ import math
 from pathlib import Path
 
 import bpy
+
 from planfilm import edit, film_style, showcase
 
 FILM = None  # set by configure() for a plan with a film style
@@ -27,9 +28,9 @@ def _key(target, field, value, frame):
 
 
 def _drop_keys(id_data, path, after):
-    from planfilm import blend_lighting
+    from planfilm.lighting.blend import curves
 
-    for curve in blend_lighting._curves(id_data):
+    for curve in curves(id_data):
         if curve.data_path != path:
             continue
         for point in reversed(list(curve.keyframe_points)):
@@ -78,12 +79,12 @@ def prepare(scene, model, plan, args, cuts):
 
 
 def _curves_of(scene, west):
-    from planfilm import blend_lighting
+    from planfilm.lighting.blend import curves
 
     return [
         c
         for owner, path in ((scene, "cycles.film_exposure"), (west, "energy"))
-        for c in blend_lighting._curves(owner)
+        for c in curves(owner)
         if c.data_path == path
     ]
 
@@ -107,9 +108,9 @@ def _frame(scene, setup, i):
     """Place a frame, then let the plan's film style light it."""
     place(scene, setup, i)
     if FILM is not None:
-        from planfilm import blend_film
+        from planfilm.lighting import blend as lighting
 
-        blend_film.place(scene, FILM, setup, i)
+        lighting.place(scene, FILM, setup, i)
 
 
 def _still(scene, path):
@@ -121,9 +122,9 @@ def configure(scene, args, plan=None, cuts=()):
     global FILM
     FILM = None
     if film_style.enabled(plan):
-        from planfilm import blend_film
+        from planfilm.lighting import blend as lighting
 
-        FILM = blend_film.Film(scene, plan, cuts)
+        FILM = lighting.Film(scene, plan, cuts)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

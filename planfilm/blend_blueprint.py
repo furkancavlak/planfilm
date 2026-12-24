@@ -3,8 +3,9 @@
 from math import cos, hypot, pi, radians, sin
 
 import bpy
-from planfilm.blend_stairs import geometry
 from mathutils import Matrix
+
+from planfilm.blend_stairs import geometry
 
 
 class Layer:

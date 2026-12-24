@@ -2,14 +2,11 @@
 
 import math
 
-from planfilm import (
-    blend_explore_bath,
-    blend_explore_light,
-    blend_explore_study,
-    blender_scene as studio,
-)
 import bpy
+
+from planfilm import blend_explore_bath, blend_explore_study, blender_scene as studio
 from planfilm import explore, showcase
+from planfilm.lighting import blend as lighting
 
 
 def _settle(scene):
@@ -29,7 +26,7 @@ def _world(point):
 
 def draw_path(scene, model, plan, args):
     _settle(scene)
-    blend_explore_light.setup(scene, model, plan, args)
+    lighting.downlights(scene, model, plan, args)
     blend_explore_bath.setup(model, plan)
     blend_explore_study.setup(model, plan)
     cam = scene.camera

@@ -19,10 +19,11 @@ the same front that closed the flat slab.
 
 import math
 
-from planfilm import blend_cladding
 import bpy
-from planfilm import facades, footprint, roofs
 from mathutils import Matrix, Vector
+
+from planfilm import blend_cladding
+from planfilm import facades, footprint, roofs
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]

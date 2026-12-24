@@ -1,6 +1,6 @@
 """Low-sun skies and a sun bearing that actually reaches the house.
 
-Used by the ``golden`` and ``morning`` look presets (see blend_lighting.LIGHT_PRESETS).
+Used by the ``golden`` and ``morning`` look presets (see blend_rooms.LIGHT_PRESETS).
 Two jobs, both only on request of a preset, never on the legacy path:
 
 * ``grade_sky`` turns the world into a low-sun sky: a coloured horizon-to-zenith
