@@ -1,14 +1,16 @@
 """Camera list of the finished film: the house fills the frame and nothing stands before it.
 
-``edit.py`` calls ``generated`` unless the plan asks for the plain film, whose list it makes itself. Outside cameras are solved from the house's own box: a bearing, an elevation and
-how much of the frame the house takes; the distance follows. Trees of the surrounding
+``edit.py`` calls ``generated`` unless the plan asks for the plain film, whose list it makes
+itself. Outside cameras are solved from the house's own box: a bearing, an elevation and
+how much of the frame the house takes; the distance follows. The closing view also keeps the
+planting that gives the garden its name (``signature``) in the picture. Trees of the surrounding
 woods that would cover the house in one of these shots are left out of the film
 (``blockers``). Pure standard library; plan metres, y towards the street.
 """
 
 import math
 
-from planfilm import film_style, site_layout, staging
+from planfilm import environments, explore_site, film_style, site_layout, staging
 
 from . import cinematography, edit
 
@@ -17,6 +19,8 @@ ASPECT = 9 / 16
 # Frames of the plan, the four building beats, the front, the closing and a detail.
 PLAN, BEATS, FRONT, CLOSING, DETAIL = 96, (96, 72, 84, 96), 96, 144, 72
 ROOMS = 5
+# Metres of front garden the closing view shows, and the half frame it may fill.
+GARDEN, WHOLE = 6.0, 0.94
 TOTAL = 52  # seconds the rooms are stretched towards
 KITCHEN = ("island", "counter", "stove", "sink", "fridge", "cabinet")
 
@@ -31,6 +35,25 @@ def box(site):
     left, rear, right, front = h.left - 0.4, h.rear - 0.4, h.right + 0.4, h.front + 0.4
     top = site.height + 0.24 * min(right - left, front - rear)
     return [(x, y, z) for x in (left, right) for y in (rear, front) for z in (0.0, top)]
+
+
+def signature(plan, site):
+    """(points, side): the front planting and pool a view of this garden has to show.
+
+    ``side`` is the front corner to look from: 1 when they lie left of the house's middle,
+    seen from the street, and -1 to the right. No points when the garden has neither."""
+    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan))
+    if yard is None:
+        return [], 1
+    key = plan.get("environment")
+    near = [(x, y, 0.5) for x, y in environments.borders(key, yard) if y < yard.bounds[3] + GARDEN]
+    middle = yard.path_x
+    if yard.pool:
+        right, y, width, depth = yard.pool
+        # The beds line the walk; without them the pool is what there is to see.
+        middle = middle if near else right - width / 2
+        near += [(x, y + depth / 2, 0.0) for x in (right - width, right)]
+    return near, 1 if middle < site.house.cx else -1
 
 
 def spread(eye, target, lens, points):
@@ -52,37 +75,43 @@ def spread(eye, target, lens, points):
     return min(us), max(us), min(vs), max(vs)
 
 
-def framed(site, bearing, elevation, lens, fill, drop=0.0):
+def framed(site, bearing, elevation, lens, fill, drop=0.0, near=()):
     """Eye and target from which the house takes ``fill`` of the frame.
 
     ``bearing`` is where the camera stands, seen from the house: 180 is the street,
     180 to 270 the front left. Both are in degrees. ``drop`` lowers the house in the
-    frame, in half frames, to leave sky for a title.
+    frame, in half frames, to leave sky for a title. ``near`` are points before the house
+    that must stay in the picture; it then stands on them and ``drop`` is not used.
     """
-    points = box(site)
+    points, near = box(site), list(near)
     a, e = math.radians(bearing), math.radians(elevation)
     away = (math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))
     side = (math.cos(a), math.sin(a))
     cx, cy = site.house.cx, site.house.cy
     target = [cx, cy, max(p[2] for p in points) * 0.45]
     eye = None
-    for _ in range(4):
+    # The near garden moves faster in the frame than the aim, so its steps are short.
+    for _ in range(24 if near else 4):
         low, high = 1.0, 160.0
         for _ in range(40):
             middle = (low + high) / 2
             eye = tuple(t + d * middle for t, d in zip(target, away))
             s = spread(eye, target, lens, points)
-            if s is None or max(s[1] - s[0], s[3] - s[2]) > 2 * fill:
+            n = spread(eye, target, lens, points + near) if near else s
+            if s is None or n is None or max(s[1] - s[0], s[3] - s[2]) > 2 * fill:
+                low = middle
+            elif near and max(n[1] - n[0], n[3] - n[2]) > 2 * WHOLE:
                 low = middle
             else:
                 high = middle
         eye = tuple(t + d * high for t, d in zip(target, away))
-        s = spread(eye, target, lens, points)
+        s = spread(eye, target, lens, points + near)
         # Centre the house: move the aim sideways by the middle of what is seen.
-        shift = (s[0] + s[1]) / 2 * 18 / lens * high
+        shift = (s[0] + s[1]) / 2 * 18 / lens * high * (0.4 if near else 1)
         target[0] -= side[0] * shift
         target[1] -= side[1] * shift
-        target[2] += ((s[2] + s[3]) / 2 + drop) * ASPECT * 18 / lens * high
+        middle = (s[2] + WHOLE) * 0.4 if near else (s[2] + s[3]) / 2 + drop
+        target[2] += middle * ASPECT * 18 / lens * high
     eye = tuple(t + d * high for t, d in zip(target, away))
     ground = LAWN + site_layout.rise(site.site, eye[0], eye[1])
     return (eye[0], eye[1], max(eye[2], ground + 1.5)), tuple(target)
@@ -99,10 +128,10 @@ def open_ground(site, eye, target):
     return True
 
 
-def _outside(site, number, title, subject, frames, scene, options, move, amount, drop=0.0):
+def _outside(site, number, title, subject, frames, scene, options, move, amount, drop=0.0, near=()):
     """First option (bearing, elevation, lens, fill) with a clear, calm camera."""
     for bearing, elevation, lens, fill in options:
-        eye, target = framed(site, bearing, elevation, lens, fill, drop)
+        eye, target = framed(site, bearing, elevation, lens, fill, drop, near)
         if not open_ground(site, eye, target):
             continue
         # A sideways or rising move has the composed frame in its middle.
@@ -120,12 +149,12 @@ def _outside(site, number, title, subject, frames, scene, options, move, amount,
     return None
 
 
-def _around(elevations, lens, fill, turn):
-    """The sunny front left first, then the front right, each from a few heights."""
+def _around(elevations, lens, fill, turn, first=1):
+    """One front corner, then the other, each from a few heights. 1 is the sunny left."""
     return [
         (180 + side * angle, elevation, lens, fill)
         for angle in (turn, turn - 8, turn + 8)
-        for side in (1, -1)
+        for side in (first, -first)
         for elevation in elevations
     ]
 
@@ -238,7 +267,13 @@ def generated(plan):
             at += 1
         rooms.insert(at, detail)
     finished += rooms
+    near, side = signature(plan, site)
+    closing = near and _outside(
+        site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
+        _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
+    )
     finished.append(
+        closing or
         _outside(site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
                  _around((5, 8, 11), 28, 0.72, 34), "pull", pull, 0.24)
         or edit._exterior(site, 0, CLOSING, "Bahçeden genel görünüm", "corner", slot(CLOSING))

@@ -51,6 +51,16 @@ class Shots(unittest.TestCase):
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
         self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
 
+    def test_closing_view_shows_the_planting_that_names_the_garden(self):
+        for garden in ("lavanta", "vaha", "sonbahar"):
+            plan = film_style.dress({**AVLU, "environment": garden, "site": {"pool": True}})
+            site, last = edit.Site(plan), edit.setups(plan)[-1]
+            near, _ = film_shots.signature(plan, site)
+            seen = film_shots.spread(last.eye0, last.target0, last.lens, near + film_shots.box(site))
+            with self.subTest(garden=garden):
+                self.assertTrue(near)
+                self.assertLess(max(-seen[0], seen[1], -seen[2], seen[3]), 1.0)
+
 
 class Titles(unittest.TestCase):
     def test_titles_name_the_plan_and_end_in_the_closing(self):
