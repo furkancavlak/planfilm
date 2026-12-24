@@ -630,6 +630,7 @@ PERCH = {"sofa", "chair"}  # Low seats a still lens may look over from behind.
 PERCH_ARC = 70.0  # Degrees either side of the seat's front a perched lens may turn.
 PERCH_COST = 0.1
 RELAXED_COST = 0.2
+SCREEN = 2.2  # A wardrobe this close stands before the room like a screen.
 # Functional groups: a second group in depth makes a room read as lived in.
 GROUP = {
     "sofa": "lounge",
@@ -765,6 +766,23 @@ def _turns(eye, step):
     return [k for k in turns if abs(math.remainder(k * STEP - eye.front, 360)) <= PERCH_ARC]
 
 
+def screened(view, k, lens):
+    """Share of the frame width that wardrobe-high furniture close to the lens takes."""
+    half = math.degrees(math.atan(SENSOR / 2 / lens))
+    yaw = view.base + k * STEP
+    share = 0.0
+    for item in view.items:
+        if item.visible and item.height > view.scene.z + 0.2 and item.closest < SCREEN:
+            rel = math.remainder(item.bearing - yaw, 360)
+            share += _overlap(rel + item.lo, rel + item.hi, -half, half) / (2 * half)
+    return share
+
+
+def blocked(level, eye, yaw, lens):
+    """``screened`` of one camera position."""
+    return screened(_View(_Scene(level, eye[2]), eye[0], eye[1], yaw), 0, lens)
+
+
 def _composition(view, k, lens, group, has_lead, blank):
     """Still-only adjustments: a second furnished group in depth, legible
     seating, and no blank centre, dominant screen or looming foreground."""
@@ -809,6 +827,7 @@ def _composition(view, k, lens, group, has_lead, blank):
         - 0.9 * max(0.0, plain - 0.35)
         - 2.0 * max(0.0, tv - 0.12)
         - 1.2 * max(0.0, crowd - 0.45)
+        - 4.0 * max(0.0, screened(view, k, lens) - 0.15)
     )
 
 

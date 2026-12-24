@@ -434,6 +434,7 @@ def build(scene, model, plan, entry, staged=False):
             for obj in trim:
                 y = -obj.matrix_world.translation.y
                 laid = staging.board_frame(y, timeline["boards"], *_depth([level]))
+                obj.location.z += base
                 _show(obj, max(laid + 3, timeline["plaster"][1]))
             if not i and opening["kind"] == "door":
                 before = set(scene.objects)

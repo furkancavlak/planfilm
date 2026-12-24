@@ -93,6 +93,26 @@ class Shots(unittest.TestCase):
         self.assertGreater(film_shots.covered((6, 20, 1.6), (6, 14, 4.6, "broadleaf"), walls), 0.4)
         self.assertEqual(film_shots.covered((6, 20, 1.6), (30, 14, 4.6, "broadleaf"), walls), 0)
 
+    def test_a_wardrobe_never_stands_before_the_room(self):
+        plan = json.loads(json.dumps(AVLU))
+        level = plan["floors"][0]
+        room = next(i for i, r in enumerate(level["rooms"]) if r["kind"] == "bedroom")
+        u, v, w, d = level["rooms"][room]["rect"]
+        shot = next(s for s in edit.setups(film_style.dress(plan)) if s.subject == "room" and s.room == room)
+        x, y, z = shot.eye0
+        # A wardrobe halfway between the camera and the bed moves the camera.
+        tx, ty = shot.target0[0], shot.target0[1]
+        far = math.dist((x, y), (tx, ty))
+        at = (x + (tx - x) * 1.1 / far, y + (ty - y) * 1.1 / far)
+        level["items"].append(dict(kind="cabinet", rect=[at[0] - 0.3, at[1] - 0.3, 0.6, 0.6], rotation=0))
+        blocked = film_shots.cinematography.blocked
+        self.assertGreater(blocked(level, (x, y, z), edit.pose(shot, 0).yaw, shot.lens), 0.3)
+        for s in edit.setups(film_style.dress(plan)):
+            if s.subject == "room" and s.room == room:
+                for i in (0, s.frames - 1):
+                    p = edit.pose(s, i)
+                    self.assertLess(blocked(level, p.eye, p.yaw, s.lens), 0.31)
+
     def test_twin_storeys_are_not_shown_twice(self):
         two = scene_plans.two_storeys(AVLU)
         rooms = film_shots.chosen_rooms(two)

@@ -611,6 +611,11 @@ def _room_ok(plan, s, level, rects, base):
         b = cinematography.assess(level, _shift(end.eye, 0, 0, -base), end.yaw, s.lens, room)
     except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
         return False
+    before, after = (
+        cinematography.blocked(level, _shift(p.eye, 0, 0, -base), p.yaw, s.lens) for p in (first, end)
+    )
+    if after > max(0.3, before):
+        return False
     # A push may crop the lead piece a little; it must stay mostly in frame.
     return b["blank"] <= max(0.45, a["blank"] + 0.08) and (
         b["lead"] >= a["lead"] - 0.35 or b["lead"] >= 0.2
