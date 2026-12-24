@@ -23,6 +23,7 @@ import blend_materials
 import blend_packs
 import blend_stairs
 import doors
+import film_style
 import looks
 import packs
 import render_device
@@ -142,6 +143,7 @@ class Model:
         self.furnishing = (plan or {}).get("furnishing", "avlu")
         self.environment = (plan or {}).get("environment", "avlu")
         self.look = looks.clean((plan or {}).get("look"))
+        self.film = film_style.enabled(plan)
         self.plan = plan or {}
         # Optional furniture pack (plan key "pack"): models plus the code pieces' finishes.
         self.pack = packs.load(self.plan)

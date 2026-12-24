@@ -479,7 +479,8 @@ def render_tour(
     }
 
 
-def check_motion(path, width=None, *, frames=144):
+def check_motion(path, width=None, *, frames=144, fade=0):
+    """Decode and check every frame; the last ``fade`` frames may be black."""
     import cv2
 
     clip = cv2.VideoCapture(str(path))
@@ -501,7 +502,7 @@ def check_motion(path, width=None, *, frames=144):
                 )
             # Check every decoded frame, including the stretches between keyframes.
             thumb = cv2.resize(bgr, (160, 90), interpolation=cv2.INTER_AREA)
-            require(thumb.std() > 1, f"Klipte {i + 1}. kare boş görünüyor.")
+            require(thumb.std() > 1 or i >= frames - fade, f"Klipte {i + 1}. kare boş görünüyor.")
             if first is None:
                 first = thumb
         require(cv2.absdiff(first, thumb).mean() > 0.1, "Klipte hareket saptanmadı.")
@@ -618,9 +619,14 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
         onstage("render", log_path, frames, 0)
     _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
     if film_style.enabled(plan):
-        from . import film_grade
+        from . import film_grade, film_music, film_titles
 
-        film_grade.folders(work, cuts)
+        font = film_titles.font_file(exe)
+        if font is None:
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write("PlanFilm: Blender'ın Inter yazı tipi bulunamadı, film yazısız.\n")
+        film_grade.folders(work, cuts, film_titles.titles(plan, cuts), font)
+        film_music.write(work / "music.wav", cuts)
     if onstage:
         onstage("qa")
     film = work / "film.mp4"
@@ -631,10 +637,17 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
         "--out", str(film),
         "--width", str(width),
     ]
+    if film_style.enabled(plan):
+        join_cmd += ["--music", str(work / "music.wav")]
     _blender_run(join_cmd, work, log_path, 3600)
-    size = check_motion(film, width, frames=frames)
+    fade = 0
+    if film_style.enabled(plan):
+        from .film_titles import FADE_OUT as fade
+    size = check_motion(film, width, frames=frames, fade=fade)
     output = folder / f"{uid}.mp4"
     shutil.copyfile(film, output)
+    if film_style.enabled(plan) and chosen is None:
+        film_style.note_speed(quality, time.monotonic() - started, frames)
     timing = {}
     for s in cuts:
         try:

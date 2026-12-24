@@ -1,0 +1,184 @@
+"""The free texture and furniture pack of the "Taş ev filmi" style.
+
+``film_files.json`` lists every file with its address, size and SHA-256. All of them are
+CC0 files of Poly Haven, fetched straight from its download server; nothing else is
+contacted, nothing that is downloaded is run, and a file that is already there is never
+overwritten. Without the pack the film is still made, with textures drawn by code.
+
+    python -m planfilm.film_pack            what is missing
+    python -m planfilm.film_pack --install  download it
+"""
+
+import hashlib
+import json
+import os
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+if __package__:
+    from . import packs
+else:
+    import packs
+
+PACKAGE = Path(__file__).resolve().parent
+LIST = PACKAGE / "film_files.json"
+HOST = "dl.polyhaven.org"
+INDEX = "exterior-textures.json"
+
+
+class _SameHost(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _check(url):
+    parts = urlparse(url)
+    if parts.scheme != "https" or parts.hostname != HOST:
+        raise ValueError("İndirme adresi listede değil.")
+
+
+_OPENER = build_opener(_SameHost)
+
+
+def _material_root():
+    if os.getenv("PLANFILM_MATERIALS"):
+        return Path(os.environ["PLANFILM_MATERIALS"]).expanduser().resolve()
+    return PACKAGE.parent / "local" / "materials"
+
+
+def target(path):
+    """Where a listed file belongs on this machine."""
+    kind, _, rest = path.partition("/")
+    parts = rest.split("/")
+    if kind not in ("assets", "materials") or not rest or any(p in ("", ".", "..") for p in parts):
+        raise ValueError("Paket listesi geçersiz.")
+    root = packs.asset_root() if kind == "assets" else _material_root()
+    return root.joinpath(*parts)
+
+
+def listing():
+    return json.loads(LIST.read_text(encoding="utf-8"))
+
+
+def _missing(data):
+    out = []
+    for row in data["files"]:
+        path = target(row["path"])
+        if not path.is_file() or path.stat().st_size != row["size"]:
+            out.append(row)
+    return out
+
+
+def status():
+    """{ready, files, missing, bytes}: ``bytes`` is what is left to download."""
+    data = listing()
+    missing = _missing(data)
+    return dict(
+        ready=not missing, files=len(data["files"]), missing=len(missing),
+        bytes=sum(row["size"] for row in missing),
+    )
+
+
+def _fetch(row):
+    path = target(row["path"])
+    if path.exists():
+        raise ValueError(f"{path.name} başka bir dosyayla dolu. Üzerine yazılmadı.")
+    _check(row["url"])
+    request = Request(row["url"], headers={"User-Agent": "PlanFilm/0.1 (local CC0 film pack)"})
+    raw = b""
+    for attempt in range(3):
+        try:
+            with _OPENER.open(request, timeout=60) as response:
+                raw = response.read(row["size"] + 1)
+            break
+        except (HTTPException, OSError):
+            if attempt == 2:
+                raise
+    if len(raw) != row["size"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
+        raise ValueError(f"{path.name} doğrulanamadı. Dosya kaydedilmedi.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_bytes(raw)
+    os.replace(part, path)
+
+
+def _index(data):
+    """Add the wall and roof textures to the index the renderer reads."""
+    path = packs.asset_root() / INDEX
+    try:
+        current = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        current = {}
+    if not isinstance(current, dict) or not isinstance(current.get("sets", []), list):
+        return  # an index of another shape is the user's own; leave it
+    sets = current.get("sets", [])
+    known = {s.get("id") for s in sets if isinstance(s, dict)}
+    new = [s for s in data["textures"] if s["id"] not in known]
+    if new:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({**current, "sets": sets + new}, indent=1) + "\n", encoding="utf-8")
+
+
+def install(progress=None):
+    """Download what is missing. ``progress(done_bytes, total_bytes)`` after every file.
+
+    Raises ValueError with a Turkish message; files that did arrive stay and are not
+    downloaded again."""
+    data = listing()
+    missing = _missing(data)
+    total, done = sum(row["size"] for row in missing), 0
+    lock, failed = threading.Lock(), []
+
+    def one(row):
+        nonlocal done
+        try:
+            _fetch(row)
+        except (HTTPException, OSError, ValueError) as error:
+            failed.append(error)
+            return
+        with lock:
+            done += row["size"]
+            if progress:
+                progress(done, total)
+
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(one, missing))
+    for path, value in data["meta"].items():
+        path = target(path)
+        if not path.exists() and path.parent.is_dir():
+            path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    _index(data)
+    if failed:
+        own = next((e for e in failed if isinstance(e, ValueError)), None)
+        raise ValueError(
+            f"Film paketinin {len(failed)} dosyası indirilemedi. "
+            + (str(own) if own else "Bağlantını kontrol edip yeniden dene.")
+        )
+    return status()
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+    if "--install" in sys.argv[1:]:
+        try:
+            install(lambda a, b: print(f"{a / 1e6:.0f} / {b / 1e6:.0f} MB", file=sys.stderr, flush=True))
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
+    now = status()
+    print(json.dumps(now))
+    return 0 if now["ready"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

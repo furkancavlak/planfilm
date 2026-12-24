@@ -13,6 +13,7 @@ from pathlib import Path
 import blend_lighting
 import bpy
 import edit
+import film_shots
 import film_style
 from mathutils import Vector
 
@@ -25,7 +26,7 @@ TREES = ("Crown", "Bark")
 class Film:
     """State of one render: the plan's box, the lamps and the setup that is lit now."""
 
-    def __init__(self, scene, plan):
+    def __init__(self, scene, plan, cuts):
         self.level = plan["floors"][0]
         self.box = film_style.box(self.level)
         self.number = None
@@ -41,6 +42,16 @@ class Film:
                 ]
                 self.lamps[obj.name] = max([obj.data.energy, *keyed])
         self.dimmed = False
+        hidden = film_shots.hidden_trees(plan, cuts)
+        root = scene.objects.get("Forest reveal")
+        for obj in root.children if root else ():
+            x, y = obj.location.x, -obj.location.y
+            if any(abs(x - a) < 0.01 and abs(y - b) < 0.01 for a, b in hidden):
+                for curve in list(blend_lighting._curves(obj)):
+                    if curve.data_path == "hide_render":
+                        curve.mute = True
+                obj.hide_render = True
+        print(f"PlanFilm: evin önünü kapatan {len(hidden)} ağaç filme alınmadı", flush=True)
 
 
 def _direction(bearing, elevation):

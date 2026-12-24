@@ -102,8 +102,14 @@ def _set_length(strip, frames):
             pass
 
 
-def join(clips, out, width, lengths):
+def join(clips, out, width, lengths, music=None):
     scene, strips = _movie_scene("Edit", width, sum(lengths), out)
+    if music:
+        strips.new_sound("music", str(Path(music).resolve()), 3, 1)
+        scene.render.ffmpeg.audio_codec = "AAC"
+        scene.render.ffmpeg.audio_bitrate = 256
+        scene.render.ffmpeg.audio_mixrate = 48000
+        scene.render.ffmpeg.audio_channels = "STEREO"
     start = 1
     for n, (clip, frames) in enumerate(zip(clips, lengths)):
         channel = 1 + n % 2  # alternate channels so neighbours never overlap
@@ -126,6 +132,7 @@ def main():
     parser.add_argument("--cuts", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--width", type=int, default=960)
+    parser.add_argument("--music", type=Path, help="WAV laid under the joined film")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     cuts = json.loads(args.cuts.read_text(encoding="utf-8"))
     clips, lengths = [], []
@@ -149,7 +156,7 @@ def main():
             raise RuntimeError(f"Setup {number} has no clip; render it first.")
         clips.append(clip)
         lengths.append(frames)
-    join(clips, args.out, args.width, lengths)
+    join(clips, args.out, args.width, lengths, args.music)
     print(f"PlanFilm: {len(clips)} çekim birleştirildi", flush=True)
 
 

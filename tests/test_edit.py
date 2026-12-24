@@ -299,7 +299,9 @@ class RenderAndJoinTests(unittest.TestCase):
             self.assertIn("--edit", tour_args)
             self.assertNotIn("--setups", tour_args)
             self.assertEqual(tour_args[tour_args.index("--width") + 1], "960")
-            verify.assert_called_with(Path(result["work"]) / "film.mp4", 960, frames=result["frames"])
+            verify.assert_called_with(
+                Path(result["work"]) / "film.mp4", 960, frames=result["frames"], fade=0
+            )
             self.assertEqual(result["frames"], edit.frames(self.plan))
             self.assertEqual(result["events"], edit.events(self.plan))
             self.assertEqual(result["rendered"], [s.number for s in self.cuts])

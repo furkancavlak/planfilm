@@ -2,11 +2,12 @@
 
 import base64
 import math
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
-from . import cinematography, edit, showcase, showcase_camera, staging, tour, walk
+from . import cinematography, edit, film_style, showcase, showcase_camera, staging, tour, walk
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
 from .engine import child_env, write
@@ -258,6 +259,10 @@ def samples(settings, plan=None):
             middles = edit.middles(cuts)
             build = [m for s, m in zip(cuts, middles) if s.subject == "build"]
             rooms = [m for s, m in zip(cuts, middles) if s.subject == "room"]
+            if film_style.enabled(plan):
+                # A styled film is judged on its light too: the front, two rooms and the closing.
+                front = [m for s, m in zip(cuts, middles) if s.subject == "exterior"][:1]
+                return sorted({*build[len(build) // 2 : len(build) // 2 + 1], *front, *rooms[:2], middles[-1]})
             picks = [build[len(build) // 2] if build else middles[0],
                      rooms[0] if rooms else middles[len(middles) // 2], middles[-1]]
             return sorted(set(picks))
@@ -343,6 +348,15 @@ def render(exe, root, result):
             raise RuntimeError("Taslak kareler 5 dakikada hazırlanamadı.") from exc
         require(proc.returncode == 0, "Blender taslak kareleri oluşturamadı.")
         images = []
+        if kind == "edit" and film_style.enabled(result["plan"]):
+            from . import film_grade
+
+            cuts = edit.setups(result["plan"])
+            for n in frames:
+                file = target.with_suffix(f".{n:03}.png")
+                if file.is_file():
+                    setup, i = edit.locate(cuts, n)
+                    os.replace(film_grade.grade_file(file, setup.subject, i), file)
         for n in frames or [None]:
             file = target if n is None else target.with_suffix(f".{n:03}.png")
             require(file.is_file() and file.stat().st_size > 100, "Taslak kare eksik.")

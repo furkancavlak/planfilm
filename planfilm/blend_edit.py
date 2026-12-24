@@ -119,13 +119,13 @@ def _still(scene, path):
     bpy.ops.render.render(write_still=True)
 
 
-def configure(scene, args, plan=None):
+def configure(scene, args, plan=None, cuts=()):
     global FILM
     FILM = None
     if film_style.enabled(plan):
         import blend_film
 
-        FILM = blend_film.Film(scene, plan)
+        FILM = blend_film.Film(scene, plan, cuts)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

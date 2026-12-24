@@ -18,6 +18,8 @@ let state,catalog,step=1,locked=false,file,url,source,base,upload,draft,images=[
 let matchingWidth=null, active=null, critique=null
 // Request wizard: one question per screen. Only the display changes; the preview request is the same.
 let wiz=1
+// The film style offered for the open plan (null: not asked, or an older Studio) and its pack.
+let filmOffer=null,filmPack=null,filmOn=''
 // The stage gallery that belongs to each question; the plan otherwise.
 const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'plan'}
 // Questions answered with a sample photo above the plan (renders of the Avlu example).
@@ -490,13 +492,99 @@ function begin(origin,plan,analysis){
 async function requestPage(fresh=false){
   show(2)
   resetStage()
-  if(fresh)await scene.begin(base,!!upload)
+  if(fresh){
+    await filmLoad()
+    await scene.begin(base,!!upload,filmOn)
+  }
   else await scene.open()
+  filmPaint()
   wizGo(wiz,false)
+}
+// ---- Film style: one choice in place of the look questions.
+async function filmLoad(){
+  filmOffer=null
+  filmOn=''
+  if(!catalog?.film)return
+  try{
+    filmOffer=await api('flow/film',{plan:base})
+    filmPack=await api('film-pack')
+  }catch{filmOffer=null;return}
+  // The sample plan opens with it; for a plan of your own it is recommended, not chosen.
+  if(filmOffer.suitable&&(source==='example'||base.film===filmOffer.style))filmOn=filmOffer.style
+}
+const filmMinutes=n=>n<60?'yaklaşık '+Math.max(5,Math.round(n/5)*5)+' dk':'yaklaşık '+(Math.round(n/30)/2).toLocaleString('tr-TR')+' saat'
+function filmPaint(){
+  const box=$('filmStyle'),card=filmOffer&&catalog.film?.[filmOffer.style]
+  box.hidden=!card
+  $('filmPack').hidden=!card||!filmOn
+  if(!card)return
+  const options=[[filmOffer.style,card.label,card.detail,'Önerilen'],['','Kendim seçeyim','Çekimi, mobilyayı, cepheyi ve ışığı tek tek seç.',null]]
+  box.replaceChildren(...options.map(([id,label,detail,badge])=>{
+    const on=filmOn===id,blocked=!!id&&!filmOffer.suitable
+    const b=button('',()=>!locked&&!on&&run(async()=>{
+      filmOn=id
+      wiz=1
+      await scene.film(id)
+      filmPaint()
+      wizGo(1,false)
+    }),on)
+    b.type='button'
+    b.disabled=blocked
+    b.setAttribute('aria-pressed',String(on))
+    const head=node('strong',label)
+    if(badge&&!blocked)head.append(node('em',badge))
+    b.append(head,node('span',blocked?filmOffer.reason:detail))
+    return b
+  }))
+  filmPackPaint()
+}
+function filmPackPaint(){
+  const box=$('filmPack'),p=filmPack
+  if(!p||!filmOn){box.hidden=true;return}
+  box.hidden=false
+  box.classList.toggle('ready',p.ready)
+  const mb=n=>Math.max(1,Math.round(n/1e6))+' MB'
+  if(p.running){
+    const bar=node('progress')
+    bar.max=p.total||1
+    bar.value=p.done
+    box.replaceChildren(node('p','Paket indiriliyor · '+mb(p.done)+' / '+mb(p.total||p.bytes)),bar)
+    return
+  }
+  if(p.ready){box.replaceChildren(node('p','Doku ve mobilya paketi hazır.'));return}
+  const b=button('Paketi indir · '+mb(p.bytes),filmPackGet)
+  b.type='button'
+  box.replaceChildren(node('p','Doku ve mobilya paketi eksik. Ücretsizdir (CC0), Poly Haven’dan iner. Paketsiz film kodla çizilen dokularla hazırlanır ve daha sade görünür.'))
+  if(p.error)box.append(node('p',p.error,'problem'))
+  box.append(b)
+}
+async function filmPackGet(){
+  try{
+    filmPack=await api('film-pack',{start:true})
+    filmPackPaint()
+    while(filmPack.running){
+      await sleep(700)
+      filmPack=await api('film-pack')
+      filmPackPaint()
+    }
+  }catch(e){
+    filmPack={...filmPack,running:false,error:e.message}
+    filmPackPaint()
+  }
+}
+// Time and quality line of the last question.
+function filmTimePaint(quality){
+  const time=filmOn&&filmOffer?.time?.[quality],el=$('filmTime')
+  el.hidden=!time
+  if(!time)return
+  el.textContent=(quality==='final'?'Yüksek: son hâli, 1080p. ':'Taslak: hızlı bakmak için, 540p. ')+
+    'Hazırlanması '+filmMinutes(time.minutes)+' sürer'+(time.measured?' (bu bilgisayarda ölçüldü).':'; RTX 4060 Ti ekran kartına göre hesaplandı, seninkine göre değişir.')
 }
 // Questions without catalogue entries (an older Studio) are skipped.
 function wizSteps(){
   const look=catalog?.look||{}
+  // The film style answers the look questions itself.
+  if(filmOn)return [1,7]
   return [1,2,3,4,5,6,7].filter(n=>n===3?!!(look.floor||look.walls):n===4?!!look.facade:n===6?!!look.light:true)
 }
 function wizGo(n,focus=true){
@@ -516,6 +604,9 @@ function wizGo(n,focus=true){
   $('wizNext').hidden=last
   $('preview').hidden=!last
   $('request').querySelector('[data-back="1"]').hidden=at!==0
+  // A film style answers the shot, look and garden questions: flow.css hides their controls.
+  document.body.classList.toggle('film-on',!!filmOn)
+  $('filmStyle').hidden=at!==0||!filmOffer
   scene.view(wizTabs[n])
   wizPreload(n)
   if(last)wizPaint()
@@ -587,6 +678,7 @@ function wizPaint(){
   if(!scene||step!==2||wiz!==wizSteps().at(-1))return
   const {matched,look,pool,active,packName,auto}=scene.picked()
   if(!matched)return
+  filmTimePaint(matched.quality)
   const variant=$('variant'),layout=$('layout'),floorPick=$('floor').value
   let place=variant?variant.selectedOptions[0]?.textContent||'Önerilen yerleşim':
     layout?(layout.checked?'Mobilya ve rota önerisi':'Boş plan · eşyasız'):'Plandaki yerleşim'
@@ -602,6 +694,7 @@ function wizPaint(){
     [5,'Havuz',pool?'Havuz ekle':'Havuz olmasın'],
     [6,'Işık',lookLabel('light',look.light)||auto],
   ].filter(([n])=>wizSteps().includes(n))
+  if(filmOn)rows.unshift([1,'Film',catalog.film[filmOn].label])
   $('wizSummary').replaceChildren(...rows.map(([n,name,value])=>{
     const li=node('li'),b=button('',()=>wizGo(n))
     b.type='button'
@@ -712,10 +805,10 @@ function review(){
   resetStage()
   images=[]
   planView(s.floor,true)
-  $('description').textContent=$('prompt').value?'İlk isteğin · '+$('prompt').value:kinds[s.kind]
+  $('description').textContent=$('prompt').value?'İlk isteğin · '+$('prompt').value:catalog.film?.[s.film]?.label??kinds[s.kind]
   $('styles').replaceChildren()
   for(const key of ['furnishing','environment']){
-    if(key==='environment'&&!s.gardenActive)continue
+    if(s.film||key==='environment'&&!s.gardenActive)continue
     const el=node('div'),label=node('span')
     label.append(node('em',key==='furnishing'?'Mobilya':'Çevre'),catalog[key][s[key]].name)
     el.append(picture(`/catalog/${key==='furnishing'?'model':key}-${s[key]}.webp`,''),label)
@@ -740,6 +833,8 @@ function review(){
     line('Havuz',s.pool?'Var · giriş yolunun yanında':'Yok')
   const opening=openingText(s.opening)
   if(opening)line('Açılış',opening)
+  if(s.film&&catalog.film?.[s.film])line('Film tarzı',catalog.film[s.film].label+' · müzik ve yazılar dahil')
+  if(s.time?.[s.quality])line('Hazırlanma',filmMinutes(s.time[s.quality].minutes))
   if(s.frames)line('Süre',(s.frames/24).toLocaleString('tr-TR',{maximumFractionDigits:1})+' sn · MP4')
   if(draft.direction)line('Yerleşim',variantName(draft.direction))
   directionPanel($('reviewDirection'),draft.direction||null,{gated:true,origin:source==='upload'?upload?.aiOrigin:null})
@@ -763,7 +858,7 @@ $('ack').onchange=controls
 $('preview').onclick=()=>!aiHolds()&&run(async()=>{
   const prompt=$('prompt').value.trim()
   const options=await scene.prepare()
-  if(!prompt&&!Object.keys(options).filter(k=>!['look','opening','pack','pool'].includes(k)).length)options.kind=$('kind').value
+  if(!prompt&&!Object.keys(options).filter(k=>!['look','opening','pack','pool','film'].includes(k)).length)options.kind=$('kind').value
   const variant=source==='upload'?$('variant')?.value:undefined
   dirDrop()
   // With a ready model the preview is directed by it; the local path stays the default.

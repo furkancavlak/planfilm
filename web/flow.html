@@ -97,6 +97,8 @@
         <h1 tabindex="-1">Nasıl görünsün?</h1>
         <p id="summary"></p>
         <p id="outlineNotice" class="warning" role="status" hidden></p>
+        <div id="filmStyle" class="film-style" role="group" aria-label="Film tarzı" hidden></div>
+        <div id="filmPack" class="film-pack" aria-live="polite" hidden></div>
         <!-- One decision per screen: choose, confirm, go on. Every choice still reaches the same request. -->
         <div id="wizard" class="wizard" data-at="1">
           <div class="wiz-head">
@@ -107,7 +109,7 @@
             <p class="wiz-lead">Plandaki eşya yerleşimine bak. Uygunsa onayla.</p>
             <div id="direction" class="direction" hidden></div>
             <div id="prefs" class="prefs">
-              <label>Kat<select id="floor"></select></label>
+              <label id="floorRow">Kat<select id="floor"></select></label>
               <div id="extras"></div>
             </div>
           </div>
@@ -141,17 +143,18 @@
             <p id="lookLightText" class="look-detail"></p>
           </div>
           <div class="wiz-step" data-wiz="7" data-title="Çekim ve özet" hidden>
-            <label for="prompt">İstediğin sahneyi anlat</label>
+            <label for="prompt" id="promptLabel">İstediğin sahneyi anlat</label>
             <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
             <div id="suggestions">
               <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
             </div>
-            <div class="scene-head"><strong>Film ayarları</strong><button id="autoScene">Metinden seç</button></div>
+            <div class="scene-head" id="filmHead"><strong>Film ayarları</strong><button id="autoScene">Metinden seç</button></div>
             <div class="choices" id="shot">
-              <label>Çekim<select id="kind"></select></label>
+              <label id="kindRow">Çekim<select id="kind"></select></label>
               <label>Kalite<select id="quality"></select></label>
             </div>
             <div id="sceneHint" aria-live="polite"></div>
+            <p id="filmTime" class="look-detail" hidden></p>
             <div id="lookOpening" class="look-row" role="group" hidden></div>
             <div id="lookCamera" class="look-row look-sub" role="group" hidden></div>
             <p id="lookOpeningText" class="look-detail" hidden></p>

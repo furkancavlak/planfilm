@@ -49,11 +49,14 @@ class StudioChoicesTests(unittest.TestCase):
         catalog = self.request("/api/catalog")
         self.assertEqual(
             set(catalog),
-            {"groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack", "previews"},
+            {
+                "groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack",
+                "film", "previews",
+            },
         )
         for name, options in catalog.items():
             # Covered in test_director_job and test_flow.
-            if name in ("look", "lookSwatches", "opening", "pack", "previews"):
+            if name in ("look", "lookSwatches", "opening", "pack", "film", "previews"):
                 continue
             self.assertEqual(len(options), 10)
             if name == "groups":

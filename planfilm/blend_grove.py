@@ -193,6 +193,11 @@ def grove(model, site):
             (0.195, 0.276, 0.082),
         ),
     )
+    if getattr(model, "film", False):
+        # The film shows the whole front and its sunny left corner: one tree stands to
+        # the right of the house, the other behind it on the left.
+        spots = {0: (max_x + 1.9, front + 2.3), 1: (min_x - 2.6, min_y - 0.6)}
+        trees = tuple((t[0], *spots.get(i, t[1:3]), *t[3:]) for i, t in enumerate(trees))
     key = environment(model)
     garden = GARDENS[key]
     for index, (name, x, y, height, spread, size, seed, dark, light) in enumerate(trees, 1):

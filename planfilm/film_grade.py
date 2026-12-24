@@ -14,6 +14,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import film_titles
+
 # Glow strength by what the setup shows.
 GLOW = {"plan": 0.0, "build": 0.30, "exterior": 0.30, "room": 0.16, "detail": 0.16}
 GRAINS = 7
@@ -34,8 +36,9 @@ def _fields(width, height):
     return shade, grain
 
 
-def grade(picture, subject, index=0):
-    """Finish one 8-bit BGR frame. ``subject`` is the setup's; ``index`` varies the grain."""
+def grade(picture, subject, index=0, finish=None):
+    """Finish one 8-bit BGR frame. ``subject`` is the setup's; ``index`` varies the grain.
+    ``finish`` receives the RGB float frame last and may draw titles on it."""
     height, width = picture.shape[:2]
     shade, grain = _fields(width, height)
     im = cv2.cvtColor(picture, cv2.COLOR_BGR2RGB).astype(np.float32) / 255
@@ -62,17 +65,19 @@ def grade(picture, subject, index=0):
     im = im * shade
     noise = grain[index % GRAINS][:: -1 if index % 2 else 1, :: -1 if index // 2 % 2 else 1]
     im = im + (noise * 0.0085 * (1 - 0.5 * light))[..., None]
+    if finish is not None:
+        im = finish(im)
     return cv2.cvtColor((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR)
 
 
-def grade_file(path, subject, index=0):
+def grade_file(path, subject, index=0, finish=None):
     """Write the finished copy of a PNG frame beside it and return its path."""
     path = Path(path)
     # OpenCV cannot open every Windows path (Turkish user names), so bytes go through numpy.
     picture = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
     if picture is None:
         raise ValueError(f"Film karesi okunamadı: {path.name}")
-    ok, data = cv2.imencode(".png", grade(picture, subject, index), [cv2.IMWRITE_PNG_COMPRESSION, 2])
+    ok, data = cv2.imencode(".png", grade(picture, subject, index, finish), [cv2.IMWRITE_PNG_COMPRESSION, 2])
     if not ok:
         raise ValueError(f"Film karesi yazılamadı: {path.name}")
     part = path.with_suffix(".graded")
@@ -80,8 +85,10 @@ def grade_file(path, subject, index=0):
     return part
 
 
-def folders(work, cuts):
-    """Finish every newly rendered setup folder once. Joined setups are left alone."""
+def folders(work, cuts, titles=None, font=None):
+    """Finish every newly rendered setup folder once. Joined setups are left alone.
+
+    ``titles`` maps setup numbers to film_titles titles, drawn with the font file."""
     for s in cuts:
         folder = Path(work) / f"setup-{s.number:02}"
         done = folder / "done.json"
@@ -91,8 +98,16 @@ def folders(work, cuts):
         state = json.loads(done.read_text(encoding="utf-8"))
         if state.get("graded"):
             continue
+        title, last = (titles or {}).get(s.number), titles is not None and s is cuts[-1]
+
+        def finish(f, title=title, last=last, frames=len(frames), subject=s.subject):
+            i = int(f.stem)
+            return grade_file(
+                f, subject, i, lambda im: film_titles.draw(im, title, i, frames, font, last)
+            )
+
         with ThreadPoolExecutor(min(6, os.cpu_count() or 2)) as pool:
-            parts = list(pool.map(lambda f: grade_file(f, s.subject, int(f.stem)), frames))
+            parts = list(pool.map(finish, frames))
         # Swapped only when the whole setup is finished, so a stopped run never grades twice.
         for frame, part in zip(frames, parts):
             os.replace(part, frame)

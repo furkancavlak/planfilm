@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .agents import ROOT, VIEWS, digest, inspect, read_plan, require, trace
 from .engine import QUALITIES, TOUR_QUALITIES, find_blender, render, render_tour, write
+from .film_style import CHOICES as FILM_STYLES
 
 
 def cli():
@@ -43,6 +44,11 @@ def cli():
     )
     mode.add_argument(
         "--edit", action="store_true", help="Kurgu filmi: ayrı çekimler, düz kesmelerle"
+    )
+    tour.add_argument(
+        "--film",
+        choices=FILM_STYLES,
+        help="Kurgu filmini bir film tarzıyla üret (tasev: taş ev, müzik ve yazılarla)",
     )
     tour.add_argument("--work", type=Path, help="Kurgu filmi: çekim karelerinin klasörü")
     tour.add_argument(
@@ -195,6 +201,13 @@ def cli():
             a.revision is None or digest(plan) == a.revision,
             "Plan değişti. Yeni sürümü kontrol edin.",
         )
+        if a.film:
+            from . import film_style
+
+            require(a.edit, "--film yalnız --edit ile kullanılır.")
+            reason = film_style.suitable(plan)
+            require(reason is None, reason)
+            plan = film_style.apply(plan, a.film)
         if a.edit or a.work or a.setup:
             from .engine import render_edit
 

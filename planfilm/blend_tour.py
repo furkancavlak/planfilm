@@ -477,7 +477,7 @@ def main():
     if args.samples <= 16:
         scene.cycles.adaptive_threshold = 0.042
     if args.edit:
-        blend_edit.configure(scene, args, plan)
+        blend_edit.configure(scene, args, plan, cuts)
         if args.frames:
             blend_edit.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
         else:

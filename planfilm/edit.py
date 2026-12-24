@@ -24,9 +24,10 @@ import math
 from typing import NamedTuple
 
 if __package__:
-    from . import cinematography, opening_camera, orient, showcase, site_layout, staging, tour
+    from . import cinematography, film_style, opening_camera, orient, showcase, site_layout, staging, tour
 else:  # Blender imports the scripts directly.
     import cinematography
+    import film_style
     import opening_camera
     import orient
     import showcase
@@ -239,8 +240,11 @@ class Site:
         self.house = opening_camera.House(plan, self.entry, self.height)
         self.site = site_layout.bounds(self.levels)
         self.trees = site_layout.planting(self.site)
+        self.film = film_style.enabled(plan)
 
     def trees_clear(self, eye):
+        if self.film:
+            return True  # film_shots leaves out the trees that stand in the way
         x, y, z = eye
         for tx, ty, h, w, *_ in self.trees:
             if h < z - 0.5:
@@ -680,6 +684,13 @@ def _windows(count):
 
 def generated(plan):
     """The default setup list of a canonical plan (10-12 setups, about 45 seconds)."""
+    if film_style.enabled(plan):
+        if __package__:
+            from . import film_shots
+        else:
+            import film_shots
+
+        return film_shots.generated(plan)
     site = Site(plan)
     staged = staging.enabled(plan)
     number = 1

@@ -239,6 +239,10 @@ PLOT_DISSOLVE = 14
 
 def _fade_in(objects, start, end):
     """Fade the objects' materials in from transparent; fully opaque, as before, after end."""
+    for obj in objects:
+        # A fully clear crown is hundreds of clear leaves deep; past the ray limit the
+        # stack renders black, so the trees are left out until the fade has begun.
+        _show(obj, start + 2)
     mats = {slot.material for obj in objects for slot in obj.material_slots if slot.material}
     for mat in mats:
         tree = mat.node_tree

@@ -36,6 +36,8 @@ WINGET_ID = "BlenderFoundation.Blender.LTS.4.5"
 BLENDER_FLAG_CMD = "python install.py --blender"
 ASK_BLENDER = ("Blender bulunamadı. Film üretmek için Blender 4.5 LTS şimdi proje klasörüne indirilsin mi "
                "(~400 MB indirme, ~1,5 GB disk, yönetici izni gerekmez)? [E/h] ")
+ASK_FILM = ("Taş ev filminin ücretsiz doku ve mobilya paketi şimdi indirilsin mi "
+            "(~%d MB, CC0, Poly Haven)? Paket olmadan film kodla çizilen dokularla hazırlanır. [E/h] ")
 EXIT_OK, EXIT_UNEXPECTED, EXIT_PYTHON, EXIT_PACKAGES, EXIT_STUDIO, EXIT_USAGE = 0, 1, 2, 3, 4, 64
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
 CHECK_ENV = {"PYTHONDONTWRITEBYTECODE": "1"}
@@ -309,6 +311,7 @@ def build_report(steps, warnings, error=None):
         "packages": steps.get("packages"),
         "blender": steps.get("blender"),
         "materials": steps.get("materials"),
+        "film_pack": steps.get("film_pack"),
         "studio": steps.get("studio"),
         "warnings": list(warnings),
     }
@@ -359,16 +362,20 @@ def interactive():
         return False
 
 
-def ask_blender():
+def ask(question):
     """--ask: the only input() in this script, and only on a terminal."""
     if not interactive():
         return False
-    sys.stderr.write(ASK_BLENDER)
+    sys.stderr.write(question)
     sys.stderr.flush()
     try:
         return answer_is_yes(input())
     except (EOFError, KeyboardInterrupt):
         return False
+
+
+def ask_blender():
+    return ask(ASK_BLENDER)
 
 
 def fetch_blender(py):
@@ -402,6 +409,32 @@ def blender_step(py, args, warnings):
     warnings.extend(found)
     info["download"] = download
     return info
+
+
+def film_step(py, args, warnings):
+    """State of the film pack: ready or missing. Downloads it on --film-pack or a yes to --ask."""
+    def state():
+        try:
+            result = run([py, "-m", "planfilm.film_pack"], timeout=60)
+            return json.loads(result.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError, OSError, subprocess.SubprocessError):
+            return {}
+
+    now = state()
+    if now.get("ready") or args.check or not now:
+        return "ready" if now.get("ready") else "missing"
+    size = round(now.get("bytes", 0) / 1e6)
+    if not (args.film_pack or (args.ask and ask(ASK_FILM % size))):
+        return "missing"
+    say("Film paketi indiriliyor (~%d MB)..." % size)
+    try:
+        result = run([py, "-m", "planfilm.film_pack", "--install"], timeout=3600)
+        failure = tail(result.stderr or result.stdout, 3) if result.returncode else None
+    except (OSError, subprocess.SubprocessError) as e:
+        failure = "%s: %s" % (type(e).__name__, e)
+    if failure:
+        warnings.append("Film pack download failed: " + failure)
+    return "ready" if state().get("ready") else "missing"
 
 
 def start_attached(cmd):
@@ -750,6 +783,8 @@ def install(args):
                 warnings.append("Material pack download failed: " + tail(result.stderr or result.stdout, 5))
         steps["materials"] = materials_state()
         say("Malzemeler: " + steps["materials"])
+        steps["film_pack"] = film_step(py, args, warnings)
+        say("Film paketi: " + ("hazır" if steps["film_pack"] == "ready" else "eksik (Studio'da tek düğmeyle ya da --film-pack ile iner)"))
         if args.check:
             url = "http://127.0.0.1:%d/" % args.port
             status, data = probe_state(url)
@@ -797,6 +832,7 @@ def parse_args(argv):
     parser.add_argument("--port", type=int, default=8848)
     parser.add_argument("--workspace", help="Studio workspace folder (passed to Studio)")
     parser.add_argument("--materials", action="store_true", help="download the optional CC0 material pack (~71 MB)")
+    parser.add_argument("--film-pack", action="store_true", help="download the free pack of the stone-house film")
     parser.add_argument("--mcp", action="store_true", help="also install requirements-mcp.txt")
     parser.add_argument("--blender", action="store_true",
                         help="if no Blender is found, download a portable Blender 4.5 LTS into local/blender (~400 MB)")

@@ -9,7 +9,9 @@ plan: no coordinate, room or window of a particular house is written here.
 Pure standard library. Blender imports this file by path.
 """
 
+import json
 import math
+from pathlib import Path
 
 KEY = "film"
 CHOICES = {
@@ -24,6 +26,8 @@ PRESETS = {
     "tasev": {
         "look": {"floor": "oak", "walls": "white", "light": "day", "facade": "ege"},
         "opening": "staged",
+        # Its models come with film_pack; without them the pieces are drawn by code.
+        "pack": "akdeniz",
     },
 }
 
@@ -61,8 +65,52 @@ def apply(plan, style="tasev"):
     preset = PRESETS[style]
     out["look"] = {**(plan.get("look") or {}), **preset["look"]}
     out["opening"] = preset["opening"]
+    out.setdefault("pack", preset["pack"])
+    # The garden has its pool unless the plan says otherwise.
+    out["site"] = {"pool": True, **(plan.get("site") or {})}
     out[KEY] = style
     return out
+
+
+# ---------------------------------------------------------------------------
+# How long a film takes. Seconds per frame measured with an RTX 4060 Ti; every film made on
+# this computer replaces them with its own (local/film-speed.json).
+
+SPEED = {"draft": 1.9, "final": 7.0}
+SPEED_FILE = Path(__file__).resolve().parent.parent / "local" / "film-speed.json"
+
+
+def speeds(path=None):
+    """{quality: (seconds per frame, measured on this computer)}"""
+    try:
+        own = json.loads(Path(path or SPEED_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = {}
+    out = {}
+    for quality, usual in SPEED.items():
+        value = own.get(quality) if isinstance(own, dict) else None
+        good = type(value) in (int, float) and 0.05 < value < 600
+        out[quality] = (value, True) if good else (usual, False)
+    return out
+
+
+def note_speed(quality, seconds, frames, path=None):
+    """Remember how long a finished film took on this computer. Never fails a film."""
+    path = Path(path or SPEED_FILE)
+    if quality not in SPEED or frames < 48:
+        return
+    try:
+        own = {k: v for k, (v, mine) in speeds(path).items() if mine}
+        own[quality] = round(seconds / frames, 3)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(own) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def estimate(frames, table):
+    """{quality: {minutes, measured}} of a film."""
+    return {q: dict(minutes=max(1, round(frames * s / 60)), measured=mine) for q, (s, mine) in table.items()}
 
 
 # ---------------------------------------------------------------------------
