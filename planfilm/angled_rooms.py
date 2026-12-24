@@ -22,7 +22,7 @@ from collections import Counter
 import cv2
 import numpy as np
 
-from . import orient
+from planfilm.shared import orient
 
 # (minimum, preferred) usable short x long sides in metres. They follow the
 # compact and standard furniture groups in autolayout plus their wall inset.

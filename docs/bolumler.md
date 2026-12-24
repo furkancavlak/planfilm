@@ -6,12 +6,15 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | --- | --- | --- | --- |
 | `lighting/` | Güneş, gökyüzü, oda lambaları, pozlama | `settings.py` | `python -m unittest discover -s tests -p test_film_style.py` |
 | `grading/` | Film rengi, başlıklar, kararma | `color.py`, `titles.py` | aynı dosya ve `test_film_flow.py` |
+| `camera/` | Çekim listesi, her karenin kamerası, turların yolu | Filmde `film_shots.py`, turlarda modülün başındaki sabitler | `test_film_flow.py`, `test_cinematography.py`, `test_tour.py` |
+| `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
+| `shared/` | Birden çok bölümün kullandığı küçük araçlar | yok | `test_cinematography.py` |
 
 ## Kurallar
 
-- Başka bölüm yalnız iki kapıdan girer: `from planfilm.lighting import ...` (Blender gerekmez) ve `from planfilm.lighting.blend import ...` (Blender içinde). Klasörün öteki dosyaları o bölümündür.
+- Başka bölüm yalnız kapıdan girer: `from planfilm.lighting import ...` (Blender gerekmez) ve `from planfilm.lighting.blend import ...` (Blender içinde). Klasörün öteki dosyaları o bölümündür; dışarıya açık olanı `__init__.py` içindeki `__all__` listesinde yazar.
 - Adı `blend` ile başlayan dosya Blender ister.
-- İki bölüm birbirini karşılıklı çağırmaz.
+- İki bölüm birbirini karşılıklı çağırmaz. Yön: `editing` kamerayı ve ışığı çağırır, `lighting` kamerayı çağırır, `camera` ikisini de çağırmaz.
 - Ortak ayar bir kez yazılır. Bahçe, saat ya da cephe yalnız kendi farkını yazar. Işıkta sıra: ortak değer, bahçenin farkı, seçilen saatin farkı.
 - Dosya taşıma ile görüntü değişikliği ayrı commit'e girer.
 

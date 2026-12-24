@@ -121,5 +121,3 @@ def estimate(frames, table):
 # Samples per pixel of the final film: adaptive sampling and denoising hide the rest, and
 # the photographed sky costs more per sample than the plain one.
 SAMPLES = 28
-# Steeper views keep their tilt; shifting the lens that far would stretch the picture.
-UPRIGHT = 14.0

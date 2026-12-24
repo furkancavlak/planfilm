@@ -7,11 +7,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import cinematography, edit, film_style, showcase, showcase_camera, staging, tour, walk
+from planfilm.camera import cinematography, edit, showcase_camera, tour, walk
+from planfilm.camera.walk import JOIN
+
+from . import film_style, showcase, staging
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
 from .engine import child_env, write
-from .walk import JOIN
 
 _FAILED = (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError)
 

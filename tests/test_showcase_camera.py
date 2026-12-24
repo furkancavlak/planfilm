@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 
 from planfilm import showcase as timing
-from planfilm.showcase_camera import camera_path
+from planfilm.camera.showcase_camera import camera_path
+from planfilm.camera.tour import validate_tour
 from planfilm.site_layout import bounds, planting
-from planfilm.tour import validate_tour
 
 
 def sample(plan):

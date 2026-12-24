@@ -9,8 +9,8 @@ import scene_stubs
 
 from planfilm.adviser import _apply
 from planfilm.agents import ROOT, inspect, read_plan
+from planfilm.camera.tour import _cabinet_parts, validate_tour
 from planfilm.engine import tour_options
-from planfilm.tour import _cabinet_parts, validate_tour
 from planfilm.vision import _Line, _rooms
 
 

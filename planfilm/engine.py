@@ -13,14 +13,15 @@ import time
 import uuid
 from pathlib import Path
 
-from . import edit as edit_film
+from planfilm.camera import edit as edit_film
+from planfilm.camera.explore import events as explore_events
+from planfilm.camera.tour import validate_tour
+from planfilm.camera.walk import events as walk_events
+from planfilm.camera.walk import validate_walk
+
 from . import film_style
 from .agents import ROOT, VIEWS, digest, require, validate
-from .explore import events as explore_events
 from .showcase import events as showcase_events
-from .tour import validate_tour
-from .walk import events as walk_events
-from .walk import validate_walk
 
 
 MISSING_BLENDER = (
@@ -620,19 +621,20 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
         onstage("render", log_path, frames, 0)
     _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
     if film_style.enabled(plan):
-        from . import film_music, grading
+        from planfilm import grading
+        from planfilm.editing import music
 
         font = grading.font_file(exe)
         if font is None:
             with log_path.open("a", encoding="utf-8") as log:
                 log.write("PlanFilm: Blender'ın Inter yazı tipi bulunamadı, film yazısız.\n")
         grading.folders(work, cuts, grading.titles(plan, cuts), font)
-        film_music.write(work / "music.wav", cuts)
+        music.write(work / "music.wav", cuts)
     if onstage:
         onstage("qa")
     film = work / "film.mp4"
     join_cmd = script + [
-        str(ROOT / "planfilm/blend_join.py"), "--",
+        str(ROOT / "planfilm/editing/blend_join.py"), "--",
         "--work", str(work),
         "--cuts", str(work / "cuts.json"),
         "--out", str(film),

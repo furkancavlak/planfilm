@@ -4,9 +4,11 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm import opening_camera, orient, showcase, showcase_camera, site_layout, staging, walk
+from planfilm import showcase, site_layout, staging
 from planfilm.agents import validate
-from planfilm.tour import validate_tour
+from planfilm.camera import opening_camera, showcase_camera, walk
+from planfilm.camera.tour import validate_tour
+from planfilm.shared import orient
 
 ROOT = Path(__file__).resolve().parents[1]
 

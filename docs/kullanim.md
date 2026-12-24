@@ -46,7 +46,7 @@ python install.py --film-pack
 python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
-**Taslak** hızlı bakmak içindir (540p), **Yüksek** son hâlidir (1080p). Ekrandaki süre önce RTX 4060 Ti ölçümünden gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Müzik `planfilm/film_music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.
+**Taslak** hızlı bakmak içindir (540p), **Yüksek** son hâlidir (1080p). Ekrandaki süre önce RTX 4060 Ti ölçümünden gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Müzik `planfilm/editing/music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.
 
 ## Sahne kartları
 

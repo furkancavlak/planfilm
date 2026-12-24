@@ -13,7 +13,7 @@ Pure standard library. Blender imports this file by path.
 import heapq
 import math
 
-from planfilm import cinematography, tour
+from . import cinematography, tour
 
 STEP = 0.4  # Grid spacing of the walking graph, metres.
 LINK = 1.25  # Longest straight link between graph points.

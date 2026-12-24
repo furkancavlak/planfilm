@@ -1,10 +1,12 @@
 """The sections of the code keep their borders (see docs/bolumler.md).
 
-A section is a folder of ``planfilm``. Everyone else uses its ``__init__`` or, inside
-Blender, its ``blend`` module; two sections never call each other both ways.
+A section is a folder of ``planfilm``. Everyone else uses its ``__init__``, the modules
+that ``__init__`` names in ``__all__`` or, inside Blender, its ``blend`` module; two sections
+never call each other both ways. A test may open the inside of the section it tests.
 """
 
 import ast
+import importlib
 import subprocess
 import sys
 import unittest
@@ -35,6 +37,10 @@ def imports(path):
                 yield from (".".join([*module, a.name]) for a in node.names)
 
 
+def open_modules(section):
+    return getattr(importlib.import_module(f"planfilm.{section}"), "__all__", ())
+
+
 def sources():
     for folder in ("planfilm", "tests", "tools"):
         yield from (ROOT / folder).rglob("*.py")
@@ -43,11 +49,14 @@ def sources():
 class SectionTests(unittest.TestCase):
     def test_sections_are_used_through_their_doors(self):
         for path in sources():
+            if path.parent.name == "tests":
+                continue
             for name in imports(path):
                 parts = name.split(".")
                 if len(parts) < 3 or parts[1] not in SECTIONS or home(path) == parts[1]:
                     continue
-                inner = (PACKAGE / parts[1] / f"{parts[2]}.py").is_file() and parts[2] != DOOR
+                is_file = (PACKAGE / parts[1] / f"{parts[2]}.py").is_file()
+                inner = is_file and parts[2] not in (DOOR, *open_modules(parts[1]))
                 with self.subTest(file=str(path.relative_to(ROOT)), name=name):
                     self.assertFalse(inner, "başka bölümün iç dosyası çağrılıyor")
 

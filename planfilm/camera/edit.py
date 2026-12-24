@@ -23,16 +23,10 @@ import json
 import math
 from typing import NamedTuple
 
-from planfilm import (
-    cinematography,
-    film_style,
-    opening_camera,
-    orient,
-    showcase,
-    site_layout,
-    staging,
-    tour,
-)
+from planfilm import film_style, showcase, site_layout, staging
+from planfilm.shared import orient
+
+from . import cinematography, opening_camera, tour
 
 FPS = 24
 KEY = "edit"
@@ -684,7 +678,7 @@ def _windows(count):
 def generated(plan):
     """The default setup list of a canonical plan (10-12 setups, about 45 seconds)."""
     if film_style.enabled(plan):
-        from planfilm import film_shots
+        from . import film_shots
 
         return film_shots.generated(plan)
     site = Site(plan)

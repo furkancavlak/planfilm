@@ -3,9 +3,10 @@
 import copy
 import unittest
 
-from planfilm.engine import tour_options
-from planfilm.walk import validate_walk
 from tests.test_walk import walking_plan
+
+from planfilm.camera.walk import validate_walk
+from planfilm.engine import tour_options
 
 
 class ClearanceTests(unittest.TestCase):

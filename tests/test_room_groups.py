@@ -4,8 +4,8 @@ import unittest
 from copy import deepcopy
 
 from planfilm.agents import validate
+from planfilm.camera.walk import validate_walk
 from planfilm.rooms import ROOM_GROUPS, furnish_room
-from planfilm.walk import validate_walk
 
 
 def empty_plan(width=3, depth=4, *, door=False):

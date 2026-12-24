@@ -1,4 +1,4 @@
-"""Light, exposure and upright camera of the edited film (see settings.py).
+"""Light and exposure of the edited film (see settings.py).
 
 The build clock, the furniture and the garden are the edited film's own; this module
 replaces the sky, the sun and the exposure of each camera setup.
@@ -12,10 +12,9 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-from planfilm import edit, film_shots, film_style
+from planfilm.shared.blend import curves
 
 from . import settings
-from .blend_rooms import curves
 
 SKY = "daylight/afternoon.hdr"
 # Horizontal position of the brightest cloud in that sky, in degrees of the picture.
@@ -28,7 +27,7 @@ class Film:
 
     ``show(scene, setup, i)`` sets the scene time and the camera of a frame."""
 
-    def __init__(self, scene, plan, cuts, show):
+    def __init__(self, scene, plan, show):
         self.plan = plan
         self.show = show
         boxes = [settings.box(level) for level in plan["floors"] if level["walls"]]
@@ -47,16 +46,6 @@ class Film:
                 ]
                 self.lamps[obj.name] = max([obj.data.energy, *keyed])
         self.lit = None
-        hidden = film_shots.hidden_trees(plan, cuts)
-        root = scene.objects.get("Forest reveal")
-        for obj in root.children if root else ():
-            x, y = obj.location.x, -obj.location.y
-            if any(abs(x - a) < 0.01 and abs(y - b) < 0.01 for a, b in hidden):
-                for curve in list(curves(obj)):
-                    if curve.data_path == "hide_render":
-                        curve.mute = True
-                obj.hide_render = True
-        print(f"PlanFilm: evin önünü kapatan {len(hidden)} ağaç filme alınmadı", flush=True)
 
 
 def _direction(bearing, elevation):
@@ -221,20 +210,8 @@ def _light(scene, film, setup, light, yaw):
         film.lit = light["lamps"]
 
 
-def _stand(scene, setup, i):
-    """A level camera with a shifted lens keeps door frames and corners vertical."""
-    pose = edit.pose(setup, i)
-    camera = scene.camera
-    camera.data.shift_y = 0
-    if setup.subject != "build" and abs(pose.pitch) < film_style.UPRIGHT:
-        camera.rotation_euler.x = math.radians(90)
-        camera.data.shift_y = (
-            math.tan(math.radians(pose.pitch)) * camera.data.lens / camera.data.sensor_width
-        )
-
-
 def place(scene, film, setup, i):
-    """Show, light and frame local frame ``i`` of a setup.
+    """Show and light local frame ``i`` of a setup.
 
     A setup is lit and measured once, at its middle, so every frame of it is alike."""
     if setup.subject == "plan":
@@ -246,12 +223,10 @@ def place(scene, film, setup, i):
         film.number = setup.number
         middle = setup.frames // 2
         film.show(scene, setup, middle)
-        _stand(scene, setup, middle)
         _clear_keys(scene, "cycles.film_exposure")
         scene.cycles.film_exposure = light["exposure"]
-        _light(scene, film, setup, light, edit.pose(setup, middle).yaw)
+        _light(scene, film, setup, light, -math.degrees(scene.camera.rotation_euler.z))
         _meter(scene, film, light.get("target", settings.METER["target"]) if room else None)
     film.show(scene, setup, i)
-    _stand(scene, setup, i)
     scene.cycles.film_exposure = light["exposure"]
     scene.view_settings.exposure = film.exposure

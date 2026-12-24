@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan
+from planfilm.camera.explore import _clear, events, shots
+from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour
-from planfilm.explore import _clear, events, shots
 from planfilm.explore_site import pool_bounds
-from planfilm.tour import validate_tour
 
 SOURCE = ROOT / "examples" / "avlu.json"
 
@@ -92,7 +92,7 @@ class ExploreTests(unittest.TestCase):
         pool = next(m for m in shots(self.plan) if m.name == "pool")
         x, y, z = pool.start
         self.assertTrue(left < x < right and back < y < front and z > 0)
-        with patch("planfilm.explore.explore_site.pool_bounds", return_value=None):
+        with patch("planfilm.camera.explore.explore_site.pool_bounds", return_value=None):
             self.assertNotIn("pool", [m.name for m in shots(self.plan)])
 
     def test_stairs_are_not_reused_on_the_roof_and_upper_rooms_are_elevated(self):
@@ -165,7 +165,7 @@ class ExploreTests(unittest.TestCase):
                 "-c",
                 # Bytes in, ASCII JSON out: like Blender's read_text(encoding="utf-8-sig"),
                 # independent of the console code page (cp1252 on Windows runners).
-                "import json,sys; from planfilm import explore; "
+                "import json,sys; from planfilm.camera import explore; "
                 "print(json.dumps(explore.events(json.loads(sys.stdin.buffer.read().decode('utf-8-sig')))))",
             ],
             cwd=ROOT,

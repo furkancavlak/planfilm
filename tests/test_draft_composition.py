@@ -3,8 +3,9 @@
 import unittest
 from unittest.mock import patch
 
-from planfilm import cinematography, drafts, walk
-from planfilm.walk import JOIN, Pose
+from planfilm import drafts
+from planfilm.camera import cinematography, walk
+from planfilm.camera.walk import JOIN, Pose
 
 # A living room with a partition stub on the right, like a hall wall seen from a doorway.
 LEVEL = dict(

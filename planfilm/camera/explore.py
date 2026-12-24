@@ -3,7 +3,9 @@
 import math
 from typing import NamedTuple
 
-from planfilm import explore_site, showcase, showcase_camera, site_layout, tour
+from planfilm import explore_site, showcase, site_layout
+
+from . import showcase_camera, tour
 
 
 class Shot(NamedTuple):

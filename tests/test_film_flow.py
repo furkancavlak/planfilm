@@ -9,10 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-
 import scene_plans
 
-from planfilm import agents, brief, edit, film_music, film_pack, film_shots, film_style, grading, looks
+from planfilm import agents, brief, film_pack, film_style, grading, looks
+from planfilm.camera import edit, film_shots
+from planfilm.editing import music as film_music
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))

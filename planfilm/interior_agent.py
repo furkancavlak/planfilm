@@ -12,7 +12,9 @@ from collections import defaultdict
 from copy import deepcopy
 from itertools import combinations
 
-from . import autolayout, rooms, tour, walk
+from planfilm.camera import tour, walk
+
+from . import autolayout, rooms
 from .adviser import _overlap
 from .agents import approximate, approximate_warning, validate
 

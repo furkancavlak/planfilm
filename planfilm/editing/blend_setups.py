@@ -12,12 +12,14 @@ per setup and joins the clips into one MP4.
 """
 
 import json
-import math
 from pathlib import Path
 
 import bpy
 
-from planfilm import edit, film_style, showcase
+from planfilm import film_style, showcase
+from planfilm.camera import blend as camera
+from planfilm.camera import edit
+from planfilm.shared.blend import curves
 
 FILM = None  # set by configure() unless the plan asks for the plain film
 
@@ -28,8 +30,6 @@ def _key(target, field, value, frame):
 
 
 def _drop_keys(id_data, path, after):
-    from planfilm.lighting.blend import curves
-
     for curve in curves(id_data):
         if curve.data_path != path:
             continue
@@ -41,7 +41,7 @@ def _drop_keys(id_data, path, after):
 
 def prepare(scene, model, plan, args, cuts):
     """Lights, door and per-setup exposure. Returns the first finished scene frame."""
-    from planfilm import blend_walk
+    from . import blend_walk
 
     blend_walk._reveal(scene, model, plan, args)
     door = scene.objects.get("Entry | hinge")
@@ -79,8 +79,6 @@ def prepare(scene, model, plan, args, cuts):
 
 
 def _curves_of(scene, west):
-    from planfilm.lighting.blend import curves
-
     return [
         c
         for owner, path in ((scene, "cycles.film_exposure"), (west, "energy"))
@@ -89,25 +87,10 @@ def _curves_of(scene, west):
     ]
 
 
-def place(scene, setup, i):
-    """Set the scene time and the camera for local frame ``i`` of a setup."""
-    t = edit.scene_time(setup, i)
-    whole = math.floor(t)
-    scene.frame_set(whole, subframe=t - whole)
-    p = edit.pose(setup, i)
-    cam = scene.camera
-    x, y, z = p.eye
-    cam.location = (x, -y, z)
-    cam.rotation_euler = (math.radians(90 + p.pitch), 0.0, -math.radians(p.yaw))
-    cam.data.lens = p.lens
-    cam.data.dof.focus_distance = p.focus
-    cam.data.dof.aperture_fstop = setup.fstop
-
-
 def _frame(scene, setup, i):
     """Place a frame; the finished film also lights it."""
     if FILM is None:
-        place(scene, setup, i)
+        camera.place(scene, setup, i)
         return
     from planfilm.lighting import blend as lighting
 
@@ -125,7 +108,8 @@ def configure(scene, args, plan=None, cuts=()):
     if film_style.enabled(plan):
         from planfilm.lighting import blend as lighting
 
-        FILM = lighting.Film(scene, plan, cuts, place)
+        camera.clear_view(scene, plan, cuts)
+        FILM = lighting.Film(scene, plan, camera.place_upright)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

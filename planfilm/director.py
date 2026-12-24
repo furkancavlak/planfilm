@@ -9,7 +9,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import agents, art_direction, brief, cinematography, creative, looks, providers
+from planfilm.camera import cinematography
+
+from . import agents, art_direction, brief, creative, looks, providers
 from . import creative_layout as layout
 from .engine import child_env, write
 from .environments import ENVIRONMENTS

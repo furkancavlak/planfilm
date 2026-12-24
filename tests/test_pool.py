@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 from planfilm import brief, explore_site
 from planfilm.agents import ROOT, digest, read_plan, validate
-from planfilm.explore import shots
+from planfilm.camera.explore import shots
+from planfilm.camera.tour import validate_tour
 from planfilm.studio import EXAMPLE, Workspace
-from planfilm.tour import validate_tour
 
 WEB = ROOT / "web"
 

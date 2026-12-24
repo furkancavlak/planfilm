@@ -5,8 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour
-from planfilm.tour import validate_tour
 
 
 def make_plan():

@@ -9,6 +9,8 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
+from planfilm.shared.blend import curves
+
 
 def curtain(model, side, x, w, depth, height, phase):
     """Full-length linen, gathered at its track and released towards the hem."""
@@ -258,7 +260,7 @@ LAMP_COLOR = (1.0, 0.77, 0.55)
 
 def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, landscape=False):
     """Grade the existing world and light the fixtures in the interior collection."""
-    from planfilm import cinematography
+    from planfilm.camera import cinematography
 
     preset = LIGHT_PRESETS[preset_id]
     world = scene.world.node_tree
@@ -357,22 +359,6 @@ TOUR_MIN_ELEVATION = 21
 TOUR_EXTERIOR_LIFT = {"morning": 1.25, "golden": 1.3, "dusk": 2.6, "night": 3.4}
 # Frames up to the drawing keep their exposure so the plan stays legible.
 TOUR_DRAWING_END = 48
-
-
-def curves(id_data):
-    """Every F-curve of an ID, for both legacy and layered (4.4+) actions."""
-    anim = id_data.animation_data
-    action = anim.action if anim else None
-    if action is None:
-        return []
-    curves = list(getattr(action, "fcurves", []) or [])
-    if curves:
-        return curves
-    for layer in getattr(action, "layers", []):
-        for strip in layer.strips:
-            for bag in getattr(strip, "channelbags", []):
-                curves.extend(bag.fcurves)
-    return curves
 
 
 def _remap(id_data, path, fn):
@@ -536,7 +522,7 @@ def window_sky(model, level, density):
     a solid wall. The panels are invisible to the camera, to reflections and
     through glass; they add the diffuse bounce a sky-lit room has in life.
     """
-    from planfilm import cinematography
+    from planfilm.camera import cinematography
 
     total = 0.0
     for w in cinematography.windows(level):
@@ -658,7 +644,7 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
     if cinema:
         ray = DEFAULT_RAY
         if not landscape:
-            from planfilm import cinematography
+            from planfilm.camera import cinematography
 
             # Low sun entering through the photographed room's own glazing.
             ray = cinematography.sun_ray(level, _camera_room(level, scene)) or DEFAULT_RAY

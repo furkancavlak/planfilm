@@ -9,9 +9,10 @@ import json
 import math
 from pathlib import Path
 
+from planfilm.camera.tour import validate_tour
+
 from .environments import ENVIRONMENTS
 from .furnishings import FURNISHINGS
-from .tour import validate_tour
 
 ROOMS = set(
     "living dining kitchen bedroom bath hall terrace study play closet stairs other".split()
@@ -86,7 +87,7 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "edit" in plan:
-        from .edit import check_key
+        from planfilm.camera.edit import check_key
 
         try:
             check_key(plan)

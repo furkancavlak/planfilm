@@ -4,8 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
+from planfilm.camera.tour import validate_tour
 from planfilm.explore_site import forecourt, pool_bounds, wants_pool
-from planfilm.tour import validate_tour
 
 
 class ExploreSiteTests(unittest.TestCase):

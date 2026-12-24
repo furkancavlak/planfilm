@@ -12,10 +12,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, edit, explore, orient, showcase, walk
+from planfilm import brief, showcase
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan, validate
+from planfilm.camera import edit, explore, walk
 from planfilm.engine import edit_selection, find_blender, render_edit, tour_options
+from planfilm.shared import orient
 
 SOURCE = ROOT / "examples" / "avlu.json"
 
@@ -398,7 +400,7 @@ class RenderAndJoinTests(unittest.TestCase):
             def join():
                 subprocess.run(
                     [str(find_blender()), "--background", "--factory-startup", "--python-exit-code",
-                     "1", "--python", str(ROOT / "planfilm/blend_join.py"), "--", "--work", str(work),
+                     "1", "--python", str(ROOT / "planfilm/editing/blend_join.py"), "--", "--work", str(work),
                      "--cuts", str(work / "cuts.json"), "--out", str(work / "film.mp4"),
                      "--width", "320"],
                     check=True, capture_output=True, timeout=300,

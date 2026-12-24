@@ -5,7 +5,8 @@ import math
 import bpy
 
 from planfilm import blend_explore_bath, blend_explore_study
-from planfilm import showcase, walk
+from planfilm import showcase
+from planfilm.camera import walk
 from planfilm.lighting import blend as lighting
 
 

@@ -16,13 +16,13 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from planfilm import (
     blend_showcase_build,
-    blend_showcase_camera,
     blend_showcase_room,
     blend_tour,
     blender_scene as studio,
     showcase,
 )
-from planfilm.tour import validate_tour
+from planfilm.camera import blend as camera
+from planfilm.camera.tour import validate_tour
 
 
 def build(plan, *, exploration=False):
@@ -47,11 +47,11 @@ def build(plan, *, exploration=False):
     )
     blend_tour.lighting(scene, model, args.levels[0], args, presentation=plan)
     if exploration:
-        from planfilm import blend_explore
+        from planfilm.editing.blend import explore as tour_film
 
-        scene.frame_end = blend_explore.draw_path(scene, model, plan, args)
+        scene.frame_end = tour_film.draw_path(scene, model, plan, args)
     else:
-        blend_showcase_camera.draw_path(scene, plan, entry, height)
+        camera.draw_path(scene, plan, entry, height)
     return scene, furniture
 
 
@@ -147,7 +147,7 @@ def check_hold(scene):
 
 
 def check_explore(scene, plan):
-    from planfilm import explore
+    from planfilm.camera import explore
 
     moves = explore.shots(plan)
     cues = explore.events(plan)

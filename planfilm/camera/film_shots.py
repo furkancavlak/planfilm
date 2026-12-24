@@ -8,7 +8,9 @@ woods that would cover the house in one of these shots are left out of the film
 
 import math
 
-from planfilm import cinematography, edit, film_style, site_layout, staging
+from planfilm import film_style, site_layout, staging
+
+from . import cinematography, edit
 
 LAWN = -0.43
 ASPECT = 9 / 16

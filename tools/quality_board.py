@@ -25,7 +25,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from planfilm import brief, edit, engine, film_style, grading, looks  # noqa: E402
+from planfilm import brief, engine, film_style, grading, looks  # noqa: E402
+from planfilm.camera import edit  # noqa: E402
 from planfilm.environments import ENVIRONMENTS  # noqa: E402
 
 # facade -> furniture pack, and garden -> facade of the house that stands in it.

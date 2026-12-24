@@ -435,7 +435,7 @@ def setup(scene, model, level, args, holes):
         spec = level.get("camera", {})
         if not spec:
             # No authored camera: compose from walls, glazing and furniture.
-            from planfilm import cinematography
+            from planfilm.camera import cinematography
 
             shot = cinematography.still(level, room)
             if shot is not None:
@@ -636,9 +636,9 @@ def main():
     args.landscape = window_landscape(model, plan, args.view, args.floor)
     setup(scene, model, level, args, holes)
     if args.motion:
-        from planfilm import blend_motion
+        from planfilm.editing.blend import motion
 
-        blend_motion.animate(scene, args)
+        motion.animate(scene, args)
         return
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(args.out.resolve())

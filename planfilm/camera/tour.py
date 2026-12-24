@@ -2,7 +2,7 @@
 
 import math
 
-from planfilm import orient
+from planfilm.shared import orient
 
 
 def _clip_interval(start, finish, lower, upper):

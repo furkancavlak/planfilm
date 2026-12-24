@@ -5,7 +5,8 @@ import math
 import bpy
 
 from planfilm import blend_explore_bath, blend_explore_study, blender_scene as studio
-from planfilm import explore, showcase
+from planfilm import showcase
+from planfilm.camera import explore
 from planfilm.lighting import blend as lighting
 
 

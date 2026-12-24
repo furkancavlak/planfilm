@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from planfilm import walk
 from planfilm.agents import ROOT, read_plan, trace
+from planfilm.camera import walk
 from planfilm.engine import tour_options
 from planfilm.route import build_route
 

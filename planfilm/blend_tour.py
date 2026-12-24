@@ -17,7 +17,6 @@ from planfilm import (
     blend_estate,
     blend_facade,
     blend_landscape,
-    blend_motion,
     blender_scene as studio,
     explore_site,
     film_style,
@@ -25,8 +24,10 @@ from planfilm import (
     site_layout,
     staging,
 )
-from planfilm.orient import canonical
-from planfilm.tour import validate_tour
+from planfilm.camera import blend as camera
+from planfilm.camera.tour import validate_tour
+from planfilm.editing import blend as editing
+from planfilm.shared.orient import canonical
 
 
 def ease(t, start, stop):
@@ -359,7 +360,7 @@ def main():
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     cuts = None
     if args.edit:
-        from planfilm import edit
+        from planfilm.camera import edit
 
         # Resolved on the uploaded plan (an explicit list is in its coordinates); the
         # setups themselves are in the canonical frame built below.
@@ -389,7 +390,7 @@ def main():
         print("PlanFilm: opening=staged applies to --showcase, --explore and --walk only.")
         args.staged = False
     if args.walk:
-        from planfilm.walk import validate_walk
+        from planfilm.camera.walk import validate_walk
 
         validate_walk(plan)
     args.levels = plan["floors"]
@@ -409,7 +410,7 @@ def main():
         print("PlanFilm: look.light is set; --dusk is ignored.")
         args.dusk = False
     if args.showcase or args.explore or args.walk or args.edit:
-        from planfilm import blend_showcase_build, blend_showcase_camera, blend_showcase_room
+        from planfilm import blend_showcase_build, blend_showcase_room
 
         height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged)
         blend_showcase_room.furnish(scene, model, plan, staged=args.staged)
@@ -424,22 +425,16 @@ def main():
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
     settle = None
     if args.edit:
-        from planfilm import blend_edit
-
         # The look preset settles its low sun on the finished house.
-        end_frame = settle = blend_edit.prepare(scene, model, plan, args, cuts)
+        end_frame = settle = editing.setups.prepare(scene, model, plan, args, cuts)
     elif args.walk:
-        from planfilm import blend_walk
-
-        end_frame = blend_walk.draw_path(scene, model, plan, args)
+        end_frame = editing.walk.draw_path(scene, model, plan, args)
     elif args.explore:
-        from planfilm import blend_explore
-
-        end_frame = blend_explore.draw_path(scene, model, plan, args)
+        end_frame = editing.explore.draw_path(scene, model, plan, args)
     elif args.exterior:
         exterior_path(scene, plan, height)
     elif args.showcase:
-        blend_showcase_camera.draw_path(scene, plan, entry, height)
+        camera.draw_path(scene, plan, entry, height)
     else:
         draw_path(scene, plan, entry, height)
     if preset:
@@ -481,12 +476,12 @@ def main():
     if args.samples <= 16:
         scene.cycles.adaptive_threshold = 0.042
     if args.edit:
-        blend_edit.configure(scene, args, plan, cuts)
+        editing.setups.configure(scene, args, plan, cuts)
         if args.frames:
-            blend_edit.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
+            editing.setups.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
         else:
             chosen = {int(n) for n in args.setups.split(",")} if args.setups else None
-            blend_edit.render(scene, cuts, args.work, chosen)
+            editing.setups.render(scene, cuts, args.work, chosen)
     elif args.frames:
         scene.cycles.use_animated_seed = False
         scene.cycles.max_bounces = 6
@@ -497,7 +492,7 @@ def main():
             scene.render.filepath = str(args.out.resolve().with_suffix(f".{frame:03}.png"))
             bpy.ops.render.render(write_still=True)
     else:
-        blend_motion.configure_movie(scene, args, end_frame)
+        editing.motion.configure_movie(scene, args, end_frame)
         if args.exterior:
             scene.frame_start = 361
         if args.blend:

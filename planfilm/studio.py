@@ -865,7 +865,7 @@ class Workspace:
     def route_preview(self, body, *, expected=None):
         """Prepare a walk for review without changing the workspace or its outputs."""
         from .route import build_route
-        from .walk import events
+        from planfilm.camera.walk import events
 
         with self.lock:
             require(expected is not None, "Önce güncel planı açın.")

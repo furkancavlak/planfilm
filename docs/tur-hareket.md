@@ -41,7 +41,7 @@ Bu örnekler yöntem kaynağıdır. Uygulama mevcut Blender araçlarıyla yapıl
 
 ## Kamera, kapı ve salon
 
-- [Kamera](../planfilm/showcase_camera.py) 385. karede `tour.path` başlangıcına ilk parçayla aynı yönde ve hızda ulaşır. İçeride yol köşelerini kesmeden kat edilen mesafeye göre ilerler. [Rota denetimi](../planfilm/tour.py) kameranın merkezini izler. Dış yaklaşma, yakın kırpma düzlemi ve kapı hareketini ayrıca kontrol edin.
+- [Kamera](../planfilm/camera/showcase_camera.py) 385. karede `tour.path` başlangıcına ilk parçayla aynı yönde ve hızda ulaşır. İçeride yol köşelerini kesmeden kat edilen mesafeye göre ilerler. [Rota denetimi](../planfilm/camera/tour.py) kameranın merkezini izler. Dış yaklaşma, yakın kırpma düzlemi ve kapı hareketini ayrıca kontrol edin.
 - Uygun boyuttaki kapı kanadı 345–383 arasında 90° açılır. Açık geçitte kanat yoktur. 385. kareden sonra 23 mm odak uzaklığı korunur. Kamera `tour.target` yönüne döner. 481–528 arası son parçanın en çok 10 cm’sine ayrılır. 529–600’de konum, bakış, netlik mesafesi ve pozlama sabittir.
 - [Salon eşyaları](../planfilm/blend_showcase_room.py) ilk göründüklerinde gerçek boyuttadır. Her eşyanın parçaları aynı `item_id` ile hareket eder. Salon koltukları, sandalyeler, sehpa ve bitkiler 433–480 aralığında yerleşir. Gruplar arasında uzak olan önce hareket eder. Koltuk minderleri ve dikişleri beraber hafifçe oturur.
 - Her eşya için 12 cm, 8,5 cm ve 6 cm hareket dört yönde denenir. Duvar, eşya ve kamera yolunun çevresindeki dikdörtgenler boyunca yeterli yer yoksa eşya son konumunda sabit kalır. Bu yöntem köşegen yollarda hareketi gereğinden fazla sınırlayabilir. Halı sabittir. Kumaş simülasyonu kullanılmaz.

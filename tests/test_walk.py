@@ -9,11 +9,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import showcase_camera, walk
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan
+from planfilm.camera import showcase_camera, walk
+from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour
-from planfilm.tour import validate_tour
 
 SOURCE = ROOT / "examples" / "avlu.json"
 
