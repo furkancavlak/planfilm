@@ -115,20 +115,14 @@ class RenderDeviceTests(unittest.TestCase):
         self.assertEqual(self.choose(prefs, "linux", PLANFILM_DEVICE="Vulkan?"), ("OPTIX", "GPU"))
 
     def test_blender_scene_style_import_and_call_end_to_end(self):
-        """blender_scene.py does `import render_device` from the planfilm folder and calls
+        """blender_scene.py takes render_device from the package and calls
         choose(addon.preferences, scene) with the default log and environment; the render log
         line it prints is what CI checks for."""
         import contextlib
-        import importlib
         import io
-        import sys
 
-        folder = str(ROOT / "planfilm")
-        sys.path.insert(0, folder)
-        self.addCleanup(sys.path.remove, folder)
-        sys.modules.pop("render_device", None)
-        self.addCleanup(sys.modules.pop, "render_device", None)
-        module = importlib.import_module("render_device")
+        from planfilm import render_device as module
+
         self.assertEqual(Path(module.__file__).resolve(), ROOT / "planfilm" / "render_device.py")
         prefs = FakeCyclesPrefs({"NONE", "OPTIX", "CUDA", "METAL"}, {"OPTIX": ["OPTIX"], "METAL": ["METAL"]})
         bpy = SimpleNamespace(context=SimpleNamespace(preferences=SimpleNamespace(

@@ -151,10 +151,10 @@ class ExploreEventTests(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import explore,json,sys; "
+                "import json,sys; from planfilm import explore; "
                 "print(json.dumps(explore.events(json.loads(sys.stdin.buffer.read().decode('utf-8')))))",
             ],
-            cwd=ROOT / "planfilm", capture_output=True, check=True, timeout=120,
+            cwd=ROOT, capture_output=True, check=True, timeout=120,
             input=json.dumps(plan, ensure_ascii=False).encode("utf-8"), env=legacy_env(),
         )
         self.assertEqual(json.loads(run.stdout.decode("ascii")), events(plan))

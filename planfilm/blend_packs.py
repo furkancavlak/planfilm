@@ -11,7 +11,7 @@ unchanged. Anything that cannot be used falls back to the code-built piece.
 import math
 
 import bpy
-import packs
+from planfilm import packs
 from mathutils import Matrix, Vector
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
@@ -252,7 +252,7 @@ def light(model, preset):
 
 def finishes(materials, pack):
     """Give the code-built pieces the pack's scanned fabrics, woods and rugs."""
-    import blend_materials
+    from planfilm import blend_materials
 
     root = packs.asset_root()
     for key, spec in pack.get("finishes", {}).items():

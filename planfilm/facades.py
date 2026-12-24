@@ -16,11 +16,7 @@ deck with the character's parapet for flat characters, a lean-to (shed) sloping
 away from the upper walls for pitched characters. Open terraces stay open.
 """
 
-try:
-    import footprint
-    import roofs
-except ImportError:  # imported as planfilm.facades
-    from . import footprint, roofs
+from planfilm import footprint, roofs
 
 SLAB = 0.13  # structural roof slab over the top storey (as the original cornice)
 LOWER_MIN_AREA = 3.0  # m², smaller uncovered strips of a lower storey get no roof

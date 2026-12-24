@@ -16,9 +16,7 @@ import math
 from pathlib import Path
 
 import bpy
-import edit
-import film_style
-import showcase
+from planfilm import edit, film_style, showcase
 
 FILM = None  # set by configure() for a plan with a film style
 
@@ -29,7 +27,7 @@ def _key(target, field, value, frame):
 
 
 def _drop_keys(id_data, path, after):
-    import blend_lighting
+    from planfilm import blend_lighting
 
     for curve in blend_lighting._curves(id_data):
         if curve.data_path != path:
@@ -42,7 +40,7 @@ def _drop_keys(id_data, path, after):
 
 def prepare(scene, model, plan, args, cuts):
     """Lights, door and per-setup exposure. Returns the first finished scene frame."""
-    import blend_walk
+    from planfilm import blend_walk
 
     blend_walk._reveal(scene, model, plan, args)
     door = scene.objects.get("Entry | hinge")
@@ -80,7 +78,7 @@ def prepare(scene, model, plan, args, cuts):
 
 
 def _curves_of(scene, west):
-    import blend_lighting
+    from planfilm import blend_lighting
 
     return [
         c
@@ -109,7 +107,7 @@ def _frame(scene, setup, i):
     """Place a frame, then let the plan's film style light it."""
     place(scene, setup, i)
     if FILM is not None:
-        import blend_film
+        from planfilm import blend_film
 
         blend_film.place(scene, FILM, setup, i)
 
@@ -123,7 +121,7 @@ def configure(scene, args, plan=None, cuts=()):
     global FILM
     FILM = None
     if film_style.enabled(plan):
-        import blend_film
+        from planfilm import blend_film
 
         FILM = blend_film.Film(scene, plan, cuts)
     r = scene.render

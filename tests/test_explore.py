@@ -165,10 +165,10 @@ class ExploreTests(unittest.TestCase):
                 "-c",
                 # Bytes in, ASCII JSON out: like Blender's read_text(encoding="utf-8-sig"),
                 # independent of the console code page (cp1252 on Windows runners).
-                "import explore,json,sys; "
+                "import json,sys; from planfilm import explore; "
                 "print(json.dumps(explore.events(json.loads(sys.stdin.buffer.read().decode('utf-8-sig')))))",
             ],
-            cwd=ROOT / "planfilm",
+            cwd=ROOT,
             capture_output=True,
             check=True,
             input=SOURCE.read_bytes(),

@@ -1,34 +1,25 @@
 """Overlapping parts must not end in one plane: Cycles renders such shared faces black."""
 
 import json
-import sys
 import unittest
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+
+import scene_stubs
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CoplanarTopTests(unittest.TestCase):
     def setUp(self):
-        names = ("bpy", "mathutils", "blend_soft", "blend_lighting", "blend_materials")
-        self.enterContext(patch.object(sys, "path", [str(ROOT / "planfilm"), *sys.path]))
-        self.enterContext(patch.dict(sys.modules, {name: MagicMock() for name in names}))
+        scene_stubs.isolate(self, "blend_soft", "blend_lighting", "blend_materials")
         self.parts = []
-
-    def module(self, name):
-        spec = spec_from_file_location(name, ROOT / "planfilm" / f"{name}.py")
-        module = module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
 
     def box(self, x, y, z, w, d, h, mat, *rest):
         self.parts.append((mat, z, z + h))
 
     def test_sink_top_is_just_above_the_counter_or_island_it_stands_in(self):
-        build = self.module("blend_furniture").build
+        build = scene_stubs.load("blend_furniture").build
         model = SimpleNamespace(box=self.box, round=lambda *args, **kwargs: None)
         tops = {}
         for kind, w, d in (("counter", 0.9, 0.62), ("island", 2.2, 0.9), ("sink", 0.9, 0.57)):
@@ -40,7 +31,7 @@ class CoplanarTopTests(unittest.TestCase):
             self.assertLess(tops["sink"] - tops[kind], 0.005)
 
     def test_wall_under_a_window_ends_inside_the_marble_sill(self):
-        walls = self.module("blender_scene").Model.walls
+        walls = scene_stubs.load("blender_scene").Model.walls
         level = json.loads((ROOT / "examples" / "avlu.json").read_text("utf-8"))["floors"][0]
         opening = next(o for o in level["openings"] if o["kind"] == "window")
         for sill in (0.0005, 0.02, 0.86, 1.1):

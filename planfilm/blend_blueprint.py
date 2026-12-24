@@ -3,7 +3,7 @@
 from math import cos, hypot, pi, radians, sin
 
 import bpy
-from blend_stairs import geometry
+from planfilm.blend_stairs import geometry
 from mathutils import Matrix
 
 

@@ -14,19 +14,21 @@ from pathlib import Path
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import blend_decor
-import blend_doors
-import blend_furniture
-import blend_lighting
-import blend_materials
-import blend_packs
-import blend_stairs
-import doors
-import film_style
-import looks
-import packs
-import render_device
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from planfilm import (
+    blend_decor,
+    blend_doors,
+    blend_furniture,
+    blend_lighting,
+    blend_materials,
+    blend_packs,
+    blend_stairs,
+    doors,
+    film_style,
+    looks,
+    packs,
+    render_device,
+)
 
 IDENTITY = Matrix.Identity(4)
 
@@ -51,7 +53,7 @@ def finish(name, color, rough=0.64, pattern=None, metallic=0):
 
 
 def palette(style="avlu", look=None, pack=None):
-    from furnishings import palette_overrides
+    from planfilm.furnishings import palette_overrides
 
     overrides = palette_overrides(style)
     if pack:
@@ -229,7 +231,7 @@ class Model:
         Orthogonal floors return False and keep their rectangle surfaces, as
         does any floor whose outline cannot be derived from its walls and rooms.
         """
-        import footprint
+        from planfilm import footprint
 
         if not footprint.applies(level):
             return False
@@ -407,7 +409,7 @@ class Model:
         self.datum = IDENTITY
         if self.look.get("facade"):
             # The exterior character dresses outside faces only; rooms keep their paint.
-            import blend_exterior
+            from planfilm import blend_exterior
 
             first = (self.plan.get("floors") or [None])[0]
             blend_exterior.skin(self, level, list(self.group.objects), ground=level is first)
@@ -434,7 +436,7 @@ def setup(scene, model, level, args, holes):
         spec = level.get("camera", {})
         if not spec:
             # No authored camera: compose from walls, glazing and furniture.
-            import cinematography
+            from planfilm import cinematography
 
             shot = cinematography.still(level, room)
             if shot is not None:
@@ -564,7 +566,7 @@ def furnish(model, level):
             continue
         if model.pack and it["kind"] == "chair" and packs.slot(level, index) == "bar_stool":
             # A pack without a fitting stool model still seats the island at counter height.
-            import blend_soft
+            from planfilm import blend_soft
 
             blend_soft.bar_stool(model, w, d)
             continue
@@ -590,7 +592,7 @@ def window_landscape(model, plan, view, floor):
     """Keep legacy interiors on their original HDR and add gardens only when selected."""
     if view != "interior" or "environment" not in plan:
         return False
-    import blend_landscape
+    from planfilm import blend_landscape
 
     blend_landscape.window_view(model, plan["floors"], floor)
     return True
@@ -635,7 +637,7 @@ def main():
     args.landscape = window_landscape(model, plan, args.view, args.floor)
     setup(scene, model, level, args, holes)
     if args.motion:
-        import blend_motion
+        from planfilm import blend_motion
 
         blend_motion.animate(scene, args)
         return

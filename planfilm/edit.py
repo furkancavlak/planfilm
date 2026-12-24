@@ -23,17 +23,7 @@ import json
 import math
 from typing import NamedTuple
 
-if __package__:
-    from . import cinematography, film_style, opening_camera, orient, showcase, site_layout, staging, tour
-else:  # Blender imports the scripts directly.
-    import cinematography
-    import film_style
-    import opening_camera
-    import orient
-    import showcase
-    import site_layout
-    import staging
-    import tour
+from planfilm import cinematography, film_style, opening_camera, orient, showcase, site_layout, staging, tour
 
 FPS = 24
 KEY = "edit"
@@ -685,10 +675,7 @@ def _windows(count):
 def generated(plan):
     """The default setup list of a canonical plan (10-12 setups, about 45 seconds)."""
     if film_style.enabled(plan):
-        if __package__:
-            from . import film_shots
-        else:
-            import film_shots
+        from planfilm import film_shots
 
         return film_shots.generated(plan)
     site = Site(plan)

@@ -1,7 +1,7 @@
 """Bake the showcase camera move into a Blender scene."""
 
-from showcase import FRAMES, HOLD_START
-from showcase_camera import camera_path
+from planfilm.showcase import FRAMES, HOLD_START
+from planfilm.showcase_camera import camera_path
 
 
 def draw_path(scene, plan, entry, height):

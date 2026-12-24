@@ -4,7 +4,7 @@ import math
 import random
 
 import bpy
-from environments import GARDENS, environment, tones
+from planfilm.environments import GARDENS, environment, tones
 from mathutils import Matrix, Vector
 
 UP = Vector((0, 0, 1))

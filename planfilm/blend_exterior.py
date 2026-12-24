@@ -19,11 +19,9 @@ the same front that closed the flat slab.
 
 import math
 
-import blend_cladding
+from planfilm import blend_cladding
 import bpy
-import facades
-import footprint
-import roofs
+from planfilm import facades, footprint, roofs
 from mathutils import Matrix, Vector
 
 IDENTITY = Matrix.Identity(4)

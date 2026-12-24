@@ -2,13 +2,14 @@
 
 import math
 
-import blend_explore_bath
-import blend_explore_light
-import blend_explore_study
-import blender_scene as studio
+from planfilm import (
+    blend_explore_bath,
+    blend_explore_light,
+    blend_explore_study,
+    blender_scene as studio,
+)
 import bpy
-import explore
-import showcase
+from planfilm import explore, showcase
 
 
 def _settle(scene):

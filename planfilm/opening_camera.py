@@ -23,12 +23,7 @@ import json
 import math
 import random
 
-if __package__:
-    from . import showcase as timing
-    from . import staging
-else:  # Blender imports the scripts directly.
-    import showcase as timing
-    import staging
+from planfilm import showcase as timing, staging
 
 SEQUENCES = {
     "facade": "Cephe boyunca alçaktan kayar, bir pencereye yaklaşır, çatı kapanırken yükselir.",

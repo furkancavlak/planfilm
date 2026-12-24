@@ -2,10 +2,7 @@
 
 import math
 
-if __package__:
-    from . import orient
-else:  # Blender imports the scripts directly.
-    import orient
+from planfilm import orient
 
 
 def _clip_interval(start, finish, lower, upper):

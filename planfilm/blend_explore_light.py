@@ -2,8 +2,7 @@
 
 import math
 
-import blend_lighting
-import blend_stairs
+from planfilm import blend_lighting, blend_stairs
 import bpy
 from mathutils import Matrix
 

@@ -3,14 +3,7 @@
 import math
 from typing import NamedTuple
 
-if __package__:
-    from . import explore_site, showcase, showcase_camera, site_layout, tour
-else:
-    import explore_site
-    import showcase
-    import showcase_camera
-    import site_layout
-    import tour
+from planfilm import explore_site, showcase, showcase_camera, site_layout, tour
 
 
 class Shot(NamedTuple):

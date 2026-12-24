@@ -10,11 +10,9 @@ import os
 import tempfile
 from pathlib import Path
 
-import blend_lighting
+from planfilm import blend_lighting
 import bpy
-import edit
-import film_shots
-import film_style
+from planfilm import edit, film_shots, film_style
 from mathutils import Vector
 
 SKY = "daylight/afternoon.hdr"
@@ -68,7 +66,7 @@ def _clear_keys(owner, path):
 
 def sky(scene, strength):
     """The photographed evening sky, or Blender's own sky when it is not installed."""
-    from blend_materials import material_root
+    from planfilm.blend_materials import material_root
 
     name = "Film sky"
     world = bpy.data.worlds.get(name)

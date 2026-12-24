@@ -20,10 +20,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-if __package__:
-    from . import packs
-else:
-    import packs
+from planfilm import packs
 
 PACKAGE = Path(__file__).resolve().parent
 LIST = PACKAGE / "film_files.json"

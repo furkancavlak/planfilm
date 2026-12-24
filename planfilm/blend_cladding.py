@@ -521,7 +521,7 @@ USED = set()
 
 
 def _scanned(n, name, paths, size):
-    from blend_materials import mean_rgb
+    from planfilm.blend_materials import mean_rgb
 
     _, tint, keep, frame, turn = SCANS[name]
     u, v = roof_coords(n) if frame == "roof" else facade_coords(n)

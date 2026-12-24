@@ -2,9 +2,9 @@
 
 from collections import defaultdict
 
-import blender_scene as studio
+from planfilm import blender_scene as studio
 import bpy
-from showcase import SETTLE_END, placements
+from planfilm.showcase import SETTLE_END, placements
 
 
 def _cushions(meshes, start, end):
@@ -30,8 +30,8 @@ def _cushions(meshes, start, end):
 
 def _arrive(model, plan, index, meshes):
     """Staged opening: lower one piece into its room before the roof edge passes it."""
-    import staging
-    from blend_showcase_build import _Sweep
+    from planfilm import staging
+    from planfilm.blend_showcase_build import _Sweep
 
     x, y, w, d = plan["floors"][0]["items"][index]["rect"]
     roof = _Sweep(plan["floors"], 0)
@@ -69,7 +69,7 @@ def furnish(scene, model, plan, staged=False):
         parts[obj["item_id"]].append(obj)
     motion = placements(plan)
     model.collection("14 | Living room")
-    import staging
+    from planfilm import staging
 
     reveal = staging.reveal(plan)
     early = staged and len(plan["floors"]) == 1

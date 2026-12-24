@@ -3,16 +3,8 @@
 import math
 from typing import NamedTuple
 
-if __package__:
-    from . import opening_camera, orient, showcase_hold, site_layout, staging
-    from . import showcase as timing
-else:  # Blender imports the scripts directly.
-    import opening_camera
-    import orient
-    import showcase as timing
-    import showcase_hold
-    import site_layout
-    import staging
+from planfilm import opening_camera, orient, showcase_hold, site_layout, staging
+from planfilm import showcase as timing
 
 
 class Shot(NamedTuple):

@@ -5,9 +5,9 @@ camera-only emission sheet, so the masonry rises out of its poché; room names a
 text objects. ``fade`` returns the two inputs to key: the sheet and the labels.
 """
 
-import looks
+from planfilm import looks
 import numpy as np
-import presentation_plan
+from planfilm import presentation_plan
 from mathutils import Matrix
 
 import bpy

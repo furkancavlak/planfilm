@@ -13,14 +13,16 @@ from types import SimpleNamespace
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "planfilm"))
-import blend_showcase_build
-import blend_showcase_camera
-import blend_showcase_room
-import blend_tour
-import blender_scene as studio
-import showcase
-from tour import validate_tour
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from planfilm import (
+    blend_showcase_build,
+    blend_showcase_camera,
+    blend_showcase_room,
+    blend_tour,
+    blender_scene as studio,
+    showcase,
+)
+from planfilm.tour import validate_tour
 
 
 def build(plan, *, exploration=False):
@@ -45,7 +47,7 @@ def build(plan, *, exploration=False):
     )
     blend_tour.lighting(scene, model, args.levels[0], args, presentation=plan)
     if exploration:
-        import blend_explore
+        from planfilm import blend_explore
 
         scene.frame_end = blend_explore.draw_path(scene, model, plan, args)
     else:
@@ -145,7 +147,7 @@ def check_hold(scene):
 
 
 def check_explore(scene, plan):
-    import explore
+    from planfilm import explore
 
     moves = explore.shots(plan)
     cues = explore.events(plan)

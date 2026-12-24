@@ -1,7 +1,7 @@
 """Optional architectural lighting study on the same tour geometry."""
 
 import bpy
-from blend_lighting import area
+from planfilm.blend_lighting import area
 from mathutils import Vector
 
 

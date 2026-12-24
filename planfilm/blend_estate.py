@@ -4,9 +4,9 @@ import math
 import random
 
 import bpy
-import explore_site
-from blend_materials import transmission
-from environments import GARDENS, borders, environment, paving, tones
+from planfilm import explore_site
+from planfilm.blend_materials import transmission
+from planfilm.environments import GARDENS, borders, environment, paving, tones
 from mathutils import Matrix, Vector
 
 LAWN_Z = -0.43
@@ -641,7 +641,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     )
 
     grass_positions, blooms, pond = _approach(model, planting, rng, site, path_start)
-    from blend_grove import grove
+    from planfilm.blend_grove import grove
 
     grove(model, site)
     model.collection("09 | Perennial borders")

@@ -9,13 +9,7 @@ woods that would cover the house in one of these shots are left out of the film
 
 import math
 
-if __package__:
-    from . import cinematography, edit, film_style, site_layout
-else:  # Blender imports the scripts directly.
-    import cinematography
-    import edit
-    import film_style
-    import site_layout
+from planfilm import cinematography, edit, film_style, site_layout
 
 LAWN = -0.43
 ASPECT = 9 / 16

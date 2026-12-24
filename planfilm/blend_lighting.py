@@ -116,7 +116,7 @@ def area(model, pos, size, power):
 
 def pendant(model, x, y, start, height, size):
     if getattr(model, "pack", None):
-        import blend_packs
+        from planfilm import blend_packs
 
         if blend_packs.pendant(model, x, y, start, height, size):
             return
@@ -258,7 +258,7 @@ LAMP_COLOR = (1.0, 0.77, 0.55)
 
 def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, landscape=False):
     """Grade the existing world and light the fixtures in the interior collection."""
-    import cinematography
+    from planfilm import cinematography
 
     preset = LIGHT_PRESETS[preset_id]
     world = scene.world.node_tree
@@ -288,7 +288,7 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
     key.data.energy = preset.sun_energy
     key.data.color = preset.sun_color
     key.data.angle = math.radians(preset.sun_angle)
-    import blend_sun
+    from planfilm import blend_sun
 
     if preset_id in blend_sun.SKY_GRADES:
         # A low sun: find a bearing that reaches the photographed floor, then paint
@@ -313,7 +313,7 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
         canopy(model, level, ray)
 
     if landscape:
-        from blend_landscape import grade_haze
+        from planfilm.blend_landscape import grade_haze
 
         grade_haze(scene, min(1.0, preset.sky_gain), preset.sky_color)
         # Trees can block the world; this fill represents the sky visible from the glazing.
@@ -334,11 +334,11 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
             elif material == model.materials["opal"]:
                 lamp = area(model, obj.location - Vector((0, 0, 0.10)), 0.19, preset.pendant_power)
                 lamp.data.color = LAMP_COLOR
-    from blend_materials import fixture_glow
+    from planfilm.blend_materials import fixture_glow
 
     fixture_glow(model.materials["light"], model.materials["opal"], bool(preset.spot_power))
     if getattr(model, "pack", None):
-        import blend_packs
+        from planfilm import blend_packs
 
         blend_packs.light(model, preset)
 
@@ -401,7 +401,7 @@ TOUR_PAPER_SHADE = {"dusk": 0.6, "night": 0.32}
 
 def _tour_low_sun(scene, levels, preset_id, settle):
     """One low-sun bearing for the whole film: front facade and ground floors in sun."""
-    import blend_sun
+    from planfilm import blend_sun
 
     key = scene.objects.get("Afternoon")
     west = scene.objects.get("West light")
@@ -445,7 +445,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
     preset = LIGHT_PRESETS[preset_id]
     evening = TOUR_EVENING.get(preset_id)
     west = scene.objects.get("West light")
-    import blend_sun
+    from planfilm import blend_sun
 
     low = None
     if settle and preset_id in blend_sun.SKY_GRADES:
@@ -462,7 +462,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
             if low:
                 # The exterior sun shares the interior key's low bearing.
                 ray, elevation = low
-                import blend_sun
+                from planfilm import blend_sun
 
                 gain = blend_sun.low_sun_energy(preset_id, gain, elevation)
             else:
@@ -517,7 +517,7 @@ def tour_light(scene, model, levels, preset_id, entry=None, settle=None):
             obj.data.energy = preset.bounce_density * (obj.data.size / 0.82) ** 2
             obj.data.color = LAMP_COLOR if preset.spot_power else preset.fill_color
     if evening and entry is not None:
-        from blend_dusk import garden_lights
+        from planfilm.blend_dusk import garden_lights
 
         model.collection("12 | Evening garden")
         garden_lights(scene, model, levels, entry, 0.5 if preset_id == "dusk" else 0.35)
@@ -536,7 +536,7 @@ def window_sky(model, level, density):
     a solid wall. The panels are invisible to the camera, to reflections and
     through glass; they add the diffuse bounce a sky-lit room has in life.
     """
-    import cinematography
+    from planfilm import cinematography
 
     total = 0.0
     for w in cinematography.windows(level):
@@ -640,7 +640,7 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
     bg = world.nodes.get("Background")
     bg.inputs[1].default_value = 2.75
     if landscape:
-        from blend_landscape import sky
+        from planfilm.blend_landscape import sky
 
         sky(scene, bg, key)
     elif natural:
@@ -658,7 +658,7 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
     if cinema:
         ray = DEFAULT_RAY
         if not landscape:
-            import cinematography
+            from planfilm import cinematography
 
             # Low sun entering through the photographed room's own glazing.
             ray = cinematography.sun_ray(level, _camera_room(level, scene)) or DEFAULT_RAY

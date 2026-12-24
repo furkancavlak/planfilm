@@ -2,20 +2,17 @@
 
 import math
 
-import blend_explore_bath
-import blend_explore_light
-import blend_explore_study
+from planfilm import blend_explore_bath, blend_explore_light, blend_explore_study
 import bpy
-import showcase
-import walk
+from planfilm import showcase, walk
 
 
 def _landing(model, levels):
     """Hang an original print on a solid return wall opposite a switchback landing."""
     if len(levels) < 2:
         return
-    import blend_stairs
-    from blender_scene import frame
+    from planfilm import blend_stairs
+    from planfilm.blender_scene import frame
 
     ground, upper = levels[:2]
     flights = [it for it in ground["items"] if it["kind"] == "stairs"]

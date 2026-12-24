@@ -4,8 +4,8 @@ import math
 import random
 
 import bpy
-from blend_woodland import specimen
-from environments import GARDENS, environment, tones
+from planfilm.blend_woodland import specimen
+from planfilm.environments import GARDENS, environment, tones
 from mathutils import Matrix, Vector
 
 GROUND = -0.43

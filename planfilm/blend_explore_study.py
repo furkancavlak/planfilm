@@ -2,9 +2,7 @@
 
 import math
 
-import blend_furniture
-import blend_soft
-import blender_scene as studio
+from planfilm import blend_furniture, blend_soft, blender_scene as studio
 import bpy
 from mathutils import Matrix, Vector
 

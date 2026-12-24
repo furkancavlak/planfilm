@@ -3,9 +3,9 @@
 import math
 
 import bpy
-from blend_lighting import area
+from planfilm.blend_lighting import area
 from mathutils import Matrix
-from showcase import DOOR_TRAVEL
+from planfilm.showcase import DOOR_TRAVEL
 
 
 def spans(level):
@@ -42,7 +42,7 @@ def oblique_cornice(model, level, top):
     the derived footprint instead. Returns False for orthogonal floors or an
     outline that cannot be derived, leaving the rectangle eaves in charge.
     """
-    import footprint
+    from planfilm import footprint
 
     if not footprint.applies(level):
         return False
@@ -117,7 +117,7 @@ def _facade(model):
     """The exterior character module when the plan's look sets a facade, else None."""
     if not (getattr(model, "look", None) or {}).get("facade"):
         return None
-    import blend_exterior
+    from planfilm import blend_exterior
 
     return blend_exterior
 

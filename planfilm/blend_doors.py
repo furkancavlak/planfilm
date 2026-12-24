@@ -6,7 +6,7 @@ leaves, open at 90 degrees, in the wall's own frame so that every film shares th
 
 import math
 
-import doors
+from planfilm import doors
 from mathutils import Matrix
 
 FOOT = 0.012  # gap between the leaf and the floor boards

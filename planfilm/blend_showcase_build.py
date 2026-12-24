@@ -1,16 +1,17 @@
 """Native assembly for the optional 25-second tour. Runs inside Blender."""
 
-import blend_blueprint
-import blend_estate
-import blend_facade
-import blend_landscape
-import blender_scene as studio
+from planfilm import (
+    blend_blueprint,
+    blend_estate,
+    blend_facade,
+    blend_landscape,
+    blender_scene as studio,
+)
 import bpy
-import explore_site
-import staging
+from planfilm import explore_site, staging
 from mathutils import Matrix
-from showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
-from showcase import walls_end as storey_walls_end
+from planfilm.showcase import DOOR_OPEN, FLOORS_END, GARDEN_END, PLAN_END, ROOF_END, floor_end
+from planfilm.showcase import walls_end as storey_walls_end
 
 
 def _key(obj, field, value, frame):
@@ -156,7 +157,7 @@ def reveal_ceiling(scene, obj, plan):
 
 def _presentation(model, plan, ground, opening, ink, timeline):
     """Swap the line drawing for the coloured plan; the dimension lines stay."""
-    import blend_presentation
+    from planfilm import blend_presentation
 
     for obj in ink:
         if obj.name in ("Blueprint | Furniture", "Blueprint | Section", "Blueprint | Walls"):
@@ -364,7 +365,7 @@ def build(scene, model, plan, entry, staged=False):
         if staged:
             # The bare slab reads as light screed until the boards cover it.
             if "base screed" not in bpy.data.materials:
-                import blend_masonry
+                from planfilm import blend_masonry
 
                 blend_masonry.screed(model.materials["base"])
             for obj in slab:
@@ -402,7 +403,7 @@ def build(scene, model, plan, entry, staged=False):
             }
             trim = {p for p in shell if p.active_material.name == "trim"}
             joinery = shell - masonry - trim
-            import blend_masonry
+            from planfilm import blend_masonry
 
             blend_masonry.mark_outside(
                 [p for p in masonry if p.active_material.name == "wall"], level["rooms"]
@@ -444,7 +445,7 @@ def build(scene, model, plan, entry, staged=False):
             obj.location.z += base
             if obj.get("planfilm_roof"):
                 # look.facade roofs unfold with the front that closed the flat slab.
-                import blend_exterior
+                from planfilm import blend_exterior
 
                 blend_exterior.stretch(obj, sweep if obj.name.startswith("Roof slab") else eaves)
             elif obj.active_material.name in {"slate", "marble"}:
@@ -480,7 +481,7 @@ def build(scene, model, plan, entry, staged=False):
         base += level["height"]
 
     if staged:
-        import blend_masonry
+        from planfilm import blend_masonry
 
         blend_masonry.stage(
             model.materials["wall"],

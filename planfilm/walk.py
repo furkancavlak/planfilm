@@ -3,12 +3,7 @@
 import math
 from typing import NamedTuple
 
-if __package__:
-    from . import cinematography, showcase_camera, tour
-else:
-    import cinematography
-    import showcase_camera
-    import tour
+from planfilm import cinematography, showcase_camera, tour
 
 
 class Pose(NamedTuple):

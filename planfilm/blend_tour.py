@@ -10,20 +10,22 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import blend_assembly
-import blend_blueprint
-import blend_estate
-import blend_facade
-import blend_landscape
-import blend_motion
-import explore_site
-import blender_scene as studio
-import showcase
-import site_layout
-import staging
-from orient import canonical
-from tour import validate_tour
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from planfilm import (
+    blend_assembly,
+    blend_blueprint,
+    blend_estate,
+    blend_facade,
+    blend_landscape,
+    blend_motion,
+    blender_scene as studio,
+    explore_site,
+    showcase,
+    site_layout,
+    staging,
+)
+from planfilm.orient import canonical
+from planfilm.tour import validate_tour
 
 
 def ease(t, start, stop):
@@ -155,7 +157,7 @@ def assemble(scene, model, plan, entry, *, dusk=False):
 
 def lighting(scene, model, ground, args, *, presentation=None):
     if presentation is not None:
-        from blend_showcase_build import reveal_ceiling
+        from planfilm.blend_showcase_build import reveal_ceiling
 
     studio.cycles_materials(model)
     before = set(scene.objects)
@@ -356,7 +358,7 @@ def main():
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     cuts = None
     if args.edit:
-        import edit
+        from planfilm import edit
 
         # Resolved on the uploaded plan (an explicit list is in its coordinates); the
         # setups themselves are in the canonical frame built below.
@@ -386,7 +388,7 @@ def main():
         print("PlanFilm: opening=staged applies to --showcase, --explore and --walk only.")
         args.staged = False
     if args.walk:
-        from walk import validate_walk
+        from planfilm.walk import validate_walk
 
         validate_walk(plan)
     args.levels = plan["floors"]
@@ -405,9 +407,7 @@ def main():
         print("PlanFilm: look.light is set; --dusk is ignored.")
         args.dusk = False
     if args.showcase or args.explore or args.walk or args.edit:
-        import blend_showcase_build
-        import blend_showcase_camera
-        import blend_showcase_room
+        from planfilm import blend_showcase_build, blend_showcase_camera, blend_showcase_room
 
         height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged)
         blend_showcase_room.furnish(scene, model, plan, staged=args.staged)
@@ -416,22 +416,22 @@ def main():
         height = assemble(scene, model, plan, entry, dusk=args.dusk)
         lighting(scene, model, plan["floors"][0], args)
     if args.dusk:
-        from blend_dusk import dusk
+        from planfilm.blend_dusk import dusk
 
         dusk(scene, model, plan["floors"], entry)
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
     settle = None
     if args.edit:
-        import blend_edit
+        from planfilm import blend_edit
 
         # The look preset settles its low sun on the finished house.
         end_frame = settle = blend_edit.prepare(scene, model, plan, args, cuts)
     elif args.walk:
-        import blend_walk
+        from planfilm import blend_walk
 
         end_frame = blend_walk.draw_path(scene, model, plan, args)
     elif args.explore:
-        import blend_explore
+        from planfilm import blend_explore
 
         end_frame = blend_explore.draw_path(scene, model, plan, args)
     elif args.exterior:

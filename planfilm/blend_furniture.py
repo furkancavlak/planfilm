@@ -2,7 +2,7 @@
 
 from math import cos, pi, sin
 
-import blend_soft
+from planfilm import blend_soft
 from mathutils import Matrix
 
 

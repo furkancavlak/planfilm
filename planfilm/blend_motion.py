@@ -92,7 +92,7 @@ def animate(scene, args):
                 cam.location = base + orient @ Vector((0.18 * u, 0, -0.34 * u))
             cam.keyframe_insert(data_path="location", frame=frame)
     if getattr(args, "assembly", False):
-        import blend_assembly
+        from planfilm import blend_assembly
 
         blend_assembly.stage(scene, args)
     scene.frame_set(1)
