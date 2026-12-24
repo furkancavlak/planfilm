@@ -11,7 +11,7 @@ from planfilm.camera import tour, walk
 
 from . import oblique_layout, rooms, route
 from .adviser import _overlap
-from .contract import approximate, validate, vector
+from .contract import STAIR_ROOM, approximate, validate, vector
 
 _GROUPS = {
     "living": "salon",
@@ -1450,7 +1450,7 @@ def _add_stairs(plan, source, existing_walk, approach):
         for a, b in product(*shafts):
             x, y = max(a[0], b[0]), max(a[1], b[1])
             w, d = min(a[0] + a[2], b[0] + b[2]) - x, min(a[1] + a[3], b[1] + b[3]) - y
-            if min(w, d) < 2.07 or max(w, d) < 3.52:
+            if min(w, d) < STAIR_ROOM[0] or max(w, d) < STAIR_ROOM[1]:
                 continue
             rect = x, y, w, d
             obstacles = [_obstacles(level, rect, stairs=True) for level in (lower, upper)]

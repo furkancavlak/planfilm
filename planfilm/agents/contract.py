@@ -251,6 +251,44 @@ def read_plan(path):
     return plan
 
 
+# Smallest room, shared by both storeys, that takes the two flights of a stair (metres).
+STAIR_ROOM = (2.07, 3.52)
+
+
+def stair_warnings(plan):
+    """One line per pair of storeys whose stair cannot be drawn, with the reason."""
+    out = []
+    floors = plan["floors"]
+    for lower, upper in zip(floors, floors[1:]):
+        if any(i["kind"] == "stairs" for i in lower["items"]):
+            continue
+        pair = f"{lower['name']} ile {upper['name']} arasında merdiven çizilmiyor: "
+        if approximate(lower) or approximate(upper):
+            out.append(pair + "kat sınırı yaklaşık okunduğu için yeri kesin değil.")
+            continue
+        missing = [f["name"] for f in (lower, upper) if not any(r["kind"] == "stairs" for r in f["rooms"])]
+        if missing:
+            out.append(pair + "merdiven odası yok (" + ", ".join(missing) + ").")
+            continue
+        best = (0, 0)
+        for a in (r["rect"] for r in lower["rooms"] if r["kind"] == "stairs"):
+            for b in (r["rect"] for r in upper["rooms"] if r["kind"] == "stairs"):
+                w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+                d = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+                if min(w, d) > 0:
+                    best = max(best, (min(w, d), max(w, d)), key=lambda s: min(s[0] / STAIR_ROOM[0], s[1] / STAIR_ROOM[1]))
+        need = " x ".join(f"{v:.2f}".replace(".", ",") for v in STAIR_ROOM) + " m"
+        if best == (0, 0):
+            out.append(pair + "iki katın merdiven odaları üst üste gelmiyor.")
+        elif best[0] < STAIR_ROOM[0] or best[1] < STAIR_ROOM[1]:
+            size = " x ".join(f"{v:.2f}".replace(".", ",") for v in best) + " m"
+            out.append(pair + f"merdiven odası {size}, en az {need} olmalı.")
+        elif lower["items"] or upper["items"]:
+            # Furnished, large enough and still without a stair: its foot has no way in.
+            out.append(pair + "merdiven odasının girişi iki katta da merdivenin başına denk gelmiyor.")
+    return out
+
+
 def inspect(plan):
     """Summarize evidence, and make unresolved decisions explicit."""
     validate(plan)
@@ -292,6 +330,7 @@ def inspect(plan):
         if approximate(f):
             summary["approximate"] = True
         floors.append(summary)
+    issues += stair_warnings(plan)
     return dict(
         revision=digest(plan),
         floors=floors,
