@@ -568,6 +568,8 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     existing work folder of the same plan revision and quality; the others are reused
     and every clip is joined again.
     """
+    revision = digest(plan)
+    plan = film_style.dress(plan)
     width, samples = tour_options(plan, quality, presentation=True, edit=True)
     exe = blender or find_blender()
     require(exe, MISSING_BLENDER)
@@ -577,7 +579,6 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     cuts = edit_film.setups(plan)
     events = edit_film.events(plan)
     frames = events[-1]["end"]
-    revision = digest(plan)
     uid = f"kat-1-edit-{uuid.uuid4().hex[:10]}"
     if work is None:
         require(setups is None, "Tek çekimi yeniden çizmek için önceki çalışma klasörünü verin.")

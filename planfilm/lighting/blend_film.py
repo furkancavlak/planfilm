@@ -1,8 +1,7 @@
-"""Light, exposure and upright camera of a film style (see film_style.py).
+"""Light, exposure and upright camera of the edited film (see settings.py).
 
-Runs only for the edited film of a plan that chose a style. The build clock, the
-furniture and the garden are the edited film's own; this module replaces the sky, the
-sun and the exposure of each camera setup.
+The build clock, the furniture and the garden are the edited film's own; this module
+replaces the sky, the sun and the exposure of each camera setup.
 """
 
 import math
@@ -25,16 +24,21 @@ TREES = ("Crown", "Bark")
 
 
 class Film:
-    """State of one render: the plan's box, the lamps and the setup that is lit now."""
+    """State of one render: the plan's box, the lamps and the setup that is lit now.
 
-    def __init__(self, scene, plan, cuts):
-        self.level = plan["floors"][0]
-        self.box = settings.box(self.level)
+    ``show(scene, setup, i)`` sets the scene time and the camera of a frame."""
+
+    def __init__(self, scene, plan, cuts, show):
+        self.plan = plan
+        self.show = show
+        boxes = [settings.box(level) for level in plan["floors"] if level["walls"]]
+        self.box = tuple(f(b[k] for b in boxes) for k, f in enumerate((min, min, max, max)))
+        self.height = sum(level["height"] for level in plan["floors"])
         self.number = None
         self.exposure = 0.0
         self.lamps = {}
         for obj in scene.objects:
-            if obj.type == "LIGHT" and obj.name.startswith(("Softbox", "Window sky")):
+            if obj.type == "LIGHT" and obj.name.startswith(("Softbox", "Window sky", "Explore | Downlight")):
                 keyed = [
                     p.co.y
                     for c in curves(obj.data)
@@ -42,7 +46,7 @@ class Film:
                     for p in c.keyframe_points
                 ]
                 self.lamps[obj.name] = max([obj.data.energy, *keyed])
-        self.dimmed = False
+        self.lit = None
         hidden = film_shots.hidden_trees(plan, cuts)
         root = scene.objects.get("Forest reveal")
         for obj in root.children if root else ():
@@ -67,8 +71,8 @@ def _clear_keys(owner, path):
                 curve.keyframe_points.remove(point)
 
 
-def sky(scene, strength):
-    """The photographed evening sky, or Blender's own sky when it is not installed."""
+def sky(scene, light):
+    """The photographed sky in the light's colours, or a gradient when it is not installed."""
     from planfilm.blend_materials import material_root
 
     name = "Film sky"
@@ -82,7 +86,13 @@ def sky(scene, strength):
         turn = nodes.new("ShaderNodeMapping")
         cap = nodes.new("ShaderNodeVectorMath")
         cap.operation = "MINIMUM"
+        depth = nodes.new("ShaderNodeHueSaturation")
+        depth.name = "Depth"
+        tint = nodes.new("ShaderNodeVectorMath")
+        tint.name, tint.operation = "Tint", "MULTIPLY"
+        link(depth.outputs[0], tint.inputs[0])
         back = nodes.new("ShaderNodeBackground")
+        link(tint.outputs[0], back.inputs["Color"])
         out = nodes.new("ShaderNodeOutputWorld")
         towards = math.atan2(
             math.cos(math.radians(settings.SKY_BEARING)),
@@ -100,7 +110,7 @@ def sky(scene, strength):
             # The photographed sun is cut; the lamp is the only sun.
             cap.inputs[1].default_value = (30.0,) * 3
             link(picture.outputs[0], cap.inputs[0])
-            link(cap.outputs[0], back.inputs["Color"])
+            link(cap.outputs[0], depth.inputs["Color"])
         else:
             # A soft gradient: pale and warm at the horizon, blue overhead.
             split = nodes.new("ShaderNodeSeparateXYZ")
@@ -112,9 +122,12 @@ def sky(scene, strength):
             middle.color = (0.55, 0.66, 0.82, 1)
             link(coords.outputs["Generated"], split.inputs[0])
             link(split.outputs[2], ramp.inputs[0])
-            link(ramp.outputs[0], back.inputs["Color"])
+            link(ramp.outputs[0], depth.inputs["Color"])
         link(back.outputs[0], out.inputs["Surface"])
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = strength
+    nodes = world.node_tree.nodes
+    nodes["Background"].inputs["Strength"].default_value = light["sky"]
+    nodes["Depth"].inputs["Saturation"].default_value = light["depth"]
+    nodes["Tint"].inputs[1].default_value = light["tint"]
     scene.world = world
 
 
@@ -140,7 +153,7 @@ def sun(scene, film, bearing, elevation, power, color):
         Vector((x, -y, z))
         for x in (left, (left + right) / 2, right)
         for y in (back, (back + front) / 2, front)
-        for z in (0.3, 1.6, 2.8, 4.2)
+        for z in (0.3, 1.6, film.height - 0.2, film.height + 1.2)
     ]
     # The front garden, where the outside cameras look.
     points += [
@@ -160,15 +173,15 @@ def sun(scene, film, bearing, elevation, power, color):
         )
 
 
-def _meter(scene, film):
-    """Set the room's exposure from three small test pictures."""
+def _meter(scene, film, target):
+    """Set the exposure from small test pictures: rooms to ``target``, outside only down."""
     render, view = scene.render, scene.view_settings
     saved = render.resolution_percentage, render.filepath
-    stops = 0.0
+    stops, steps = 0.0, 3 if target else 2
     with tempfile.TemporaryDirectory(prefix="planfilm-") as folder:
         render.resolution_percentage = max(1, round(24000 / render.resolution_x))
         render.filepath = os.path.join(folder, "meter.png")
-        for _ in range(3):
+        for _ in range(steps):
             view.exposure = stops
             bpy.ops.render.render(write_still=True)
             image = bpy.data.images.load(render.filepath, check_existing=False)
@@ -178,13 +191,13 @@ def _meter(scene, film):
                 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]
                 for k in range(0, len(px), 4)
             ]
-            stops, _ = settings.meter(light, stops)
+            stops = settings.meter(light, stops, target)
     render.resolution_percentage, render.filepath = saved
     film.exposure = stops
-    print(f"PlanFilm: oda pozlaması {stops:.2f}", flush=True)
+    print(f"PlanFilm: pozlama {stops:.2f}", flush=True)
 
 
-def _light(scene, film, setup, yaw):
+def _light(scene, film, setup, light, yaw):
     room = setup.room is not None and not setup.outside
     view = scene.view_settings
     view.look = "AgX - Medium High Contrast"
@@ -194,41 +207,51 @@ def _light(scene, film, setup, yaw):
             view.white_balance_temperature = 5600
             view.white_balance_tint = 10
     if room:
-        k = settings.INSIDE
-        bearing = settings.room_sun(film.level, setup.room, yaw)
+        level = film.plan["floors"][setup.floor or 0]
+        bearing = settings.room_sun(level, setup.room, yaw)
     else:
-        k = settings.OUTSIDE
-        bearing = k["bearing"]
-    sky(scene, k["sky"])
-    sun(scene, film, bearing, k["elevation"], k["power"], k["color"])
-    if setup.subject != "build" and not film.dimmed:
+        bearing = light["bearing"]
+    sky(scene, light)
+    sun(scene, film, bearing if light["power"] else None, light["elevation"], light["power"], light["color"])
+    if setup.subject != "build" and film.lit != light["lamps"]:
         for name, energy in film.lamps.items():
             lamp = scene.objects[name].data
             lamp.animation_data_clear()
-            lamp.energy = energy * settings.LAMPS
-        film.dimmed = True
+            lamp.energy = energy * light["lamps"]
+        film.lit = light["lamps"]
 
 
-def place(scene, film, setup, i):
-    """Light and frame local frame ``i`` of a setup, after the edited film placed it."""
-    if setup.subject == "plan":
-        return
-    room = setup.room is not None and not setup.outside
+def _stand(scene, setup, i):
+    """A level camera with a shifted lens keeps door frames and corners vertical."""
     pose = edit.pose(setup, i)
     camera = scene.camera
     camera.data.shift_y = 0
     if setup.subject != "build" and abs(pose.pitch) < film_style.UPRIGHT:
-        # A level camera with a shifted lens keeps door frames and corners vertical.
         camera.rotation_euler.x = math.radians(90)
         camera.data.shift_y = (
             math.tan(math.radians(pose.pitch)) * camera.data.lens / camera.data.sensor_width
         )
-    _clear_keys(scene, "cycles.film_exposure")
-    scene.cycles.film_exposure = (settings.INSIDE if room else settings.OUTSIDE)["exposure"]
+
+
+def place(scene, film, setup, i):
+    """Show, light and frame local frame ``i`` of a setup.
+
+    A setup is lit and measured once, at its middle, so every frame of it is alike."""
+    if setup.subject == "plan":
+        film.show(scene, setup, i)
+        return
+    room = setup.room is not None and not setup.outside
+    light = settings.scene_light(film.plan, room)
     if film.number != setup.number:
         film.number = setup.number
-        _light(scene, film, setup, edit.pose(setup, setup.frames // 2).yaw)
-        film.exposure = 0.0
-        if room:
-            _meter(scene, film)
+        middle = setup.frames // 2
+        film.show(scene, setup, middle)
+        _stand(scene, setup, middle)
+        _clear_keys(scene, "cycles.film_exposure")
+        scene.cycles.film_exposure = light["exposure"]
+        _light(scene, film, setup, light, edit.pose(setup, middle).yaw)
+        _meter(scene, film, light.get("target", settings.METER["target"]) if room else None)
+    film.show(scene, setup, i)
+    _stand(scene, setup, i)
+    scene.cycles.film_exposure = light["exposure"]
     scene.view_settings.exposure = film.exposure

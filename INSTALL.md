@@ -78,7 +78,7 @@ click first.
 
 6. **Optional extras, only if the user asks.**
    - `python install.py --film-pack`: the free (CC0, Poly Haven) textures and furniture of the
-     stone-house film. `film_pack` in the report is `ready` or `missing`. Without it the film is
+     film. `film_pack` in the report is `ready` or `missing`. Without it the film is
      still made, with textures drawn by code, so offer it when the user wants to make a film.
    - `python install.py --materials`: CC0 material pack from Poly Haven (about 71 MB download).
    - `python install.py --mcp`: packages for the MCP server; then follow `docs/mcp.md`.

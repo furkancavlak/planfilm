@@ -5,17 +5,75 @@ Pure standard library; ``blend_film`` sets it up in Blender.
 
 import math
 
-# Bearings are plan bearings: 0 up the sheet (-y, the back), 90 right, 180 the
-# front (+y). The canonical plan always has its entrance on the front.
-
-# Sun over the front lawn: bearing, elevation, strength, colour, sky strength, exposure.
-OUTSIDE = dict(bearing=225, elevation=19, power=8.0, color=(1.0, 0.70, 0.42), sky=0.9, exposure=0.95)
-INSIDE = dict(elevation=28, power=9.0, color=(1.0, 0.86, 0.68), sky=1.3, exposure=1.35)
+# Bearings are plan bearings: 0 up the sheet (-y, the back), 90 right, 180 the front (+y).
+# The canonical plan always has its entrance on the front.
+#
+# Common light of every film. ``elevation``, ``power`` and ``color`` are the sun's, ``sky``
+# the strength of the photographed sky, ``tint`` and ``depth`` its colour and saturation,
+# ``exposure`` the camera's and ``lamps`` the room lamps against their usual strength.
+# The sun stands to the left of the front: the front is raked, the left side is full.
+OUTSIDE = dict(
+    bearing=247, elevation=22, power=8.0, color=(1.0, 0.74, 0.47),
+    sky=1.0, tint=(1.0, 1.0, 1.0), depth=1.2, exposure=0.95, lamps=0.6,
+)
+INSIDE = dict(
+    elevation=28, power=8.0, color=(1.0, 0.86, 0.68),
+    sky=1.3, tint=(1.0, 1.0, 1.0), depth=1.0, exposure=1.35, lamps=0.6,
+)
+# What each garden changes, outside and inside. A garden that is not here has the common light.
+GARDENS = {
+    # Open summer air by the sea: a higher, whiter sun and a deep blue sky.
+    "ege": dict(elevation=30, color=(1.0, 0.83, 0.60), tint=(0.88, 1.0, 1.16), depth=1.7),
+    # A clear July day over the rows.
+    "lavanta": dict(elevation=33, color=(1.0, 0.85, 0.63), tint=(0.86, 1.0, 1.20), depth=1.9),
+    # Thin mist: soft sun, pale sky.
+    "japon": dict(elevation=25, power=5.4, color=(1.0, 0.83, 0.64), sky=1.3, depth=0.75),
+    # Cold clear mountain air.
+    "alpin": dict(elevation=27, color=(1.0, 0.88, 0.74), tint=(0.82, 0.96, 1.20), depth=1.7),
+    # Hard desert sun, little light from the sky, warm dust on the horizon.
+    "vaha": dict(
+        elevation=36, power=10.5, color=(1.0, 0.68, 0.36), sky=0.7, tint=(1.10, 1.0, 0.86), depth=1.6
+    ),
+    # Low gold.
+    "sonbahar": dict(elevation=14, power=9.0, color=(1.0, 0.60, 0.29), tint=(1.28, 0.98, 0.68), depth=1.3),
+    "kir": dict(elevation=29, color=(1.0, 0.82, 0.57), tint=(0.92, 1.0, 1.10), depth=1.5),
+    "modern": dict(elevation=25, color=(1.0, 0.82, 0.62), depth=1.05),
+    # Under the trees: less sun, greener light.
+    "koru": dict(elevation=30, power=6.0, color=(1.0, 0.82, 0.56), sky=1.25, tint=(0.96, 1.02, 0.95)),
+}
+# What the chosen time of day (look.light) changes; it wins over the garden. ``target`` is
+# the brightness a room is brought to, for the times that must stay dark.
+TIMES = {
+    "day": {},
+    "morning": dict(elevation=13, color=(1.0, 0.84, 0.66), tint=(0.92, 0.99, 1.10), depth=1.1),
+    "golden": dict(elevation=9, color=(1.0, 0.56, 0.26), tint=(1.28, 0.95, 0.70), depth=1.3),
+    "dusk": dict(power=0.0, sky=0.55, tint=(0.62, 0.76, 1.18), depth=1.3, exposure=1.9, lamps=1.1, target=0.64),
+    "night": dict(
+        elevation=35, power=0.16, color=(0.55, 0.70, 1.0), sky=0.05, tint=(0.40, 0.60, 1.20),
+        depth=1.4, exposure=2.4, lamps=1.2, target=0.50,
+    ),
+}
+# Bearing of the brightest cloud.
 SKY_BEARING = 232
-# Built-in room lamps against their usual strength: the sun does the work.
-LAMPS = 0.6
-# The bright end of a room (this quantile of its pixels) is brought to this level.
-METER = dict(quantile=0.85, target=0.80, gain=4.0, step=1.5, low=-1.5, high=2.5)
+# The bright end of a room (this quantile of its pixels) is brought to ``target``. Only the
+# brightest ``1 - peak`` of a picture may pass ``limit``: above it a white wall or a pale sofa
+# loses its texture. Outside (``out_``) a whole facade can be white, so it stays lower.
+METER = dict(
+    quantile=0.85, target=0.80, peak=0.975, limit=0.84, out_peak=0.93, out_limit=0.79,
+    gain=4.0, step=1.5, low=-1.5, high=2.5,
+)
+
+
+def scene_light(plan, inside):
+    """The light of a plan's film: the common light, its garden's, then its time of day."""
+    time = (plan.get("look") or {}).get("light") or "day"
+    out = dict(INSIDE if inside else OUTSIDE)
+    out.update(GARDENS.get(plan.get("environment", "avlu"), {}))
+    out.update(TIMES[time])
+    if inside:
+        # A low sun would only reach the far wall; rooms keep it above the furniture.
+        out["elevation"] = max(20, min(34, out["elevation"]))
+    return out
 
 
 def box(level):
@@ -75,9 +133,17 @@ def room_sun(level, room, yaw):
     return None if best is None else best[1]
 
 
-def meter(values, exposure):
-    """Next exposure (stops) of a room from the brightness of a small test picture."""
+def meter(values, exposure, target=METER["target"]):
+    """Next exposure (stops) from the brightness of a small test picture.
+
+    With ``target`` None only the burnt share is corrected, never the brightness."""
     ordered = sorted(values)
-    level = ordered[min(len(ordered) - 1, int(len(ordered) * METER["quantile"]))]
-    step = max(-METER["step"], min(METER["step"], (METER["target"] - level) * METER["gain"]))
-    return max(METER["low"], min(METER["high"], exposure + step)), level
+
+    def at(quantile):
+        return ordered[min(len(ordered) - 1, int(len(ordered) * quantile))]
+
+    peak, limit = ("out_peak", "out_limit") if target is None else ("peak", "limit")
+    over = (METER[limit] - at(METER[peak])) * METER["gain"]
+    step = min(0.0, over) if target is None else min(over, (target - at(METER["quantile"])) * METER["gain"])
+    step = max(-METER["step"], min(METER["step"], step))
+    return max(METER["low"], min(METER["high"], exposure + step))

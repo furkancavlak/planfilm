@@ -189,6 +189,9 @@ class Brief(unittest.TestCase):
                 compact = {"kind": kind, "opening": {"build": "staged", "camera": "auto"}}
                 self.assertEqual(brief.prepare(self.plan, "", compact)["plan"]["opening"], "staged")
                 plain = brief.prepare(self.plan, "", {"kind": kind})
+                if kind == "edit":  # the finished film shows the house being built
+                    self.assertEqual(plain["settings"]["opening"], "staged")
+                    continue
                 self.assertNotIn("opening", plain["plan"])
                 self.assertEqual(plain["settings"]["opening"], "classic")
         for kind in ("iso", "interior", "top", "orbit", "clip", "assembly", "tour", "exterior"):

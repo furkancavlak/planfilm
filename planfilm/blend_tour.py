@@ -20,6 +20,7 @@ from planfilm import (
     blend_motion,
     blender_scene as studio,
     explore_site,
+    film_style,
     showcase,
     site_layout,
     staging,
@@ -400,6 +401,7 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model(plan)
+    model.film = args.edit and film_style.enabled(plan)
     model.tour = True
     preset = model.look.get("light")
     if preset and args.dusk:

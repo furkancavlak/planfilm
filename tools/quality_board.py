@@ -49,14 +49,14 @@ def cases():
 
 
 def dressed(plan, facade, pack, garden):
-    """The plan as Studio would send it: the recommended film style where one fits."""
+    """The plan as Studio would send it, with the pool so that water is on the board too."""
     plan = copy.deepcopy(plan)
     plan["pack"] = pack
     if garden:
         plan["environment"] = garden
     plan["look"] = {**plan.get("look", {}), "facade": facade}
-    style = next((k for k, v in film_style.PRESETS.items() if v["look"]["facade"] == facade), None)
-    return film_style.apply(plan, style) if style else {**plan, "opening": "staged"}
+    plan["site"] = {**plan.get("site", {}), "pool": True}
+    return film_style.dress(plan)
 
 
 def frame_of(cuts, subject):

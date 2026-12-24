@@ -19,7 +19,7 @@ import bpy
 
 from planfilm import edit, film_style, showcase
 
-FILM = None  # set by configure() for a plan with a film style
+FILM = None  # set by configure() unless the plan asks for the plain film
 
 
 def _key(target, field, value, frame):
@@ -105,12 +105,13 @@ def place(scene, setup, i):
 
 
 def _frame(scene, setup, i):
-    """Place a frame, then let the plan's film style light it."""
-    place(scene, setup, i)
-    if FILM is not None:
-        from planfilm.lighting import blend as lighting
+    """Place a frame; the finished film also lights it."""
+    if FILM is None:
+        place(scene, setup, i)
+        return
+    from planfilm.lighting import blend as lighting
 
-        lighting.place(scene, FILM, setup, i)
+    lighting.place(scene, FILM, setup, i)
 
 
 def _still(scene, path):
@@ -124,7 +125,7 @@ def configure(scene, args, plan=None, cuts=()):
     if film_style.enabled(plan):
         from planfilm.lighting import blend as lighting
 
-        FILM = lighting.Film(scene, plan, cuts)
+        FILM = lighting.Film(scene, plan, cuts, place)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

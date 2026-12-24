@@ -19,11 +19,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   function options(){
     const values=picks()
+    // Nothing written and no shot picked: the film of the house.
+    if(!values.kind&&!$('prompt').value.trim()&&kinds.edit)values.kind='edit'
     if(Object.keys(look).length)values.look={...look}
     const chosen=openingValue()
     if(chosen!=null)values.opening=chosen
     if(pack)values.pack=pack
-    // Always sent: the pool is built only on an explicit yes. A film style has its own garden.
+    // Always sent: the pool is built only on an explicit yes. A ready-made film has its own garden.
     if(film){
       const own={film}
       if(overrides.quality)own.quality=overrides.quality
@@ -31,7 +33,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       return own
     }
     values.pool=pool
-    // "" also takes a style away that the plan already carries.
+    // "" also takes away a ready-made choice that the plan already carries.
     if(base?.film)values.film=''
     return values
   }
@@ -46,7 +48,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   let pack=''
   // Pool ("Havuz"): the plan reader never finds a drawn pool, so the Çevre step asks. Default no.
   let pool=false
-  // Film style ("Taş ev filmi"): '' or an id. It sets the shot, the look, the light and the garden.
+  // Ready-made film ("Taş ev"): '' or an id. It sets the shot, the look, the light and the garden.
   let film=''
   function paintPool(){
     chipRow('lookPool','Havuz',[

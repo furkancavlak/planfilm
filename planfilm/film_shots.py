@@ -1,7 +1,6 @@
-"""Camera list of a film style: the house fills the frame and nothing stands before it.
+"""Camera list of the finished film: the house fills the frame and nothing stands before it.
 
-``edit.py`` calls ``generated`` for a plan with a film style and otherwise makes its own
-list. Outside cameras are solved from the house's own box: a bearing, an elevation and
+``edit.py`` calls ``generated`` unless the plan asks for the plain film, whose list it makes itself. Outside cameras are solved from the house's own box: a bearing, an elevation and
 how much of the frame the house takes; the distance follows. Trees of the surrounding
 woods that would cover the house in one of these shots are left out of the film
 (``blockers``). Pure standard library; plan metres, y towards the street.
@@ -9,7 +8,7 @@ woods that would cover the house in one of these shots are left out of the film
 
 import math
 
-from planfilm import cinematography, edit, film_style, site_layout
+from planfilm import cinematography, edit, film_style, site_layout, staging
 
 LAWN = -0.43
 ASPECT = 9 / 16
@@ -193,7 +192,7 @@ def generated(plan):
     edges = [1, edit.PLAN_SETTLE, 122, 146, 190, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *BEATS), edges, edges[1:])]
     cuts = [edit._plan_setup(site, 1, *slices[0])]
-    old = {s.title: s for s in edit._build_setups(plan, site, 2, slices[1:], True)}
+    old = {s.title: s for s in edit._build_setups(plan, site, 2, slices[1:], staging.enabled(plan))}
     slide, pull = edit.AMOUNTS[True]["slide"], edit.AMOUNTS[True]["pull"]
     beats = [
         _outside(site, 2, "Duvarlar yükseliyor", "build", *slices[1],
@@ -230,8 +229,8 @@ def generated(plan):
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
         rooms = [s._replace(frames=frames) for s in rooms]
     if detail is not None:
-        kinds = plan["floors"][0]["rooms"]
-        last = [i for i, s in enumerate(rooms) if kinds[s.room]["kind"] in ("living", "dining", "kitchen")]
+        day = ("living", "dining", "kitchen")
+        last = [i for i, s in enumerate(rooms) if plan["floors"][s.floor or 0]["rooms"][s.room]["kind"] in day]
         at = last[-1] + 1 if last else 0
         if at and edit._crossed(rooms[at - 1], detail) and at < len(rooms):
             at += 1

@@ -328,10 +328,10 @@ def _match(plan, prompt, options):
         warnings.append(
             "Özel ışık, yeni yapı, ses, yazı veya farklı görüntü formatları bu adımda eklenmez."
         )
-    film = _film(plan, options, warnings)
-    if film and mentions(text, r"muzik") and warnings:
-        warnings = [w for w in warnings if not w.startswith("Özel ışık")]
+    film = _film(plan, options)
     kind = "edit" if film else options.get("kind") or output_kind(text)
+    if kind == "edit" and mentions(text, r"muzik") and warnings:
+        warnings = [w for w in warnings if not w.startswith("Özel ışık")]
     if not kind and (mentions(text, "sinema") or options or not prompt.strip()):
         kind = "interior"
     if not kind and any(style(text, c, None, []) for c in (FURNISHINGS, ENVIRONMENTS)):
@@ -364,62 +364,53 @@ def _match(plan, prompt, options):
             )
     # The user's look choice wins key by key over a look the plan already carries.
     settings["look"] = {**looks.clean(plan.get("look")), **look}
-    if film:
-        settings["look"].update(film_style.PRESETS[film]["look"])
+    preset = film_style.PRESETS.get(film)
+    if preset:
+        settings["look"].update(preset["look"])
     # The user's opening reaches only the films that have one; stills and other
     # films ignore it.
     opening = _opening(options)
     settings["opening"] = opening if kind in OPENING_FILMS else None
-    if film:
-        settings["opening"] = film_style.PRESETS[film]["opening"]
+    if preset:
+        settings["opening"] = preset["opening"]
     # The user's furniture pack; otherwise the one the plan carries (None without).
     settings["pack"] = _pack(options) or plan.get("pack")
-    if film and settings["pack"] is None:
-        settings["pack"] = film_style.PRESETS[film]["pack"]
+    if preset and settings["pack"] is None:
+        settings["pack"] = preset["pack"]
     # Pool: off unless the user opts in (options.pool) or the plan already carries site.pool.
     pool = options.get("pool")
     require(pool is None or isinstance(pool, bool), "Havuz seçimini kontrol et.")
     if pool is None:
         own = (plan.get("site") or {}).get("pool")
-        pool = own if film and own is not None else bool(film) or explore_site.wants_pool(plan)
+        pool = own if preset and own is not None else bool(preset) or explore_site.wants_pool(plan)
     settings["pool"] = pool
     return settings, text, warnings
 
 
-def _film(plan, options, warnings):
-    """The film style in force: the user's choice, else the one the plan carries.
+def _film(plan, options):
+    """The ready-made film choice in force: the user's, else the one the plan carries.
 
-    ``options["film"]`` is a style id, or "" for a film without one."""
+    ``options["film"]`` is one of film_style.CHOICES, or "" for the user's own choices."""
     chosen = options.get("film")
-    require(chosen in (None, "", *film_style.CHOICES), "Film tarzını kontrol et.")
+    require(chosen in (None, "", *film_style.CHOICES), "Film seçimini kontrol et.")
     if chosen is None:
         if options.get("kind") not in (None, "edit"):
             return None
         chosen = plan.get(film_style.KEY)
-    if not chosen or "floors" not in plan:
-        return chosen or None
-    reason = film_style.suitable(plan)
-    if reason is None:
-        return chosen
-    require(not options.get("film"), reason)
-    warnings.append(reason + " Film bugünkü görünümüyle hazırlanır.")
-    return None
+    return chosen or None
 
 
 def film_catalog():
-    """Studio card of every film style."""
-    return {k: dict(label=v[0], detail=v[1]) for k, v in film_style.CHOICES.items()}
+    """Studio card of every ready-made film."""
+    return {k: dict(label=v[0], detail=v[1]) for k, v in film_style.CHOICES.items() if k in film_style.PRESETS}
 
 
 def film_offer(plan):
-    """What the Studio shows beside the film-style card of a plan."""
+    """What the Studio shows beside the ready-made card: how long a film of the plan takes."""
     validate(plan)
-    reason = film_style.suitable(plan)
-    out = dict(style="tasev", suitable=reason is None, reason=reason)
-    if reason is None:
-        frames = edit.frames(film_style.apply(plan))
-        out.update(frames=frames, time=film_style.estimate(frames, film_style.speeds()))
-    return out
+    frames = edit.frames(film_style.dress(plan))
+    time = film_style.estimate(frames, film_style.speeds())
+    return dict(style="tasev", frames=frames, time=time)
 
 
 def _film_opening(kind, value):
@@ -505,6 +496,8 @@ def prepare(base, prompt, options):
     plan.pop("site", None)
     if site:
         plan["site"] = site
+    if kind == "edit":
+        plan = film_style.dress(plan)
     preferred = options.get("floor")
     if preferred is None and mentions(text, "ust kat|birinci kat|1 kat"):
         preferred = max(1, len(plan["floors"]) - 1) if mentions(text, "ust kat") else 1
@@ -565,7 +558,7 @@ def prepare(base, prompt, options):
         film=plan.get(film_style.KEY),
         time=(
             film_style.estimate(frames, film_style.speeds())
-            if frames and plan.get(film_style.KEY) else None
+            if frames and kind == "edit" and film_style.enabled(plan) else None
         ),
         pool=explore_site.wants_pool(plan),
     )

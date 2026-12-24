@@ -36,7 +36,7 @@ WINGET_ID = "BlenderFoundation.Blender.LTS.4.5"
 BLENDER_FLAG_CMD = "python install.py --blender"
 ASK_BLENDER = ("Blender bulunamadı. Film üretmek için Blender 4.5 LTS şimdi proje klasörüne indirilsin mi "
                "(~400 MB indirme, ~1,5 GB disk, yönetici izni gerekmez)? [E/h] ")
-ASK_FILM = ("Taş ev filminin ücretsiz doku ve mobilya paketi şimdi indirilsin mi "
+ASK_FILM = ("Filmin ücretsiz doku ve mobilya paketi şimdi indirilsin mi "
             "(~%d MB, CC0, Poly Haven)? Paket olmadan film kodla çizilen dokularla hazırlanır. [E/h] ")
 EXIT_OK, EXIT_UNEXPECTED, EXIT_PYTHON, EXIT_PACKAGES, EXIT_STUDIO, EXIT_USAGE = 0, 1, 2, 3, 4, 64
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW

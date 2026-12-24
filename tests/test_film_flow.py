@@ -1,4 +1,4 @@
-"""The "Taş ev filmi" from the Studio side: shots, titles, music, request and pack."""
+"""The finished film from the Studio side: shots, titles, music, request and pack."""
 
 import hashlib
 import json
@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-from planfilm import agents, brief, edit, film_music, film_pack, film_shots, film_style, grading
+import scene_plans
+
+from planfilm import agents, brief, edit, film_music, film_pack, film_shots, film_style, grading, looks
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -21,8 +23,13 @@ def styled(plan=AVLU):
 
 
 class Shots(unittest.TestCase):
-    def test_plain_edited_film_is_unchanged_by_the_style(self):
-        self.assertNotEqual(edit.generated(AVLU), edit.generated(styled()))
+    def test_every_plan_gets_the_finished_film_unless_it_asks_for_the_plain_one(self):
+        plain = {**AVLU, "film": "sade"}
+        self.assertNotEqual(edit.generated(AVLU), edit.generated(plain))
+        self.assertEqual(
+            [s.title for s in edit.generated(film_style.dress(AVLU))],
+            [s.title for s in edit.generated(styled())],
+        )
         self.assertNotIn(film_style.KEY, AVLU)
 
     def test_film_has_no_camera_problem_and_a_sensible_length(self):
@@ -41,7 +48,7 @@ class Shots(unittest.TestCase):
         hidden = {tuple(p) for p in film_shots.hidden_trees(styled(), cuts)}
         left = [t for t in site.trees if tuple(t[:2]) not in hidden]
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
-        self.assertEqual(film_shots.hidden_trees(AVLU, cuts), [])
+        self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
 
 
 class Titles(unittest.TestCase):
@@ -83,30 +90,38 @@ class Request(unittest.TestCase):
         self.assertEqual(settings["kind"], "edit")
         self.assertEqual(set(settings["time"]), {"draft", "final"})
 
-    def test_no_style_leaves_the_request_as_it_was(self):
+    def test_own_choices_get_the_same_film(self):
         result = brief.prepare(AVLU, "", {"kind": "edit"})
         self.assertNotIn("film", result["plan"])
         self.assertIsNone(result["settings"]["film"])
+        self.assertEqual(result["plan"]["opening"], "staged")
+        self.assertEqual(set(result["settings"]["time"]), {"draft", "final"})
+        own = {**AVLU, "furnishing": "japandi"}
+        self.assertNotIn("pack", brief.prepare(own, "", {"kind": "edit"})["plan"])
+        self.assertNotIn("opening", brief.prepare(AVLU, "", {"kind": "walk"})["plan"])
         # "" takes a style off a plan that carries one.
         off = brief.prepare(styled(), "", {"film": "", "kind": "edit"})
         self.assertNotIn("film", off["plan"])
 
-    def test_a_house_that_does_not_fit_is_told_why(self):
-        two = json.loads(json.dumps(AVLU))
-        two["floors"].append(json.loads(json.dumps(two["floors"][0])))
-        reason = film_style.suitable(two)
-        self.assertTrue(reason)
-        with self.assertRaises(ValueError) as caught:
-            brief.prepare(two, "", {"film": "tasev"})
-        self.assertEqual(str(caught.exception), reason)
+    def test_every_facade_garden_and_storey_count_is_accepted(self):
+        two = scene_plans.two_storeys(AVLU)
+        for plan in (AVLU, two, scene_plans.cut_corner(AVLU)):
+            for facade in looks.FACADES:
+                chosen = {"kind": "edit", "look": {"facade": facade}}
+                with self.subTest(name=plan["name"], facade=facade):
+                    result = brief.prepare(plan, "", chosen)
+                    self.assertIsNone(result["issue"])
+                    cuts = edit.validate_edit(result["plan"])
+                    self.assertEqual(cuts[-1].subject, "exterior")
+        self.assertEqual({s.floor for s in edit.setups(two) if s.subject == "room"}, {0, 1})
         with self.assertRaises(ValueError):
             brief.prepare(AVLU, "", {"film": "villa"})
 
     def test_offer(self):
         offer = brief.film_offer(AVLU)
-        self.assertTrue(offer["suitable"])
-        self.assertEqual(offer["frames"], edit.frames(styled()))
+        self.assertEqual(offer["frames"], edit.frames(film_style.dress(AVLU)))
         self.assertGreater(offer["time"]["final"]["minutes"], offer["time"]["draft"]["minutes"])
+        self.assertNotIn("sade", brief.film_catalog())
 
 
 class Speed(unittest.TestCase):

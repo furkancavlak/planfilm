@@ -1,10 +1,10 @@
-"""Film styles: one switch that dresses the edited film like a finished promotional film.
+"""The finished edited film, and the ready-made choices that come with it.
 
-A plan opts in with the top-level key ``"film": "tasev"``. Only the edited film
-(``--edit``) reads it; every other output, and every plan without the key, renders as
-before. The style is made for one-storey houses with straight walls and a pitched tile
-roof (``suitable`` tells whether a plan fits). Everything it adds is derived from the
-plan: no coordinate, room or window of a particular house is written here.
+Every edited film (``--edit``) is finished: its own shot list, light, colour, titles and
+music, whatever the facade, garden, furniture and number of storeys. ``"film": "sade"`` on
+the plan asks for the plain film of before. ``"film": "tasev"`` marks a plan whose choices
+came from the ready-made stone house; it renders like any other finished film. No other
+output reads the key.
 
 Pure standard library.
 """
@@ -13,14 +13,15 @@ import json
 from pathlib import Path
 
 KEY = "film"
+PLAIN = "sade"
 CHOICES = {
     "tasev": (
-        "Taş ev filmi",
-        "Taş duvarlı, kiremit çatılı bahçeli ev. Yandan vuran sıcak güneş, "
-        "aydınlık odalar ve dikey çizgileri düz bir kamera.",
+        "Taş ev",
+        "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve aydınlık Akdeniz mobilyaları.",
     ),
+    PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }
-# What choosing the style sets on the plan. Existing room and furniture data is untouched.
+# What a ready-made choice sets on the plan. Existing room and furniture data is untouched.
 PRESETS = {
     "tasev": {
         "look": {"floor": "oak", "walls": "white", "light": "day", "facade": "ege"},
@@ -29,45 +30,50 @@ PRESETS = {
         "pack": "akdeniz",
     },
 }
+# Furniture of a house whose owner chose neither a pack nor a furnishing style.
+PACKS = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "akdeniz", "iskandinav": "endustriyel"}
 
 
 def clean(value):
-    """Return the style id, or None when the plan has no style. ValueError when unknown."""
+    """Return the film id, or None when the plan has none. ValueError when unknown."""
     if value is None:
         return None
     if not isinstance(value, str) or value not in CHOICES:
-        raise ValueError("Film tarzı geçersiz. Seçenekler: " + ", ".join(CHOICES) + ".")
+        raise ValueError("Film seçimi geçersiz. Seçenekler: " + ", ".join(CHOICES) + ".")
     return value
 
 
 def enabled(plan):
-    return clean((plan or {}).get(KEY)) is not None
+    """True when the plan's edited film is the finished one."""
+    return clean((plan or {}).get(KEY)) != PLAIN
 
 
-def suitable(plan):
-    """Why the style does not fit this plan (Turkish), or None when it does."""
-    floors = plan.get("floors") or []
-    if len(floors) != 1:
-        return "Taş ev filmi tek katlı evler için hazırlandı."
-    walls = floors[0].get("walls") or []
-    if len(walls) < 4:
-        return "Taş ev filmi için evin duvarları gerekli."
-    if any(abs(u - x) > 0.02 and abs(v - y) > 0.02 for x, y, u, v, _ in walls):
-        return "Taş ev filmi eğik duvarlı evlerde henüz çalışmıyor."
-    return None
+def dress(plan):
+    """The plan as its edited film is made: what the owner left open gets a value.
+
+    A plain film and a plan that already says everything come back unchanged."""
+    if not enabled(plan):
+        return plan
+    out = dict(plan)
+    out.setdefault("opening", "staged")
+    if "pack" not in out and "furnishing" not in out:
+        facade = (out.get("look") or {}).get("facade")
+        out["pack"] = PACKS.get(facade, PACKS["modern"])
+    return out
 
 
 def apply(plan, style="tasev"):
-    """A copy of the plan with the style and its look. The plan itself is not changed."""
+    """A copy of the plan with a ready-made choice. The plan itself is not changed."""
     clean(style)
-    out = dict(plan)
-    preset = PRESETS[style]
+    out = {**plan, KEY: style}
+    preset = PRESETS.get(style)
+    if preset is None:
+        return out
     out["look"] = {**(plan.get("look") or {}), **preset["look"]}
     out["opening"] = preset["opening"]
     out.setdefault("pack", preset["pack"])
     # The garden has its pool unless the plan says otherwise.
     out["site"] = {"pool": True, **(plan.get("site") or {})}
-    out[KEY] = style
     return out
 
 

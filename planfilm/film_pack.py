@@ -1,4 +1,4 @@
-"""The free texture and furniture pack of the "Taş ev filmi" style.
+"""The free texture and furniture pack of the finished film.
 
 ``film_files.json`` lists every file with its address, size and SHA-256. All of them are
 CC0 files of Poly Haven, fetched straight from its download server; nothing else is

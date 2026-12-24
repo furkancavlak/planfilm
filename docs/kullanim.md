@@ -33,15 +33,17 @@ python tools/fetch_materials.py --check
 
 **Sinematik** kalite iç mekânda yandan gelen güneşi, cam yansımalarını ve kamera hareketiyle değişen netliği kullanır. [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panoraması ışık ve yansımalar için temsili bir çevredir. Paketin eski sürümü kuruluysa `python tools/fetch_materials.py --install cinema` ile yalnızca 4K panoramayı ekleyin. Panorama yoksa mevcut gün ışığı ya da yerleşik gökyüzü kullanılır. Render sırasında dosya indirilmez.
 
-## Taş ev filmi
+## Kurgu filmi
 
-Tek katlı, düz duvarlı evlerde Studio’nun önerdiği film tarzıdır. Örnek plan bununla açılır. Taş duvar, kiremit çatı, havuzlu bahçe, müzik, açılış ve kapanış yazıları hazır gelir; çekimleri, ışığı ve kamerayı program plandan hesaplar. **Kendim seçeyim** önceki bütün seçenekleri geri açar.
+Studio’nun kendiliğinden seçtiği filmdir. Çekimleri, güneşi, oda pozlamasını, film rengini, müziği, açılış ve kapanış yazılarını program plandan hesaplar. Hangi cepheyi, çevreyi, mobilyayı ve saati seçerseniz seçin film aynı işçilikle hazırlanır; tek ve iki katlı, eğik duvarlı evler de buna dahildir.
 
-Tarzın doku ve mobilya paketi ücretsizdir (CC0). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla hazırlanır.
+Örnek plan **Taş ev** hazır seçimiyle açılır: taş duvar, kiremit çatı, havuzlu bahçe ve Akdeniz mobilyaları. **Kendim seçeyim** bütün seçenekleri tek tek sorar. Bunların eklenmediği eski görünüm için komuta `--film sade` ekleyin.
+
+Doku ve mobilya paketi ücretsizdir (CC0). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla hazırlanır.
 
 ```sh
 python install.py --film-pack
-python -m planfilm tour examples/avlu.json --edit --film tasev --quality draft --out local/film
+python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
 **Taslak** hızlı bakmak içindir (540p), **Yüksek** son hâlidir (1080p). Ekrandaki süre önce RTX 4060 Ti ölçümünden gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Müzik `planfilm/film_music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.

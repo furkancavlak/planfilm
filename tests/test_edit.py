@@ -263,7 +263,8 @@ class ExplicitListTests(unittest.TestCase):
 
 class RenderAndJoinTests(unittest.TestCase):
     def setUp(self):
-        self.plan = ege_plan()
+        # The plain film: grading, titles and music are tested in test_film_flow.py.
+        self.plan = {**ege_plan(), "film": "sade"}
         self.cuts = edit.setups(self.plan)
 
     def fake_blender(self, work_seen):
@@ -480,7 +481,9 @@ class LegacyGuardTests(unittest.TestCase):
 
         plan = ege_plan()
         frames = drafts.samples({"kind": "edit", "frames": edit.frames(plan)}, plan)
-        self.assertEqual(len(frames), 3)
+        self.assertEqual(len(frames), 5)  # build, front, two rooms and the closing
+        plain = {**plan, "film": "sade"}
+        self.assertEqual(len(drafts.samples({"kind": "edit", "frames": edit.frames(plain)}, plain)), 3)
         self.assertTrue(all(1 <= f <= edit.frames(plan) for f in frames))
 
 

@@ -4,6 +4,6 @@ Other sections use this package for the settings and ``planfilm.lighting.blend``
 Blender; the remaining files belong to the section alone.
 """
 
-from .settings import INSIDE, LAMPS, METER, OUTSIDE, box, meter, outer_windows, room_sun
+from .settings import GARDENS, METER, TIMES, box, meter, outer_windows, room_sun, scene_light
 
-__all__ = ["INSIDE", "LAMPS", "METER", "OUTSIDE", "box", "meter", "outer_windows", "room_sun"]
+__all__ = ["GARDENS", "METER", "TIMES", "box", "meter", "outer_windows", "room_sun", "scene_light"]

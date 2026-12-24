@@ -95,7 +95,7 @@ def validate(plan):
     if "film" in plan:
         from .film_style import clean as clean_film
 
-        require(plan["film"] is not None, "Film tarzı boş olamaz.")
+        require(plan["film"] is not None, "Film seçimi boş olamaz.")
         try:
             clean_film(plan["film"])
         except ValueError as exc:

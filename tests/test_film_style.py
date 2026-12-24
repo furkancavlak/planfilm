@@ -7,7 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from planfilm import agents, film_style, grading, lighting, render_device
+from planfilm import agents, film_style, grading, lighting, looks, packs, render_device
+from planfilm.environments import ENVIRONMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -32,7 +33,8 @@ class Style(unittest.TestCase):
         styled = film_style.apply(AVLU)
         self.assertEqual(AVLU, before)
         self.assertTrue(film_style.enabled(styled))
-        self.assertFalse(film_style.enabled(AVLU))
+        self.assertTrue(film_style.enabled(AVLU))
+        self.assertFalse(film_style.enabled(film_style.apply(AVLU, "sade")))
         self.assertEqual(styled["look"]["facade"], "ege")
         agents.validate(styled)
 
@@ -41,24 +43,48 @@ class Style(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agents.validate({**AVLU, "film": value})
 
-    def test_only_straight_one_storey_houses_fit(self):
-        self.assertIsNone(film_style.suitable(AVLU))
-        self.assertIn("tek katlı", film_style.suitable({**AVLU, "floors": AVLU["floors"] * 2}))
-        crooked = copy.deepcopy(AVLU)
-        crooked["floors"][0]["walls"][0][3] += 1.0
-        self.assertIn("eğik", film_style.suitable(crooked))
-        self.assertIsNotNone(film_style.suitable({"floors": [{"walls": []}]}))
+    def test_dress_fills_only_what_is_open(self):
+        dressed = film_style.dress(AVLU)
+        self.assertEqual((dressed["opening"], dressed["pack"]), ("staged", "iskandinav"))
+        self.assertEqual(film_style.dress(dressed), dressed)
+        self.assertEqual(film_style.dress({**AVLU, "look": {"facade": "ege"}})["pack"], "akdeniz")
+        own = {**AVLU, "opening": "classic", "furnishing": "japandi"}
+        self.assertEqual(film_style.dress(own), own)
+        plain = {**AVLU, "film": "sade"}
+        self.assertIs(film_style.dress(plain), plain)
+        for pack in film_style.PACKS.values():
+            self.assertIn(pack, packs.available())
 
 
 class Samples(unittest.TestCase):
-    def test_only_the_styled_edited_film_uses_fewer_samples(self):
+    def test_only_the_finished_edited_film_uses_fewer_samples(self):
         from planfilm.engine import tour_options
 
         styled = film_style.apply(AVLU)
         self.assertEqual(tour_options(styled, "final", edit=True), (1920, film_style.SAMPLES))
         self.assertEqual(tour_options(styled, "draft", edit=True), (960, 12))
         self.assertEqual(tour_options(styled, "final", walk=True), (1920, 48))
-        self.assertEqual(tour_options(AVLU, "final", edit=True), (1920, 48))
+        self.assertEqual(tour_options({**AVLU, "film": "sade"}, "final", edit=True), (1920, 48))
+
+
+class Light(unittest.TestCase):
+    def test_every_garden_and_time_has_a_complete_light(self):
+        self.assertLessEqual(set(lighting.GARDENS), set(ENVIRONMENTS))
+        self.assertEqual(set(lighting.TIMES), set(looks.LIGHTS))
+        for garden in ENVIRONMENTS:
+            for time in looks.LIGHTS:
+                plan = {"environment": garden, "look": {"light": time}}
+                for inside in (False, True):
+                    light = lighting.scene_light(plan, inside)
+                    self.assertLessEqual({"elevation", "power", "color", "sky", "tint", "lamps"}, set(light))
+                    self.assertGreaterEqual(light["elevation"], 20 if inside else 5)
+
+    def test_gardens_differ_and_night_is_dark_everywhere(self):
+        seen = [str(lighting.scene_light({"environment": g}, False)) for g in ENVIRONMENTS]
+        self.assertGreaterEqual(len(set(seen)), len(lighting.GARDENS))
+        for garden in ENVIRONMENTS:
+            night = lighting.scene_light({"environment": garden, "look": {"light": "night"}}, False)
+            self.assertLess(night["power"], 1)
 
 
 class Sun(unittest.TestCase):
@@ -98,7 +124,7 @@ class Meter(unittest.TestCase):
         exposure = 0.0
         for _ in range(3):
             level = min(1.0, 0.55 * 2 ** ((exposure + stops_of_room) / 2.2))
-            exposure, _ = lighting.meter([level] * 50, exposure)
+            exposure = lighting.meter([level] * 50, exposure)
         return min(1.0, 0.55 * 2 ** ((exposure + stops_of_room) / 2.2))
 
     def test_dark_and_bright_rooms_settle_near_the_target(self):
@@ -108,8 +134,15 @@ class Meter(unittest.TestCase):
     def test_exposure_stays_within_limits(self):
         exposure = 0.0
         for _ in range(9):
-            exposure, _ = lighting.meter([0.0], exposure)
+            exposure = lighting.meter([0.0], exposure)
         self.assertEqual(exposure, lighting.METER["high"])
+
+    def test_burnt_highlights_pull_the_exposure_down(self):
+        room = [0.3] * 90 + [0.95] * 10
+        self.assertLess(lighting.meter(room, 0.0), 0)
+        self.assertLess(lighting.meter(room, 0.0, None), 0)
+        # Outside a dark picture stays as it is: only burnt walls are corrected.
+        self.assertEqual(lighting.meter([0.3] * 100, 0.0, None), 0)
 
 
 class Grade(unittest.TestCase):

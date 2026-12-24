@@ -48,7 +48,7 @@ def cli():
     tour.add_argument(
         "--film",
         choices=FILM_STYLES,
-        help="Kurgu filmini bir film tarzıyla üret (tasev: taş ev, müzik ve yazılarla)",
+        help="Kurgu filmi: tasev taş evi hazır seçer, sade eski görünümü verir",
     )
     tour.add_argument("--work", type=Path, help="Kurgu filmi: çekim karelerinin klasörü")
     tour.add_argument(
@@ -205,8 +205,6 @@ def cli():
             from . import film_style
 
             require(a.edit, "--film yalnız --edit ile kullanılır.")
-            reason = film_style.suitable(plan)
-            require(reason is None, reason)
             plan = film_style.apply(plan, a.film)
         if a.edit or a.work or a.setup:
             from .engine import render_edit
