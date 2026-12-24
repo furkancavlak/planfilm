@@ -11,10 +11,10 @@ from planfilm.building import showcase, staging
 from planfilm.camera import cinematography, edit, showcase_camera, tour, walk
 from planfilm.camera.walk import JOIN
 
-from . import film_style
-from .agents import ROOT, require
+from planfilm import film_style
+from .contract import ROOT, require
 from .brief import CLIPS, TOURS
-from .engine import child_env, write
+from planfilm.engine import child_env, write
 
 _FAILED = (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError)
 
@@ -352,7 +352,7 @@ def render(exe, root, result):
         require(proc.returncode == 0, "Blender taslak kareleri oluşturamadı.")
         images = []
         if kind == "edit" and film_style.enabled(result["plan"]):
-            from . import grading
+            from planfilm import grading
 
             cuts = edit.setups(result["plan"])
             for n in frames:

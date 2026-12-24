@@ -13,9 +13,9 @@ from planfilm.camera import cinematography
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import agents, art_direction, brief, creative, providers
+from . import contract as agents, art_direction, brief, creative, providers
 from . import creative_layout as layout
-from .engine import child_env, write
+from planfilm.engine import child_env, write
 from planfilm.furniture.furnishings import FURNISHINGS
 from .oblique_layout import crosses_wall
 

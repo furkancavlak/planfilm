@@ -5,12 +5,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from planfilm import brief
-from planfilm.agents import ROOT, digest, read_plan, validate
+from planfilm.agents import brief
+from planfilm.agents.contract import ROOT, digest, read_plan, validate
 from planfilm.camera.explore import shots
 from planfilm.camera.tour import validate_tour
 from planfilm.landscape import explore_site
-from planfilm.studio import EXAMPLE, Workspace
+from planfilm.studio.server import EXAMPLE, Workspace
 
 WEB = ROOT / "web"
 
@@ -71,7 +71,7 @@ class PoolOptionTests(unittest.TestCase):
 
     def test_studio_preview_carries_the_choice_into_the_saved_plan(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
-        with patch("planfilm.studio.local_models", return_value=[]):
+        with patch("planfilm.studio.server.local_models", return_value=[]):
             ws = Workspace(folder)
         rev = digest(ws.data["plan"])
         for choice in (True, False):

@@ -11,7 +11,7 @@ from planfilm.camera import tour, walk
 
 from . import oblique_layout, rooms, route
 from .adviser import _overlap
-from .agents import approximate, validate, vector
+from .contract import approximate, validate, vector
 
 _GROUPS = {
     "living": "salon",

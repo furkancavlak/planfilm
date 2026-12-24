@@ -21,7 +21,7 @@ ITEMS = set(
     "sofa chair table coffee bed single desk cabinet counter island sink toilet shower tub plant rug stairs car tv".split()
 )
 VIEWS = ("iso", "top", "interior")
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def require(condition, message):
@@ -94,7 +94,7 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "film" in plan:
-        from .film_style import clean as clean_film
+        from planfilm.film_style import clean as clean_film
 
         require(plan["film"] is not None, "Film seçimi boş olamaz.")
         try:
@@ -296,12 +296,3 @@ def inspect(plan):
         routeIssue=route_issue,
         notes=plan.get("notes", []),
     )
-
-
-def trace(path, width):
-    from .vision import analyze
-
-    require(number(width, 1, 100), "En geniş katın toplam eni 1–100 metre olmalı.")
-    result = analyze(path, width)
-    validate(result)
-    return result

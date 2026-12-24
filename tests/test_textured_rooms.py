@@ -6,9 +6,9 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from planfilm import room_reader as reader
-from planfilm import textured_rooms as textured
-from planfilm.textured_rooms import Word
+from planfilm.reader import room_reader as reader
+from planfilm.reader import textured_rooms as textured
+from planfilm.reader.textured_rooms import Word
 
 
 def finish(size=260, seams=True):

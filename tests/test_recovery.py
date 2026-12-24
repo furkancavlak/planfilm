@@ -7,10 +7,11 @@ import cv2
 import numpy as np
 from tests.test_solid_trace import _plan
 
-from planfilm import agents, painted_floor, recovery, route, vision
+from planfilm.agents import contract as agents, route
+from planfilm.reader import painted_floor, recovery, vision
 from planfilm.camera import tour
 from planfilm.shared import orient
-from planfilm.structure import Line
+from planfilm.reader.structure import Line
 
 
 class RecoveryTest(unittest.TestCase):

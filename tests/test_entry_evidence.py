@@ -3,7 +3,7 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm import entry_evidence
+from planfilm.reader import entry_evidence
 from planfilm.shared import orient
 
 PPM, ORIGIN = 50.0, 50

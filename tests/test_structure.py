@@ -9,13 +9,13 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from planfilm.access import suggest_access, with_access
-from planfilm.agents import validate
-from planfilm.autolayout import suggest_layout
-from planfilm.daylight import suggest_windows, with_windows
-from planfilm.structure import Line, _stairwell, balconies
-from planfilm.symbols import _table, _twins, cues
-from planfilm.vision import _compact, _working_scale, analyze
+from planfilm.studio.access import suggest_access, with_access
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import suggest_layout
+from planfilm.studio.daylight import suggest_windows, with_windows
+from planfilm.reader.structure import Line, _stairwell, balconies
+from planfilm.reader.symbols import _table, _twins, cues
+from planfilm.reader.vision import _compact, _working_scale, analyze
 
 
 class SecondaryGeometryTests(unittest.TestCase):
@@ -23,11 +23,11 @@ class SecondaryGeometryTests(unittest.TestCase):
         ink = np.zeros((300, 600), np.uint8)
         sheet = ([((30, 30, 570, 270), [None] * 11)], [{1: True}], 30)
         enlarged = ([((41, 41, 779, 369), [None] * 11)], [{1: True}], 41)
-        with patch("planfilm.vision._sheet", side_effect=[sheet, enlarged]):
+        with patch("planfilm.reader.vision._sheet", side_effect=[sheet, enlarged]):
             _, scale, result = _working_scale(ink, 1, 18)
         self.assertAlmostEqual(result[-1] / scale, 30)
         for bad in ((enlarged[0], [{}], 41), ([], [], 41), sheet):
-            with patch("planfilm.vision._sheet", side_effect=[sheet, bad]):
+            with patch("planfilm.reader.vision._sheet", side_effect=[sheet, bad]):
                 image, scale, result = _working_scale(ink, 1, 18)
             self.assertIs(image, ink)
             self.assertEqual((scale, result), (1, sheet))
@@ -59,7 +59,7 @@ class SecondaryGeometryTests(unittest.TestCase):
             cv2.line(image, (580, y), (640, y), 0, 1)
         with (
             TemporaryDirectory() as folder,
-            patch("planfilm.vision.read_rooms", side_effect=lambda gray, f, i: f["rooms"]),
+            patch("planfilm.reader.vision.read_rooms", side_effect=lambda gray, f, i: f["rooms"]),
         ):
             path = Path(folder) / "plan.png"
             Image.fromarray(image).save(path)

@@ -2,11 +2,11 @@
 
 from copy import deepcopy
 
-from .adviser import _overlap
-from .agents import validate
-from .autolayout import _opening_sides, _shared_edge
-from .rooms import _door_clearances, _wall_footprints
-from .route import _room
+from planfilm.agents.adviser import _overlap
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import _opening_sides, _shared_edge
+from planfilm.agents.rooms import _door_clearances, _wall_footprints
+from planfilm.agents.route import _room
 
 
 def _passages(level, cell, other, windows, obstacles):

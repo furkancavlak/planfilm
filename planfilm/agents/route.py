@@ -7,8 +7,8 @@ from planfilm.camera import explore, walk
 from planfilm.camera.tour import _point
 from planfilm.shared import orient
 
-from .agents import number, require, validate, vector
-from .engine import tour_options
+from .contract import number, require, validate, vector
+from planfilm.engine import tour_options
 
 DOOR_WIDTH = 0.95
 FPS = 24

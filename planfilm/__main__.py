@@ -7,7 +7,8 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from .agents import ROOT, VIEWS, digest, inspect, read_plan, require, trace
+from planfilm.agents.contract import ROOT, VIEWS, digest, inspect, read_plan, require
+from planfilm.reader.vision import trace
 from .engine import QUALITIES, TOUR_QUALITIES, find_blender, render, render_tour, write
 from .film_style import CHOICES as FILM_STYLES
 
@@ -82,7 +83,7 @@ def cli():
             )
             op.add_argument("--out", type=Path, default=ROOT / "local" / "renders")
             op.add_argument("--revision", help="Yalnızca gözden geçirilen SHA-256 sürümünü üret")
-    from . import providers
+    from planfilm.agents import providers
 
     direct = sub.add_parser("direct", help="Model ile bir Blender taslağını yönet ve incele")
     direct.add_argument("plan", type=Path)
@@ -97,12 +98,12 @@ def cli():
     direct.add_argument("--furnishing", choices=FURNISHINGS)
     direct.add_argument("--environment", choices=ENVIRONMENTS)
     direct.add_argument("--quality", choices=("draft", "final", "cinema"), default="cinema")
-    from .brief import CLIPS, STILLS, TOURS
+    from planfilm.agents.brief import CLIPS, STILLS, TOURS
 
     direct.add_argument("--kind", choices=sorted(TOURS | CLIPS | STILLS))
     a = p.parse_args()
     if a.command == "studio":
-        from .studio import make_server
+        from planfilm.studio.server import make_server
 
         if a.instance:
             os.environ["PLANFILM_INSTANCE"] = a.instance
@@ -117,8 +118,8 @@ def cli():
                 pass
         return
     if a.command == "doctor":
-        from .room_reader import ocr_status, tesseract_status
-        from .studio import local_models
+        from planfilm.reader.room_reader import ocr_status, tesseract_status
+        from planfilm.studio.server import local_models
 
         exe = find_blender()
         return dict(blender=str(exe) if exe else None, models=local_models(), tesseract=tesseract_status(), ocr=ocr_status())
@@ -137,7 +138,7 @@ def cli():
         import base64
         from threading import Event
 
-        from .director import film_frames, run
+        from planfilm.agents.director import film_frames, run
 
         providers.validate(a.provider)
         inputs = {a.plan.resolve()}
@@ -222,7 +223,7 @@ def cli():
             walk=a.walk,
         )
     if a.command == "advise":
-        from .adviser import propose
+        from planfilm.agents.adviser import propose
 
         require(
             a.out.suffix.lower() == ".json" and a.out.resolve() != a.plan.resolve(),

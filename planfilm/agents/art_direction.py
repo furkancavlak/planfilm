@@ -20,8 +20,8 @@ import time
 
 from planfilm.camera.tour import validate_tour
 
-from .agents import approximate, approximate_warnings, inspect, validate
-from .engine import tour_options
+from .contract import approximate, approximate_warnings, inspect, validate
+from planfilm.engine import tour_options
 
 PROPOSALS = 2  # interior alternatives examined per upload
 ASSESSMENTS = 4  # source comparisons: baseline and proposals

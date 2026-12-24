@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.studio import make_server
+from planfilm.studio.server import make_server
 
 # Top-level keys of Workspace.state() before install.py needed `app` and `instance`.
 EXISTING = {
@@ -21,10 +21,10 @@ EXISTING = {
 class StateApiTests(unittest.TestCase):
     def setUp(self):
         root = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("fake")))
         # No real OCR query: the reader status is covered by test_platforms.OcrStatusTests.
-        self.enterContext(patch("planfilm.room_reader.ocr_status",
+        self.enterContext(patch("planfilm.reader.room_reader.ocr_status",
                                 return_value={"reader": "windows", "turkish": True}))
         self.enterContext(patch.dict(os.environ, PLANFILM_INSTANCE="tok123"))
         self.server = self.enterContext(make_server(root, 0))  # ephemeral port

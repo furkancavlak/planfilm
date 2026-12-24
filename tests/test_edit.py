@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief
+from planfilm.agents import brief
 from planfilm.__main__ import cli
-from planfilm.agents import ROOT, digest, read_plan, validate
+from planfilm.agents.contract import ROOT, digest, read_plan, validate
 from planfilm.building import showcase
 from planfilm.camera import edit, explore, walk
 from planfilm.engine import edit_selection, find_blender, render_edit, tour_options
@@ -455,7 +455,7 @@ class LegacyGuardTests(unittest.TestCase):
         self.assertEqual(digest(plan), digest(read_plan(SOURCE)))
 
     def test_studio_request_and_brief_kind(self):
-        from planfilm.studio import TOUR_VARIANTS, tour_mode
+        from planfilm.studio.server import TOUR_VARIANTS, tour_mode
 
         self.assertIn("edit", TOUR_VARIANTS)
         self.assertEqual(tour_mode({"tour": True, "edit": True}), "edit")
@@ -480,7 +480,7 @@ class LegacyGuardTests(unittest.TestCase):
         self.assertIsInstance(walk_settings["opening"], dict)
 
     def test_draft_samples_fall_inside_the_film(self):
-        from planfilm import drafts
+        from planfilm.agents import drafts
 
         plan = ege_plan()
         frames = drafts.samples({"kind": "edit", "frames": edit.frames(plan)}, plan)

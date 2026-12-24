@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from .agents import validate
+from planfilm.agents.contract import validate
 
 _DAYLIT = {"living", "dining", "bedroom", "play", "study", "kitchen"}
 

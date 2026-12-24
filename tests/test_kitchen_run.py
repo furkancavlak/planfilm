@@ -1,8 +1,8 @@
 import unittest
 
-from planfilm import autolayout, rooms
+from planfilm.agents import autolayout, rooms
 from planfilm.furniture import decor
-from planfilm.agents import validate
+from planfilm.agents.contract import validate
 
 
 def plan():

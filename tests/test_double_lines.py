@@ -4,10 +4,10 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from planfilm import vision
-from planfilm.double_lines import trace
-from planfilm.structure import Line
-from planfilm.vision import _rooms
+from planfilm.reader import vision
+from planfilm.reader.double_lines import trace
+from planfilm.reader.structure import Line
+from planfilm.reader.vision import _rooms
 
 PPM = 50  # synthetic pixels per metre
 WIDTH_M = 16.0

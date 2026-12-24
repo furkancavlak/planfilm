@@ -6,7 +6,7 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm import painted_floor
+from planfilm.reader import painted_floor
 
 
 def _mask(points, shape=(420, 420)):

@@ -9,17 +9,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.agents import ROOT
+from planfilm.agents.contract import ROOT
 from planfilm.mcp import Studio
-from planfilm.studio import make_server
+from planfilm.studio.server import make_server
 
 
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
-        self.render = self.enterContext(patch("planfilm.studio.render_tour"))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("fake")))
+        self.render = self.enterContext(patch("planfilm.studio.server.render_tour"))
         server = self.enterContext(make_server(folder, 0))
         self.ws = server.workspace
         self.rev = self.ws.state()["revision"]

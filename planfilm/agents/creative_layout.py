@@ -14,7 +14,7 @@ import re
 from PIL import Image, ImageDraw
 
 from . import art_direction
-from .agents import approximate
+from .contract import approximate
 
 _UNSAFE = re.compile(r"[\x00-\x1f\x7f<>`​-‏‪-‮⁦-⁩]")
 _TAG = re.compile(r"</?[A-Za-z!?][^<>]{0,400}>")

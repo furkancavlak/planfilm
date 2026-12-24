@@ -13,19 +13,19 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from planfilm.agents import digest, read_plan
+from planfilm.agents.contract import digest, read_plan
 from planfilm.building.showcase import events
 from planfilm.camera.walk import events as walk_events
-from planfilm.studio import EXAMPLE, Workspace, make_server
+from planfilm.studio.server import EXAMPLE, Workspace, make_server
 
 
 class StudioTourTests(unittest.TestCase):
     def setUp(self):
         root = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
-        self.tour = self.enterContext(patch("planfilm.studio.render_tour"))
-        self.render = self.enterContext(patch("planfilm.studio.render"))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("fake")))
+        self.tour = self.enterContext(patch("planfilm.studio.server.render_tour"))
+        self.render = self.enterContext(patch("planfilm.studio.server.render"))
         self.server = self.enterContext(make_server(root, 0))
         self.ws = self.server.workspace
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -65,7 +65,7 @@ class StudioTourTests(unittest.TestCase):
         self.assertEqual(json.loads(raw)["revision"], digest(current))
         self.ws.models = ["local"]
         current_file = self.ws.state_file.read_bytes()
-        with patch("planfilm.adviser.propose") as propose, patch("planfilm.studio.trace") as trace:
+        with patch("planfilm.agents.adviser.propose") as propose, patch("planfilm.studio.server.trace") as trace:
             for url, body in (
                 ("/api/plan", self.plan),
                 ("/api/plan?reset=1", self.plan),
@@ -116,7 +116,7 @@ class StudioTourTests(unittest.TestCase):
             return self.plan
 
         headers = {"If-Match": f'"{digest(self.plan)}"'}
-        with patch("planfilm.studio.trace", side_effect=trace):
+        with patch("planfilm.studio.server.trace", side_effect=trace):
             status, _ = self.request("/api/analyze?width=12", image.getvalue(), **headers)
         self.assertEqual(status, 412)
         self.assertEqual(self.ws.data["plan"], current)
@@ -127,7 +127,7 @@ class StudioTourTests(unittest.TestCase):
         self.ws.models = ["local"]
         headers = {"If-Match": f'"{digest(self.plan)}"'}
         proposal = dict(self.plan, name="Proposed")
-        with patch("planfilm.adviser.propose", return_value=proposal):
+        with patch("planfilm.agents.adviser.propose", return_value=proposal):
             body = dict(plan=self.plan, model="local")
             code, raw = self.request("/api/advise", body, **headers)
         self.assertEqual(code, 200)

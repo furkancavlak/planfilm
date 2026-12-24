@@ -6,8 +6,8 @@ from io import BytesIO
 import numpy as np
 from PIL import Image, ImageDraw
 
-from planfilm.agents import validate
-from planfilm.apertures import _adjacent_glass, _Opening, _solid_across, detect_openings
+from planfilm.agents.contract import validate
+from planfilm.reader.apertures import _adjacent_glass, _Opening, _solid_across, detect_openings
 
 
 def drawing():

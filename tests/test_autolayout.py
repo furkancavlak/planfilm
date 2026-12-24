@@ -4,9 +4,9 @@ from copy import deepcopy
 import cv2
 import numpy as np
 
-from planfilm import symbols
-from planfilm.agents import validate
-from planfilm.autolayout import suggest_layout
+from planfilm.reader import symbols
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import suggest_layout
 from planfilm.camera.tour import validate_tour
 from planfilm.camera.walk import validate_walk
 

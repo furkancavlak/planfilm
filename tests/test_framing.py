@@ -7,8 +7,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from planfilm import brief
-from planfilm.agents import validate
+from planfilm.agents import brief
+from planfilm.agents.contract import validate
 from planfilm.camera import cinematography
 from planfilm.shared import orient
 

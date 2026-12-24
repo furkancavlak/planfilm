@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import agents
+from planfilm.agents import contract as agents
 from planfilm.furniture import packs
-from planfilm.agents import read_plan
-from planfilm.studio import EXAMPLE
+from planfilm.agents.contract import read_plan
+from planfilm.studio.server import EXAMPLE
 
 ROOT = Path(__file__).resolve().parents[1]
 

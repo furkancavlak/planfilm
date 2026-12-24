@@ -3,7 +3,7 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm.painted_floor import trace
+from planfilm.reader.painted_floor import trace
 
 
 def _covered(pieces, x, y):

@@ -21,7 +21,7 @@ from planfilm.camera import tour
 
 from . import rooms
 from .adviser import _overlap
-from .agents import vector
+from .contract import vector
 
 STEP = 0.05  # navigation grid (m)
 WALK = 0.2  # half the width of a person passing furniture (m)

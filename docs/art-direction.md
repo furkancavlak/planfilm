@@ -6,7 +6,7 @@ drawing, evaluate local proposals and review a temporary Blender frame. It does 
 approve a plan or authorize final output. See [the user guide](model-agents.md) and
 [the HTTP contract](contract.txt).
 
-`planfilm/art_direction.py` runs on every **fresh** Studio upload (`Workspace.preview_upload`,
+`planfilm/agents/art_direction.py` runs on every **fresh** Studio upload (`Workspace.preview_upload`,
 after `trace` and baseline `suggest_layout(bare)`). Approved/reused plans, JSON, example and
 current plans are never changed by agents. Nothing here writes the workspace. The plan
 changes only when the user picks a variant and approves a preview ticket (`/api/flow/finish`).

@@ -3,8 +3,8 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm import ink_rescue
-from planfilm.structure import Line
+from planfilm.reader import ink_rescue
+from planfilm.reader.structure import Line
 
 T = 16  # wall thickness in pixels; 10 m over 800 px gives 80 px/m
 
@@ -53,7 +53,7 @@ def _covered(pieces, x, y):
 
 class RescueTest(unittest.TestCase):
     def test_textured_facade_gap_gives_one_floor_and_opening(self):
-        from planfilm import vision
+        from planfilm.reader import vision
 
         result = ink_rescue.rescue(_textured(FACADE), 10.0)
         self.assertIsNotNone(result)
@@ -73,7 +73,7 @@ class RescueTest(unittest.TestCase):
         self.assertTrue(_covered(pieces, 650, 350))
 
     def test_l_shaped_double_line_plan_leaves_notch_outside(self):
-        from planfilm import vision
+        from planfilm.reader import vision
 
         result = ink_rescue.rescue(_textured(L_SHAPE, outline=True, fill=60), 10.0)
         self.assertIsNotNone(result)

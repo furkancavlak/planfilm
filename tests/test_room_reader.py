@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from planfilm import room_reader as reader
+from planfilm.reader import room_reader as reader
 
 
 def room(name, rect, kind="other"):

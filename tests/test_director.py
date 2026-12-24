@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, director, providers
-from planfilm import creative_layout as layout
-from planfilm.agents import read_plan
+from planfilm.agents import brief, director, providers
+from planfilm.agents import creative_layout as layout
+from planfilm.agents.contract import read_plan
 
 ROOT = Path(__file__).resolve().parents[1]
 PNG = providers.PNG + b"\x00\x00\x00\rIHDR-director-frame"
@@ -954,7 +954,7 @@ class FilmTests(unittest.TestCase):
             src = "data:image/png;base64," + base64.b64encode(still((1, 2, 3))).decode()
             return {"images": [dict(frame=n, src=src) for n in (48, 120)]}
 
-        with patch("planfilm.drafts.render", fake_render):
+        with patch("planfilm.agents.drafts.render", fake_render):
             frames = director.film_frames(EXE, self.root, lambda: "orbit", "cinema")
             shot = frames(self.plan)
         self.assertEqual([(e["label"], e["seconds"]) for e in shot],

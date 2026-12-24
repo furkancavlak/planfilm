@@ -16,7 +16,7 @@ from planfilm.camera import tour, walk
 
 from . import autolayout, rooms
 from .adviser import _overlap
-from .agents import approximate, approximate_warning, validate
+from .contract import approximate, approximate_warning, validate
 
 __all__ = ["proposals"]
 

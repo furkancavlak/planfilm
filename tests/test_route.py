@@ -8,10 +8,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from planfilm.agents import ROOT, read_plan, trace
+from planfilm.agents.contract import ROOT, read_plan
+from planfilm.reader.vision import trace
 from planfilm.camera import walk
 from planfilm.engine import tour_options
-from planfilm.route import build_route
+from planfilm.agents.route import build_route
 
 
 class RouteTests(unittest.TestCase):

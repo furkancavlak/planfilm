@@ -4,7 +4,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm.agents import validate
+from planfilm.agents.contract import validate
 from planfilm.building import showcase, staging
 from planfilm.camera import opening_camera, showcase_camera, walk
 from planfilm.camera.tour import validate_tour

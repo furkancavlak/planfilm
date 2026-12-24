@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import scene_stubs
 
-from planfilm.adviser import _apply
-from planfilm.agents import ROOT, inspect, read_plan
+from planfilm.agents.adviser import _apply
+from planfilm.agents.contract import ROOT, inspect, read_plan
 from planfilm.camera.tour import _cabinet_parts, validate_tour
 from planfilm.engine import tour_options
-from planfilm.vision import _Line, _rooms
+from planfilm.reader.vision import _Line, _rooms
 
 
 class RoomInferenceTests(unittest.TestCase):

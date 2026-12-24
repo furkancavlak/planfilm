@@ -10,8 +10,8 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm import vision, wing
-from planfilm.structure import Line
+from planfilm.reader import vision, wing
+from planfilm.reader.structure import Line
 
 WALL, GLAZING, EDGE, FILL, DECK = 166, 110, 120, 45, 20
 

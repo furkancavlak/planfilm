@@ -2,9 +2,9 @@
 
 import unittest
 
-from planfilm import art_critic
-from planfilm.autolayout import suggest_layout
-from planfilm.interior_agent import proposals
+from planfilm.agents import art_critic
+from planfilm.agents.autolayout import suggest_layout
+from planfilm.agents.interior_agent import proposals
 
 
 def _wall_gap(rect, level):

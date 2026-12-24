@@ -11,7 +11,8 @@ from unittest.mock import patch
 import numpy as np
 import scene_plans
 
-from planfilm import agents, brief, film_style, grading
+from planfilm.agents import contract as agents, brief
+from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music

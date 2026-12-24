@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from planfilm import presentation_plan
-from planfilm.agents import validate
+from planfilm.agents.contract import validate
 from planfilm.building import showcase, staging
 
 ROOT = Path(__file__).resolve().parents[1]

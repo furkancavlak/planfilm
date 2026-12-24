@@ -3,7 +3,7 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm import solid_trace, vision
+from planfilm.reader import solid_trace, vision
 
 PPM = 60
 

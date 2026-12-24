@@ -15,10 +15,11 @@ from http.client import HTTPConnection
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm import agent_jobs, creative, reuse
-from planfilm.agents import ROOT, read_plan
+from planfilm.studio import agent_jobs, reuse
+from planfilm.agents import creative
+from planfilm.agents.contract import ROOT, read_plan
 from planfilm.materials import looks
-from planfilm.studio import UploadPreview, make_server
+from planfilm.studio.server import UploadPreview, make_server
 
 PNG = (
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYAAAAAMA"
@@ -39,7 +40,7 @@ class FakeDirector:
     """Records every call. Tests steer it with ``gate``, ``edit`` and ``error``."""
 
     def __init__(self):
-        self.module = types.ModuleType("planfilm.director")
+        self.module = types.ModuleType("planfilm.agents.director")
         self.module.run = self.run
         self.module.film_frames = self.film_frames
         self.made = []  # film_frames(exe, root, kind, quality) calls
@@ -131,7 +132,7 @@ class DirectorJobTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.director = FakeDirector()
-        self.providers = types.ModuleType("planfilm.providers")
+        self.providers = types.ModuleType("planfilm.agents.providers")
         self.providers.MODELS = {
             "claude": "claude-opus-5-5", "codex": "gpt-6.3-astra", "fable": "claude-fable-5-2"
         }
@@ -142,11 +143,11 @@ class DirectorJobTests(unittest.TestCase):
         self.enterContext(
             patch.dict(
                 sys.modules,
-                {"planfilm.director": self.director.module, "planfilm.providers": self.providers},
+                {"planfilm.agents.director": self.director.module, "planfilm.agents.providers": self.providers},
             )
         )
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=None))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=None))
         self.server = self.enterContext(make_server(directory, 0))
         self.ws = self.server.workspace
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
@@ -373,7 +374,7 @@ class DirectorJobTests(unittest.TestCase):
 
         self.director.error = RuntimeError("secret local path")
         self.providers.validate = lambda provider: None
-        with patch("planfilm.agent_jobs.traceback.print_exc") as logged:
+        with patch("planfilm.studio.agent_jobs.traceback.print_exc") as logged:
             job = self.start(original)
             failed = self.wait(job)
         logged.assert_called_once()

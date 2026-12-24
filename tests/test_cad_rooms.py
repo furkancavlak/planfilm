@@ -8,8 +8,8 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from planfilm import cad_rooms
-from planfilm import room_reader as reader
+from planfilm.reader import cad_rooms
+from planfilm.reader import room_reader as reader
 
 MARGIN = 30
 

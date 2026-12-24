@@ -11,7 +11,7 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from planfilm import art_critic
+from planfilm.agents import art_critic
 
 ARCH_KEYS = {k for k, v in art_critic._RULES.items() if v[0] == "arch"}
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from planfilm.__main__ import cli
-from planfilm.agents import ROOT, digest, read_plan
+from planfilm.agents.contract import ROOT, digest, read_plan
 from planfilm.camera import showcase_camera, walk
 from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour

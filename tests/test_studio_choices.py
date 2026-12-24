@@ -8,15 +8,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.agents import validate
-from planfilm.studio import make_server
+from planfilm.agents.contract import validate
+from planfilm.studio.server import make_server
 
 
 class StudioChoicesTests(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("blender")))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("blender")))
         server = self.enterContext(make_server(folder, 0))
         self.ws = server.workspace
         self.rev = self.ws.state()["revision"]

@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from planfilm.threshold_lines import clean_thresholds
+from planfilm.reader.threshold_lines import clean_thresholds
 
 PPM = 100.0
 ORIGIN = 10.0

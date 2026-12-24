@@ -10,8 +10,8 @@ from struct import error as StructError
 
 from PIL import Image
 
-from .agents import number, read_plan, require, validate
-from .engine import write
+from planfilm.agents.contract import number, read_plan, require, validate
+from planfilm.engine import write
 
 IMAGE_LIMIT = 24 * 1024**2
 WIDTH_TOLERANCE = 0.010000001

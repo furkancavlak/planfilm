@@ -2,14 +2,14 @@
 
 import re
 from pathlib import Path
-from struct import error as StructError
 
 import cv2
 import numpy as np
-from PIL import Image, ImageOps
 
 from . import cad_openings, double_lines, ink_rescue, wing
-from .agents import validate
+from planfilm.shared.image import read_image as _read_image
+
+from planfilm.agents.contract import number, require, validate
 from .apertures import detect_openings
 from .compact_rooms import refine
 from .room_reader import read_rooms
@@ -17,31 +17,6 @@ from .structure import Line as _Line
 from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
-
-
-def _read_image(path, max_side):
-    """Decode a bounded local raster, flatten transparency and honour orientation."""
-    if not isinstance(path, (str, Path)):
-        raise ValueError("PNG veya JPEG dosyası seçin.")
-    try:
-        with Image.open(path, formats=("JPEG", "PNG")) as source:
-            if source.width * source.height > 40_000_000:
-                raise ValueError("Görsel en fazla 40 milyon piksel olabilir.")
-            scale = min(1.0, max_side / max(source.size))
-            if min(source.size) * scale < 32 or min(source.size) < 64:
-                raise ValueError("Daha yüksek çözünürlüklü bir plan seçin.")
-            image = ImageOps.exif_transpose(source)
-            if scale < 1:
-                image = image.resize(
-                    tuple(max(1, round(v * scale)) for v in image.size), Image.Resampling.LANCZOS
-                )
-            if "A" in image.getbands() or "transparency" in image.info:
-                rgba = image.convert("RGBA")
-                image = Image.new("RGB", image.size, "white")
-                image.paste(rgba, mask=rgba.getchannel("A"))
-            return image, scale
-    except (OSError, SyntaxError, StructError, EOFError, Image.DecompressionBombError) as exc:
-        raise ValueError("Plan okunamadı. Geçerli bir PNG veya JPEG dosyası seçin.") from exc
 
 
 def _load(path):
@@ -495,7 +470,7 @@ def number_twins(plan):
     keep their shared name, and so do slivers cut off by inclined walls: only a
     group of at least 1 m² and a quarter of the largest one counts as a room.
     """
-    from .autolayout import _room_groups
+    from planfilm.agents.autolayout import _room_groups
 
     for level in plan["floors"]:
         rooms = level["rooms"]
@@ -766,5 +741,13 @@ def _primary(ink, scale, width_m):
                 for cell, hint in cues(ink, scaled).items():
                     floor["rooms"][cell]["layout_hint"] = hint
     result = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}
+    validate(result)
+    return result
+
+
+def trace(path, width):
+    """Read a drawing whose widest storey is ``width`` metres into a checked plan."""
+    require(number(width, 1, 100), "En geniş katın toplam eni 1–100 metre olmalı.")
+    result = analyze(path, width)
     validate(result)
     return result

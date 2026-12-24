@@ -19,11 +19,13 @@ from urllib.parse import parse_qs, urlsplit
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import access, brief, daylight, reuse
+from . import access, daylight, reuse
+from planfilm.agents import brief
 from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
-from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
-from .engine import find_blender, render, render_options, render_tour, tour_options, write
+from planfilm.agents.contract import ROOT, digest, inspect, read_plan, require, validate
+from planfilm.reader.vision import trace
+from planfilm.engine import find_blender, render, render_options, render_tour, tour_options, write
 from .flow import Flow
 from planfilm.furniture.furnishings import FURNISHINGS
 
@@ -181,7 +183,7 @@ class UploadPreview:
 
 def direct_upload(raw, bare, plan):
     """Run local art direction for a fresh trace. Failures keep the baseline, visibly."""
-    from . import art_direction
+    from planfilm.agents import art_direction
 
     try:
         report, plans = art_direction.direct(raw, bare, plan)
@@ -302,7 +304,7 @@ class Workspace:
         return self.exe
 
     def state(self):
-        from .room_reader import ocr_status, tesseract_status
+        from planfilm.reader.room_reader import ocr_status, tesseract_status
 
         with self.lock:
             self.blender()
@@ -506,7 +508,7 @@ class Workspace:
             return trace(path, width)
 
     def preview_upload(self, raw, width, *, try_reuse, expected=None):
-        from .autolayout import suggest_layout
+        from planfilm.agents.autolayout import suggest_layout
 
         with self.lock:
             self._check_revision(expected)
@@ -522,7 +524,7 @@ class Workspace:
             validate(plan)
             direction = direct_upload(raw, bare, plan)
         else:
-            from .art_direction import protected
+            from planfilm.agents.art_direction import protected
 
             plan = bare = record["plan"]
             note = "Onaylı kayıt yeniden kullanıldı. Ajanlar bu planı değiştirmez."
@@ -856,7 +858,7 @@ class Workspace:
             return {k: state[k] for k in ("revision", "busy", "outputs")}
 
     def room_preview(self, body, expected):
-        from .rooms import furnish_room
+        from planfilm.agents.rooms import furnish_room
 
         with self.lock:
             require(expected and not self.busy, "Planı açın ve işlemin bitmesini bekleyin.")
@@ -867,7 +869,7 @@ class Workspace:
 
     def route_preview(self, body, *, expected=None):
         """Prepare a walk for review without changing the workspace or its outputs."""
-        from .route import build_route
+        from planfilm.agents.route import build_route
         from planfilm.camera.walk import events
 
         with self.lock:
@@ -882,7 +884,7 @@ class Workspace:
         return dict(parent=expected, proposal=proposal, frames=timeline[-1]["end"], events=timeline)
 
     def advise(self, body, *, expected=None):
-        from .adviser import propose
+        from planfilm.agents.adviser import propose
 
         plan = body.get("plan")
         model = body.get("model")
@@ -989,7 +991,7 @@ class Handler(BaseHTTPRequestHandler):
         p = request.path
         if not post:
             if p == "/api/catalog":
-                from .rooms import ROOM_GROUPS
+                from planfilm.agents.rooms import ROOM_GROUPS
 
                 return self.reply(
                     200,

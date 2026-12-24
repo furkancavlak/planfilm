@@ -22,7 +22,7 @@ import traceback
 from dataclasses import dataclass, field, replace
 
 from . import reuse
-from .agents import digest, require, validate
+from planfilm.agents.contract import digest, require, validate
 
 PROVIDERS = ("claude", "codex", "fable")
 PROGRESS = ("design", "draft", "critic", "revision")
@@ -80,7 +80,7 @@ PNG_PREFIX = PREVIEW_PREFIX + "iVBORw0KGgo"  # base64 of the PNG signature
 
 def _module(name):
     """Sibling modules are resolved at call time, so a missing partner fails visibly."""
-    return importlib.import_module(f"{__package__}.{name}")
+    return importlib.import_module(f"planfilm.{name}")
 
 
 def _local(text):
@@ -339,14 +339,14 @@ class AgentJobs:
     # HTTP actions --------------------------------------------------------------
 
     def status(self):
-        return _module("providers").status()
+        return _module("agents.providers").status()
 
     def login(self, provider, expected):
         require(provider in PROVIDERS, "Bir ajan sağlayıcısı seçin.")
         with self.ws.lock:
             require(expected, "Plan sürümü gerekli. Sayfayı yenileyin.")
             self.ws._check_revision(expected)
-        result = _module("providers").login(provider)
+        result = _module("agents.providers").login(provider)
         return dict(started=True, window=result["window"], command=result["command"])
 
     def start(self, provider, consent, raw, expected):
@@ -519,10 +519,10 @@ class AgentJobs:
                 raw = job.raw
             if raw is None:
                 raise Cancelled
-            _module("providers").validate(job.provider)
+            _module("agents.providers").validate(job.provider)
             with self.ws.lock:
                 self._check(job)
-            creative = _module("creative")
+            creative = _module("agents.creative")
             findings = creative.analyze(job.provider, raw, job.cancel)
             require(isinstance(findings, dict), "Mimar ajanın yanıtı okunamadı.")
             upload = self._wait_bind(job)
@@ -624,7 +624,7 @@ class AgentJobs:
             job = DirectJob(
                 id=secrets.token_hex(24),
                 provider=provider,
-                model=getattr(_module("providers"), "MODELS", {}).get(provider, ""),
+                model=getattr(_module("agents.providers"), "MODELS", {}).get(provider, ""),
                 revision=expected,
                 source=ws.data["source"],
                 ticket=ticket,
@@ -725,7 +725,7 @@ class AgentJobs:
         def kind():
             if options.get("kind"):
                 return options["kind"]
-            brief = _module("brief")
+            brief = _module("agents.brief")
             if job.output in brief.TOURS | brief.CLIPS | brief.STILLS:
                 return job.output
             return brief._match(entry.result["plan"], prompt, options)[0]["kind"]
@@ -764,10 +764,10 @@ class AgentJobs:
                 for k, v in (options if isinstance(options, dict) else {}).items()
                 if v is not None and v != ""
             }
-            _module("providers").validate(job.provider)
+            _module("agents.providers").validate(job.provider)
             with ws.lock:
                 self._direct_check(job)
-            director = _module("director")
+            director = _module("agents.director")
             frames = None
             if ws.exe:
                 frames = director.film_frames(
@@ -818,7 +818,7 @@ class AgentJobs:
             same_architecture(original, final),
             "Yönetmen duvar, oda veya açıklıkları değiştirmeye çalıştı. Sonuç reddedildi.",
         )
-        brief = _module("brief")
+        brief = _module("agents.brief")
         output = result.get("output")
         output = output if output in brief.TOURS | brief.CLIPS | brief.STILLS else None
         focus = _focus(final, result.get("focus"))
@@ -928,7 +928,7 @@ def _focus(plan, value):
 
 def checked_direction(upload, direction):
     """Copy a creative direction. The baseline and bare trace can never be replaced."""
-    from .art_direction import BARE, BASELINE
+    from planfilm.agents.art_direction import BARE, BASELINE
 
     require(
         isinstance(direction, dict)
@@ -953,7 +953,7 @@ def checked_direction(upload, direction):
 
 def checked_result(result, direction):
     """Short Turkish texts plus an optional local PNG preview. Nothing else passes."""
-    from .art_direction import BASELINE
+    from planfilm.agents.art_direction import BASELINE
 
     require(isinstance(result, dict), "Ajan sonucu okunamadı.")
     out = {}

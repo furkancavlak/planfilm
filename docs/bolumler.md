@@ -1,6 +1,6 @@
 # Bölüm rehberi
 
-Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klasördür. Taşıma sırayla yapılıyor: tabloda olmayan dosyalar henüz `planfilm/` kökündedir.
+Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klasördür. Kökte kalanlar giriş dosyalarıdır: komut satırı, `engine.py` (Blender’ı çalıştırır), `film_style.py` ve Blender’ın açtığı sahne dosyaları (`blender_scene.py`, `blend_tour.py` ve yardımcıları).
 
 | Bölüm | Ne yapar | Ayarı nerede | Nasıl denenir |
 | --- | --- | --- | --- |
@@ -12,6 +12,9 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `looks.py`, `blend_cladding.py` | `test_looks.py`, `test_facades.py` |
 | `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `packs/<paket>.json`, `furnishings.py` | `test_packs.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
+| `reader/` | Çizimi okur: duvar, oda, kapı, pencere, yazı | modüllerin başındaki sabitler | `test_vision.py`, `test_structure.py`, `test_room_reader.py` |
+| `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py` |
+| `studio/` | Yerel sayfa: yükleme, istek, önizleme, onay, çıktı | `server.py` | `test_studio_*.py` |
 | `shared/` | Birden çok bölümün kullandığı küçük araçlar | yok | `test_cinematography.py` |
 
 ## Kurallar

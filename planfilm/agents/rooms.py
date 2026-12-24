@@ -7,7 +7,7 @@ from itertools import product
 from planfilm.camera import tour, walk
 
 from .adviser import _at, _overlap
-from .agents import require, validate, vector
+from .contract import require, validate, vector
 
 # Each template reserves a footprint including space for circulation. Items
 # use (kind, x, y, width, depth, rotation) in metres within that footprint.

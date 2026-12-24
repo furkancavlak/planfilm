@@ -10,15 +10,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.studio import make_server
+from planfilm.studio.server import make_server
 
 
 class StudioSecurityTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("fake")))
-        self.enterContext(patch("planfilm.room_reader.ocr_status",
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("fake")))
+        self.enterContext(patch("planfilm.reader.room_reader.ocr_status",
                                 return_value={"reader": "windows", "turkish": True}))
         self.server = self.enterContext(make_server(self.root, 0))  # ephemeral port
         self.port = self.server.server_port
@@ -79,8 +79,8 @@ class StudioSecurityTests(unittest.TestCase):
             "/files/secret.txt", "/files/session.json", "/files/../session.json",
             "/files/%2e%2e/session.json", "/files/..%5csecret.txt", "/files/x.png/",
             "/files/./x.png", "/files//x.png", "/files/X.PNG",
-            "/catalog/../planfilm/studio.py", "/catalog/preview/../../../planfilm/studio.webp",
-            "/catalog/environment-../../x.webp", "/../planfilm/studio.py",
+            "/catalog/../planfilm/studio/server.py", "/catalog/preview/../../../planfilm/studio.webp",
+            "/catalog/environment-../../x.webp", "/../planfilm/studio/server.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.request("GET", path)[0], 404)

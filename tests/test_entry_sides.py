@@ -4,13 +4,13 @@ import math
 import unittest
 from copy import deepcopy
 
-from planfilm import drafts
+from planfilm.agents import drafts
 from planfilm.building import showcase
 from planfilm.camera import walk
 from planfilm.camera.showcase_camera import camera_path
 from planfilm.camera.tour import _check_cabinets, validate_tour
 from planfilm.engine import tour_options
-from planfilm.route import build_route
+from planfilm.agents.route import build_route
 from planfilm.shared import orient
 
 WALLS = [[0, 5, 6, 5, 0.2], [6, 5, 6, 0, 0.2], [6, 0, 0, 0, 0.2], [0, 0, 0, 5, 0.2]]

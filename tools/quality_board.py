@@ -26,7 +26,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from planfilm import brief, engine, film_style, grading
+from planfilm.agents import brief
+from planfilm import engine, film_style, grading
 from planfilm.materials import looks
 from planfilm.camera import edit, film_shots  # noqa: E402
 from planfilm.landscape.environments import ENVIRONMENTS
