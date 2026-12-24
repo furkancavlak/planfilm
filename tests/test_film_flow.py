@@ -187,5 +187,23 @@ class Pack(unittest.TestCase):
                 self.assertFalse(film_pack.target("assets/polyhaven/x/x.jpg").exists())
 
 
+class Board(unittest.TestCase):
+    def test_twelve_frames_cover_every_facade_and_pack(self):
+        import sys
+
+        sys.path.insert(0, str(ROOT / "tools"))
+        import quality_board
+        from planfilm import facades, packs
+
+        rows = quality_board.cases()
+        self.assertEqual(len({r[0] for r in rows}), 12)
+        self.assertEqual({r[2] for r in rows}, set(facades.CHARACTERS))
+        self.assertEqual({r[3] for r in rows}, set(packs.available()))
+        for _, _, facade, pack, garden, subject in rows:
+            plan = quality_board.dressed(AVLU, facade, pack, garden)
+            agents.validate(plan)
+            self.assertGreater(quality_board.frame_of(edit.setups(plan), subject), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
