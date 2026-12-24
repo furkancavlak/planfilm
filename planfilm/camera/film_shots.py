@@ -418,10 +418,12 @@ def generated(plan):
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
         rooms = [s._replace(frames=frames) for s in rooms]
     if detail is not None:
+        # After the day rooms of its own storey, so the film climbs the stairs once.
         day = ("living", "dining", "kitchen")
-        last = [i for i, s in enumerate(rooms) if plan["floors"][s.floor or 0]["rooms"][s.room]["kind"] in day]
+        here = [i for i, s in enumerate(rooms) if s.floor == detail.floor]
+        last = [i for i in here if plan["floors"][detail.floor]["rooms"][rooms[i].room]["kind"] in day] or here
         at = last[-1] + 1 if last else 0
-        if at and edit._crossed(rooms[at - 1], detail) and at < len(rooms):
+        if at and edit._crossed(rooms[at - 1], detail) and at in here:
             at += 1
         rooms.insert(at, detail)
     finished += rooms

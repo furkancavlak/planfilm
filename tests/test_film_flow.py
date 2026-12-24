@@ -88,6 +88,8 @@ class Shots(unittest.TestCase):
         kinds = [two["floors"][f]["rooms"][r]["kind"] for f, r in rooms]
         self.assertEqual(len(kinds), len(set(kinds)))
         self.assertEqual({f for f, _ in rooms}, {0, 1})
+        floors = [s.floor for s in edit.setups(film_style.dress(two)) if s.floor is not None]
+        self.assertEqual(floors, sorted(floors), "the film climbs the stairs once")
         self.assertNotIn("Pencereden bahçe", [s.title for s in edit.generated(styled())])
 
 
