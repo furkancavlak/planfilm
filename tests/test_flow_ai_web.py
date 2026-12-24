@@ -163,7 +163,7 @@ class FlowPage(unittest.TestCase):
             'data:image/png;base64,AA" onerror="x',
         ):
             self.assertIsNone(pattern.fullmatch(bad), bad)
-        self.assertIn("import {draw,mediaURL,pngData} from './plan.js'", self.js)
+        self.assertRegex(self.js, r"import \{draw,mediaURL,pngData[\w,]*\} from './plan\.js'")
         self.assertIn("const aiPreview=r=>!!pngData(r.preview)", self.js)
         self.assertIn("if(aiPreview(r)){", block(self.js, "function aiProposal("))
 

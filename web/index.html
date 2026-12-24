@@ -200,7 +200,7 @@
   <form id="importForm">
     <h2><span class="import-heading"><span id="importTitle">Plan yükle</span><span id="importKind" class="import-kind" hidden></span></span><button type="button" id="close" title="Kapat"><i data-icon="close"></i></button></h2>
     <label id="drop"><i data-icon="upload"></i><strong id="filename">Dosya seç veya buraya sürükle</strong>PNG, JPG veya PlanFilm JSON<input id="file" type="file" accept="image/png,image/jpeg,.json"></label>
-    <label id="scale">En geniş katın toplam eni (m)<input id="width" type="number" min="1" max="100" step="any" inputmode="decimal" required placeholder="Örn. 21,5"></label>
+    <label id="scale">En geniş katın toplam eni (m)<input id="width" type="text" inputmode="decimal" autocomplete="off" required placeholder="Örn. 21,5"></label>
     <div id="importMatch" class="import-panel" hidden>
       <label class="import-check"><input id="importReuse" type="checkbox" aria-describedby="importMatchNote"> Kayıtlı projeyi kullan</label>
       <p id="importMatchNote"></p>

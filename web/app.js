@@ -1,5 +1,5 @@
 import {px,groundRoute,paintRoute,importBounds} from './overlay.js'
-import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL} from './plan.js'
+import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed} from './plan.js'
 import {openRoute} from './route.js'
 import {openDesign} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
@@ -284,7 +284,7 @@ function zoom(mult,x=svg.clientWidth/2,y=svg.clientHeight/2){
   ui.dy+=(y-ty-(b+h/2)*scale)*(1-ui.zoom/prev)
   paint()
 }
-const input=(title,key,value,type='number',attr='')=>`<label>${title}<input data-field="${key}" type="${type}" ${attr} ${type==='number'?'step="any"':''} value="${esc(value)}"></label>`
+const input=(title,key,value,type='number',attr='')=>`<label>${title}<input data-field="${key}" type="text" ${attr} ${type==='number'?'inputmode="decimal" autocomplete="off"':''} value="${esc(type==='number'?typed(value):value)}"></label>`
 const select=(title,key,map,value)=>`<label class="wide">${title}<select data-field="${key}">${Object.keys(map).map(k=>`<option value="${k}" ${k==value?'selected':''}>${map[k]}</option>`).join('')}</select></label>`
 function properties(){
   const f=floor(),s=ui.selected
@@ -737,9 +737,9 @@ $('properties').onchange=e=>{
   if(busy())return
   const el=e.target,key=el.dataset.field,s=ui.selected
   const before=snapshot(),v=s?floor()[s.type][s.index]:floor()
-  let val=['name','kind'].includes(key)?el.value.trim():Number(el.value)
+  let val=['name','kind'].includes(key)?el.value.trim():decimal(el.value)
   if(typeof val==='string'&&/[<>]/.test(val)){properties();return message('Açılı parantez kullanma.')}
-  if(!el.value||val===''){properties();return}
+  if(val===''||Number.isNaN(val)){properties();return}
   if(key==='parapet'){
     floor().parapets=(floor().parapets||[]).filter(i=>i!==s.index)
     if(val)floor().parapets.push(s.index)
@@ -933,6 +933,8 @@ function importText(id,text=''){
 }
 function syncImporter(){
   const file=importFile(), json=importJSON(file), waiting=!!matchingImport||!!readingImport
+  const wide=decimal($('width').value)
+  $('width').setCustomValidity($('width').value&&!(wide>=1&&wide<=100)?'Toplam eni 1–100 metre arasında yaz.':'')
   $('filename').textContent=file?.name||'Dosya seç veya buraya sürükle'
   $('file').disabled=writingImport
   $('width').disabled=json||writingImport||!!matchingImport
@@ -1001,7 +1003,7 @@ async function fileChanged(){
     if(matchingImport!==request)return
     if(match.found){
       savedImport=match
-      $('width').value=match.width
+      $('width').value=typed(match.width)
       $('importReuse').checked=true
       $('importMatchNote').textContent=`“${match.name}” bu bilgisayarda kayıtlı. Seçiliyse kayıtlı plan aynen geri açılır. Çizimi yeniden okumak için işareti kaldır.`
     }
@@ -1256,7 +1258,7 @@ async function readImport(){
   if(!file||matchingImport||readingImport||writingImport||busy())return
   if(importJSON(file)){replacePlan(false);return}
   if(importReview)return
-  const width=$('width').value, reuse=!!savedImport&&$('importReuse').checked
+  const width=decimal($('width').value), reuse=!!savedImport&&$('importReuse').checked
   const request=new AbortController()
   readingImport=request
   importText('importError')
@@ -1352,7 +1354,7 @@ $('drop').ondrop=e=>{
 }
 $('width').oninput=()=>{clearImportReview();syncImporter()}
 $('importReuse').onchange=()=>{
-  if($('importReuse').checked&&savedImport)$('width').value=savedImport.width
+  if($('importReuse').checked&&savedImport)$('width').value=typed(savedImport.width)
   clearImportReview();syncImporter()
 }
 $('importBack').onclick=()=>{
@@ -1523,7 +1525,7 @@ async function previewCurrentDrawing(){
     const files=new DataTransfer()
     files.items.add(new File([blob],blob.type==='image/png'?'plan.png':'plan.jpg',{type:blob.type}))
     $('file').files=files.files
-    $('width').value=String(width)
+    $('width').value=typed(width)
     matchingImport=null
     syncImporter()
     await readImport()

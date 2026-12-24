@@ -22,6 +22,11 @@ export const PNG_DATA=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
 export const pngData=v=>typeof v==='string'&&v.length<12e6&&PNG_DATA.test(v)?v:''
 export const escape = s => String(s ?? '').replace(/[<>&"']/g, c => '&#'+c.charCodeAt(0)+';')
 export const fmt = n => n.toLocaleString('tr-TR',{maximumFractionDigits:2})
+// Typed metres: "17,20" and "17.20" are the same number, anything else is NaN. The fields are
+// text because a type="number" field follows the browser's own language: an English browser
+// drops the comma and turns 17,20 into 1720.
+export const decimal = v => /^[-+]?(\d+([.,]\d*)?|[.,]\d+)$/.test(v=String(v??'').trim())?Number(v.replace(',','.')):NaN
+export const typed = n => String(n??'').replace('.',',')
 export const length = ([a,b,c,d]) => Math.hypot(c-a,d-b)
 export const bbox = f => {
   f=clean(f)
