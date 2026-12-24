@@ -1,4 +1,4 @@
-"""Write planfilm/film_files.json: the exact files the "Taş ev filmi" pack downloads.
+"""Write planfilm/furniture/film_files.json: the exact files the "Taş ev filmi" pack downloads.
 
 For maintainers. Reads the fetch.json records that tools/asset_fetch.py leaves in an
 asset folder (default local/assets), so every entry carries the size and SHA-256 of a
@@ -30,7 +30,7 @@ SKY = dict(
 
 def main():
     assets = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "local/assets"
-    pack = json.loads((ROOT / f"planfilm/packs/{PACK}.json").read_text(encoding="utf-8"))
+    pack = json.loads((ROOT / f"planfilm/furniture/packs/{PACK}.json").read_text(encoding="utf-8"))
     files, sets = {}, []
 
     def add(key, only=None):
@@ -69,7 +69,7 @@ def main():
         meta[f"materials/{key}/meta.json"] = dict(size_m=width, source=page, license="CC0-1.0")
     files[SKY["path"]] = SKY
     out = dict(licence="CC0-1.0", files=list(files.values()), textures=sets, meta=meta)
-    (ROOT / "planfilm/film_files.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (ROOT / "planfilm/furniture/film_files.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(len(files), "files", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")
 
 

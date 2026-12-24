@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from planfilm.furnishings import FURNISHINGS, palette_overrides
+from planfilm.furniture.furnishings import FURNISHINGS, palette_overrides
 
 
 class FurnishingTests(unittest.TestCase):

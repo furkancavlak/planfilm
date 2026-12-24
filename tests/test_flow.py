@@ -233,7 +233,7 @@ class Brief(unittest.TestCase):
             brief.suggest(dict(prompt="", options={"pack": "x"}))
 
     def test_pack_catalog_marks_missing_models(self):
-        from planfilm import packs
+        from planfilm.furniture import packs
 
         cat = brief.pack_catalog()
         self.assertEqual(set(cat), set(packs.available()))

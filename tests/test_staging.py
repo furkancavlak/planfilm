@@ -168,7 +168,7 @@ class PresentationPlanTests(unittest.TestCase):
         self.assertGreater(rgba[..., 3].max(), 0.99)
 
     def test_a_pack_recolours_the_furniture_and_nothing_else(self):
-        from planfilm import packs
+        from planfilm.furniture import packs
 
         plain, _ = presentation_plan.render(self.ground, ppm=30)
         same, _ = presentation_plan.render(self.ground, ppm=30, furniture={})

@@ -3,7 +3,7 @@
 Pure data and checks. Blender imports this file by path (like looks.py), so it must not
 use package-relative imports or anything outside the standard library.
 
-A plan opts in with a top-level ``"pack": "<id>"`` naming a file ``planfilm/packs/<id>.json``.
+A plan opts in with a top-level ``"pack": "<id>"`` naming a file ``planfilm/furniture/packs/<id>.json``.
 Without the key nothing here runs and every render is unchanged.
 
 Pack file (format 1)::
@@ -63,7 +63,7 @@ OUTDOOR = ("terrace",)
 def asset_root():
     if os.getenv("PLANFILM_ASSETS"):
         return Path(os.environ["PLANFILM_ASSETS"]).expanduser().resolve()
-    return PACKAGE.parent / "local" / "assets"
+    return PACKAGE.parents[1] / "local" / "assets"
 
 
 def available():

@@ -90,8 +90,8 @@ def cabinet_scene(*, rect=None, rotation=0, room="hall", z=1.56, height=3):
 class CabinetTests(unittest.TestCase):
     def test_part_bounds_stay_in_sync_with_the_renderer(self):
         # Record the geometry arguments of the Blender builder without loading Blender.
-        scene_stubs.isolate(self, "blend_soft")
-        build = scene_stubs.load("blend_furniture").build
+        scene_stubs.isolate(self, "furniture.blend_soft")
+        build = scene_stubs.load("furniture.blend_furniture").build
         parts = []
 
         def record(*args, **kwargs):

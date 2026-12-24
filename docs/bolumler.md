@@ -10,6 +10,7 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `building/` | Evin kendisi: kat sınırı, çatı, cephe, kapı, merdiven, inşa sırası | `facades.py` (dört cephe), `showcase.py` (inşa saati) | `test_facades.py`, `test_roofs.py`, `test_staging.py` |
 | `landscape/` | Bahçe ve çevre: zemin, ağaç, yatak, yol, havuz, uzak manzara | `environments.py` (on bahçe) | `test_environments.py`, `test_site_layout.py` |
 | `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `looks.py`, `blend_cladding.py` | `test_looks.py`, `test_facades.py` |
+| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `packs/<paket>.json`, `furnishings.py` | `test_packs.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
 | `shared/` | Birden çok bölümün kullandığı küçük araçlar | yok | `test_cinematography.py` |
 

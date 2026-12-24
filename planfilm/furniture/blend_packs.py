@@ -13,7 +13,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
-from planfilm import packs
+from . import packs
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()

@@ -92,7 +92,7 @@ def cli():
     direct.add_argument("--out", type=Path, default=ROOT / "local" / "direct")
     direct.add_argument("--rounds", type=int, choices=range(3), default=2)
     from planfilm.landscape.environments import ENVIRONMENTS
-    from .furnishings import FURNISHINGS
+    from planfilm.furniture.furnishings import FURNISHINGS
 
     direct.add_argument("--furnishing", choices=FURNISHINGS)
     direct.add_argument("--environment", choices=ENVIRONMENTS)

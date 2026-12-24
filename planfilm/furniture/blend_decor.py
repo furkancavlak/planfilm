@@ -7,7 +7,7 @@ assemblies and the staged arrival treat it as part of that piece. Objects are fl
 
 import math
 
-from planfilm import blend_furniture, decor
+from . import blend_furniture, decor
 
 
 def _frame(model, frame, rect, rotation):

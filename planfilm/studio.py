@@ -19,12 +19,13 @@ from urllib.parse import parse_qs, urlsplit
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import access, brief, daylight, film_pack, reuse
+from . import access, brief, daylight, reuse
+from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
 from .flow import Flow
-from .furnishings import FURNISHINGS
+from planfilm.furniture.furnishings import FURNISHINGS
 
 EXAMPLE = ROOT / "examples/avlu.json"
 COMPANIONS = ("photo", "before", "detail")

@@ -11,10 +11,11 @@ from planfilm.landscape import explore_site
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import film_style, packs
+from . import film_style
+from planfilm.furniture import packs
 from .agents import approximate_warnings, require, validate
 from .engine import render_options, tour_options
-from .furnishings import FURNISHINGS
+from planfilm.furniture.furnishings import FURNISHINGS
 
 TOURS = {"showcase", "explore", "walk", "edit", "exterior", "tour"}
 CLIPS = {"orbit", "clip", "assembly"}

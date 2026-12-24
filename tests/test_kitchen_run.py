@@ -1,6 +1,7 @@
 import unittest
 
-from planfilm import autolayout, decor, rooms
+from planfilm import autolayout, rooms
+from planfilm.furniture import decor
 from planfilm.agents import validate
 
 

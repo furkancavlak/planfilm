@@ -12,7 +12,7 @@ from pathlib import Path
 from planfilm.camera.tour import validate_tour
 from planfilm.landscape.environments import ENVIRONMENTS
 
-from .furnishings import FURNISHINGS
+from planfilm.furniture.furnishings import FURNISHINGS
 
 ROOMS = set(
     "living dining kitchen bedroom bath hall terrace study play closet stairs other".split()
@@ -102,7 +102,7 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "pack" in plan:
-        from .packs import validate_choice
+        from planfilm.furniture.packs import validate_choice
 
         try:
             validate_choice(plan)

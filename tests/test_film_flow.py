@@ -11,7 +11,8 @@ from unittest.mock import patch
 import numpy as np
 import scene_plans
 
-from planfilm import agents, brief, film_pack, film_style, grading
+from planfilm import agents, brief, film_style, grading
+from planfilm.furniture import film_pack
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
 from planfilm.materials import looks
@@ -247,7 +248,7 @@ class Board(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import quality_board
         from planfilm.building import facades
-        from planfilm import packs
+        from planfilm.furniture import packs
 
         rows = quality_board.cases()
         self.assertEqual(len({r[0] for r in rows}), 12)

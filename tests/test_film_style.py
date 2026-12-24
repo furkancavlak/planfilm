@@ -7,7 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from planfilm import agents, film_style, grading, lighting, packs, render_device
+from planfilm import agents, film_style, grading, lighting, render_device
+from planfilm.furniture import packs
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 

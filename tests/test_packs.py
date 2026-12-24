@@ -5,7 +5,8 @@ import json
 import unittest
 from pathlib import Path
 
-from planfilm import agents, packs
+from planfilm import agents
+from planfilm.furniture import packs
 from planfilm.agents import read_plan
 from planfilm.studio import EXAMPLE
 
@@ -77,7 +78,7 @@ class Switch(unittest.TestCase):
 
     def test_named_styles_keep_their_code_palette(self):
         # The pack switch reads brass and ceramic from overrides; no style may set them.
-        from planfilm.furnishings import palette_overrides
+        from planfilm.furniture.furnishings import palette_overrides
 
         for style in agents.FURNISHINGS:
             self.assertFalse({"brass", "ceramic"} & set(palette_overrides(style)), style)

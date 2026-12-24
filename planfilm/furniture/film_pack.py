@@ -5,8 +5,8 @@ CC0 files of Poly Haven, fetched straight from its download server; nothing else
 contacted, nothing that is downloaded is run, and a file that is already there is never
 overwritten. Without the pack the film is still made, with textures drawn by code.
 
-    python -m planfilm.film_pack            what is missing
-    python -m planfilm.film_pack --install  download it
+    python -m planfilm.furniture.film_pack            what is missing
+    python -m planfilm.furniture.film_pack --install  download it
 """
 
 import hashlib
@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from planfilm import packs
+from . import packs
 
 PACKAGE = Path(__file__).resolve().parent
 LIST = PACKAGE / "film_files.json"
@@ -46,7 +46,7 @@ _OPENER = build_opener(_SameHost)
 def _material_root():
     if os.getenv("PLANFILM_MATERIALS"):
         return Path(os.environ["PLANFILM_MATERIALS"]).expanduser().resolve()
-    return PACKAGE.parent / "local" / "materials"
+    return PACKAGE.parents[1] / "local" / "materials"
 
 
 def target(path):

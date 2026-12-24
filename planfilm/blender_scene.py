@@ -15,7 +15,9 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from planfilm import blend_decor, blend_furniture, blend_packs, packs, render_device
+from planfilm import render_device
+from planfilm.furniture import packs
+from planfilm.furniture.blend import blend_decor, blend_furniture, blend_packs
 from planfilm.building import doors
 from planfilm.building.blend import blend_doors, blend_stairs
 from planfilm.lighting import blend as lighting
@@ -46,7 +48,7 @@ def finish(name, color, rough=0.64, pattern=None, metallic=0):
 
 
 def palette(style="avlu", look=None, pack=None):
-    from planfilm.furnishings import palette_overrides
+    from planfilm.furniture.furnishings import palette_overrides
 
     overrides = palette_overrides(style)
     if pack:
@@ -560,7 +562,7 @@ def furnish(model, level):
             continue
         if model.pack and it["kind"] == "chair" and packs.slot(level, index) == "bar_stool":
             # A pack without a fitting stool model still seats the island at counter height.
-            from planfilm import blend_soft
+            from planfilm.furniture.blend import blend_soft
 
             blend_soft.bar_stool(model, w, d)
             continue

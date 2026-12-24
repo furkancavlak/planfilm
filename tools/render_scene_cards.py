@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from planfilm.agents import read_plan  # noqa: E402
 from planfilm.engine import find_blender, write  # noqa: E402
-from planfilm.furnishings import FURNISHINGS  # noqa: E402
+from planfilm.furniture.furnishings import FURNISHINGS  # noqa: E402
 
 CAMERAS = {
     "model": {"eye": [4.71, 3.99, 1.21], "target": [1.94, 5.54, 0.49], "lens": 32},

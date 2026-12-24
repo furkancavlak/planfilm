@@ -16,7 +16,7 @@ from planfilm.materials import looks
 from . import agents, art_direction, brief, creative, providers
 from . import creative_layout as layout
 from .engine import child_env, write
-from .furnishings import FURNISHINGS
+from planfilm.furniture.furnishings import FURNISHINGS
 from .oblique_layout import crosses_wall
 
 _KINDS = brief.TOURS | brief.CLIPS | brief.STILLS
