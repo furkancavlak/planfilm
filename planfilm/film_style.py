@@ -12,6 +12,8 @@ Pure standard library.
 import json
 from pathlib import Path
 
+from planfilm.building import footprint
+
 KEY = "film"
 PLAIN = "sade"
 CHOICES = {
@@ -61,6 +63,15 @@ def dress(plan):
     out["look"] = {"facade": FACADE, **(out.get("look") or {})}
     if "pack" not in out and "furnishing" not in out:
         out["pack"] = PACKS[out["look"]["facade"]]
+    # An upper space that only lacks its name is part of the house, not a gap in it.
+    floors = list(out.get("floors") or [])
+    for i, level in enumerate(floors[1:], 1):
+        spaces = footprint.unnamed(level)
+        if spaces:
+            floors[i] = {**level, "rooms": [*level["rooms"], *(
+                {"name": "Adsız alan", "kind": "other", "rect": [round(v, 4) for v in rect]} for rect in spaces
+            )]}
+            out["floors"] = floors
     return out
 
 

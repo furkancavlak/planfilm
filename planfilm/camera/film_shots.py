@@ -165,13 +165,26 @@ def _around(elevations, lens, fill, turn, first=1):
     ]
 
 
-def kitchen(plan, frames, scene, avoid=()):
-    """A shot of the kitchen run from anywhere in the open space around it, or None."""
+def poor(plan, shot):
+    """Whether bare wall or a wardrobe takes a good part of an inside shot."""
+    level = plan["floors"][shot.floor]
+    base = sum(f["height"] for f in plan["floors"][:shot.floor])
+    pose = edit.pose(shot, shot.frames // 2)
+    eye = edit._shift(pose.eye, 0, 0, -base)
+    room = level["rooms"][shot.room]
+    blank = cinematography.assess(level, eye, pose.yaw, shot.lens, room)["blank"]
+    return blank > 0.1 or cinematography.blocked(level, eye, pose.yaw, shot.lens) > 0.12
+
+
+def kitchen(plan, frames, scene, avoid=(), only=None):
+    """A shot of the kitchen run from anywhere in the open space around it, or None.
+
+    A run that no place shows without much bare wall is left out of the film."""
     for floor, level in enumerate(plan["floors"]):
         base = sum(f["height"] for f in plan["floors"][:floor])
         space = [r["rect"] for r in level["rooms"] if r["kind"] not in ("terrace", "balcony")]
         for index, room in enumerate(level["rooms"]):
-            if room["kind"] != "kitchen" or (floor, index) in avoid:
+            if room["kind"] != "kitchen" or (floor, index) in avoid or only not in (None, (floor, index)):
                 continue
             x, y, w, d = room["rect"]
             run = [
@@ -214,7 +227,7 @@ def kitchen(plan, frames, scene, avoid=()):
                         if all(
                             edit._interior_free(level, space, edit._shift(edit.pose(shot, i).eye, 0, 0, -base))
                             for i in range(0, frames, 4)
-                        ) and not edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05):
+                        ) and not edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05) and not poor(plan, shot):
                             best = (score, shot)
                             break
             if best:
@@ -409,6 +422,9 @@ def generated(plan):
     avoid, rooms = None, []
     for floor, index in chosen_rooms(plan):
         s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
+        if s is not None and plan["floors"][floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
+            # Seen from the open space beside it, or not at all.
+            s = kitchen(plan, 96, slot(96), only=(floor, index))
         if s is not None:
             rooms.append(s)
             avoid = s.move

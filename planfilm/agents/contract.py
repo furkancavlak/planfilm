@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 
+from planfilm.building import footprint
 from planfilm.camera.tour import validate_tour
 from planfilm.landscape.environments import ENVIRONMENTS
 
@@ -269,6 +270,8 @@ def inspect(plan):
             issues.append(f["name"] + " için zemin sınırı eksik.")
         if not f["openings"]:
             issues.append(f["name"] + " kapı ve pencereleri doğrulanmadı.")
+        if f is not plan["floors"][0] and footprint.unnamed(f):
+            issues.append(f["name"] + " · Duvarla çevrili bir alanın oda adı yok; filmde kapalı alan sayılır.")
         if any(r["kind"] == "other" for r in f["rooms"]):
             issues.append(f["name"] + " işlevi belirtilmemiş odalar içeriyor.")
         for item in f["items"]:

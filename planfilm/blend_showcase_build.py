@@ -496,7 +496,7 @@ def build(scene, model, plan, entry, staged=False):
             studio.furnish(model, level)
             upstairs = set(scene.objects) - before
             if staged:
-                a = timeline["boards"][0] + 6
+                a = staging.furnished(len(levels))
                 _rise(scene, upstairs, f"Upstairs {i}", a, a + 14, base, 0.12)
             else:
                 _rise(scene, upstairs, f"Upstairs {i}", walls_end, end, base, 0.12)
@@ -530,4 +530,13 @@ def build(scene, model, plan, entry, staged=False):
     for room in ground["rooms"]:
         x, y, w, d = room["rect"]
         model.box(x + w / 2, -y - d / 2, -0.48, w, d, 0.302, "base")
+    # The rooms end at the middle of the walls: carry the outer half of the walls down to
+    # the ground too, or the house floats over a dark gap until the beds grow in.
+    outer, holes = blend_exterior.facades.outline(ground)
+    if outer is not None:
+        plates = blend_exterior.footprint.convex([outer, *holes])
+        strip = model.mesh(
+            *blend_exterior.footprint.prisms(plates, -0.48, -0.179), "Wall foundation", model.datum, "base"
+        )
+        _show(strip, PLAN_END + 1)
     return base

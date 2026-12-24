@@ -139,6 +139,14 @@ def plan_fade(ground):
 STOREY_REVEAL = 97  # Ground furniture of a house with an upper storey, as before.
 
 
+def furnished(count):
+    """First frame of the furniture of a staged house with storeys: the roof is on.
+
+    Its rooms cannot be seen from above, so nothing may stand in them while the walls seen
+    through the windows are still bare."""
+    return timeline(count)["roof"][1] + 4
+
+
 def reveal(plan):
     """First frame the ground-floor furniture shows, for the classic and storey cases.
 
@@ -184,7 +192,9 @@ def arrivals(plan):
         y = item["rect"][1] + item["rect"][3] / 2
         covered = _covered(edge, last, y)
         if top:
-            start = timeline(len(levels))["boards"][0] + 20 if enabled(plan) else floor_end(top, len(levels))
+            start = furnished(len(levels)) if enabled(plan) else floor_end(top, len(levels))
+        elif enabled(plan) and len(levels) > 1:
+            start = furnished(len(levels))
         elif enabled(plan):
             # blend_showcase_room._arrive: lowered 14 frames ahead of the roof edge.
             start = max(first, min(final - 10, covered - 14) + i % 3)

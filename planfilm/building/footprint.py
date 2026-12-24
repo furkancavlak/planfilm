@@ -30,6 +30,100 @@ LIMITS = {"walls": 500, "rooms": 300, "holes": 100, "points": 5000}
 COLLINEAR = 0.005  # outline vertices this close to their neighbours' chord are merged (m)
 
 
+def unnamed(level, least=1.0):
+    """Rectangles of the space that walls close off but no room names.
+
+    Such a space belongs to the house: left out, its storey would look open there and the
+    storey below would get a roof in the middle of the facade. A space with house on every
+    side is a court or a light well and stays open, as does one an open passage leads into
+    from outside. Upright and level walls only."""
+    rooms = [r["rect"] for r in level.get("rooms", [])]
+    rails = set(level.get("parapets", []))
+    walls = [(i, w) for i, w in enumerate(level.get("walls", [])) if i not in rails]
+    if not rooms or not walls or any(slanted(w) for _, w in walls):
+        return []
+
+    def lines(axis):
+        values = [r[axis] for r in rooms] + [r[axis] + r[axis + 2] for r in rooms]
+        values = sorted(values + [w[axis] for _, w in walls] + [w[axis + 2] for _, w in walls])
+        out = values[:1]
+        for v in values:
+            if v - out[-1] > 0.15:
+                out.append(v)
+        return [out[0] - 1.0, *out, out[-1] + 1.0]
+
+    xs, ys = lines(0), lines(1)
+
+    def closed(x, y, across):
+        """Whether a wall stands on the grid line at (x, y); ``across`` is its axis."""
+        for i, (x1, y1, x2, y2, *_rest) in walls:
+            ends = (x1, x2) if across else (y1, y2)
+            line, at, along = (y1, y, x) if across else (x1, x, y)
+            level_wall = abs(y2 - y1) < abs(x2 - x1)
+            if level_wall != across or abs(line - at) > 0.2 or not min(ends) - 0.01 <= along <= max(ends) + 0.01:
+                continue
+            spot = math.hypot(x - x1, y - y1)
+            if any(
+                o["wall"] == i and o["kind"] == "passage" and abs(spot - o["offset"]) <= o["width"] / 2
+                for o in level.get("openings", [])
+            ):
+                continue
+            return True
+        return False
+
+    cells = [(i, j) for i in range(len(xs) - 1) for j in range(len(ys) - 1)]
+    middle = {(i, j): ((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) for i, j in cells}
+    named = {
+        c for c, (x, y) in middle.items()
+        if any(u <= x <= u + w and v <= y <= v + d for u, v, w, d in rooms)
+    }
+
+    def sides(cell):
+        i, j = cell
+        x, y = middle[cell]
+        for other, px, py, across in (
+            ((i - 1, j), xs[i], y, False), ((i + 1, j), xs[i + 1], y, False),
+            ((i, j - 1), x, ys[j], True), ((i, j + 1), x, ys[j + 1], True),
+        ):
+            if other in middle:
+                yield other, closed(px, py, across)
+
+    def region(start, taken):
+        found, todo = {start}, [start]
+        while todo:
+            for other, wall in sides(todo.pop()):
+                if not wall and other not in found and other not in taken:
+                    found.add(other)
+                    todo.append(other)
+        return found
+
+    outside = region((0, 0), named)
+    out, seen = [], set(outside)
+    for cell in cells:
+        if cell in seen or cell in named:
+            continue
+        space = region(cell, named)
+        seen |= space
+        size = sum((xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]) for i, j in space)
+        if size < least or not any(o in outside for c in space for o, _ in sides(c)):
+            continue
+        # Runs of cells along x, joined with the same run of the row before.
+        runs = {}
+        for j in range(len(ys) - 1):
+            row = sorted(i for i, k in space if k == j)
+            while row:
+                n = next((n for n in range(1, len(row)) if row[n] != row[0] + n), len(row))
+                key, row = (row[0], row[n - 1]), row[n:]
+                if key in runs and runs[key][-1][1] == j:
+                    runs[key][-1][1] = j + 1
+                else:
+                    runs.setdefault(key, []).append([j, j + 1])
+        for (a, b), spans in runs.items():
+            for low, high in spans:
+                out.append([xs[a], ys[low], xs[b + 1] - xs[a], ys[high] - ys[low]])
+    return out
+
+
 def slanted(wall):
     return min(abs(wall[2] - wall[0]), abs(wall[3] - wall[1])) >= 1e-4
 

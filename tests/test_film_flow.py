@@ -113,6 +113,58 @@ class Shots(unittest.TestCase):
                     p = edit.pose(s, i)
                     self.assertLess(blocked(level, p.eye, p.yaw, s.lens), 0.31)
 
+    def test_an_upper_space_without_a_name_stays_part_of_the_house(self):
+        from planfilm.building import facades, footprint
+
+        two = scene_plans.two_storeys(AVLU)
+        upper = two["floors"][1]
+        self.assertEqual(footprint.unnamed(upper), [])
+        gone = next(r for r in upper["rooms"] if r["kind"] == "bath")
+        upper["rooms"].remove(gone)
+        self.assertEqual(len(footprint.unnamed(upper)), 1)
+        for got, want in zip(footprint.unnamed(upper)[0], gone["rect"]):
+            self.assertAlmostEqual(got, want, delta=0.2)
+        self.assertTrue(facades.lower_rooms(two["floors"][0], upper))
+        dressed = film_style.dress(two)
+        self.assertEqual(facades.lower_rooms(dressed["floors"][0], dressed["floors"][1]), [])
+        self.assertEqual(len(upper["rooms"]), len(dressed["floors"][1]["rooms"]) - 1)
+        self.assertEqual(film_style.dress(dressed), dressed)
+        self.assertTrue(any("oda adı yok" in note for note in agents.inspect(two)["review"]))
+
+    def test_a_real_setback_and_a_court_stay_open(self):
+        from planfilm.building import facades, footprint
+
+        walls = [[0, 0, 9, 0, 0.2], [9, 0, 9, 9, 0.2], [9, 9, 0, 9, 0.2], [0, 9, 0, 0, 0.2],
+                 [3, 3, 6, 3, 0.2], [6, 3, 6, 6, 0.2], [6, 6, 3, 6, 0.2], [3, 6, 3, 3, 0.2]]
+        rects = [[0, 0, 9, 3], [0, 6, 9, 3], [0, 3, 3, 3], [6, 3, 3, 3]]
+        court = dict(walls=walls, openings=[], rooms=[dict(kind="living", name="A", rect=r) for r in rects])
+        self.assertEqual(footprint.unnamed(court), [])
+        # The upper storey ends at x = 7: beyond it there is neither room nor wall.
+        upper = dict(scene_plans.two_storeys(AVLU)["floors"][1])
+        upper["rooms"] = [r for r in upper["rooms"] if r["rect"][0] < 7]
+        upper["walls"] = [[0, 0, 7, 0, 0.22], [7, 0, 7, 8, 0.22], [7, 8, 0, 8, 0.22], [0, 8, 0, 0, 0.22]]
+        upper["openings"] = []
+        self.assertEqual(footprint.unnamed(upper), [])
+        self.assertTrue(facades.lower_rooms(AVLU["floors"][0], upper))
+
+    def test_furniture_of_a_house_with_storeys_waits_for_the_roof(self):
+        from planfilm.building import staging
+
+        for count in (2, 3):
+            clock = staging.timeline(count)
+            self.assertGreater(staging.furnished(count), max(clock["roof"][1], clock["paint"][1]))
+
+    def test_a_short_kitchen_run_between_bare_walls_is_left_out(self):
+        plan = json.loads(json.dumps(AVLU))
+        level = plan["floors"][0]
+        for shot in edit.setups(film_style.dress(plan)):
+            if shot.subject in ("room", "detail"):
+                self.assertFalse(film_shots.poor(plan, shot), shot.title)
+        x, y, w, d = next(r["rect"] for r in level["rooms"] if r["kind"] == "kitchen")
+        level["items"] = [dict(kind="cabinet", rect=[x + 0.2, y + 0.2, 0.6, 0.6], rotation=0)]
+        shot = film_shots.kitchen(plan, 72, (500, 572))
+        self.assertTrue(shot is None or not film_shots.poor(plan, shot))
+
     def test_twin_storeys_are_not_shown_twice(self):
         two = scene_plans.two_storeys(AVLU)
         rooms = film_shots.chosen_rooms(two)
