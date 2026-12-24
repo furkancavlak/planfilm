@@ -7,10 +7,10 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `lighting/` | Güneş, gökyüzü, oda lambaları, pozlama | `settings.py` | `python -m unittest discover -s tests -p test_film_style.py` |
 | `grading/` | Film rengi, başlıklar, kararma | `color.py`, `titles.py` | aynı dosya ve `test_film_flow.py` |
 | `camera/` | Çekim listesi, her karenin kamerası, turların yolu | Filmde `film_shots.py`, turlarda modülün başındaki sabitler | `test_film_flow.py`, `test_cinematography.py`, `test_tour.py` |
-| `building/` | Evin kendisi: kat sınırı, çatı, cephe, kapı, merdiven, inşa sırası | `facades.py` (dört cephe), `showcase.py` (inşa saati) | `test_facades.py`, `test_roofs.py`, `test_staging.py` |
+| `building/` | Evin kendisi: kat sınırı, çatı, cephe, kapı, merdiven, inşa sırası | `facades.py` (dört cephe), `laying.py` (kiremit, taş, tuğla dizimi), `showcase.py` (inşa saati) | `test_facades.py`, `test_roofs.py`, `test_staging.py` |
 | `landscape/` | Bahçe ve çevre: zemin, ağaç, yatak, yol, havuz, uzak manzara | `environments.py` (on bahçe) | `test_environments.py`, `test_site_layout.py` |
 | `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `looks.py`, `blend_cladding.py` | `test_looks.py`, `test_facades.py` |
-| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `packs/<paket>.json`, `furnishings.py` | `test_packs.py`, `test_furnishings.py` |
+| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py` | `test_packs.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
 | `reader/` | Çizimi okur: duvar, oda, kapı, pencere, yazı | modüllerin başındaki sabitler | `test_vision.py`, `test_structure.py`, `test_room_reader.py` |
 | `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py` |
@@ -27,6 +27,10 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 
 İlk üç kuralı `tests/test_sections.py` denetler.
 
+## Yeni mobilya eklemek
+
+`furniture/models/` içine bir kayıt eklemek yeter: ad, tür, ölçü, kaynak, lisans, önizleme ve indirme adresi. `python tools/furniture_record.py` kaydı yazar, `python -m planfilm.furniture.film_pack --install --model <ad>` yalnız onu indirir. Paylaşmayacağınız modeller depoya değil `local/furniture/` klasörüne (`packs/` ve `models/`) girer.
+
 ## Kontrol panosu
 
 Işığa, renge, malzemeye, bahçeye ya da kameraya dokunan her değişiklikten önce ve sonra aynı 12 kareyi çizin:
@@ -36,4 +40,4 @@ python tools/quality_board.py local/pano/once
 python tools/quality_board.py local/pano/sonra --beside local/pano/once
 ```
 
-Her karede süre, beyazda patlayan alanın yüzdesi ve önceki panoya göre fark yazar. Yalnız kod taşındıysa fark %0,1'in altında kalmalıdır. `--plan` ile başka bir plan verilebilir.
+Her karede süre, beyazda patlayan alanın yüzdesi, dış karelerde ön ağacın örttüğü pay ve önceki panoya göre fark yazar. Yalnız kod taşındıysa fark %0,1'in altında kalmalıdır. `--plan` ile başka bir plan verilebilir.
