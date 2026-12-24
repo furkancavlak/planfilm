@@ -62,6 +62,32 @@ class Shots(unittest.TestCase):
                 self.assertTrue(near)
                 self.assertLess(max(-seen[0], seen[1], -seen[2], seen[3]), 1.0)
 
+    def test_the_front_tree_leaves_the_house_open_in_every_view(self):
+        for garden in ("lavanta", "vaha", "sonbahar", "koru", "avlu"):
+            plan = film_style.dress({**AVLU, "environment": garden, "site": {"pool": True}})
+            cuts, house = edit.setups(plan), edit.Site(plan).house
+            spot = film_shots.tree_place(plan, cuts)
+            shape = film_shots.environments.GARDENS[garden].trees[0]
+            walls = [(house.left + (house.right - house.left) * i / 12, house.front, z)
+                     for i in range(13) for z in (0.5, 1.5, 2.5)]
+            for s in (s for s in cuts if s.subject == "exterior"):
+                with self.subTest(garden=garden, shot=s.title):
+                    share = film_shots.covered(s.eye0, (*spot, 4.6, shape), walls)
+                    self.assertLessEqual(share, 0.10)
+
+    def test_a_tree_before_the_door_counts_as_covering(self):
+        walls = [(x, 8.0, 1.5) for x in range(13)]
+        self.assertGreater(film_shots.covered((6, 20, 1.6), (6, 14, 4.6, "broadleaf"), walls), 0.4)
+        self.assertEqual(film_shots.covered((6, 20, 1.6), (30, 14, 4.6, "broadleaf"), walls), 0)
+
+    def test_twin_storeys_are_not_shown_twice(self):
+        two = scene_plans.two_storeys(AVLU)
+        rooms = film_shots.chosen_rooms(two)
+        kinds = [two["floors"][f]["rooms"][r]["kind"] for f, r in rooms]
+        self.assertEqual(len(kinds), len(set(kinds)))
+        self.assertEqual({f for f, _ in rooms}, {0, 1})
+        self.assertNotIn("Pencereden bahçe", [s.title for s in edit.generated(styled())])
+
 
 class Titles(unittest.TestCase):
     def test_titles_name_the_plan_and_end_in_the_closing(self):

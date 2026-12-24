@@ -9,7 +9,8 @@ compare the boards: a change should improve every house, not only the one being 
 
 Needs Blender and the furniture packs (local/assets); a pack that is missing is written on
 its frame. About two minutes with an RTX 4060 Ti. Each frame carries its render time, the
-share of its area that is burnt to white and, beside an earlier board, how far it moved.
+share of its area that is burnt to white, the share of the front its garden tree hides
+(outside) and, beside an earlier board, how far it moved.
 """
 
 import argparse
@@ -27,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from planfilm import brief, engine, film_style, grading
 from planfilm.materials import looks
-from planfilm.camera import edit  # noqa: E402
+from planfilm.camera import edit, film_shots  # noqa: E402
 from planfilm.landscape.environments import ENVIRONMENTS
 
 # facade -> furniture pack, and garden -> facade of the house that stands in it.
@@ -91,6 +92,12 @@ def draw(exe, plan, folder, wanted, width, samples):
     return time.monotonic() - started
 
 
+def hidden(plan):
+    """Percent of the front behind the garden's front tree in the closing view."""
+    cuts = edit.setups(plan)
+    return 100 * film_shots.tree_share(plan, cuts, cuts[-1])
+
+
 def burnt(picture):
     """Percent of the picture where even the darkest channel is as good as white."""
     r, g, b = picture.convert("RGB").split()
@@ -104,7 +111,7 @@ def moved(before, after):
     return sum(ImageStat.Stat(difference).mean) / 3 / 2.55
 
 
-def board(folders, rows, font, out):
+def board(folders, rows, font, out, trees=None):
     """One board; with two folders every frame stands under its earlier self."""
     w, h, bar = *TILE, 34
     picture = Image.new("RGB", (4 * w, 3 * len(folders) * (h + bar)), (24, 32, 30))
@@ -124,6 +131,8 @@ def board(folders, rows, font, out):
                     im = im.convert("RGB")
                     picture.paste(im.resize((w, h), Image.LANCZOS), (x, y + bar))
                 numbers.append(f"beyaz %{burnt(im):.1f}")
+                if folder == folders[-1] and key in (trees or {}):
+                    numbers.append(f"ağaç %{trees[key]:.0f}")
                 if key in times[k]:
                     numbers.append(f"{times[k][key]:.0f} sn")
                 if earlier:
@@ -168,9 +177,13 @@ def main():
         record.write_text(json.dumps(times), encoding="utf-8")
         print(", ".join(wanted), f"{seconds:.0f} s", flush=True)
     font = grading.font_file(exe)
-    board([folder], rows, font, folder / "pano.jpg")
+    trees = {
+        key: hidden(dressed(plan, facade, pack, garden))
+        for key, _, facade, pack, garden, subject in rows if subject == "exterior"
+    }
+    board([folder], rows, font, folder / "pano.jpg", trees)
     if args.beside:
-        board([args.beside.resolve(), folder], rows, font, folder / "once-sonra.jpg")
+        board([args.beside.resolve(), folder], rows, font, folder / "once-sonra.jpg", trees)
     print(folder / "pano.jpg")
 
 

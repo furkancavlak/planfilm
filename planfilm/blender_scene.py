@@ -139,6 +139,7 @@ class Model:
         self.environment = (plan or {}).get("environment", "avlu")
         self.look = looks.clean((plan or {}).get("look"))
         self.film = False  # blend_tour sets it for the finished edited film
+        self.front_tree = None  # and where its cameras leave room for the garden's tree
         self.plan = plan or {}
         # Optional furniture pack (plan key "pack"): models plus the code pieces' finishes.
         self.pack = packs.load(self.plan)

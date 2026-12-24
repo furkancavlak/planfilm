@@ -275,7 +275,8 @@ laid_stone = _piece(("cdb991", "dccdaa", "bba27a", "d2c19c", "ab9570", "e2d6b8",
                     5.5, 30, dict(strength=0.75, depth=0.008, aged=(0.4, "a9713f")))
 corner_stone = _piece(("e4dac2", "dccfb2", "e9e0cc", "d5c6a6", "e2d6bb", "ddd0b4", "eae2d0", "d8caac"),
                       5.5, 30, dict(strength=0.6, depth=0.006))
-sheet_metal = _piece(("33373b", "373b40", "303438", "35393c"), 1.4, 30, dict(strength=0.12, depth=0.01, rough=0.4))
+# Coated steel: matt, so that it stays grey under a blue sky.
+sheet_metal = _piece(("3a3a39", "3f3f3d", "353534", "3c3b3a"), 1.4, 30, dict(strength=0.12, depth=0.01, rough=0.62))
 laid_brick = _piece(("98543a", "844632", "a8674c", "8d4d37", "b27558", "743c2b"),
                     9, 60, dict(strength=0.6, depth=0.004))
 
@@ -293,10 +294,10 @@ def seam_metal(n):
     dist = n.math("MULTIPLY", n.math("MINIMUM", fu, n.math("SUBTRACT", 1.0, fu)), S)
     seam = n.math("SUBTRACT", 1.0, n.smooth(0.004, 0.02, dist))
     canning = n.noise(n.comb(n.math("MULTIPLY", u, 0.7), n.math("MULTIPLY", v, 0.25)), 2.0, 2)
-    tone = n.scale_color(rgb("33373b"), n.remap(canning, 0.3, 0.7, 0.88, 1.12))
-    color = n.mix(n.math("MULTIPLY", seam, 0.7), tone, "5a6066")
+    tone = n.scale_color(rgb("3a3a39"), n.remap(canning, 0.3, 0.7, 0.88, 1.12))
+    color = n.mix(n.math("MULTIPLY", seam, 0.7), tone, "5f5f5d")
     height = n.math("ADD", seam, n.math("MULTIPLY", canning, 0.06))
-    return color, 0.38, height, 1.0, 0.03
+    return color, 0.6, height, 1.0, 0.03
 
 
 def _boards(n, width, base, spread, batten, grain_scale, groove):
@@ -403,10 +404,10 @@ RECIPES = {
     "fx_laid_stone": (laid_stone, 0.0),
     "fx_corner_stone": (corner_stone, 0.0),
     "fx_laid_brick": (laid_brick, 0.0),
-    "fx_sheet_metal": (sheet_metal, 0.65),
+    "fx_sheet_metal": (sheet_metal, 0.0),
     "fx_underlay": (_paint("2b2622", 0.95), 0.0),
     "fx_clay_cap": (clay_cap, 0.0),
-    "fx_seam_metal": (seam_metal, 0.65),
+    "fx_seam_metal": (seam_metal, 0.0),
     "fx_dark_cladding": (dark_cladding, 0.0),
     "fx_cedar": (cedar, 0.0),
     "fx_concrete": (concrete, 0.0),
@@ -415,7 +416,7 @@ RECIPES = {
     "fx_terracotta_deck": (terracotta_deck, 0.0),
     "fx_anthracite": (_paint("2b2d2f", 0.42), 0.35),
     "fx_metal": (_paint("3a3d40", 0.34), 0.6),
-    "fx_dark_metal": (_paint("2a2d30", 0.4), 0.55),
+    "fx_dark_metal": (_paint("2d2d2c", 0.55), 0.1),
     "fx_white_frame": (_paint("f1f0eb", 0.42), 0.0),
     "fx_shutter_green": (_paint("4f6f5c", 0.55, 0.5), 0.0),
     "fx_bodrum_blue": (_paint("1d4f9a", 0.45, 0.25), 0.0),
@@ -625,7 +626,7 @@ def build(name):
     if normal:
         n.set(n.bsdf.inputs["Normal"], normal)
     # A flat viewport/export colour close to the shaded average.
-    sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "33373b",
+    sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "3a3a39",
               "fx_dark_cladding": "2f2925", "fx_cedar": "9c6a45", "fx_whitewash": "f5f4ef",
               "fx_render": "eeebe3", "fx_gravel": "99958d", "fx_terracotta_deck": "c38660"}.get(name)
     if sample:

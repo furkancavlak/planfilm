@@ -14,9 +14,13 @@ UPRIGHT = 14.0
 
 def place(scene, setup, i):
     """Set the scene time and the camera for local frame ``i`` of a setup."""
-    t = edit.scene_time(setup, i)
+    # Only the building moves. A finished house stays on one moment of its shot, so
+    # nothing but the camera changes and Blender keeps what it has prepared.
+    moving = setup.subject in ("plan", "build")
+    t = edit.scene_time(setup, i) if moving else math.floor(setup.scene0)
     whole = math.floor(t)
-    scene.frame_set(whole, subframe=t - whole)
+    if moving or scene.frame_current != whole or scene.frame_subframe:
+        scene.frame_set(whole, subframe=t - whole)
     p = edit.pose(setup, i)
     cam = scene.camera
     x, y, z = p.eye

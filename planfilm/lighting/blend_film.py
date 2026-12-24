@@ -25,10 +25,12 @@ TREES = ("Crown", "Bark")
 class Film:
     """State of one render: the plan's box, the lamps and the setup that is lit now.
 
-    ``show(scene, setup, i)`` sets the scene time and the camera of a frame."""
+    ``show(scene, setup, i)`` sets the scene time and the camera of a frame. ``side`` is the
+    corner the film looks at (1 left, -1 right of the front); the sun stands behind it."""
 
-    def __init__(self, scene, plan, show):
+    def __init__(self, scene, plan, show, side=1):
         self.plan = plan
+        self.side = side
         self.show = show
         boxes = [settings.box(level) for level in plan["floors"] if level["walls"]]
         self.box = tuple(f(b[k] for b in boxes) for k, f in enumerate((min, min, max, max)))
@@ -60,7 +62,7 @@ def _clear_keys(owner, path):
                 curve.keyframe_points.remove(point)
 
 
-def sky(scene, light):
+def sky(scene, light, side=1):
     """The photographed sky in the light's colours, or a gradient when it is not installed."""
     from planfilm.materials.blend import material_root
 
@@ -85,7 +87,7 @@ def sky(scene, light):
         out = nodes.new("ShaderNodeOutputWorld")
         towards = math.atan2(
             math.cos(math.radians(settings.SKY_BEARING)),
-            math.sin(math.radians(settings.SKY_BEARING)),
+            side * math.sin(math.radians(settings.SKY_BEARING)),
         )
         path = Path(material_root()) / SKY
         if path.is_file():
@@ -199,8 +201,8 @@ def _light(scene, film, setup, light, yaw):
         level = film.plan["floors"][setup.floor or 0]
         bearing = settings.room_sun(level, setup.room, yaw)
     else:
-        bearing = light["bearing"]
-    sky(scene, light)
+        bearing = light["bearing"] if film.side > 0 else 360 - light["bearing"]
+    sky(scene, light, film.side)
     sun(scene, film, bearing if light["power"] else None, light["elevation"], light["power"], light["color"])
     if setup.subject != "build" and film.lit != light["lamps"]:
         for name, energy in film.lamps.items():
