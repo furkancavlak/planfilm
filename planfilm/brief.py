@@ -70,7 +70,6 @@ def pack_catalog():
     ``models`` and ``downloaded`` say how many of a pack's model files are in the
     asset cache on this machine; a pack without them renders code-built pieces.
     """
-    root = packs.asset_root()
     out = {}
     shipped = packs.available()
     for key in [k for k in PACKS if k in shipped] + [k for k in shipped if k not in PACKS]:
@@ -79,7 +78,7 @@ def pack_catalog():
         except (ValueError, OSError):
             continue
         files = [spec["file"] for spec in pack.get("assets", {}).values()]
-        present = sum((root / f).is_file() for f in files)
+        present = sum(packs.asset_path(f).is_file() for f in files)
         label, detail = PACKS.get(key, (pack.get("name") or key, ""))
         out[key] = dict(label=label, detail=detail, models=len(files), present=present,
                         downloaded=bool(files) and present == len(files))

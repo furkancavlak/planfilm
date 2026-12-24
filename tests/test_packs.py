@@ -2,8 +2,11 @@
 
 import copy
 import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from planfilm import agents
 from planfilm.furniture import packs
@@ -15,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Format(unittest.TestCase):
     def test_shipped_packs_are_valid_and_named_after_their_file(self):
-        names = packs.available()
+        names = packs.shipped()
         self.assertEqual(set(names), {"iskandinav", "klasik", "endustriyel", "akdeniz"})
         for name in names:
             pack = packs.load({"pack": name})
@@ -42,6 +45,64 @@ class Format(unittest.TestCase):
             mutate(broken)
             with self.assertRaises(ValueError):
                 packs.check(broken)
+
+
+class Records(unittest.TestCase):
+    """A new piece is one new file; the user's own pieces stay in the user's folder."""
+
+    def own(self, folder, key="kanepe", **change):
+        record = dict(id=key, name="Kanepem", types=["sofa"], packs=["klasik"], file="kanepe.glb",
+                      size_m=[2.0, 0.9, 0.8], source="own", licence="own") | change
+        (Path(folder) / "models").mkdir(exist_ok=True)
+        (Path(folder) / "models" / f"{key}.json").write_text(json.dumps(record), encoding="utf-8")
+
+    def folder(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, PLANFILM_FURNITURE=tmp, PLANFILM_ASSETS=tmp + "/none"))
+        return tmp
+
+    def test_every_shipped_record_is_complete_and_free(self):
+        self.folder()
+        known = packs.models()
+        self.assertGreater(len(known), 30)
+        for name, record in known.items():
+            with self.subTest(model=name):
+                self.assertEqual(record["licence"], "CC0-1.0")
+                self.assertTrue(record["page"] and record["preview"])
+                self.assertIn(record["file"], [row["path"] for row in record["files"]])
+                self.assertTrue(set(record["packs"]) <= set(packs.shipped()))
+
+    def test_one_new_record_joins_its_pack(self):
+        folder = self.folder()
+        before = packs.load({"pack": "klasik"})["slots"]["sofa"]
+        self.own(folder)
+        pack = packs.load({"pack": "klasik"})
+        self.assertEqual(pack["slots"]["sofa"], [*before, "kanepe"])
+        self.assertNotIn("kanepe", packs.load({"pack": "akdeniz"})["assets"])
+        (Path(folder) / "kanepe.glb").write_bytes(b"x")
+        self.assertEqual(packs.asset_path("kanepe.glb"), Path(folder).resolve() / "kanepe.glb")
+
+    def test_an_own_pack_is_a_choice_and_cannot_replace_a_shipped_one(self):
+        folder = self.folder()
+        self.own(folder, packs=["evim"])
+        self.own(folder, "Sofa_01", name="Sahte")
+        (Path(folder) / "packs").mkdir()
+        for name in ("evim", "klasik"):
+            (Path(folder) / "packs" / f"{name}.json").write_text(
+                json.dumps(dict(format=1, id=name, name="Benim", code_style="iskandinav")), encoding="utf-8")
+        self.assertIn("evim", packs.available())
+        self.assertNotIn("evim", packs.shipped())
+        self.assertEqual(packs.load({"pack": "evim"})["slots"], {"sofa": ["kanepe"]})
+        self.assertNotEqual(packs.load({"pack": "klasik"})["name"], "Benim")
+        self.assertEqual(packs.models()["Sofa_01"]["licence"], "CC0-1.0")
+
+    def test_a_broken_record_is_named(self):
+        for change in (dict(types=["toaster"]), dict(file="../x.glb"), dict(licence=""), dict(id="baska"),
+                       dict(files=[dict(path="a", url="http://x", size=1, sha256="0" * 64)])):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                self.own(tmp, **change)
+                with patch.dict(os.environ, PLANFILM_FURNITURE=tmp), self.assertRaisesRegex(ValueError, "kanepe"):
+                    packs.load({"pack": "klasik"})
 
 
 class Switch(unittest.TestCase):

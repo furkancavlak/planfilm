@@ -1,0 +1,56 @@
+{
+ "id": "industrial_coffee_table",
+ "name": "Industrial Coffee Table",
+ "types": [
+  "coffee_table"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/industrial_coffee_table/industrial_coffee_table_1k.gltf",
+ "size_m": [
+  0.778,
+  0.758,
+  0.638
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/industrial_coffee_table",
+ "triangles": 41300,
+ "authors": [
+  "Ulan Cabanilla"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/industrial_coffee_table.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/industrial_coffee_table/industrial_coffee_table_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_coffee_table/industrial_coffee_table_1k.gltf",
+   "size": 2993,
+   "sha256": "e692c26fa4c9179ee2f3f9caa95900e271de4f549e3eabf2b4a3aa1217eaae78"
+  },
+  {
+   "path": "polyhaven/industrial_coffee_table/textures/industrial_coffee_table_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_coffee_table/industrial_coffee_table_nor_gl_1k.jpg",
+   "size": 531606,
+   "sha256": "a18b3b4509827c84cfa30df0e0d9c207dd09c71d52fc54e34a6d6898d17af968"
+  },
+  {
+   "path": "polyhaven/industrial_coffee_table/textures/industrial_coffee_table_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_coffee_table/industrial_coffee_table_diff_1k.jpg",
+   "size": 574858,
+   "sha256": "964a1b580877e607ee8facef0be6fe963db847e160676e28942b2f28c3a8b5b7"
+  },
+  {
+   "path": "polyhaven/industrial_coffee_table/textures/industrial_coffee_table_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_coffee_table/industrial_coffee_table_arm_1k.jpg",
+   "size": 800264,
+   "sha256": "6a10ab1b6bb62907654966e39cf53d95a31f93a9cf4c9e0d408cbca1f175ef2c"
+  },
+  {
+   "path": "polyhaven/industrial_coffee_table/industrial_coffee_table.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/industrial_coffee_table/industrial_coffee_table.bin",
+   "size": 1335000,
+   "sha256": "a38f03b1a036deb7c959abca531ae2b22c3392de66cba8e9dab2f6a59ab05eca"
+  }
+ ]
+}

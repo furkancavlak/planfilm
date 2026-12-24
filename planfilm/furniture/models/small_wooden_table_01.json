@@ -1,0 +1,56 @@
+{
+ "id": "small_wooden_table_01",
+ "name": "Small Wooden Table 01",
+ "types": [
+  "coffee_table"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+ "size_m": [
+  0.916,
+  0.44,
+  0.533
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/small_wooden_table_01",
+ "triangles": 3410,
+ "authors": [
+  "Ulan Cabanilla"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/small_wooden_table_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/small_wooden_table_01/small_wooden_table_01_1k.gltf",
+   "size": 2764,
+   "sha256": "2a33fb09785a9553c3cd4d0c5f8b874bb0fb9f26c8ef2613b65607524411f352"
+  },
+  {
+   "path": "polyhaven/small_wooden_table_01/textures/small_wooden_table_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_wooden_table_01/small_wooden_table_01_arm_1k.jpg",
+   "size": 154335,
+   "sha256": "e1d01aaf54338b61f224e8b08c5b9e9879126ae3908a92cb8ad161bf54078c34"
+  },
+  {
+   "path": "polyhaven/small_wooden_table_01/small_wooden_table_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/small_wooden_table_01/small_wooden_table_01.bin",
+   "size": 92428,
+   "sha256": "f0ca88dac6cf094e1ba260ee1bc21756a84a27b5456bcf45bda2227819458d84"
+  },
+  {
+   "path": "polyhaven/small_wooden_table_01/textures/small_wooden_table_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_wooden_table_01/small_wooden_table_01_diff_1k.jpg",
+   "size": 138301,
+   "sha256": "ef587bffaf9f65ec81e0777fa6f25d835ed354cef055669c8a783086fd45b9dd"
+  },
+  {
+   "path": "polyhaven/small_wooden_table_01/textures/small_wooden_table_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_wooden_table_01/small_wooden_table_01_nor_gl_1k.jpg",
+   "size": 26935,
+   "sha256": "7f675805966ce02cd7678687c4fc86c0dfe4b20106486bb0c772143ea8ca3b4b"
+  }
+ ]
+}

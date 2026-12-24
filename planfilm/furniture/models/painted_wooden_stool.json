@@ -1,0 +1,56 @@
+{
+ "id": "painted_wooden_stool",
+ "name": "Painted Wooden Stool",
+ "types": [
+  "bar_stool"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_stool/painted_wooden_stool_1k.gltf",
+ "size_m": [
+  0.385,
+  0.406,
+  0.579
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_stool",
+ "triangles": 676,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_stool.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_stool/painted_wooden_stool_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_stool/painted_wooden_stool_1k.gltf",
+   "size": 2848,
+   "sha256": "f9a9a4a7c38b3421c30dac35d91c41c8864452d6dbb398911494b8324d312ef9"
+  },
+  {
+   "path": "polyhaven/painted_wooden_stool/textures/painted_wooden_stool_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_stool/painted_wooden_stool_nor_gl_1k.jpg",
+   "size": 489911,
+   "sha256": "39fed6e0a14b464bf5b9555d4ac02df0f85b0bfc89d383e4b8e00c343598384e"
+  },
+  {
+   "path": "polyhaven/painted_wooden_stool/textures/painted_wooden_stool_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_stool/painted_wooden_stool_arm_1k.jpg",
+   "size": 751171,
+   "sha256": "2088f99a25050d6666348388d279b65993fdd50ad8c14d3419a64f1caea6472d"
+  },
+  {
+   "path": "polyhaven/painted_wooden_stool/textures/painted_wooden_stool_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_stool/painted_wooden_stool_diff_1k.jpg",
+   "size": 607519,
+   "sha256": "db0322de5e3c588465d0894515a7c1bdacde9e2a469a9ac154206bfe96746d3f"
+  },
+  {
+   "path": "polyhaven/painted_wooden_stool/painted_wooden_stool.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_stool/painted_wooden_stool.bin",
+   "size": 23384,
+   "sha256": "d336c1eb8832e4441f69bb5618e2289703a7ca71d3884a9087d658051eee0b66"
+  }
+ ]
+}

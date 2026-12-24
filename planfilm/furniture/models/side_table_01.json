@@ -1,0 +1,56 @@
+{
+ "id": "side_table_01",
+ "name": "Side Table 01",
+ "types": [
+  "nightstand"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/side_table_01/side_table_01_1k.gltf",
+ "size_m": [
+  0.55,
+  0.45,
+  0.551
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/side_table_01",
+ "triangles": 2756,
+ "authors": [
+  "James Ray Cock"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/side_table_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/side_table_01/side_table_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/side_table_01/side_table_01_1k.gltf",
+   "size": 2700,
+   "sha256": "a441125a4f660a23a31601aedd9aa379c6febf2b35171c08814187b5ec5a3309"
+  },
+  {
+   "path": "polyhaven/side_table_01/side_table_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/side_table_01/side_table_01.bin",
+   "size": 117784,
+   "sha256": "b1f2a0519fc61cded1fdeac8169ac5b077836052671cd39a35cb56576c9aa11e"
+  },
+  {
+   "path": "polyhaven/side_table_01/textures/side_table_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/side_table_01/side_table_01_diff_1k.jpg",
+   "size": 183315,
+   "sha256": "e0d9f2f91bede592868f9b89d141f5e8542524b8356f1b68f0f5c6bb6447731d"
+  },
+  {
+   "path": "polyhaven/side_table_01/textures/side_table_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/side_table_01/side_table_01_nor_gl_1k.jpg",
+   "size": 71744,
+   "sha256": "14850c49ae1e06cf8701eac4fed2163c2ad075978d2878fcaa079dffe1fd1195"
+  },
+  {
+   "path": "polyhaven/side_table_01/textures/side_table_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/side_table_01/side_table_01_arm_1k.jpg",
+   "size": 129725,
+   "sha256": "ebaef894800faa2e09df7001c1536055c97648428410a9de76bb191aec00c014"
+  }
+ ]
+}

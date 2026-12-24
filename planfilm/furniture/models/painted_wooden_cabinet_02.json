@@ -1,0 +1,56 @@
+{
+ "id": "painted_wooden_cabinet_02",
+ "name": "Painted Wooden Cabinet 02",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_cabinet_02/painted_wooden_cabinet_02_1k.gltf",
+ "size_m": [
+  0.997,
+  0.729,
+  2.569
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_cabinet_02",
+ "triangles": 966,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_cabinet_02.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_cabinet_02/painted_wooden_cabinet_02_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_cabinet_02/painted_wooden_cabinet_02_1k.gltf",
+   "size": 6085,
+   "sha256": "a4b697adf7a24a081b8452f5a7d482765e2139cf2a6687a4cbb2a7b8bea24325"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet_02/textures/painted_wooden_cabinet_02_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet_02/painted_wooden_cabinet_02_arm_1k.jpg",
+   "size": 463616,
+   "sha256": "0cf309449d4b0c1ecb0a3adbc17837b6f77f36cb45c1f0ceb6013b07fac44214"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet_02/painted_wooden_cabinet_02.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_cabinet_02/painted_wooden_cabinet_02.bin",
+   "size": 39332,
+   "sha256": "7acab853993b90cafc9c7550a7035397dfeb4bbda7f0dba8759d40a971c755ca"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet_02/textures/painted_wooden_cabinet_02_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet_02/painted_wooden_cabinet_02_nor_gl_1k.jpg",
+   "size": 526407,
+   "sha256": "46e8df6be06eca30a05d0e90f12e8799e6e11c73ab7c910cc3541b0833ee0103"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet_02/textures/painted_wooden_cabinet_02_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet_02/painted_wooden_cabinet_02_diff_1k.jpg",
+   "size": 560790,
+   "sha256": "ddb2cace49bb05b8e03e6c205223a69f95e5eef84ec66e97e5d0e49d2a1af09e"
+  }
+ ]
+}

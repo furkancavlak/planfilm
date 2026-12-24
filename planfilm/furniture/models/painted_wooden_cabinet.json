@@ -1,0 +1,57 @@
+{
+ "id": "painted_wooden_cabinet",
+ "name": "Painted Wooden Cabinet",
+ "types": [
+  "tv_unit",
+  "sideboard"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+ "size_m": [
+  1.195,
+  0.617,
+  1.182
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_cabinet",
+ "triangles": 2227,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_cabinet.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf",
+   "size": 9253,
+   "sha256": "ce04543cdb10e05fe9c2cc08e9c118b16c1c717a07bcbfac9b99859465c8d1ed"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet/textures/painted_wooden_cabinet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_diff_1k.jpg",
+   "size": 688654,
+   "sha256": "2dbed9f9ec8e49fc2e87de8cd86e2029a80e9001b5102b4e47c7dfa913f34d89"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet/textures/painted_wooden_cabinet_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_arm_1k.jpg",
+   "size": 622122,
+   "sha256": "34e0bcb00a62704d85161d41e844e798d4f894e416e7769079d50a21d561d171"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet/textures/painted_wooden_cabinet_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_cabinet/painted_wooden_cabinet_nor_gl_1k.jpg",
+   "size": 463678,
+   "sha256": "e94edf68faeaf68016c28da9b9f299bb38c57463acd94130ecf98dcaef790016"
+  },
+  {
+   "path": "polyhaven/painted_wooden_cabinet/painted_wooden_cabinet.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_cabinet/painted_wooden_cabinet.bin",
+   "size": 78072,
+   "sha256": "1023d773d84c42f2709ec297247d90b0e2833e37241fbe852e2f33b41ae10cda"
+  }
+ ]
+}

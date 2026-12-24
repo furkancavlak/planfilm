@@ -1,0 +1,56 @@
+{
+ "id": "drawer_cabinet",
+ "name": "Drawer Cabinet",
+ "types": [
+  "dresser"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/drawer_cabinet/drawer_cabinet_1k.gltf",
+ "size_m": [
+  1.141,
+  0.488,
+  1.881
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/drawer_cabinet",
+ "triangles": 26406,
+ "authors": [
+  "Ulan Cabanilla"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/drawer_cabinet.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/drawer_cabinet/drawer_cabinet_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/drawer_cabinet/drawer_cabinet_1k.gltf",
+   "size": 8031,
+   "sha256": "899581e6a041644139a138f909c6ba001684cc55b5d1702e08f01094e20d0617"
+  },
+  {
+   "path": "polyhaven/drawer_cabinet/textures/drawer_cabinet_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drawer_cabinet/drawer_cabinet_arm_1k.jpg",
+   "size": 124942,
+   "sha256": "8f8eefaaadcee247204c5658c2f4d9cac598222336918b01eb48e4190317788c"
+  },
+  {
+   "path": "polyhaven/drawer_cabinet/textures/drawer_cabinet_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drawer_cabinet/drawer_cabinet_nor_gl_1k.jpg",
+   "size": 61593,
+   "sha256": "26d0904ad341353e095ef619d157a5f416be014500475976f1144827cc849faa"
+  },
+  {
+   "path": "polyhaven/drawer_cabinet/textures/drawer_cabinet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drawer_cabinet/drawer_cabinet_diff_1k.jpg",
+   "size": 150011,
+   "sha256": "0fe270409b54a5609662dda14afaa94af4bd3267dcd83dd824e05fa880d96efb"
+  },
+  {
+   "path": "polyhaven/drawer_cabinet/drawer_cabinet.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/drawer_cabinet/drawer_cabinet.bin",
+   "size": 798852,
+   "sha256": "3460b9fe00ffbe779b7f7f2de3b159c214cfec275c06194add0eebd951ee14e9"
+  }
+ ]
+}

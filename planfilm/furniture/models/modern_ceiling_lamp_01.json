@@ -1,0 +1,64 @@
+{
+ "id": "modern_ceiling_lamp_01",
+ "name": "Modern Ceiling Lamp 01",
+ "types": [
+  "pendant",
+  "island_pendant",
+  "living_ceiling"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf",
+ "size_m": [
+  0.432,
+  0.432,
+  0.952
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+ "triangles": 5602,
+ "mount": "ceiling",
+ "glow": [
+  "globe",
+  "glass"
+ ],
+ "light": 1.5,
+ "authors": [
+  "James Ray Cock"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/modern_ceiling_lamp_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf",
+   "size": 6177,
+   "sha256": "f88b5d0a81fa813457a77474e7e4e812f97ad5fac2109ba03ddb183274be3f8c"
+  },
+  {
+   "path": "polyhaven/modern_ceiling_lamp_01/textures/modern_ceiling_lamp_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_ceiling_lamp_01/modern_ceiling_lamp_01_arm_1k.jpg",
+   "size": 124022,
+   "sha256": "f4c6a8e7c86b1deaaf0f74099539ff635063b63f594b0fadfc3ec8fac805df4e"
+  },
+  {
+   "path": "polyhaven/modern_ceiling_lamp_01/textures/modern_ceiling_lamp_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_ceiling_lamp_01/modern_ceiling_lamp_01_diff_1k.jpg",
+   "size": 79705,
+   "sha256": "c08bfbf7576a86a4a09d386ae9f0a92965fc652bf82f3a8dba1c796b1aa9e535"
+  },
+  {
+   "path": "polyhaven/modern_ceiling_lamp_01/modern_ceiling_lamp_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_ceiling_lamp_01/modern_ceiling_lamp_01.bin",
+   "size": 146828,
+   "sha256": "ae5140a64e12e639554158901a5e92340bb37c706096ff255804e3220fb96367"
+  },
+  {
+   "path": "polyhaven/modern_ceiling_lamp_01/textures/modern_ceiling_lamp_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_ceiling_lamp_01/modern_ceiling_lamp_01_nor_gl_1k.jpg",
+   "size": 79333,
+   "sha256": "dd75bd21a901581325f5c363bd89b45430b8531cb27dead314cd087196a33c27"
+  }
+ ]
+}

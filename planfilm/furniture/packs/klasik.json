@@ -136,155 +136,90 @@
    "Chandelier_01"
   ]
  },
- "assets": {
-  "ArmChair_01": {
-   "file": "polyhaven/ArmChair_01/ArmChair_01_1k.gltf",
-   "size_m": [
-    0.848,
-    0.766,
-    1.065
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/ArmChair_01",
-   "triangles": 5626
+ "files": [
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_diff_1k.jpg",
+   "size": 735556,
+   "sha256": "e6e92d808b3456deb892ff17905f3b44717fcfbcbce9fcf03ad7abcabda799df",
+   "page": "https://polyhaven.com/a/velour_velvet"
   },
-  "Chandelier_01": {
-   "file": "polyhaven/Chandelier_01/Chandelier_01_1k.gltf",
-   "size_m": [
-    0.747,
-    0.816,
-    0.798
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/Chandelier_01",
-   "triangles": 26860,
-   "mount": "ceiling",
-   "glow": [
-    "lamps"
-   ],
-   "light": 3
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_rough_1k.jpg",
+   "size": 943960,
+   "sha256": "82b6f22e9a225af76dc8960dab3ed4a936ad8a8061e9272137c3367af2970952",
+   "page": "https://polyhaven.com/a/velour_velvet"
   },
-  "ClassicConsole_01": {
-   "file": "polyhaven/ClassicConsole_01/ClassicConsole_01_1k.gltf",
-   "size_m": [
-    1.543,
-    0.589,
-    0.949
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/ClassicConsole_01",
-   "triangles": 7566
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_disp_1k.jpg",
+   "size": 538411,
+   "sha256": "57976a3b9cf2106400e440fb9d5bf2940a45bb3bdd8a547007baad8c4920d04c",
+   "page": "https://polyhaven.com/a/velour_velvet"
   },
-  "ClassicNightstand_01": {
-   "file": "polyhaven/ClassicNightstand_01/ClassicNightstand_01_1k.gltf",
-   "size_m": [
-    0.568,
-    0.424,
-    0.7
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/ClassicNightstand_01",
-   "triangles": 2002
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "size": 1338234,
+   "sha256": "4534bf28534ebd8f24544c389a76f42630bca7621ae55feabbb8da32f98e6bf4",
+   "page": "https://polyhaven.com/a/floral_jacquard"
   },
-  "GothicCabinet_01": {
-   "file": "polyhaven/GothicCabinet_01/GothicCabinet_01_1k.gltf",
-   "size_m": [
-    1.719,
-    1.129,
-    2.361
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/GothicCabinet_01",
-   "triangles": 12170
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "size": 1283819,
+   "sha256": "08070e242615135bc2420e3859659a5533325cb07c78a9decffe3e0373ec6ef7",
+   "page": "https://polyhaven.com/a/floral_jacquard"
   },
-  "GothicCommode_01": {
-   "file": "polyhaven/GothicCommode_01/GothicCommode_01_1k.gltf",
-   "size_m": [
-    1.201,
-    0.581,
-    1.212
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/GothicCommode_01",
-   "triangles": 3897
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "size": 1119093,
+   "sha256": "a00b483d3bb86634caf8ff53ccc6639c0e7fb5bfef70fc8c13d3a59c0ffa957b",
+   "page": "https://polyhaven.com/a/floral_jacquard"
   },
-  "Sofa_01": {
-   "file": "polyhaven/Sofa_01/Sofa_01_1k.gltf",
-   "size_m": [
-    1.571,
-    0.658,
-    0.796
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/Sofa_01",
-   "triangles": 4101
+  {
+   "path": "polyhaven/crepe_satin/crepe_satin_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/crepe_satin/crepe_satin_diff_1k.jpg",
+   "size": 604348,
+   "sha256": "403b5af633cb194117bcd63b3158497507290ee3fd7b7092fb5638d05426bb86",
+   "page": "https://polyhaven.com/a/crepe_satin"
   },
-  "bar_chair_round_01": {
-   "file": "polyhaven/bar_chair_round_01/bar_chair_round_01_1k.gltf",
-   "size_m": [
-    0.483,
-    0.486,
-    0.75
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/bar_chair_round_01",
-   "triangles": 14373
+  {
+   "path": "polyhaven/crepe_satin/crepe_satin_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/crepe_satin/crepe_satin_rough_1k.jpg",
+   "size": 824959,
+   "sha256": "8aa2fc46a9028f7404cecd9337b24f5b312a94bdee8301a281b955ebb4e877eb",
+   "page": "https://polyhaven.com/a/crepe_satin"
   },
-  "dining_chair_02": {
-   "file": "polyhaven/dining_chair_02/dining_chair_02_1k.gltf",
-   "size_m": [
-    0.434,
-    0.576,
-    0.973
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/dining_chair_02",
-   "triangles": 22013
+  {
+   "path": "polyhaven/crepe_satin/crepe_satin_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/crepe_satin/crepe_satin_disp_1k.jpg",
+   "size": 888190,
+   "sha256": "9e7240372f254248e279b7c1885cc9fa2d64a2d5ba43c23b7d1fc76049737647",
+   "page": "https://polyhaven.com/a/crepe_satin"
   },
-  "gothic_coffee_table": {
-   "file": "polyhaven/gothic_coffee_table/gothic_coffee_table_1k.gltf",
-   "size_m": [
-    1.443,
-    1.443,
-    0.559
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/gothic_coffee_table",
-   "triangles": 23836
+  {
+   "path": "polyhaven/lacquered_cherry_wood/lacquered_cherry_wood_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_diff_1k.jpg",
+   "size": 618034,
+   "sha256": "781a173cfbe1b11a00d2f73a7736b7db6f908e47bbad8eaaf9d59c36490ab857",
+   "page": "https://polyhaven.com/a/lacquered_cherry_wood"
   },
-  "round_wooden_table_01": {
-   "file": "polyhaven/round_wooden_table_01/round_wooden_table_01_1k.gltf",
-   "size_m": [
-    1.399,
-    1.399,
-    1.005
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/round_wooden_table_01",
-   "triangles": 8640
+  {
+   "path": "polyhaven/lacquered_cherry_wood/lacquered_cherry_wood_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_rough_1k.jpg",
+   "size": 578380,
+   "sha256": "50d8e159b648fa2a08c4e31d2979116ebf4f86648a1a442c7160aafca8009b56",
+   "page": "https://polyhaven.com/a/lacquered_cherry_wood"
   },
-  "vintage_cabinet_01": {
-   "file": "polyhaven/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
-   "size_m": [
-    2.022,
-    0.67,
-    2.235
-   ],
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/vintage_cabinet_01",
-   "triangles": 61096
+  {
+   "path": "polyhaven/lacquered_cherry_wood/lacquered_cherry_wood_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/lacquered_cherry_wood/lacquered_cherry_wood_disp_1k.jpg",
+   "size": 168536,
+   "sha256": "bf2b728747c6e06fde8c5c63ad9f69a1fc93bdf18682a044e0485c7ab4262c02",
+   "page": "https://polyhaven.com/a/lacquered_cherry_wood"
   }
- }
+ ]
 }

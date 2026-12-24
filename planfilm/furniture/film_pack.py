@@ -1,14 +1,18 @@
-"""The free texture and furniture pack of the finished film.
+"""The free textures and furniture of the finished film, and their download.
 
-``film_files.json`` lists every file with its address, size and SHA-256. All of them are
-CC0 files of Poly Haven, fetched straight from its download server; nothing else is
-contacted, nothing that is downloaded is run, and a file that is already there is never
-overwritten. Without the pack the film is still made, with textures drawn by code.
+``film_files.json`` lists the textures every house uses, a furniture pack its fabrics and a
+model record its own files, each with address, size and SHA-256. All of them are CC0 files
+of Poly Haven, fetched straight from its download server; nothing else is contacted,
+nothing that is downloaded is run, and a file that is already there is never overwritten.
+Without them the film is still made, with textures and furniture drawn by code.
 
-    python -m planfilm.furniture.film_pack            what is missing
-    python -m planfilm.furniture.film_pack --install  download it
+    python -m planfilm.furniture.film_pack                     what is missing
+    python -m planfilm.furniture.film_pack --install           download it
+    python -m planfilm.furniture.film_pack --pack klasik ...   only for this pack
+    python -m planfilm.furniture.film_pack --model Sofa_01 ... one model only
 """
 
+import argparse
 import hashlib
 import json
 import os
@@ -59,8 +63,25 @@ def target(path):
     return root.joinpath(*parts)
 
 
-def listing():
-    return json.loads(LIST.read_text(encoding="utf-8"))
+def listing(pack=None, model=None):
+    """What the films need: with every shipped pack, with one ``pack``, or one ``model`` alone."""
+    if model is not None:
+        record = packs.models().get(model)
+        if record is None:
+            raise ValueError("Mobilya bulunamadı: " + str(model))
+        return dict(files=_rows(record), textures=[], meta={})
+    data = json.loads(LIST.read_text(encoding="utf-8"))
+    rows = list(data["files"])
+    for name in [pack] if pack is not None else packs.shipped():
+        chosen = packs.load({"pack": name})
+        rows += _rows(chosen) + [r for a in chosen["assets"].values() for r in _rows(a)]
+    return {**data, "files": list({r["path"]: r for r in rows}.values())}
+
+
+def _rows(record):
+    """The downloads of a pack or a model; its paths are relative to the asset folder."""
+    page = record.get("page")
+    return [{"page": page, **row, "path": "assets/" + row["path"]} for row in record.get("files", [])]
 
 
 def _missing(data):
@@ -72,9 +93,9 @@ def _missing(data):
     return out
 
 
-def status():
+def status(pack=None, model=None):
     """{ready, files, missing, bytes}: ``bytes`` is what is left to download."""
-    data = listing()
+    data = listing(pack, model)
     missing = _missing(data)
     return dict(
         ready=not missing, files=len(data["files"]), missing=len(missing),
@@ -122,12 +143,12 @@ def _index(data):
         path.write_text(json.dumps({**current, "sets": sets + new}, indent=1) + "\n", encoding="utf-8")
 
 
-def install(progress=None):
+def install(progress=None, pack=None, model=None):
     """Download what is missing. ``progress(done_bytes, total_bytes)`` after every file.
 
     Raises ValueError with a Turkish message; files that did arrive stay and are not
     downloaded again."""
-    data = listing()
+    data = listing(pack, model)
     missing = _missing(data)
     total, done = sum(row["size"] for row in missing), 0
     lock, failed = threading.Lock(), []
@@ -157,7 +178,7 @@ def install(progress=None):
             f"Film paketinin {len(failed)} dosyası indirilemedi. "
             + (str(own) if own else "Bağlantını kontrol edip yeniden dene.")
         )
-    return status()
+    return status(pack, model)
 
 
 def main():
@@ -166,13 +187,21 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError, OSError):
             pass
-    if "--install" in sys.argv[1:]:
-        try:
-            install(lambda a, b: print(f"{a / 1e6:.0f} / {b / 1e6:.0f} MB", file=sys.stderr, flush=True))
-        except ValueError as error:
-            print(error, file=sys.stderr)
-            return 1
-    now = status()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--install", action="store_true", help="download what is missing")
+    parser.add_argument("--pack", help="only what this furniture pack needs")
+    parser.add_argument("--model", help="only this model of the furniture list")
+    args = parser.parse_args()
+    try:
+        if args.install:
+            install(
+                lambda a, b: print(f"{a / 1e6:.0f} / {b / 1e6:.0f} MB", file=sys.stderr, flush=True),
+                args.pack, args.model,
+            )
+        now = status(args.pack, args.model)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     print(json.dumps(now))
     return 0 if now["ready"] else 1
 

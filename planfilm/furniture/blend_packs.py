@@ -37,7 +37,7 @@ def template(pack, name):
         return _TEMPLATES[name]
     _TEMPLATES[name] = None
     spec = pack["assets"][name]
-    path = packs.asset_root() / spec["file"]
+    path = packs.asset_path(spec["file"])
     if not path.is_file():
         say(f"{pack['id']}: {name} missing ({spec['file']}), code-built piece used")
         return None

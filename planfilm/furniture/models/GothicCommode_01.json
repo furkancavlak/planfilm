@@ -1,0 +1,58 @@
+{
+ "id": "GothicCommode_01",
+ "name": "Gothic Commode 01",
+ "types": [
+  "tv_unit",
+  "dresser",
+  "sideboard"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/GothicCommode_01/GothicCommode_01_1k.gltf",
+ "size_m": [
+  1.201,
+  0.581,
+  1.212
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/GothicCommode_01",
+ "triangles": 3897,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/GothicCommode_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/GothicCommode_01/GothicCommode_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/GothicCommode_01/GothicCommode_01_1k.gltf",
+   "size": 7054,
+   "sha256": "290602a9d999ddff0073288758e162fbfbb69834c0cd93e83f6691996e94d775"
+  },
+  {
+   "path": "polyhaven/GothicCommode_01/textures/GothicCommode_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCommode_01/GothicCommode_01_arm_1k.jpg",
+   "size": 173750,
+   "sha256": "c0a23a8775c8714d5f6cea62af044480b71b935e56eab675ee9b3f0330e5dce5"
+  },
+  {
+   "path": "polyhaven/GothicCommode_01/textures/GothicCommode_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCommode_01/GothicCommode_01_nor_gl_1k.jpg",
+   "size": 148711,
+   "sha256": "bafa9433cc98fc52687958989015d7f1b9c4048ac930cb2e1174edef8bd34d8e"
+  },
+  {
+   "path": "polyhaven/GothicCommode_01/GothicCommode_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/GothicCommode_01/GothicCommode_01.bin",
+   "size": 135224,
+   "sha256": "1a1d7b7840d7357a21a4825a10df00b7957355c21babced7864592593bd97293"
+  },
+  {
+   "path": "polyhaven/GothicCommode_01/textures/GothicCommode_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCommode_01/GothicCommode_01_diff_1k.jpg",
+   "size": 139422,
+   "sha256": "096ec1663936b25f773fd3070c89a732cf3e856187404e9715fa2c8311325800"
+  }
+ ]
+}

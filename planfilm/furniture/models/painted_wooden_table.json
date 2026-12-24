@@ -1,0 +1,56 @@
+{
+ "id": "painted_wooden_table",
+ "name": "Painted Wooden Table",
+ "types": [
+  "dining_table"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_table/painted_wooden_table_1k.gltf",
+ "size_m": [
+  2.406,
+  1.137,
+  0.959
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_table",
+ "triangles": 600,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_table.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_table/painted_wooden_table_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_table/painted_wooden_table_1k.gltf",
+   "size": 2830,
+   "sha256": "7e1ba86ae2c570e3464c42556e4e6cc09186a99127b86eaf54e7dbecb2fbafc3"
+  },
+  {
+   "path": "polyhaven/painted_wooden_table/textures/painted_wooden_table_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_nor_gl_1k.jpg",
+   "size": 603760,
+   "sha256": "0fe881c3f0c2ef0e4e67fa05280355f9b852adc6447af71a61cc3b15fff66338"
+  },
+  {
+   "path": "polyhaven/painted_wooden_table/textures/painted_wooden_table_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_diff_1k.jpg",
+   "size": 497417,
+   "sha256": "826738d2efab2c5786e498c39dd58edd6479e08c0503619727a2b9b6b2e796dc"
+  },
+  {
+   "path": "polyhaven/painted_wooden_table/painted_wooden_table.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_table/painted_wooden_table.bin",
+   "size": 25552,
+   "sha256": "aac5e2e7411a319b8fdf6915cdb452a3b490179c354c75785a22f560e8413059"
+  },
+  {
+   "path": "polyhaven/painted_wooden_table/textures/painted_wooden_table_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_table/painted_wooden_table_arm_1k.jpg",
+   "size": 649934,
+   "sha256": "670863aece034184ac1643ebe3de1254c3565a10b01ce3f9e8ba3a67980b4bb3"
+  }
+ ]
+}

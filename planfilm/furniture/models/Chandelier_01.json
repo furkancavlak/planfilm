@@ -1,0 +1,62 @@
+{
+ "id": "Chandelier_01",
+ "name": "Chandelier 01",
+ "types": [
+  "pendant",
+  "living_ceiling"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/Chandelier_01/Chandelier_01_1k.gltf",
+ "size_m": [
+  0.747,
+  0.816,
+  0.798
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/Chandelier_01",
+ "triangles": 26860,
+ "mount": "ceiling",
+ "glow": [
+  "lamps"
+ ],
+ "light": 3,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/Chandelier_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/Chandelier_01/Chandelier_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Chandelier_01/Chandelier_01_1k.gltf",
+   "size": 4438,
+   "sha256": "19a63453965dde6ace3159e2059c30adee81905e95a6beaf62b7f47d9283e724"
+  },
+  {
+   "path": "polyhaven/Chandelier_01/textures/Chandelier_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Chandelier_01/Chandelier_01_nor_gl_1k.jpg",
+   "size": 171686,
+   "sha256": "0830646c51d8d7a8af90b716768052aba973f9b2e43ac40fdaf7e5aeacbe0244"
+  },
+  {
+   "path": "polyhaven/Chandelier_01/Chandelier_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/Chandelier_01/Chandelier_01.bin",
+   "size": 892104,
+   "sha256": "f476cc0c0eed8ccc31c49fc797e00ac6a0c8666c345aa933a9accd5762c06cd1"
+  },
+  {
+   "path": "polyhaven/Chandelier_01/textures/Chandelier_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Chandelier_01/Chandelier_01_arm_1k.jpg",
+   "size": 151301,
+   "sha256": "f557f4872ed9a586728df285b5ee7d1e4a48aef81d8040d1e423a7fc02602e4e"
+  },
+  {
+   "path": "polyhaven/Chandelier_01/textures/Chandelier_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Chandelier_01/Chandelier_01_diff_1k.jpg",
+   "size": 86766,
+   "sha256": "b52eaa35e990d61842006ee8c4a24e08c82e36d87e9ff7a751a6400547a0eba2"
+  }
+ ]
+}

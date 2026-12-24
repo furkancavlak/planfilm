@@ -12,7 +12,7 @@ import numpy as np
 import scene_plans
 
 from planfilm import agents, brief, film_style, grading
-from planfilm.furniture import film_pack
+from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
 from planfilm.materials import looks
@@ -187,6 +187,15 @@ class Pack(unittest.TestCase):
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
             self.assertTrue(row["page"].startswith("https://polyhaven.com/a/"), row["page"])
 
+    def test_one_download_serves_every_choice_and_one_model_is_its_own(self):
+        every = {f["path"] for f in film_pack.listing()["files"]}
+        for name in packs.shipped():
+            self.assertLess({f["path"] for f in film_pack.listing(pack=name)["files"]}, every)
+        sofa = film_pack.listing(model="Sofa_01")["files"]
+        self.assertTrue(sofa and all("/Sofa_01/" in f["path"] for f in sofa))
+        with self.assertRaises(ValueError):
+            film_pack.listing(model="../x")
+
     def test_paths_and_addresses_outside_the_list_are_refused(self):
         for path in ("assets/../x", "other/x", "assets/", "assets//x", "x"):
             with self.subTest(path=path), self.assertRaises(ValueError):
@@ -248,12 +257,11 @@ class Board(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import quality_board
         from planfilm.building import facades
-        from planfilm.furniture import packs
 
         rows = quality_board.cases()
         self.assertEqual(len({r[0] for r in rows}), 12)
         self.assertEqual({r[2] for r in rows}, set(facades.CHARACTERS))
-        self.assertEqual({r[3] for r in rows}, set(packs.available()))
+        self.assertEqual({r[3] for r in rows}, set(packs.shipped()))
         for _, _, facade, pack, garden, subject in rows:
             plan = quality_board.dressed(AVLU, facade, pack, garden)
             agents.validate(plan)

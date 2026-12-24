@@ -1,0 +1,57 @@
+{
+ "id": "modern_coffee_table_01",
+ "name": "Modern Coffee Table 01",
+ "types": [
+  "coffee_table"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/modern_coffee_table_01/modern_coffee_table_01_1k.gltf",
+ "size_m": [
+  1.202,
+  0.6,
+  0.39
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/modern_coffee_table_01",
+ "triangles": 4504,
+ "yaw_deg": 90,
+ "authors": [
+  "Amin"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/modern_coffee_table_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/modern_coffee_table_01/modern_coffee_table_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_coffee_table_01/modern_coffee_table_01_1k.gltf",
+   "size": 2771,
+   "sha256": "a35d811da4c174d0c888f23353dda21501763dbf5505c66f57fef4b3f613e50c"
+  },
+  {
+   "path": "polyhaven/modern_coffee_table_01/modern_coffee_table_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_coffee_table_01/modern_coffee_table_01.bin",
+   "size": 154864,
+   "sha256": "b8fe0d49041b879a5d5962685a39e3daf009679f7b6a88ced1347e6dc6c0851e"
+  },
+  {
+   "path": "polyhaven/modern_coffee_table_01/textures/modern_coffee_table_01_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_rough_1k.jpg",
+   "size": 403959,
+   "sha256": "8013b48b0ebb845907f840afcae9cbc915a5205ac82ed99cbba31771febacb0f"
+  },
+  {
+   "path": "polyhaven/modern_coffee_table_01/textures/modern_coffee_table_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_diff_1k.jpg",
+   "size": 410569,
+   "sha256": "069b89dd3ef03ddcbb7b2e6a124b1903aa7848394509121aa19f87bd0ef0218c"
+  },
+  {
+   "path": "polyhaven/modern_coffee_table_01/textures/modern_coffee_table_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_nor_gl_1k.jpg",
+   "size": 359134,
+   "sha256": "43e0d317d0f8418b130c0058c645225ee83b808b1dc0e5e7236bead3bdd77139"
+  }
+ ]
+}

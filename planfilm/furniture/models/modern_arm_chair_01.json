@@ -1,0 +1,74 @@
+{
+ "id": "modern_arm_chair_01",
+ "name": "Modern Arm Chair 01",
+ "types": [
+  "armchair"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+ "size_m": [
+  0.82,
+  0.987,
+  1.023
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/modern_arm_chair_01",
+ "triangles": 8916,
+ "authors": [
+  "Vibrant Nordic"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/modern_arm_chair_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+   "size": 5121,
+   "sha256": "d31be520add2603447b43acedbdacf9516866f7c89e9ea9230c9edbac9cc6e6a"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_nor_gl_1k.jpg",
+   "size": 302377,
+   "sha256": "2717b9d22e1d3533e3c7436a0230b00b1d25bf396246679825c8db08edaba0a8"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_legs_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_nor_gl_1k.jpg",
+   "size": 560864,
+   "sha256": "af328e8530884907cf0d38a675338bb4e2b03c56ed2d21eb5abf505bb67c11de"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_arm_1k.jpg",
+   "size": 321223,
+   "sha256": "fec333290ddfd70e78428251874d30d5410d6d0a956dd84922b0d3f3596e4b7a"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_legs_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_diff_1k.jpg",
+   "size": 460937,
+   "sha256": "6291421a8db6cd9bbbc8c141aa087465d698427249f813d24c6e5ccdbf0bf536"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_legs_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_arm_1k.jpg",
+   "size": 577931,
+   "sha256": "c76b65200a52cf649a865baf7f879dc34277b923edaac7ec8164eaf7c51c935d"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/modern_arm_chair_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_arm_chair_01/modern_arm_chair_01.bin",
+   "size": 240728,
+   "sha256": "8755f2f498c0bb165660379d1b045465751c16bbeaf553c8dd76bb14c16d1ff6"
+  },
+  {
+   "path": "polyhaven/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_diff_1k.jpg",
+   "size": 228851,
+   "sha256": "f1935436b460ad5c03ac7ff9d1e1b4aaedcdc9a503d79c257beb8cdac2e9e1f7"
+  }
+ ]
+}

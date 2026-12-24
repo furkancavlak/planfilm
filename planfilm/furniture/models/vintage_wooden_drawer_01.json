@@ -1,0 +1,56 @@
+{
+ "id": "vintage_wooden_drawer_01",
+ "name": "Vintage Wooden Drawer 01",
+ "types": [
+  "sideboard"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/vintage_wooden_drawer_01/vintage_wooden_drawer_01_1k.gltf",
+ "size_m": [
+  1.715,
+  1.007,
+  1.091
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/vintage_wooden_drawer_01",
+ "triangles": 5184,
+ "authors": [
+  "James Ray Cock"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/vintage_wooden_drawer_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/vintage_wooden_drawer_01/vintage_wooden_drawer_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_wooden_drawer_01/vintage_wooden_drawer_01_1k.gltf",
+   "size": 11781,
+   "sha256": "4080ecdac2228759dd41a5d5705b984f993bbf6b0f66570824a9dcbbeaa49e51"
+  },
+  {
+   "path": "polyhaven/vintage_wooden_drawer_01/textures/vintage_wooden_drawer_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_wooden_drawer_01/vintage_wooden_drawer_01_nor_gl_1k.jpg",
+   "size": 543379,
+   "sha256": "8962f1c546dc71eecc691d772b68fd28659faa537f766e959eaf39ad43d8e905"
+  },
+  {
+   "path": "polyhaven/vintage_wooden_drawer_01/textures/vintage_wooden_drawer_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_wooden_drawer_01/vintage_wooden_drawer_01_diff_1k.jpg",
+   "size": 658616,
+   "sha256": "c911ab368803c5510d0bbfbbbfc7e0047c25895da8169dd8c6c0e98b12699c2f"
+  },
+  {
+   "path": "polyhaven/vintage_wooden_drawer_01/textures/vintage_wooden_drawer_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_wooden_drawer_01/vintage_wooden_drawer_01_arm_1k.jpg",
+   "size": 685803,
+   "sha256": "c0fd94c348869693e5f62369c2ce5ad9a643c61ed846161044b33be6a4088faa"
+  },
+  {
+   "path": "polyhaven/vintage_wooden_drawer_01/vintage_wooden_drawer_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/vintage_wooden_drawer_01/vintage_wooden_drawer_01.bin",
+   "size": 187680,
+   "sha256": "1c9982901f1ad4f4bb431b239f893e6fbf7953d9f16a1369e418554c7f0fbd89"
+  }
+ ]
+}

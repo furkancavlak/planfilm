@@ -6,6 +6,18 @@ use package-relative imports or anything outside the standard library.
 A plan opts in with a top-level ``"pack": "<id>"`` naming a file ``planfilm/furniture/packs/<id>.json``.
 Without the key nothing here runs and every render is unchanged.
 
+Every model is a record of its own, ``planfilm/furniture/models/<id>.json``::
+
+    {"id": "Sofa_01", "name": "Sofa 01", "types": ["sofa"], "packs": ["klasik"],
+     "file": "polyhaven/Sofa_01/Sofa_01_1k.gltf", "size_m": [1.57, 0.66, 0.80],
+     "source": "polyhaven", "licence": "CC0-1.0", "page": "https://...", "preview": "https://...",
+     "files": [{"path": "polyhaven/Sofa_01/...", "url": "https://...", "size": 1, "sha256": "..."}]}
+
+A new sofa is a new record: it joins the slots in ``types`` of the packs in ``packs``, after
+the names the pack itself lists. A user's own packs and models live in ``local/furniture``
+(or ``PLANFILM_FURNITURE``) in the same two folders, with their files beside them, and
+never leave the computer.
+
 Pack file (format 1)::
 
     {
@@ -15,12 +27,11 @@ Pack file (format 1)::
       "finishes": {"linen": {"scan": "velvet", "tile_m": 0.3, "contrast": 0}},
       "scans": {"velvet": {"color": "polyhaven/velour_velvet/..._diff_1k.jpg", ...}},
       "slots": {"sofa": ["Sofa_01", "sofa_03"], "armchair": ["ArmChair_01"]},
-      "assets": {"Sofa_01": {"file": "polyhaven/Sofa_01/Sofa_01_1k.gltf",
-                             "size_m": [1.57, 0.66, 0.80], "licence": "CC0-1.0"}}
+      "files": [...]                          # downloads of the scans, as in a model record
     }
 
-Asset files are paths relative to the asset root (``PLANFILM_ASSETS`` or ``local/assets``)
-and may be glTF/GLB from any library or generator. An asset entry may carry ``yaw_deg``
+Files are paths relative to the asset root (``PLANFILM_ASSETS`` or ``local/assets``)
+and may be glTF/GLB from any library or generator. A model record may carry ``yaw_deg``
 (a quarter turn so the front faces -Y), ``scale`` (unit fix), ``mount`` (floor, ceiling),
 ``decimate`` (triangle target), ``glow`` (material name parts that light up with the
 lamps) and ``light`` (its lamp output, 1 = the code-built pendant). A slot lists candidates in order; the
@@ -34,6 +45,7 @@ from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent
 FOLDER = PACKAGE / "packs"
+MODELS = PACKAGE / "models"
 FORMAT = 1
 
 # A model may be scaled uniformly within this range to fit its slot.
@@ -66,9 +78,85 @@ def asset_root():
     return PACKAGE.parents[1] / "local" / "assets"
 
 
+def own_folder():
+    """Where the user's own packs and models are; it need not exist."""
+    if os.getenv("PLANFILM_FURNITURE"):
+        return Path(os.environ["PLANFILM_FURNITURE"]).expanduser().resolve()
+    return PACKAGE.parents[1] / "local" / "furniture"
+
+
+def _files(kind):
+    """{id: path} of the ``packs`` or ``models``; a shipped file wins over an own one."""
+    shipped = FOLDER if kind == "packs" else MODELS
+    return {p.stem: p for folder in (own_folder() / kind, shipped) for p in sorted(folder.glob("*.json"))}
+
+
+def shipped():
+    """Pack ids that come with the program."""
+    return sorted(p.stem for p in FOLDER.glob("*.json"))
+
+
+def asset_path(name):
+    """A model or texture file: next to the user's own records, else in the asset folder."""
+    own = own_folder() / name
+    return own if own.is_file() else asset_root() / name
+
+
 def available():
-    """Pack ids shipped with the program."""
-    return sorted(p.stem for p in FOLDER.glob("*.json")) if FOLDER.is_dir() else []
+    """Pack ids shipped with the program and the user's own."""
+    return sorted(_files("packs"))
+
+
+def models():
+    """{id: record} of every model, shipped and own. ValueError names a broken record."""
+    out = {}
+    for name, path in _files("models").items():
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            raise ValueError(f"Mobilya kaydı okunamadı: {name}") from error
+        out[name] = check_model(record, name)
+    return out
+
+
+def check_model(record, name):
+    """Raise ValueError unless ``record`` is a well-formed model record called ``name``."""
+
+    def need(condition, message):
+        if not condition:
+            raise ValueError(f"Mobilya kaydı {name}: {message}")
+
+    need(isinstance(record, dict) and record.get("id") == name, "id")
+    need(isinstance(record.get("name"), str) and record["name"].strip(), "name")
+    for key in ("types", "packs"):
+        need(isinstance(record.get(key), list) and all(isinstance(v, str) for v in record[key]), key)
+    need(record["types"] and all(t in SLOTS for t in record["types"]), "types")
+    for key in ("source", "licence"):
+        need(isinstance(record.get(key), str) and record[key], key)
+    files = record.get("files", [])
+    need(isinstance(files, list), "files")
+    for row in files:
+        need(isinstance(row, dict) and _relative(row.get("path")), "files path")
+        need(isinstance(row.get("url"), str) and row["url"].startswith("https://"), "files url")
+        need(type(row.get("size")) is int and row["size"] > 0, "files size")
+        need(isinstance(row.get("sha256"), str) and len(row["sha256"]) == 64, "files sha256")
+    _check_asset(record, need, "")
+    return record
+
+
+def _check_asset(spec, need, label):
+    """The part of a record the renderer reads."""
+    need(isinstance(spec, dict) and _relative(spec.get("file")), label + " file")
+    size = spec.get("size_m")
+    need(isinstance(size, list) and len(size) == 3 and all(
+        type(v) in (int, float) and 0.01 <= v <= 20 for v in size), label + " size_m")
+    need(spec.get("yaw_deg", 0) in (0, 90, 180, 270, -90), label + " yaw_deg")
+    need(type(spec.get("scale", 1)) in (int, float) and 0.001 <= spec.get("scale", 1) <= 1000, label + " scale")
+    need(spec.get("mount", "floor") in MOUNTS, label + " mount")
+    need(spec.get("decimate") is None or (type(spec["decimate"]) is int and spec["decimate"] >= 500), label + " decimate")
+    glow = spec.get("glow", [])
+    need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
+    need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")
 
 
 def _hex(value):
@@ -109,18 +197,7 @@ def check(pack):
     assets = pack.get("assets", {})
     need(isinstance(assets, dict), "assets")
     for name, spec in assets.items():
-        label = "asset " + name
-        need(isinstance(spec, dict) and _relative(spec.get("file")), label + " file")
-        size = spec.get("size_m")
-        need(isinstance(size, list) and len(size) == 3 and all(
-            type(v) in (int, float) and 0.01 <= v <= 20 for v in size), label + " size_m")
-        need(spec.get("yaw_deg", 0) in (0, 90, 180, 270, -90), label + " yaw_deg")
-        need(type(spec.get("scale", 1)) in (int, float) and 0.001 <= spec.get("scale", 1) <= 1000, label + " scale")
-        need(spec.get("mount", "floor") in MOUNTS, label + " mount")
-        need(spec.get("decimate") is None or (type(spec["decimate"]) is int and spec["decimate"] >= 500), label + " decimate")
-        glow = spec.get("glow", [])
-        need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
-        need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")
+        _check_asset(spec, need, "asset " + name)
     slots = pack.get("slots", {})
     need(isinstance(slots, dict), "slots")
     for slot, names in slots.items():
@@ -134,13 +211,21 @@ def load(plan):
     if not isinstance(plan, dict) or "pack" not in plan:
         return None
     name = plan["pack"]
-    # The file is the shipped one whose stem equals the plan's value; the plan's text never
-    # becomes part of a path, so a name with separators, "..", NUL or a non-string fails here.
-    shipped = {p.stem: p for p in FOLDER.glob("*.json")} if FOLDER.is_dir() else {}
-    if not isinstance(name, str) or name not in shipped:
+    # The file is the one whose stem equals the plan's value; the plan's text never becomes
+    # part of a path, so a name with separators, "..", NUL or a non-string fails here.
+    files = _files("packs")
+    if not isinstance(name, str) or name not in files:
         raise ValueError("Mobilya paketi bulunamadı: " + str(name))
-    pack = json.loads(shipped[name].read_text(encoding="utf-8"))
-    return check(pack)
+    pack = json.loads(files[name].read_text(encoding="utf-8"))
+    slots, assets = {k: list(v) for k, v in pack.get("slots", {}).items()}, dict(pack.get("assets", {}))
+    known = models()
+    for key, record in known.items():
+        for slot_name in record["types"] if name in record["packs"] else ():
+            if key not in slots.setdefault(slot_name, []):
+                slots[slot_name].append(key)
+    for key in {k for names in slots.values() for k in names if k in known}:
+        assets.setdefault(key, known[key])
+    return check({**pack, "slots": slots, "assets": assets})
 
 
 def validate_choice(plan):

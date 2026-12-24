@@ -1,0 +1,76 @@
+{
+ "id": "hanging_industrial_lamp",
+ "name": "Hanging Industrial Lamp",
+ "types": [
+  "pendant",
+  "island_pendant",
+  "living_ceiling"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+ "size_m": [
+  0.55,
+  0.55,
+  1.355
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/hanging_industrial_lamp",
+ "triangles": 9530,
+ "mount": "ceiling",
+ "glow": [
+  "glass",
+  "hanging_industrial_lamp"
+ ],
+ "light": 1.5,
+ "authors": [
+  "Kuutti Siitonen"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/hanging_industrial_lamp.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+   "size": 5436,
+   "sha256": "97e31aac7c350bc40294e78f39f66d5aa998ac2703be1d09b5dab9ae7027876f"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_emissive_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_emissive_1k.jpg",
+   "size": 40173,
+   "sha256": "ebf7fed3b0c1d6104d91b77195c7eb0e3da6927562ec4a612700b8afd7574099"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_nor_gl_1k.jpg",
+   "size": 753861,
+   "sha256": "ef524876a1a4c5b6d7fb4c652d21e55474ee85b50b8896537fd60e82b288b5f0"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_diff_1k.jpg",
+   "size": 708934,
+   "sha256": "22cafeccd4421495c860f8c522bb9e45eaa19fda6ec3a2365dcb5b1db66aad96"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_arm_1k.jpg",
+   "size": 835394,
+   "sha256": "888d78437900b43874af5195694c7b867568c9a96ef528846ad7d001f9e096ae"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_glass_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_glass_nor_gl_1k.jpg",
+   "size": 555604,
+   "sha256": "5393af7d78e85689cba7c7b198fafddcee540d3125ebd133799d56f19945d8bf"
+  },
+  {
+   "path": "polyhaven/hanging_industrial_lamp/hanging_industrial_lamp.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/hanging_industrial_lamp/hanging_industrial_lamp.bin",
+   "size": 344252,
+   "sha256": "12e8293535e816f1e8bebc94e95da092599909d3c1b9b6cc7384d90307db06ca"
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "id": "vintage_cabinet_01",
+ "name": "Vintage Cabinet 01",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
+ "size_m": [
+  2.022,
+  0.67,
+  2.235
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/vintage_cabinet_01",
+ "triangles": 61096,
+ "authors": [
+  "Rico Cilliers"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/vintage_cabinet_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/vintage_cabinet_01/vintage_cabinet_01_1k.gltf",
+   "size": 22562,
+   "sha256": "ce66c642cb13ba11bf7cde72bb58ad465dce1909dbef8a22dd55b28d857c1848"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_a_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_a_rough_1k.jpg",
+   "size": 133697,
+   "sha256": "a641d1ac6b43ca25eb1b26e631057b79c3f2ab1b39a3460a5894b5c3dd22b420"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_a_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_a_arm_1k.jpg",
+   "size": 157915,
+   "sha256": "0f5970977780b6dbb202f1371777b7b616dee9da7e01760eee306c2202ffeb17"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_a_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_a_nor_gl_1k.jpg",
+   "size": 109236,
+   "sha256": "08d64582202f32c8f2250ee2061dc870678ac694206f9b4edf2acd11e33323a4"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_b_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_b_rough_1k.jpg",
+   "size": 155539,
+   "sha256": "1f11ec7fdea1b6a9ce7ea8a3d2110f944860aeb72dce4d017b8d2880582dfb20"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/vintage_cabinet_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/vintage_cabinet_01/vintage_cabinet_01.bin",
+   "size": 1995776,
+   "sha256": "407c58be2c5efb1d41d549fcff6a57d18d025033803dcb241e57349dd65bcf60"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_b_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_b_nor_gl_1k.jpg",
+   "size": 52162,
+   "sha256": "c9580fbf1f69d7bc23817216e2954c713c87aceb5c4f04b9b1a5233c2cf2ce7b"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_a_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_a_diff_1k.jpg",
+   "size": 119782,
+   "sha256": "06453bb3e2811147a7558914437c20042f3f5c21b9c4f1d3488bdfe94f25f03f"
+  },
+  {
+   "path": "polyhaven/vintage_cabinet_01/textures/vintage_cabinet_01_b_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/vintage_cabinet_01/vintage_cabinet_01_b_diff_1k.jpg",
+   "size": 124307,
+   "sha256": "81967dbb387b205b2aa6f253165c8c44f60cdf5e57d9ceebf230fef21569b33a"
+  }
+ ]
+}

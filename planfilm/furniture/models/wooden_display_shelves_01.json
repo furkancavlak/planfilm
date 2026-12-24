@@ -1,0 +1,57 @@
+{
+ "id": "wooden_display_shelves_01",
+ "name": "Wooden Display Shelves 01",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+ "size_m": [
+  1.078,
+  0.371,
+  1.556
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/wooden_display_shelves_01",
+ "triangles": 3174,
+ "yaw_deg": 90,
+ "authors": [
+  "James Ray Cock"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_display_shelves_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf",
+   "size": 6795,
+   "sha256": "3784953c451b088d24ac1b0e6946c7f7bd589115f51e6549fdb8fe9f7c10600e"
+  },
+  {
+   "path": "polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_display_shelves_01/wooden_display_shelves_01_arm_1k.jpg",
+   "size": 164353,
+   "sha256": "33d6b769eafab3b1d8605b202cd41b0994b8c43df02dca5bdd86e942e390ff6a"
+  },
+  {
+   "path": "polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_display_shelves_01/wooden_display_shelves_01_nor_gl_1k.jpg",
+   "size": 54739,
+   "sha256": "04191c25bfb8e76314863b624233807792df64fa1a638c75d20788becb4cbb8c"
+  },
+  {
+   "path": "polyhaven/wooden_display_shelves_01/wooden_display_shelves_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_display_shelves_01/wooden_display_shelves_01.bin",
+   "size": 105988,
+   "sha256": "e6c000a780626e618c1f1c0c1ec2ec29e1452e7824055ba53b40963d857edfbe"
+  },
+  {
+   "path": "polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_display_shelves_01/wooden_display_shelves_01_diff_1k.jpg",
+   "size": 139254,
+   "sha256": "cb57e90d9588ce81e58ff7300e89956a6a3c45119165b858d921a5a2439cbeaf"
+  }
+ ]
+}
