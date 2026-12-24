@@ -1,7 +1,6 @@
 """Exterior characters for ``look.facade``: one drawing, four different shells.
 
-Standard library only. Blender scripts import this file by path as ``facades``
-(next to ``roofs`` and ``footprint``) and the package as ``planfilm.facades``.
+Standard library only.
 
 A character is a table of choices (roof type and its parameters, materials,
 window frame, shutters, door, details). ``outline`` and ``plan_roofs`` turn a
@@ -16,7 +15,7 @@ deck with the character's parapet for flat characters, a lean-to (shed) sloping
 away from the upper walls for pitched characters. Open terraces stay open.
 """
 
-from planfilm import footprint, roofs
+from . import footprint, roofs
 
 SLAB = 0.13  # structural roof slab over the top storey (as the original cornice)
 LOWER_MIN_AREA = 3.0  # m², smaller uncovered strips of a lower storey get no roof

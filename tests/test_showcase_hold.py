@@ -6,7 +6,8 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm import drafts, showcase, staging
+from planfilm import drafts
+from planfilm.building import showcase, staging
 from planfilm.camera import showcase_hold
 from planfilm.camera.showcase_camera import camera_path
 from planfilm.camera.tour import _check_walls, validate_tour

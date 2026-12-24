@@ -16,11 +16,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import access, brief, daylight, film_pack, looks, reuse
+from planfilm.landscape.environments import ENVIRONMENTS
+from planfilm.materials import looks
+
+from . import access, brief, daylight, film_pack, reuse
 from .agent_jobs import AgentJobs
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
-from .environments import ENVIRONMENTS
 from .flow import Flow
 from .furnishings import FURNISHINGS
 
@@ -106,7 +108,7 @@ def local_models():
 def look_swatches():
     """CSS colours for the look picker: four plank tones per floor, one paint per wall,
     and roof, wall and accent colours per exterior character (facade)."""
-    from .facades import SWATCHES
+    from planfilm.building.facades import SWATCHES
 
     return dict(
         floor={key: ["#" + tone for tone in value[1]] for key, value in looks.FLOORS.items()},

@@ -8,7 +8,7 @@ import math
 
 from mathutils import Matrix
 
-from planfilm import doors
+from . import doors
 
 FOOT = 0.012  # gap between the leaf and the floor boards
 HEAD = 0.062  # the head rail and its reveal above the leaf

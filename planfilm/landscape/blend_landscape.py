@@ -5,10 +5,10 @@ import math
 import bpy
 from mathutils import Matrix
 
-from planfilm import site_layout
-from planfilm.blend_estate import LAWN_Z, _turf
-from planfilm.blend_woodland import prototypes
-from planfilm.environments import GARDENS, environment, woodland
+from . import site_layout
+from .blend_estate import LAWN_Z, _turf
+from .blend_woodland import prototypes
+from .environments import GARDENS, environment, woodland
 
 
 def _landform(model, site, slope):

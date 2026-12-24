@@ -3,7 +3,7 @@
 import bpy
 from mathutils import Vector
 
-from .blend_rooms import area
+from planfilm.shared.blend import area
 
 
 def dusk(scene, model, levels, entry):

@@ -2,8 +2,8 @@
 
 import math
 
+from planfilm.building.showcase import FRAMES, HOLD_START
 from planfilm.shared.blend import curves
-from planfilm.showcase import FRAMES, HOLD_START
 
 from . import edit, film_shots
 from .showcase_camera import camera_path

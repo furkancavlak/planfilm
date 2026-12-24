@@ -12,13 +12,13 @@ class WindowLandscapeTests(unittest.TestCase):
             self,
             "blend_furniture",
             "lighting.blend",
-            "blend_materials",
-            "blend_stairs",
-            "blend_estate",
-            "blend_woodland",
+            "materials.blend",
+            "building.blend",
+            "landscape.blend_estate",
+            "landscape.blend_woodland",
         )
         self.studio = scene_stubs.load("blender_scene")
-        self.landscape = scene_stubs.load("blend_landscape")
+        self.landscape = scene_stubs.load("landscape.blend_landscape")
         self.landscape.surround = MagicMock()
         self.levels = [{"height": 3.1}, {"height": 3.5}, {"height": 2.9}]
         self.model = MagicMock()

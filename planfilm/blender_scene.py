@@ -15,19 +15,13 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from planfilm import (
-    blend_decor,
-    blend_doors,
-    blend_furniture,
-    blend_materials,
-    blend_packs,
-    blend_stairs,
-    doors,
-    looks,
-    packs,
-    render_device,
-)
+from planfilm import blend_decor, blend_furniture, blend_packs, packs, render_device
+from planfilm.building import doors
+from planfilm.building.blend import blend_doors, blend_stairs
 from planfilm.lighting import blend as lighting
+from planfilm.materials import looks
+from planfilm.materials.blend import blend_materials
+from planfilm.shared.rects import subtract
 
 IDENTITY = Matrix.Identity(4)
 
@@ -220,7 +214,7 @@ class Model:
         self.collection("01 | Slab & flooring")
         if not self.plates(level, holes):
             for room in level["rooms"]:
-                for x, y, w, d in blend_stairs.subtract(room["rect"], holes):
+                for x, y, w, d in subtract(room["rect"], holes):
                     self.surface(x, y, w, d, room["kind"])
         self.datum = IDENTITY
 
@@ -230,7 +224,7 @@ class Model:
         Orthogonal floors return False and keep their rectangle surfaces, as
         does any floor whose outline cannot be derived from its walls and rooms.
         """
-        from planfilm import footprint
+        from planfilm.building import footprint
 
         if not footprint.applies(level):
             return False
@@ -408,7 +402,7 @@ class Model:
         self.datum = IDENTITY
         if self.look.get("facade"):
             # The exterior character dresses outside faces only; rooms keep their paint.
-            from planfilm import blend_exterior
+            from planfilm.building.blend import blend_exterior
 
             first = (self.plan.get("floors") or [None])[0]
             blend_exterior.skin(self, level, list(self.group.objects), ground=level is first)
@@ -472,7 +466,7 @@ def setup(scene, model, level, args, holes):
         camera.ortho_scale = max(dx, dy * aspect) * 1.119 / min(aspect, 1)
         cam.location = rot @ ((low + high) / 2 + Vector((0, 0, 40 + dz)))
         camera.clip_end = 500
-        for x, y, w, d in blend_stairs.subtract((-500, -500, 1000, 1000), holes):
+        for x, y, w, d in subtract((-500, -500, 1000, 1000), holes):
             model.box(x + w / 2, -y - d / 2, -0.29, w, d, 0.105, "floor", 0)
     world = scene.world
     world.use_nodes = True
@@ -591,7 +585,7 @@ def window_landscape(model, plan, view, floor):
     """Keep legacy interiors on their original HDR and add gardens only when selected."""
     if view != "interior" or "environment" not in plan:
         return False
-    from planfilm import blend_landscape
+    from planfilm.landscape.blend import blend_landscape
 
     blend_landscape.window_view(model, plan["floors"], floor)
     return True

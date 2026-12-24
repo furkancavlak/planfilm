@@ -16,7 +16,8 @@ from pathlib import Path
 
 import bpy
 
-from planfilm import film_style, showcase
+from planfilm import film_style
+from planfilm.building import showcase
 from planfilm.camera import blend as camera
 from planfilm.camera import edit
 from planfilm.shared.blend import curves

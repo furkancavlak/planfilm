@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from planfilm import site_layout
+from . import site_layout
 
 
 class Pool(NamedTuple):

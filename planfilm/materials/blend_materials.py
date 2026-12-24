@@ -16,7 +16,7 @@ from pathlib import Path
 
 import bpy
 
-PACKAGE = Path(__file__).resolve().parent
+PACKAGE = Path(__file__).resolve().parents[1]
 
 
 def material_root():

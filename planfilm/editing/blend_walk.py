@@ -5,7 +5,7 @@ import math
 import bpy
 
 from planfilm import blend_explore_bath, blend_explore_study
-from planfilm import showcase
+from planfilm.building import showcase
 from planfilm.camera import walk
 from planfilm.lighting import blend as lighting
 
@@ -14,7 +14,7 @@ def _landing(model, levels):
     """Hang an original print on a solid return wall opposite a switchback landing."""
     if len(levels) < 2:
         return
-    from planfilm import blend_stairs
+    from planfilm.building.blend import blend_stairs
     from planfilm.blender_scene import frame
 
     ground, upper = levels[:2]

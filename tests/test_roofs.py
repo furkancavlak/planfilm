@@ -6,7 +6,7 @@ import os
 import random
 import unittest
 
-from planfilm import roofs
+from planfilm.building import roofs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -42,7 +42,7 @@ SHAPES = {
 
 
 def _plan_outline(path, floor=0):
-    from planfilm import footprint
+    from planfilm.building import footprint
 
     with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
         plan = json.load(fh)

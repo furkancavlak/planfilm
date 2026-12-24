@@ -3,7 +3,7 @@ import math
 import unittest
 from pathlib import Path
 
-from planfilm import doors, staging
+from planfilm.building import doors, staging
 
 PLAN = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
 

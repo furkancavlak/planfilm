@@ -4,7 +4,8 @@ import math
 import unittest
 from copy import deepcopy
 
-from planfilm import drafts, showcase
+from planfilm import drafts
+from planfilm.building import showcase
 from planfilm.camera import walk
 from planfilm.camera.showcase_camera import camera_path
 from planfilm.camera.tour import _check_cabinets, validate_tour

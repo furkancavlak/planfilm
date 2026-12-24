@@ -11,22 +11,14 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from planfilm import (
-    blend_assembly,
-    blend_blueprint,
-    blend_estate,
-    blend_facade,
-    blend_landscape,
-    blender_scene as studio,
-    explore_site,
-    film_style,
-    showcase,
-    site_layout,
-    staging,
-)
+from planfilm import blend_assembly, blender_scene as studio, film_style
+from planfilm.building import showcase, staging
+from planfilm.building.blend import blend_blueprint, blend_facade
 from planfilm.camera import blend as camera
 from planfilm.camera.tour import validate_tour
 from planfilm.editing import blend as editing
+from planfilm.landscape import explore_site, site_layout
+from planfilm.landscape.blend import blend_estate, blend_landscape
 from planfilm.shared.orient import canonical
 
 

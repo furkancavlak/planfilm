@@ -14,8 +14,8 @@ from unittest.mock import patch
 from PIL import Image
 
 from planfilm.agents import digest, read_plan
+from planfilm.building.showcase import events
 from planfilm.camera.walk import events as walk_events
-from planfilm.showcase import events
 from planfilm.studio import EXAMPLE, Workspace, make_server
 
 

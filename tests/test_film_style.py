@@ -7,8 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-from planfilm import agents, film_style, grading, lighting, looks, packs, render_device
-from planfilm.environments import ENVIRONMENTS
+from planfilm import agents, film_style, grading, lighting, packs, render_device
+from planfilm.landscape.environments import ENVIRONMENTS
+from planfilm.materials import looks
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))

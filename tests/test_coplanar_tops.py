@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class CoplanarTopTests(unittest.TestCase):
     def setUp(self):
-        scene_stubs.isolate(self, "blend_soft", "lighting.blend", "blend_materials")
+        scene_stubs.isolate(self, "blend_soft", "lighting.blend", "materials.blend")
         self.parts = []
 
     def box(self, x, y, z, w, d, h, mat, *rest):

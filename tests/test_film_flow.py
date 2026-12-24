@@ -11,9 +11,10 @@ from unittest.mock import patch
 import numpy as np
 import scene_plans
 
-from planfilm import agents, brief, film_pack, film_style, grading, looks
+from planfilm import agents, brief, film_pack, film_style, grading
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
+from planfilm.materials import looks
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -219,7 +220,8 @@ class Board(unittest.TestCase):
 
         sys.path.insert(0, str(ROOT / "tools"))
         import quality_board
-        from planfilm import facades, packs
+        from planfilm.building import facades
+        from planfilm import packs
 
         rows = quality_board.cases()
         self.assertEqual(len({r[0] for r in rows}), 12)

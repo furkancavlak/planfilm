@@ -10,7 +10,9 @@ woods that would cover the house in one of these shots are left out of the film
 
 import math
 
-from planfilm import environments, explore_site, film_style, site_layout, staging
+from planfilm import film_style
+from planfilm.building import staging
+from planfilm.landscape import environments, explore_site, site_layout
 
 from . import cinematography, edit
 

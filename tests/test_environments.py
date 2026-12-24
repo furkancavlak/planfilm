@@ -4,8 +4,8 @@ import math
 import unittest
 from types import SimpleNamespace
 
-from planfilm import explore_site, site_layout
-from planfilm.environments import (
+from planfilm.landscape import explore_site, site_layout
+from planfilm.landscape.environments import (
     ENVIRONMENTS,
     GARDENS,
     borders,

@@ -9,8 +9,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-from planfilm import looks
 from planfilm import presentation_plan
+from planfilm.materials import looks
 
 # Emission that matches the blueprint paper (2.45, 2.34, 2.13) for a white pixel.
 PAPER = (2.45, 2.34, 2.13)

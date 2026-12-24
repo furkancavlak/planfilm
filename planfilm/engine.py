@@ -13,6 +13,7 @@ import time
 import uuid
 from pathlib import Path
 
+from planfilm.building.showcase import events as showcase_events
 from planfilm.camera import edit as edit_film
 from planfilm.camera.explore import events as explore_events
 from planfilm.camera.tour import validate_tour
@@ -21,7 +22,6 @@ from planfilm.camera.walk import validate_walk
 
 from . import film_style
 from .agents import ROOT, VIEWS, digest, require, validate
-from .showcase import events as showcase_events
 
 
 MISSING_BLENDER = (

@@ -6,7 +6,7 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
-from planfilm.environments import GARDENS, environment, tones
+from .environments import GARDENS, environment, tones
 
 UP = Vector((0, 0, 1))
 

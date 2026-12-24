@@ -23,7 +23,7 @@ import json
 import math
 import random
 
-from planfilm import showcase as timing, staging
+from planfilm.building import showcase as timing, staging
 
 SEQUENCES = {
     "facade": "Cephe boyunca alçaktan kayar, bir pencereye yaklaşır, çatı kapanırken yükselir.",

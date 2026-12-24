@@ -270,7 +270,7 @@ class Brief(unittest.TestCase):
 
     def test_film_length_and_samples_follow_a_longer_opening(self):
         """A retimed staged opening that lengthens the film moves length and samples."""
-        from planfilm import showcase
+        from planfilm.building import showcase
         from planfilm.camera import walk
 
         extra = 96

@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from planfilm import footprint
+from planfilm.building import footprint
 
 ROOT2 = math.sqrt(2)
 # Outer face of the inclined wall x + y = 13 (thickness 0.2).

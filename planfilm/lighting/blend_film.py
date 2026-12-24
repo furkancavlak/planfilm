@@ -62,7 +62,7 @@ def _clear_keys(owner, path):
 
 def sky(scene, light):
     """The photographed sky in the light's colours, or a gradient when it is not installed."""
-    from planfilm.blend_materials import material_root
+    from planfilm.materials.blend import material_root
 
     name = "Film sky"
     world = bpy.data.worlds.get(name)

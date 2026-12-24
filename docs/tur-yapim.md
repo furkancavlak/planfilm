@@ -76,7 +76,7 @@ Sunum turunda çimin kökleri ve yatay dağılımı korunarak uç yüksekliği �
 
 ## Ses ve son teslim
 
-PlanFilm sessiz 3B kaynak klibi ve kare numaralı olay listesini üretir. Komut çıktısındaki `events` dizisi ve Studio’daki **Zaman çizelgesi** her olayın adını, başlangıç ve bitiş karesini, sahnedeki nesneyi içerir. Listeyi [hareket zamanlamasından](../planfilm/showcase.py) hesaplarız. Aşağıdaki sesler sonraki kurgu için öneridir.
+PlanFilm sessiz 3B kaynak klibi ve kare numaralı olay listesini üretir. Komut çıktısındaki `events` dizisi ve Studio’daki **Zaman çizelgesi** her olayın adını, başlangıç ve bitiş karesini, sahnedeki nesneyi içerir. Listeyi [hareket zamanlamasından](../planfilm/building/showcase.py) hesaplarız. Aşağıdaki sesler sonraki kurgu için öneridir.
 
 | Aralık | Ses kararı |
 | --- | --- |

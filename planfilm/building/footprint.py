@@ -1,7 +1,6 @@
 """Exact floor outlines for plans with inclined walls.
 
-Standard library only. Blender scripts import this file as ``footprint`` and
-the package as ``planfilm.footprint``. Plan metres throughout (+x right,
+Standard library only. Plan metres throughout (+x right,
 +y down); ``prisms`` alone converts to Blender axes (x, -y, z).
 
 On an oblique floor the room rectangles approximate the sloped perimeter with

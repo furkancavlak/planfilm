@@ -1,6 +1,8 @@
 """Shared tools inside Blender."""
 
-__all__ = ["curves"]
+import bpy
+
+__all__ = ["area", "curves"]
 
 
 def curves(id_data):
@@ -17,3 +19,16 @@ def curves(id_data):
             for bag in getattr(strip, "channelbags", []):
                 curves.extend(bag.fcurves)
     return curves
+
+
+def area(model, pos, size, power):
+    """A round, warm lamp of ``size`` metres."""
+    data = bpy.data.lights.new("Softbox", "AREA")
+    data.energy = power
+    data.shape = "DISK"
+    data.size = size
+    data.color = (1, 0.884, 0.769)
+    obj = bpy.data.objects.new("Softbox", data)
+    obj.location = pos
+    model.group.objects.link(obj)
+    return obj

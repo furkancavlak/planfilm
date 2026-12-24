@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from planfilm.site_layout import bounds, camera_span, garden_camera, planting, rise
+from planfilm.landscape.site_layout import bounds, camera_span, garden_camera, planting, rise
 
 
 class SiteLayoutTests(unittest.TestCase):

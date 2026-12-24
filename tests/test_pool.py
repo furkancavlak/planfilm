@@ -5,10 +5,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from planfilm import brief, explore_site
+from planfilm import brief
 from planfilm.agents import ROOT, digest, read_plan, validate
 from planfilm.camera.explore import shots
 from planfilm.camera.tour import validate_tour
+from planfilm.landscape import explore_site
 from planfilm.studio import EXAMPLE, Workspace
 
 WEB = ROOT / "web"

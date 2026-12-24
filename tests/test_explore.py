@@ -14,7 +14,7 @@ from planfilm.agents import ROOT, digest, read_plan
 from planfilm.camera.explore import _clear, events, shots
 from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour
-from planfilm.explore_site import pool_bounds
+from planfilm.landscape.explore_site import pool_bounds
 
 SOURCE = ROOT / "examples" / "avlu.json"
 

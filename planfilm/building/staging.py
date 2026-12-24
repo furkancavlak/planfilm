@@ -14,7 +14,7 @@ Pure standard library. Blender imports this file by path, so the storyboard impo
 falls back to a plain import outside the package.
 """
 
-from planfilm.showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end, walls_end
+from .showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end, walls_end
 
 KEY = "opening"
 CHOICES = {

@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
-from planfilm import presentation_plan, showcase, staging
+from planfilm import presentation_plan
 from planfilm.agents import validate
+from planfilm.building import showcase, staging
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -136,7 +137,7 @@ class PresentationPlanTests(unittest.TestCase):
         self.assertGreater(floor[0], floor[2])  # warm wood, not grey
 
     def test_floor_tones_follow_the_look(self):
-        from planfilm import looks
+        from planfilm.materials import looks
 
         light, _ = presentation_plan.render(self.ground, ppm=30)
         dark, _ = presentation_plan.render(self.ground, tones=looks.FLOORS["walnut"][1], ppm=30)

@@ -9,7 +9,7 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-from planfilm.shared.blend import curves
+from planfilm.shared.blend import area, curves
 
 
 def curtain(model, side, x, w, depth, height, phase):
@@ -102,18 +102,6 @@ def dress_window(model, level, m, w, t, sill, head):
                 phase,
             )
         break
-
-
-def area(model, pos, size, power):
-    data = bpy.data.lights.new("Softbox", "AREA")
-    data.energy = power
-    data.shape = "DISK"
-    data.size = size
-    data.color = (1, 0.884, 0.769)
-    obj = bpy.data.objects.new("Softbox", data)
-    obj.location = pos
-    model.group.objects.link(obj)
-    return obj
 
 
 def pendant(model, x, y, start, height, size):
@@ -315,9 +303,9 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
         canopy(model, level, ray)
 
     if landscape:
-        from planfilm.blend_landscape import grade_haze
+        from planfilm.landscape.blend import blend_landscape
 
-        grade_haze(scene, min(1.0, preset.sky_gain), preset.sky_color)
+        blend_landscape.grade_haze(scene, min(1.0, preset.sky_gain), preset.sky_color)
         # Trees can block the world; this fill represents the sky visible from the glazing.
         window_sky(model, level, SKY_FILL["skyline"])
     for obj in list(model.group.objects):
@@ -336,7 +324,7 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
             elif material == model.materials["opal"]:
                 lamp = area(model, obj.location - Vector((0, 0, 0.10)), 0.19, preset.pendant_power)
                 lamp.data.color = LAMP_COLOR
-    from planfilm.blend_materials import fixture_glow
+    from planfilm.materials.blend import fixture_glow
 
     fixture_glow(model.materials["light"], model.materials["opal"], bool(preset.spot_power))
     if getattr(model, "pack", None):
@@ -626,9 +614,9 @@ def interior(model, level, scene, key, cinema=False, *, landscape=False):
     bg = world.nodes.get("Background")
     bg.inputs[1].default_value = 2.75
     if landscape:
-        from planfilm.blend_landscape import sky
+        from planfilm.landscape.blend import blend_landscape
 
-        sky(scene, bg, key)
+        blend_landscape.sky(scene, bg, key)
     elif natural:
         outdoor_lighting(scene, environment, bg, key)
     else:

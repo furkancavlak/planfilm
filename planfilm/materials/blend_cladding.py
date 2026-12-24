@@ -25,7 +25,7 @@ from pathlib import Path
 
 import bpy
 
-PACKAGE = Path(__file__).resolve().parent
+PACKAGE = Path(__file__).resolve().parents[1]
 UV_NAME = "RoofUV"
 
 
@@ -521,7 +521,7 @@ USED = set()
 
 
 def _scanned(n, name, paths, size):
-    from planfilm.blend_materials import mean_rgb
+    from .blend_materials import mean_rgb
 
     _, tint, keep, frame, turn = SCANS[name]
     u, v = roof_coords(n) if frame == "roof" else facade_coords(n)

@@ -253,7 +253,7 @@ def light(model, preset):
 
 def finishes(materials, pack):
     """Give the code-built pieces the pack's scanned fabrics, woods and rugs."""
-    from planfilm import blend_materials
+    from planfilm.materials.blend import blend_materials
 
     root = packs.asset_root()
     for key, spec in pack.get("finishes", {}).items():

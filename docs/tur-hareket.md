@@ -2,7 +2,7 @@
 
 `--showcase` seçildiğinde kamera çizimden salona tek çekimde ilerler. Çatı arkadan öne kapanır, koltuklar ilk göründükleri anda gerçek boyutlarındadır. İzleyici tamamlanmış salonu beş saniye görür.
 
-[Tur sözleşmesi](contract.txt) çıktı alanlarını ve Studio bağlantılarını anlatır. [Zamanlama](../planfilm/showcase.py) kamera, model ve olay listesi için ortaktır.
+[Tur sözleşmesi](contract.txt) çıktı alanlarını ve Studio bağlantılarını anlatır. [Zamanlama](../planfilm/building/showcase.py) kamera, model ve olay listesi için ortaktır.
 
 ## 15 saniyelik turla karşılaştırma
 
@@ -33,7 +33,7 @@ Bu örnekler yöntem kaynağıdır. Uygulama mevcut Blender araçlarıyla yapıl
 
 [Yapı üreticisi](../planfilm/blend_showcase_build.py) her katı kendi kotunda kurar. [Avlu](../examples/avlu.json) için 49–132 arasında duvarlar yükselir. Doğramalar ve camlar 133–144 arasında oturur. İki katlı örnekte zemin kat 49–96, üst kat 97–144 aralığında kurulur. Alt kat tavanı ve üst kat döşemesi aynı çizgiyi izler. Merdiven boşluğu korunur.
 
-[Çatı](../planfilm/blend_facade.py) bitişik odaların üzerini örter ve açık terasları dışarıda bırakır. Blender’da şekil anahtarı (Shape Key) her levhanın yalnızca ön kenarını ilerletir. Arka kenar sabit kalır. Ana levha 145–186 boyunca kapanır. Saçaklar altı kare gecikmeyle 192’ye kadar gelir. Spotlar tavan altına gelince görünür ve aydınlatma on karede hedef güce ulaşır.
+[Çatı](../planfilm/building/blend_facade.py) bitişik odaların üzerini örter ve açık terasları dışarıda bırakır. Blender’da şekil anahtarı (Shape Key) her levhanın yalnızca ön kenarını ilerletir. Arka kenar sabit kalır. Ana levha 145–186 boyunca kapanır. Saçaklar altı kare gecikmeyle 192’ye kadar gelir. Spotlar tavan altına gelince görünür ve aydınlatma on karede hedef güce ulaşır.
 
 ## Zeminden bahçeye geçiş
 

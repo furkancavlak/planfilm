@@ -12,9 +12,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, showcase
+from planfilm import brief
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan, validate
+from planfilm.building import showcase
 from planfilm.camera import edit, explore, walk
 from planfilm.engine import edit_selection, find_blender, render_edit, tour_options
 from planfilm.shared import orient

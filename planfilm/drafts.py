@@ -7,10 +7,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from planfilm.building import showcase, staging
 from planfilm.camera import cinematography, edit, showcase_camera, tour, walk
 from planfilm.camera.walk import JOIN
 
-from . import film_style, showcase, staging
+from . import film_style
 from .agents import ROOT, require
 from .brief import CLIPS, TOURS
 from .engine import child_env, write

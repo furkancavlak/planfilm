@@ -5,9 +5,9 @@ import math
 import bpy
 from mathutils import Matrix
 
-from planfilm import blend_stairs
+from planfilm.shared.blend import area
+from planfilm.shared.rects import subtract
 
-from .blend_rooms import area
 
 
 def _panels(level, above):
@@ -18,7 +18,7 @@ def _panels(level, above):
     for room in level["rooms"]:
         if room["kind"] == "terrace":
             continue
-        pieces = blend_stairs.subtract(room["rect"], occupied)
+        pieces = subtract(room["rect"], occupied)
         occupied.extend(pieces)
         yield from pieces
 

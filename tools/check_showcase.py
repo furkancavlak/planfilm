@@ -14,13 +14,8 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from planfilm import (
-    blend_showcase_build,
-    blend_showcase_room,
-    blend_tour,
-    blender_scene as studio,
-    showcase,
-)
+from planfilm import blend_showcase_build, blend_showcase_room, blend_tour, blender_scene as studio
+from planfilm.building import showcase
 from planfilm.camera import blend as camera
 from planfilm.camera.tour import validate_tour
 
