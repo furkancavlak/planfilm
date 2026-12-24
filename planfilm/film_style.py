@@ -30,6 +30,8 @@ PRESETS = {
         "pack": "akdeniz",
     },
 }
+# Outside of a house whose owner chose none: a bare box would spoil the film.
+FACADE = "modern"
 # Furniture of a house whose owner chose neither a pack nor a furnishing style.
 PACKS = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "akdeniz", "iskandinav": "endustriyel"}
 
@@ -56,9 +58,9 @@ def dress(plan):
         return plan
     out = dict(plan)
     out.setdefault("opening", "staged")
+    out["look"] = {"facade": FACADE, **(out.get("look") or {})}
     if "pack" not in out and "furnishing" not in out:
-        facade = (out.get("look") or {}).get("facade")
-        out["pack"] = PACKS.get(facade, PACKS["modern"])
+        out["pack"] = PACKS[out["look"]["facade"]]
     return out
 
 

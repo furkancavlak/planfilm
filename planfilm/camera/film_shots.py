@@ -29,7 +29,7 @@ COVER = 0.05
 # Crown radius and lower edge of the tree shapes, in shares of the height.
 CROWNS = {"broadleaf": (0.42, 0.30), "palm": (0.40, 0.35), "cypress": (0.13, 0.08), "spruce": (0.32, 0.08)}
 # What a close look is worth taking of, best first.
-CLOSE = ("table", "coffee", "desk", "island", "bed")
+CLOSE = {"table": "Yemek masası", "coffee": "Sehpa", "desk": "Çalışma masası", "island": "Mutfak adası", "bed": "Yatak"}
 KITCHEN = ("island", "counter", "stove", "sink", "fridge", "cabinet")
 
 
@@ -251,7 +251,7 @@ def close_up(plan, frames, scene, rooms):
                     if edit._crosses_wall(level, eye, (*aim, 0), 0.05):
                         continue
                     shot = edit._build(
-                        0, level["rooms"][index]["name"], "detail", "slide", frames,
+                        0, CLOSE[item["kind"]], "detail", "slide", frames,
                         edit._moved(eye, (*aim, base + 0.55), "slide", 0.4), 30, outside=False,
                         exposure=1.0, sun=0.0, scene=scene, fstop=4.0, floor=floor, room=index,
                     )
@@ -261,7 +261,7 @@ def close_up(plan, frames, scene, rooms):
                     ):
                         continue
                     seen = cinematography.assess(level, local[len(local) // 2], yaw, 30, level["rooms"][index])
-                    score = (CLOSE.index(item["kind"]) * 0.15 + floor * 0.1 + seen["blank"], angle, reach)
+                    score = (list(CLOSE).index(item["kind"]) * 0.15 + floor * 0.1 + seen["blank"], angle, reach)
                     if best is None or score < best[0]:
                         best = score, shot
     return best and best[1]
