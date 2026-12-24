@@ -507,8 +507,6 @@ def setup(scene, model, level, args, holes):
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         scene.cycles.denoising_prefilter = "ACCURATE"
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        if hasattr(scene.cycles, "use_denoising_gpu"):
-            scene.cycles.use_denoising_gpu = True
         scene.cycles.filter_width = 1.13
 
     addon = bpy.context.preferences.addons.get("cycles")

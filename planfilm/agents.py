@@ -92,6 +92,14 @@ def validate(plan):
             check_key(plan)
         except ValueError as exc:
             require(False, str(exc))
+    if "film" in plan:
+        from .film_style import clean as clean_film
+
+        require(plan["film"] is not None, "Film tarzı boş olamaz.")
+        try:
+            clean_film(plan["film"])
+        except ValueError as exc:
+            require(False, str(exc))
     if "pack" in plan:
         from .packs import validate_choice
 

@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 from . import edit as edit_film
+from . import film_style
 from .agents import ROOT, VIEWS, digest, require, validate
 from .explore import events as explore_events
 from .showcase import events as showcase_events
@@ -347,7 +348,10 @@ def tour_options(plan, quality="draft", *, presentation=False, walk=False, edit=
         validate_walk(plan)
     if edit:
         edit_film.validate_edit(plan)
-    return TOUR_QUALITIES[quality]
+    width, samples = TOUR_QUALITIES[quality]
+    if edit and film_style.enabled(plan):
+        samples = min(samples, film_style.SAMPLES)
+    return width, samples
 
 
 def render_tour(
@@ -613,6 +617,10 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     if onstage:
         onstage("render", log_path, frames, 0)
     _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
+    if film_style.enabled(plan):
+        from . import film_grade
+
+        film_grade.folders(work, cuts)
     if onstage:
         onstage("qa")
     film = work / "film.mp4"

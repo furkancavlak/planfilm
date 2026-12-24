@@ -17,7 +17,10 @@ from pathlib import Path
 
 import bpy
 import edit
+import film_style
 import showcase
+
+FILM = None  # set by configure() for a plan with a film style
 
 
 def _key(target, field, value, frame):
@@ -102,12 +105,27 @@ def place(scene, setup, i):
     cam.data.dof.aperture_fstop = setup.fstop
 
 
+def _frame(scene, setup, i):
+    """Place a frame, then let the plan's film style light it."""
+    place(scene, setup, i)
+    if FILM is not None:
+        import blend_film
+
+        blend_film.place(scene, FILM, setup, i)
+
+
 def _still(scene, path):
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
 
-def configure(scene, args):
+def configure(scene, args, plan=None):
+    global FILM
+    FILM = None
+    if film_style.enabled(plan):
+        import blend_film
+
+        FILM = blend_film.Film(scene, plan)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2
@@ -127,7 +145,7 @@ def frames(scene, cuts, film_frames, out):
     """Stills of one-based film frames, written next to ``out`` as out.NNN.png."""
     for n in film_frames:
         setup, i = edit.locate(cuts, n)
-        place(scene, setup, i)
+        _frame(scene, setup, i)
         _still(scene, out.resolve().with_suffix(f".{n:03}.png"))
 
 
@@ -165,7 +183,7 @@ def render(scene, cuts, work, chosen=None):
         (folder / "done.json").unlink(missing_ok=True)
         began = time.monotonic()
         for i in range(s.frames):
-            place(scene, s, i)
+            _frame(scene, s, i)
             frame = folder / f"{i + 1:04}.png"
             _still(scene, frame)
             if not complete_png(frame):
