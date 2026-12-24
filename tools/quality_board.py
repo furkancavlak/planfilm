@@ -8,7 +8,8 @@ compare the boards: a change should improve every house, not only the one being 
     python tools/quality_board.py local/pano/sonra --beside local/pano/once
 
 Needs Blender and the furniture packs (local/assets); a pack that is missing is written on
-its frame. About four minutes with an RTX 4060 Ti.
+its frame. About two minutes with an RTX 4060 Ti. Each frame carries its render time, the
+share of its area that is burnt to white and, beside an earlier board, how far it moved.
 """
 
 import argparse
@@ -19,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -31,6 +32,7 @@ from planfilm.environments import ENVIRONMENTS  # noqa: E402
 HOUSES = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "klasik", "iskandinav": "endustriyel"}
 GARDENS = {"lavanta": "bodrum", "japon": "modern", "sonbahar": "iskandinav", "vaha": "ege"}
 TILE = (640, 360)
+WHITE = 215  # the view transform ends near 225: above this a white wall has lost its texture
 
 
 def cases():
@@ -87,21 +89,47 @@ def draw(exe, plan, folder, wanted, width, samples):
     return time.monotonic() - started
 
 
+def burnt(picture):
+    """Percent of the picture where even the darkest channel is as good as white."""
+    r, g, b = picture.convert("RGB").split()
+    darkest = ImageChops.darker(ImageChops.darker(r, g), b).histogram()
+    return 100 * sum(darkest[WHITE:]) / sum(darkest)
+
+
+def moved(before, after):
+    """Mean difference of two pictures, in percent of the full range."""
+    difference = ImageChops.difference(before.convert("RGB"), after.convert("RGB").resize(before.size))
+    return sum(ImageStat.Stat(difference).mean) / 3 / 2.55
+
+
 def board(folders, rows, font, out):
     """One board; with two folders every frame stands under its earlier self."""
     w, h, bar = *TILE, 34
     picture = Image.new("RGB", (4 * w, 3 * len(folders) * (h + bar)), (24, 32, 30))
     pen = ImageDraw.Draw(picture)
-    letters = ImageFont.truetype(font, 21) if font else ImageFont.load_default(21)
+    letters, small = (
+        ImageFont.truetype(font, n) if font else ImageFont.load_default(n) for n in (19, 15)
+    )
+    times = [json.loads(p.read_text("utf-8")) if (p := f / "times.json").is_file() else {} for f in folders]
     for index, (key, label, *_) in enumerate(rows):
+        earlier = None
         for k, folder in enumerate(folders):
             x, y = index % 4 * w, (index // 4 * len(folders) + k) * (h + bar)
             file = folder / f"{key}.png"
+            numbers = []
             if file.is_file():
                 with Image.open(file) as im:
-                    picture.paste(im.convert("RGB").resize((w, h), Image.LANCZOS), (x, y + bar))
+                    im = im.convert("RGB")
+                    picture.paste(im.resize((w, h), Image.LANCZOS), (x, y + bar))
+                numbers.append(f"beyaz %{burnt(im):.1f}")
+                if key in times[k]:
+                    numbers.append(f"{times[k][key]:.0f} sn")
+                if earlier:
+                    numbers.append(f"fark %{moved(earlier, im):.1f}")
+                earlier = im
             when = "" if len(folders) == 1 else ("Önce · ", "Sonra · ")[k]
             pen.text((x + 10, y + 5), f"{index + 1}. {when}{label}", font=letters, fill="white")
+            pen.text((x + w - 10, y + 8), " · ".join(numbers), font=small, fill=(190, 205, 198), anchor="ra")
     picture.save(out, quality=90)
 
 
@@ -130,8 +158,12 @@ def main():
     for key, _, facade, pack, garden, subject in rows:
         if not args.only or key in args.only:
             houses.setdefault((facade, pack, garden), {})[key] = subject
+    record = folder / "times.json"
+    times = json.loads(record.read_text("utf-8")) if record.is_file() else {}
     for (facade, pack, garden), wanted in houses.items():
         seconds = draw(exe, dressed(plan, facade, pack, garden), folder, wanted, args.width, args.samples)
+        times.update(dict.fromkeys(wanted, seconds / len(wanted)))
+        record.write_text(json.dumps(times), encoding="utf-8")
         print(", ".join(wanted), f"{seconds:.0f} s", flush=True)
     font = film_titles.font_file(exe)
     board([folder], rows, font, folder / "pano.jpg")
