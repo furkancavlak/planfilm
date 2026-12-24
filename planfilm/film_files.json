@@ -2,27 +2,6 @@
  "licence": "CC0-1.0",
  "files": [
   {
-   "path": "assets/polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.jpg",
-   "size": 3459427,
-   "sha256": "570e1878985993bf81433d785b4fa2d4ab9f6d32447706193089b11ff0851731",
-   "page": "https://polyhaven.com/a/clay_roof_tiles_02"
-  },
-  {
-   "path": "assets/polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_rough_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_rough_2k.jpg",
-   "size": 1392056,
-   "sha256": "a70d571203b80f763a6bcd4463330d8e2a5480ee6e29b559d1a05f1a61d5a81e",
-   "page": "https://polyhaven.com/a/clay_roof_tiles_02"
-  },
-  {
-   "path": "assets/polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_disp_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_disp_2k.jpg",
-   "size": 1011709,
-   "sha256": "9e289eef96763ea7f7034cb3d1997adf7f84c692dd76edbaf9512aaf35fce3b0",
-   "page": "https://polyhaven.com/a/clay_roof_tiles_02"
-  },
-  {
    "path": "assets/polyhaven/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
    "size": 3525377,
@@ -619,21 +598,6 @@
   }
  ],
  "textures": [
-  {
-   "id": "clay_roof_tiles_02",
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/clay_roof_tiles_02",
-   "tile_size_m": [
-    2.5,
-    2.5
-   ],
-   "maps": {
-    "color": "polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.jpg",
-    "roughness": "polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_rough_2k.jpg",
-    "displacement": "polyhaven/clay_roof_tiles_02/clay_roof_tiles_02_disp_2k.jpg"
-   }
-  },
   {
    "id": "rustic_stone_wall",
    "source": "polyhaven",

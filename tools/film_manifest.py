@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import fetch_materials  # noqa: E402
 
 PACK = "akdeniz"
-TEXTURES = ["polyhaven/clay_roof_tiles_02", "polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
+TEXTURES = ["polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
 MODELS = []
 MATERIALS = ["linen", "oak", "plaster", "rug", "stone", "veneer"]
 ROLES = {"color", "roughness", "displacement"}

@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import facades, footprint, roofs
+from . import blend_laying, facades, footprint, laying, roofs
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -296,7 +296,12 @@ def _faces_by(roof, tags):
     return verts, faces, downs
 
 
-def _cover_pieces(model, roof, sp, name):
+def _cover_material(sp, laid):
+    """Under real tiles lies only a dark sheet: no light and no view through the gaps."""
+    return "fx_underlay" if laid else sp["cover"]
+
+
+def _cover_pieces(model, roof, sp, name, laid):
     """The roof cover as one object per slope, so the slopes can arrive one by one."""
     pieces = []
     for k, (f, tag) in enumerate(zip(roof.faces, roof.tags)):
@@ -306,7 +311,7 @@ def _cover_pieces(model, roof, sp, name):
             ok=True, kind=roof.kind, vertices=roof.vertices, faces=[f], tags=["slope"],
             downhill=[roof.downhill[k]],
         )
-        pieces.append(_roof_mesh(model, one, {"slope"}, f"{name} {len(pieces) + 1}", sp["cover"], uv=True))
+        pieces.append(_roof_mesh(model, one, {"slope"}, f"{name} {len(pieces) + 1}", _cover_material(sp, laid), uv=True))
     return pieces
 
 
@@ -347,6 +352,8 @@ def _eave_edges(roof):
 
 
 def _caps(batch, roof, sp):
+    if sp.get("roof_pieces") == "tiles":
+        return  # the ridge has tiles of its own
     clay = sp["cover"] == "fx_clay_tile"
     for i, j in list(roof.ridges) + list(roof.hips):
         a, b = Vector(roof.vertices[i]), Vector(roof.vertices[j])
@@ -520,7 +527,13 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
             # The lower deck has no slab of its own.
             made.append(_roof_mesh(model, r, {"deck"}, name + " deck", f["deck"]))
     else:
-        made += _cover_pieces(model, r, sp, name + " cover")
+        laid = {
+            "tiles": blend_laying.tiled_roof, "sheets": blend_laying.sheet_roof,
+        }.get(sp.get("roof_pieces"), lambda *_: [])(model, r, name)
+        for obj in laid + blend_laying.roof_timbers(model, r, name, sp["soffit"]):
+            obj[ROOF_TAG] = 1
+            made.append(obj)
+        made += _cover_pieces(model, r, sp, name + " cover", bool(laid))
         made.append(_roof_mesh(model, r, {"soffit"}, name + " soffit", sp["soffit"]))
         made.append(_roof_mesh(model, r, {"eave_fascia"}, name + " fascia", sp["fascia"]))
         made.append(_roof_mesh(model, r, {"gable_end"}, name + " gable", sp["wall"]))
@@ -555,25 +568,36 @@ def stretch(obj, sweep, lag=0):
     if obj.name.startswith("Roof slab"):
         _unfold(obj, sweep, lag, back, depth)
         return
+    if obj.get("planfilm_laid"):
+        blend_laying.lay_roof([obj], sweep.edges[0][0] + lag, sweep.edges[-1][0] + lag)
+        return
     rear = -back  # plan y of the piece's rear edge
     last = sweep.edges[-1][0]
     start = next((t for t, edge in sweep.edges if edge > rear), last)
     end = next((t for t, edge in sweep.edges if edge >= rear + depth), last)
-    if " chimney" in obj.name:
+    sheet = bool(obj.active_material and obj.active_material.name == "fx_underlay")
+    if sheet:
+        start, end = last - 3, last  # the tiles above it are laid by now
+        obj.location.z -= 0.03
+    elif " chimney" in obj.name:
         # A chimney stands on the finished roof: it lands with the last piece.
         start, end = last - 8, last
-    elif " cover" not in obj.name:
+    elif " cover" in obj.name:
+        # The rafters stand before the cover comes down on them.
+        first = sweep.edges[0][0]
+        start = max(start, first + round(0.45 * (last - first)))
+    else:
         # Soffits, trims, gables and caps run the whole roof; they settle as the
         # last slope lands, so a bare soffit never shows from above.
         start = max(start, end - 8)
-    end = max(end, start + 8)
+    end = max(end, start + (3 if sheet else 8))
     home = obj.location.z
     obj.hide_render = True
     obj.keyframe_insert(data_path="hide_render", frame=start + lag - 1)
     obj.hide_render = False
     obj.keyframe_insert(data_path="hide_render", frame=start + lag)
     # Under-roof pieces would cover the slopes if they came from above.
-    under = any(k in obj.name for k in (" soffit", " fascia", " gable"))
+    under = sheet or any(k in obj.name for k in (" soffit", " fascia", " gable"))
     obj.location.z = home + (0.0 if under else LIFT)
     obj.keyframe_insert(data_path="location", index=2, frame=start + lag)
     obj.location.z = home
@@ -701,6 +725,7 @@ def _space(op, ops, length):
 
 def _surround(b, sp, M, x, op, entry):
     """Window or door surround in the wall's outer-face frame, centred at local x."""
+    out = sp.get("relief", 0.0)  # it reaches from the wall to the front of the facing
     w, sill, head = op["width"], op["sill"], op["head"]
     window = op["kind"] == "window"
     style = sp["window"]
@@ -714,11 +739,11 @@ def _surround(b, sp, M, x, op, entry):
     elif style == "surround":
         jamb = 0.16
         for side in (-1, 1):
-            b.box(sp["surround"], M, x + side * (w / 2 + jamb / 2), 0.012, sill - (0.06 if window else 0),
-                  jamb, 0.03, head - sill + 0.2 + (0.06 if window else 0))
-        b.box(sp["surround"], M, x, 0.012, head, w + 2 * jamb, 0.034, 0.2)
+            b.box(sp["surround"], M, x + side * (w / 2 + jamb / 2), 0.012 + out / 2, sill - (0.06 if window else 0),
+                  jamb, 0.03 + out, head - sill + 0.2 + (0.06 if window else 0))
+        b.box(sp["surround"], M, x, 0.012 + out / 2, head, w + 2 * jamb, 0.034 + out, 0.2)
         if window:
-            b.box(sp["sill"], M, x, 0.03, sill - 0.075, w + 0.26, 0.09, 0.075)
+            b.box(sp["sill"], M, x, 0.03 + out / 2, sill - 0.075, w + 0.26, 0.09 + out, 0.075)
     elif style == "deep":
         jamb = 0.2
         for side in (-1, 1):
@@ -758,7 +783,7 @@ def _shutters(b, sp, M, x, op, room, jamb):
         hinge = x + side * (w / 2 + jamb + 0.015)
         cx = hinge + side * leaf / 2
         for k in range(count):
-            y = 0.03 + k * 0.042
+            y = 0.03 + sp.get("relief", 0.0) + k * 0.042
             _leaf(b, sp, M, cx, y, op["sill"] + 0.01, leaf, h - 0.02)
             if k < count - 1:
                 b.box("fx_dark_metal", M, hinge + side * 0.01, y + 0.02, op["sill"] + h * 0.2, 0.02, 0.03, 0.05)
@@ -875,7 +900,36 @@ def dress(model, level, entry=None):
     if sp["pergola"] and entry is not None and best_glass:
         _pergola(tall, best_glass[0], best_glass[1], best_glass[2], level)
     bevel = {"fx_whitewash": 0.035}
-    return b.emit(model, "Facade", bevel=bevel) + tall.emit(model, "Facade tall", bevel=bevel)
+    made = b.emit(model, "Facade", bevel=bevel) + tall.emit(model, "Facade tall", bevel=bevel)
+    if sp.get("wall_pieces") == "stones":
+        walls = outside(level)
+        if walls:
+            low = -0.1 if is_ground(model, level) else 0.0
+            top = level["height"] + (facades.SLAB if _is_top(model, level) else 0.0)
+            made.append(blend_laying.stone_facing(model, walls, low, top, "Facade stones"))
+    return made
+
+
+def _is_top(model, level):
+    last = ((getattr(model, "plan", None) or {}).get("floors") or [None])[-1]
+    return level is last
+
+
+def outside(level):
+    """The outside faces of a storey with their openings, or [] without an outline."""
+    outer, holes = facades.outline(level)
+    if outer is None:
+        return []
+    found = []
+    rails = set(level.get("parapets", []))
+    for index, (x1, y1, x2, y2, _t) in enumerate(w[:5] for w in level.get("walls", [])):
+        length = math.hypot(x2 - x1, y2 - y1)
+        if index in rails or length < 0.3:
+            continue
+        ux, uy = (x2 - x1) / length, (y2 - y1) / length
+        found += [(x1 + ux * o["s"], y1 + uy * o["s"], ux, uy, o["width"], o["sill"], o["head"])
+                  for o in _openings(level, index)]
+    return laying.faces(outer, holes, found)
 
 
 def _matches(level, index, op, entry):
