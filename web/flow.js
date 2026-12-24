@@ -1,5 +1,5 @@
 import {scenePicker} from './scene.js'
-import {draw,mediaURL,pngData} from './plan.js'
+import {draw,mediaURL,pngData,decimal,typed} from './plan.js'
 import {groundRoute, paintRoute, importBounds} from './overlay.js'
 
 const $=id=>document.getElementById(id)
@@ -641,7 +641,7 @@ function choose(f){
       ai.checked=file
       if(hit.found){
         matchingWidth=hit.width
-        $('width').value=hit.width
+        $('width').value=typed(hit.width)
         // Approved records are reused as they are; models start only if the width changes.
         note('match','Bu çizim için onaylı plan bulundu. Aynı genişlikte kayıtlı sürüm kullanılır.'+
           (ai.pending?' Öneri ajanları onaylı kayıtta başlamaz; farklı genişlik yazarsan Devam’da başlar.':''))
@@ -664,7 +664,7 @@ $('next').onclick=()=>run(async()=>{
     const checked=await api('flow/preview',{source:'json',plan,prompt:'İzometrik görsel'})
     await begin('json',checked.plan)
   }else{
-    const width=$('width').valueAsNumber
+    const width=decimal($('width').value)
     if(!(width>=1&&width<=100))throw Error('Ölçek için toplam genişliği 1–100 metre arasında yaz.')
     const reused=width===matchingWidth
     // Same drawing and width as the preview an agent is bound to: keep it, nothing is re-sent.
