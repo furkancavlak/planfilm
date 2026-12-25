@@ -175,5 +175,42 @@ class ArrangeTests(unittest.TestCase):
         self.assertTrue(any(i["kind"] in ("chair", "sofa") for i in out["items"]))
 
 
+class FoundInHousesTests(unittest.TestCase):
+    """Faults that once came out of a whole house, each in the smallest room that shows it."""
+
+    @staticmethod
+    def small(kind, w, d, *openings):
+        return {
+            "name": "Kat", "height": 2.8, "items": [],
+            "walls": [[0, 0, w, 0, 0.2], [0, d, w, d, 0.2], [0, 0, 0, d, 0.2], [w, 0, w, d, 0.2]],
+            "openings": list(openings), "rooms": [{"name": "Oda", "kind": kind, "rect": [0, 0, w, d]}],
+        }
+
+    def laid(self, level):
+        out = arrange.furnish({"floors": [level]}, RECORDS)["floors"][0]
+        self.assertEqual(placement.faults(out, records=RECORDS), [])
+        return out
+
+    def test_a_lamp_over_a_table_beside_a_door_does_not_hang_in_the_way(self):
+        plan = arrange.furnish(house(1013), RECORDS)
+        self.assertEqual([f for level in plan["floors"] for f in placement.faults(level, records=RECORDS)], [])
+        self.assertTrue(any(i.get("model") == "pendant" for i in plan["floors"][0]["items"]))
+
+    def test_a_toilet_has_room_for_the_elbows(self):
+        for w, d in ((2.0, 2.4), (2.4, 1.9), (3.0, 2.2)):
+            with self.subTest(room=(w, d)):
+                level = self.laid(self.small("bath", w, d, dict(wall=1, offset=0.6, width=0.8, kind="door")))
+                bowl = next(i for i in level["items"] if i["kind"] == "toilet")
+                desk = arrange.Arranger(level, RECORDS)
+                self.assertGreaterEqual(desk.elbow(bowl, level["items"]), arrange.ELBOW[0])
+
+    def test_the_report_names_what_was_left_out_and_why(self):
+        level = self.small("living", 3.2, 2.6, dict(wall=1, offset=0.7, width=0.9, kind="door"))
+        few = {k: v for k, v in RECORDS.items() if k != "sofa"}
+        for records, why in ((RECORDS, "yer yok"), (few, "modeli yok")):
+            with self.subTest(why=why):
+                self.assertIn(f"konmadı: Oda, sofa, {why}", arrange.furnish({"floors": [level]}, records)["floors"][0]["laid"])
+
+
 if __name__ == "__main__":
     unittest.main()

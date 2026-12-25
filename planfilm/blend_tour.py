@@ -362,6 +362,9 @@ def main():
             cuts = edit.setups(plan)
         if not args.frames and not args.work:
             parser.error("--edit requires --work or --frames")
+    for level in plan.get("floors", []) if args.edit else []:
+        for line in level.get("laid", []):
+            print("PlanFilm: yerleşim", level.get("name", ""), line, flush=True)
     # The scene, facade, garden and every camera mode are laid out for a front
     # (+Y) entrance. Build a turned copy for a side or top entrance; the saved
     # plan, its opening indices and the validated route are left untouched.

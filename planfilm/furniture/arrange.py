@@ -20,6 +20,8 @@ from .placement import FRONT, Floor, middle
 GAP = 0.012  # between a wall and the back of a piece
 KEEP_ROOMS = ("terrace", "stairs", "balcony", "garage")
 TURNS = {"N": 0, "S": 180, "W": 270, "E": 90}
+# Metres each side of a toilet's middle line: the least when there is any choice, and enough.
+ELBOW = (0.3, 0.38)
 SMALL = 0.82  # a piece may shrink to this share of its real size, no further
 
 
@@ -98,6 +100,7 @@ class Arranger:
                 self.taken |= self.floor.blocks(item)
         self.broken = {(k, r) for k, r, _ in self.floor.ways(self.taken)}
         self.groups = itertools.count(1)
+        self.wanted = {}  # (room, kind of model) -> how many times it was looked for
         self.room = None
 
     # -- making and placing one piece ---------------------------------------
@@ -105,6 +108,8 @@ class Arranger:
     def choices(self, kind, small=SMALL):
         """(record, scale) of a kind: every model at its own size first, then smaller."""
         rows = self.kinds.get(kind, [])
+        if self.room is not None:
+            self.wanted[self.room.get("name") or self.room["kind"], kind] = tuple(self.room["rect"])
         for record in rows:
             for scale in (1.0, 0.92, 0.86, SMALL):
                 if scale >= max(small, record.get("least", SMALL)) - 1e-6:
@@ -524,9 +529,11 @@ class Arranger:
         for chair in chairs:
             self.put(chair)
         cx, cy = middle(table)
-        for record in self.kinds.get("pendant", [])[:1]:
-            lamp = self.make(record, "accent", cx, cy, 0, 1.0, z=round(min(1.66, self.level["height"] - 0.6), 3), mount="ceiling", group=group)
-            self.put(lamp)
+        for record, scale in self.choices("pendant", small=0.8):
+            # It hangs over the table, not in the way through a door beside it.
+            lamp = self.make(record, "accent", cx, cy, 0, scale, z=round(min(1.66, self.level["height"] - 0.6), 3), mount="ceiling", group=group)
+            if self.try_put(lamp, ways=False):
+                break
         self.on(table, "bowl", 0.03, 0.02)
         if not inside:
             board = self.against(room, "sideboard", "cabinet", lambda s, c, i, q: -0.5 * math.dist(middle(i), (cx, cy)) - (0.6 if s.windowed(c - q / 2, c + q / 2) else 0))
@@ -914,8 +921,10 @@ class Arranger:
                     continue
                 self.put(tray)
             basin = self._basin(room, group)
-            bowl = self.against(room, "toilet", "toilet", self._shy(room), gap=0.12)
-            value = 2 * bool(tray) + 2.2 * bool(basin) + 2.5 * bool(bowl) + (0.3 if tray and tray["rect"][2] > 0.85 else 0)
+            bowl = self.against(room, "toilet", "toilet", self._shy(room, ELBOW[0]), gap=0.12) or self.against(
+                room, "toilet", "toilet", self._shy(room), gap=0.12)
+            elbow = min(self.elbow(bowl, self.items), ELBOW[1]) if bowl else 0
+            value = 4 * elbow + 2 * bool(tray) + 2.2 * bool(basin) + 2.5 * bool(bowl) + (0.3 if tray and tray["rect"][2] > 0.85 else 0)
             value += 0.05 * bool(tray and self._far_from_doors(tray))
             made = self.items[before:]
             del self.items[before:]
@@ -948,14 +957,30 @@ class Arranger:
                 return item
         return None
 
-    def _shy(self, room):
-        """Score of a toilet: not the first thing seen from the door."""
+    def elbow(self, item, others):
+        """Metres from the middle line of a piece to the nearest wall or piece at its sides."""
+        fx, fy = FRONT[item["rotation"]]
+        cx, cy = middle(item)
+        deep, near = self.own(item)[1] / 2, 9.0
+        for shape in (*self.floor.walls, *(placement.corners(o) for o in others if o is not item and o["kind"] != "rug" and o.get("z", 0) < 1)):
+            local = [((x - cx) * fy - (y - cy) * fx, (x - cx) * fx + (y - cy) * fy) for x, y in shape]
+            if max(v for _, v in local) > -deep + 0.05 and min(v for _, v in local) < deep:
+                low, high = min(u for u, _ in local), max(u for u, _ in local)
+                if low >= 0 or high <= 0:
+                    near = min(near, low if low >= 0 else -high)
+        return near
+
+    def _shy(self, room, least=0.0):
+        """Score of a toilet: room for the elbows, and not the first thing seen from the door."""
         doors = [z for z, o in self.floor.zones]
 
         def score(side, c, item, w):
             cx, cy = middle(item)
             near = min((placement.distance(cx, cy, z) for z in doors), default=2)
-            return min(near, 2) * 0.4 - 0.25 * min(abs(c - w / 2 - side.low), abs(side.high - c - w / 2))
+            elbow = self.elbow(item, self.items)
+            if elbow < least:
+                return -99
+            return min(near, 2) * 0.4 + 3 * min(elbow, ELBOW[1]) - 0.1 * min(abs(c - side.low), abs(side.high - c))
         return score
 
     def laundry(self, room):
@@ -1049,6 +1074,22 @@ def roles(floors):
     return out
 
 
+def report(level, desk, records):
+    """What the owner may want to know of a laid floor, one line each, for the render log."""
+    lines = [f"kusur: {fault.text}" for fault in placement.faults(level, records=records)]
+    for (name, kind), (x, y, w, d) in desk.wanted.items():
+        here = [i for i in level["items"] if x <= middle(i)[0] <= x + w and y <= middle(i)[1] <= y + d]
+        if not any(kind in records.get(i.get("model"), {}).get("types", ()) for i in here):
+            lines.append(f"konmadı: {name}, {kind}, " + ("yer yok" if desk.kinds.get(kind) else "modeli yok"))
+    for item in level["items"]:
+        share = round(item.get("scale", 1) * min(item.get("stretch") or [1]), 2)
+        if share < 1:
+            lines.append(f"küçültüldü: {item['model']} x{share}")
+        elif not item.get("model") and item["kind"] not in placement.FLAT and not item.get("placed"):
+            lines.append(f"bakılmadı: {item['kind']}, ölçü kaydı yok")
+    return lines
+
+
 ORDER = ("kitchen", "living", "dining", "master", "children", "guest", "study", "play", "bath", "laundry", "closet", "hall")
 
 
@@ -1083,6 +1124,7 @@ def furnish(plan, records):
             else:
                 getattr(desk, role)(room)
         level["items"] = desk.items
+        level["laid"] = report(level, desk, records)
     return {**plan, "floors": floors}
 
 
