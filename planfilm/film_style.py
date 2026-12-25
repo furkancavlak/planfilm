@@ -20,7 +20,7 @@ PLAIN = "sade"
 CHOICES = {
     "tasev": (
         "Taş ev",
-        "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve aydınlık Akdeniz mobilyaları.",
+        "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve sıcak renkli Akdeniz mobilyaları.",
     ),
     PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }

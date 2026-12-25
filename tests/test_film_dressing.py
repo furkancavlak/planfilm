@@ -2,8 +2,11 @@
 
 import copy
 import json
+import types
 import unittest
 from pathlib import Path
+
+import scene_stubs
 
 from planfilm import film_style
 from planfilm.agents import contract as agents
@@ -90,6 +93,25 @@ class Dressing(unittest.TestCase):
         self.assertEqual(art[0]["h"], art[1]["h"])
         self.assertGreater(art[0]["h"], max(art[0]["rect"][2:]))
         self.assertFalse(styling.overlap(art[0]["rect"], art[1]["rect"]))
+
+
+    def test_a_kitchen_picture_never_hangs_over_the_units(self):
+        level = room()
+        level["rooms"][0]["kind"] = "kitchen"
+        level["items"] = [{"kind": "counter", "rect": [2.0, 0.12, 2.4, 0.6], "rotation": 0}]
+        art = [p for p in decor.dress(level) if p["kind"] == "art"]
+        self.assertTrue(art)
+        self.assertFalse(any(p["rect"][1] < 0.3 for p in art))
+
+
+class Shrubs(unittest.TestCase):
+    def test_no_leaf_or_twig_reaches_into_a_room(self):
+        scene_stubs.isolate(self, "furniture.blend", "lighting.blend", "materials.blend", "building.blend")
+        estate = scene_stubs.load("landscape.blend_estate")
+        planting = estate.Planting(None, 1.0, [[0, 0, 5, 4]])
+        spot = lambda x, y: types.SimpleNamespace(x=x, y=-y)  # noqa: E731
+        self.assertTrue(planting.indoors(spot(2, 4.5), spot(2, 4.05)))
+        self.assertFalse(planting.indoors(spot(2, 4.5), spot(6, 2)))
 
 
 class Meadow(unittest.TestCase):

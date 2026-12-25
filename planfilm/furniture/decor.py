@@ -26,7 +26,7 @@ _UPPER_HEIGHT = 0.72
 _ART_DEPTH = 0.035
 _SHELF_DEPTH = 0.22
 _BETWEEN = 0.13  # two pictures of a pair
-_ROOMS = {"living", "dining", "bedroom", "hall"}
+_ROOMS = {"living", "dining", "bedroom", "hall", "kitchen", "study"}
 
 
 def _walls(level):
@@ -219,6 +219,17 @@ def _pair(span):
     return width if width >= 0.44 else 0
 
 
+def _worked(items, face, lo, hi):
+    """Units stand along this stretch: it belongs to tiles and cabinets, not to pictures."""
+    for item in items:
+        if item["kind"] not in ("counter", "sink", "cabinet"):
+            continue
+        a0, a1 = _along(item["rect"], face["axis"])
+        if a0 < hi and lo < a1 and -0.05 <= _gap_to_face(item["rect"], face) <= 0.7:
+            return True
+    return False
+
+
 def rooms(level):
     """Pictures and a shelf for living and dining rooms, and a picture over a bed head."""
     result = []
@@ -252,6 +263,8 @@ def rooms(level):
                 ),
                 None,
             )
+            if room["kind"] == "kitchen" and (hi - lo < 1.6 or _worked(items, face, lo, hi)):
+                continue
             candidates.append((room, face, lo, hi, host))
     # Behind a sofa or a bed first, then the longest free stretch.
     candidates.sort(key=lambda c: (c[4] is None, -(c[3] - c[2])))
@@ -262,7 +275,7 @@ def rooms(level):
         count = per_room.setdefault(key, {"art": 0, "shelf": 0})
         if (face["wall"], face["normal"]) in used_faces:
             continue
-        limit = {"living": 2, "dining": 1, "bedroom": 1, "hall": 1}[kind]
+        limit = {"living": 2, "dining": 1, "bedroom": 1, "hall": 1, "kitchen": 1, "study": 1}[kind]
         if kind == "hall" and hi - lo < 1.4:
             continue
         if kind == "bedroom" and host is None:
@@ -279,7 +292,7 @@ def rooms(level):
                 span = min(span, a1 - a0)
                 top_of_host = {"sofa": 0.9, "bed": 1.05, "single": 1.0}.get(items[host]["kind"], 0.95)
                 bottom = top_of_host + 0.3
-            pair = _pair(span) if kind in ("living", "dining", "bedroom") else 0
+            pair = _pair(span) if kind != "hall" else 0
             if pair and bottom + pair * 1.32 > height - 0.35:
                 pair = 0
             width, h = (pair, pair * 1.32) if pair else _art_size(span)
