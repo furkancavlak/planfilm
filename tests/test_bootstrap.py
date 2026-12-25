@@ -36,7 +36,8 @@ class ScriptTextTests(unittest.TestCase):
         for name in ("kur.sh", "kur.ps1"):
             text = (REPO / name).read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r'^\s*\$?REPO\s*=\s*"[^"]+/[^"]+"\s*$', text, re.M)), 1, name)
-            self.assertEqual(len(re.findall(r'^\s*\$?BRANCH\s*=\s*"main"\s*$', text, re.M)), 1, name)
+            self.assertIn("/releases/latest", text, name)
+            self.assertNotIn("--branch main", text, name)
 
     def test_no_sudo_and_no_policy_change(self):
         kur_sh = (REPO / "kur.sh").read_text(encoding="utf-8")
@@ -64,6 +65,7 @@ class ShellSyntaxTests(unittest.TestCase):
 FAKES = {
     "git": r'''#!/bin/sh
 echo "git $*" >> "$FAKE_LOG"
+if [ -n "$REAL_GIT" ] && [ "$3" != remote ]; then exec "$REAL_GIT" "$@"; fi
 case "$1" in
   clone) for last; do :; done; mkdir -p "$last/planfilm" "$last/.git"
          if [ -n "$FAKE_CLONE_FAIL" ]; then : > "$last/partial.pack"; exit 128; fi
@@ -76,7 +78,14 @@ case "$1" in
 esac
 exit 0
 ''',
-    "curl": '#!/bin/sh\necho "curl $*" >> "$FAKE_LOG"\necho archive-bytes\n',
+    "curl": r'''#!/bin/sh
+echo "curl $*" >> "$FAKE_LOG"
+case "$*" in
+  *releases/latest) [ -n "$FAKE_OFFLINE" ] && exit 6
+                    printf '%s' "${FAKE_LATEST-https://github.com/furkancavlak/planfilm/releases/tag/v1.2.3}" ;;
+  *) echo archive-bytes ;;
+esac
+''',
     "tar": r'''#!/bin/sh
 echo "tar $*" >> "$FAKE_LOG"
 while read -r _; do :; done
@@ -93,8 +102,111 @@ def posix(path):
     return str(path).replace("\\", "/")
 
 
+class Releases:
+    """A small upstream with v1.0.0, v1.0.1, v2.0.0-beta.1 and a newer main, reached through the real git."""
+
+    def __init__(self, folder):
+        self.git, self.path, self.clock = shutil.which("git"), folder / "upstream", 1_700_000_000
+        self.path.mkdir()
+        self.run("init", "--quiet", "--initial-branch=main")
+        for name, tag in (("a", "v1.0.0"), ("b", "v1.0.1"), ("c", "v2.0.0-beta.1"), ("d", None)):
+            self.commit(name, tag)
+        self.env = {
+            "REAL_GIT": posix(self.git), "REAL_PATH": os.environ["PATH"], "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": f"url.{self.path.as_uri()}.insteadOf",
+            "GIT_CONFIG_VALUE_0": "https://github.com/furkancavlak/planfilm.git",
+            "GIT_CONFIG_KEY_1": "core.autocrlf", "GIT_CONFIG_VALUE_1": "false",
+        }
+
+    def run(self, *args, at=None):
+        who = {f"GIT_{role}_{field}": value for role in ("AUTHOR", "COMMITTER")
+               for field, value in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", f"{self.clock} +0000"))}
+        unsigned = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
+        return subprocess.run([self.git, "-C", str(at or self.path), *unsigned, *args], check=True, capture_output=True,
+                              text=True, timeout=60, env={**os.environ, **who}).stdout.strip()
+
+    def commit(self, name, tag=None, at=None):
+        at = at or self.path
+        self.clock += 60
+        (at / "planfilm").mkdir(exist_ok=True)
+        (at / "planfilm" / "__init__.py").write_text(name, encoding="ascii")
+        (at / "install.py").touch()
+        (at / "start.cmd").write_bytes(b'@echo start-cmd>>"%FAKE_LOG%"\r\n')
+        self.run("add", "-A", at=at)
+        self.run("commit", "--quiet", "-m", name, at=at)
+        if tag:
+            self.run("tag", tag, at=at)
+
+    def installed(self, target):
+        return (target / "planfilm" / "__init__.py").read_text(encoding="ascii")
+
+
+def latest(tag):
+    return {"FAKE_LATEST": "https://github.com/furkancavlak/planfilm/releases" + (f"/tag/{tag}" if tag else "")}
+
+
+class ReleaseTests:
+    """What either installer does with a real clone. ``self.kur(**env)`` runs it, ``self.target()`` is the folder."""
+
+    def setUp(self):
+        super().setUp()
+        if not shutil.which("git"):
+            self.skipTest("git not found")
+        self.prepare()
+        self.up = Releases(self.home.parent)
+
+    def expect(self, name, **env):
+        result, _log = self.kur(**{**self.up.env, **env})
+        said = result.stdout + result.stderr
+        self.assertEqual(self.up.installed(self.target()), name, said)
+        return said
+
+    def test_latest_release_then_the_next_one(self):
+        self.expect("a", **latest("v1.0.0"))
+        self.expect("b", **latest("v1.0.1"))
+        self.assertIn("v1.0.1", self.expect("b", **latest("v1.0.1")))
+
+    def test_a_chosen_version_needs_no_lookup(self):
+        self.expect("c", PLANFILM_VERSION="v2.0.0-beta.1", FAKE_OFFLINE="1")
+        self.expect("c", **latest("v1.0.1"))  # a test release is not left without being asked
+        self.expect("b", PLANFILM_VERSION="v1.0.1")
+        self.expect("d", PLANFILM_VERSION="main")
+        self.up.commit("e")
+        self.expect("e", PLANFILM_VERSION="main")
+
+    def test_an_older_install_of_main_moves_to_the_release_but_never_back(self):
+        self.expect("d", PLANFILM_VERSION="main")
+        self.expect("d", **latest("v1.0.1"))
+        self.up.commit("e", "v2.0.0")
+        self.expect("e", **latest("v2.0.0"))
+
+    def test_an_install_made_before_releases_is_moved(self):
+        # The former installer cloned the main branch itself.
+        subprocess.run([self.up.git, "clone", "--quiet", "--depth", "1", "https://github.com/furkancavlak/planfilm.git",
+                        str(self.target())], check=True, timeout=60, env={**os.environ, **self.up.env})
+        self.up.commit("e", "v2.0.0")
+        self.expect("e", **latest("v2.0.0"))
+
+    def test_own_commits_and_a_missing_version_leave_the_install_alone(self):
+        self.expect("a", **latest("v1.0.0"))
+        self.expect("a", PLANFILM_VERSION="v9.9.9")
+        self.expect("a", FAKE_OFFLINE="1")
+        self.up.commit("mine", at=self.target())
+        self.expect("mine", **latest("v1.0.1"))
+
+    def test_nothing_is_written_without_a_version(self):
+        for env in (latest(None), {"FAKE_OFFLINE": "1"}, {"PLANFILM_VERSION": "--upload-pack=x"},
+                    {"PLANFILM_VERSION": "v9.9.9"}):
+            with self.subTest(env=env):
+                result, log = self.kur(**{**self.up.env, **env})
+                self.assertFalse(self.target().exists(), result.stdout + result.stderr)
+                self.assertEqual([p.name for p in self.home.iterdir() if p.name.startswith(".planfilm")], [])
+                self.assertNotIn("start-cmd", log)
+                self.assertNotIn("--branch main", log)
+
+
 @unittest.skipUnless(find_sh(), "no POSIX sh available")
-class KurShBehaviourTests(unittest.TestCase):
+class KurShBase(unittest.TestCase):
     """kur.sh with a temporary HOME and fake git/curl/tar/python3 on a minimal PATH (no network)."""
 
     def setUp(self):
@@ -135,17 +247,19 @@ class KurShBehaviourTests(unittest.TestCase):
     def target(self):
         return self.home / "PlanFilm"
 
+
+class KurShBehaviourTests(KurShBase):
     def test_fresh_install_prefers_git(self):
         self.fakes("git", "curl", "tar", "python3")
         result, log = self.kur()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlak/planfilm.git", log)
-        self.assertNotIn("curl", log)
+        self.assertIn("git clone --depth 1 --branch v1.2.3 -c advice.detachedHead=false https://github.com/furkancavlak/planfilm.git", log)
+        self.assertNotIn("archive", log)
         self.assertTrue((self.target() / "install.py").is_file())
         self.assertIn("python install.py --ask --foreground", log)
 
     def test_new_target_receives_the_whole_clone(self):
-        self.fakes("git", "python3")
+        self.fakes("git", "curl", "python3")
         result, _log = self.kur()
         self.assertEqual(result.returncode, 0, result.stderr)
         for name in (".git", ".gitignore", ".github", "install.py", "planfilm"):
@@ -153,7 +267,7 @@ class KurShBehaviourTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.home.iterdir()], ["PlanFilm"])
 
     def test_existing_empty_target_is_kept_and_filled(self):
-        self.fakes("git", "python3")
+        self.fakes("git", "curl", "python3")
         self.target().mkdir()
         before = os.stat(self.target()).st_ino
         result, log = self.kur()
@@ -165,7 +279,7 @@ class KurShBehaviourTests(unittest.TestCase):
         self.assertIn("python install.py --ask --foreground", log)
 
     def test_interrupted_clone_leaves_nothing_and_the_next_run_works(self):
-        self.fakes("git", "python3")
+        self.fakes("git", "curl", "python3")
         result, log = self.kur(FAKE_CLONE_FAIL="1")
         self.assertEqual(result.returncode, 1)
         self.assertIn("git clone", log)
@@ -184,11 +298,23 @@ class KurShBehaviourTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_archive_of_main_when_chosen(self):
+        self.fakes("curl", "tar", "python3")
+        _result, log = self.kur(PLANFILM_VERSION="main")
+        self.assertIn("/archive/refs/heads/main.tar.gz", log)
+        self.assertNotIn("releases/latest", log)
+
+    def test_git_without_curl_needs_a_chosen_version(self):
+        self.fakes("git", "python3")
+        result, log = self.kur()
+        self.assertEqual((result.returncode, log), (1, ""))
+        self.assertIn("PLANFILM_VERSION", result.stderr)
+
     def test_archive_when_git_is_missing(self):
         self.fakes("curl", "tar", "python3")
         result, log = self.kur()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("curl -fsSL https://github.com/furkancavlak/planfilm/archive/refs/heads/main.tar.gz", log)
+        self.assertIn("curl -fsSL https://github.com/furkancavlak/planfilm/archive/refs/tags/v1.2.3.tar.gz", log)
         self.assertIn("tar -xzf -", log)
         self.assertTrue((self.target() / "install.py").is_file())
         self.assertEqual([p.name for p in self.home.iterdir()], ["PlanFilm"], "no staging folder left behind")
@@ -209,44 +335,67 @@ class KurShBehaviourTests(unittest.TestCase):
         (self.target() / "install.py").touch()
 
     def test_clone_of_another_repository_is_not_pulled(self):
-        self.fakes("git", "python3")
+        self.fakes("git", "curl", "python3")
         self.existing_clone()
         result, log = self.kur(FAKE_ORIGIN="https://github.com/someone/fork.git")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("remote get-url origin", log)
-        self.assertNotIn("pull", log)
+        self.assertNotIn("fetch", log)
         self.assertIn("python install.py --ask --foreground", log)
 
-    def test_clean_clone_of_this_repository_is_pulled(self):
-        self.fakes("git", "python3")
+    def test_only_a_clean_clone_of_this_repository_is_updated(self):
+        self.fakes("git", "curl", "python3")
         self.existing_clone()
         _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlak/planfilm.git")
-        self.assertIn("pull --ff-only", log)
+        self.assertIn("fetch --quiet origin refs/tags/v1.2.3:refs/tags/v1.2.3", log)
         _result, log = self.kur(FAKE_ORIGIN="https://github.com/furkancavlak/planfilm", FAKE_DIRTY="1")
-        self.assertEqual(log.count("pull --ff-only"), 1, "a dirty tree must not be pulled")
+        self.assertEqual(log.count("fetch"), 1, "a dirty tree must not be updated")
+
+
+class KurShReleaseTests(ReleaseTests, KurShBase):
+    def prepare(self):
+        self.fakes("git", "curl", "python3")
 
 
 FAKE_GIT_CMD = r"""@echo off
 echo git %*>>"%FAKE_LOG%"
+if defined REAL_GIT if not "%3"=="remote" goto real
 if "%1"=="clone" goto clone
 if "%3"=="remote" echo %FAKE_ORIGIN%
 exit /b 0
+:real
+set "PATH=%PATH%;%REAL_PATH%"
+"%REAL_GIT%" %*
+exit /b %errorlevel%
 :clone
-mkdir "%~7\planfilm"
+if not "%~2"=="" (
+  shift
+  goto clone
+)
+mkdir "%~1\planfilm"
 if defined FAKE_CLONE_FAIL (
-  type nul > "%~7\partial.pack"
+  type nul > "%~1\partial.pack"
   exit /b 128
 )
-type nul > "%~7\install.py"
-type nul > "%~7\.gitignore"
-mkdir "%~7\.git"
-copy /y "%FAKE_START%" "%~7\start.cmd" >nul
+type nul > "%~1\install.py"
+type nul > "%~1\.gitignore"
+mkdir "%~1\.git"
+copy /y "%FAKE_START%" "%~1\start.cmd" >nul
 exit /b 0
 """
 
 
+# A function wins over the cmdlet of the same name, so no test asks GitHub for the latest release.
+FAKE_WEB = """function Invoke-WebRequest {
+  if ($env:FAKE_OFFLINE) { throw 'offline' }
+  $page = if ($env:FAKE_LATEST) { $env:FAKE_LATEST } else { 'https://github.com/furkancavlak/planfilm/releases/tag/v1.2.3' }
+  [pscustomobject]@{ BaseResponse = [pscustomobject]@{ ResponseUri = [Uri]$page } }
+}
+"""
+
+
 @unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "kur.ps1 runs on Windows PowerShell")
-class KurPs1BehaviourTests(unittest.TestCase):
+class KurPs1Base(unittest.TestCase):
     """kur.ps1 run as `irm ... | iex` would run it, with a temp USERPROFILE and a fake git.cmd."""
 
     def setUp(self):
@@ -268,7 +417,7 @@ class KurPs1BehaviourTests(unittest.TestCase):
         full.update(env)
         result = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-             "Get-Content -Raw -LiteralPath $env:KUR_PS1 | Invoke-Expression"],
+             FAKE_WEB + "Get-Content -Raw -LiteralPath $env:KUR_PS1 | Invoke-Expression"],
             env=full, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120,
         )
         return result, self.log.read_text(encoding="ascii", errors="replace")
@@ -279,9 +428,11 @@ class KurPs1BehaviourTests(unittest.TestCase):
     def entries(self):  # PowerShell itself creates AppData under USERPROFILE
         return [p.name for p in self.home.iterdir() if p.name != "AppData"]
 
+
+class KurPs1BehaviourTests(KurPs1Base):
     def test_fresh_install_clones_via_staging_and_runs_start_cmd(self):
         result, log = self.kur()
-        self.assertIn("git clone --depth 1 --branch main https://github.com/furkancavlak/planfilm.git", log)
+        self.assertIn("git clone --depth 1 --branch v1.2.3 -c advice.detachedHead=false https://github.com/furkancavlak/planfilm.git", log)
         self.assertTrue((self.target() / "install.py").is_file(), result.stdout + result.stderr)
         self.assertEqual(self.entries(), ["PlanFilm"])
         self.assertIn("start-cmd", log)
@@ -318,10 +469,15 @@ class KurPs1BehaviourTests(unittest.TestCase):
         shutil.copy(self.start, self.target() / "start.cmd")
         _result, log = self.kur(FAKE_ORIGIN="git@github.com:someone/fork.git")
         self.assertIn("remote get-url origin", log)
-        self.assertNotIn("pull", log)
+        self.assertNotIn("fetch", log)
         self.assertIn("start-cmd", log)
         _result, log = self.kur(FAKE_ORIGIN="git@github.com:FurkanCavlak/planfilm.git")
-        self.assertIn("pull --ff-only", log)
+        self.assertIn("fetch --quiet origin refs/tags/v1.2.3:refs/tags/v1.2.3", log)
+
+
+class KurPs1ReleaseTests(ReleaseTests, KurPs1Base):
+    def prepare(self):
+        pass
 
 
 @unittest.skipUnless(shutil.which("powershell"), "Windows PowerShell not available")
