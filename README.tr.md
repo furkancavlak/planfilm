@@ -98,7 +98,7 @@ Model çağrıları seçtiğin sağlayıcıya gider, hesabının kotasını tük
 
 ## Kurulum
 
-Depoyu indir, sonra PlanFilm'i bilgisayarına uygun yoldan başlat. Kendi Python paketlerini kurar ve tarayıcında `http://127.0.0.1:8848/` adresinde açılır.
+[Son sürümü](https://github.com/furkancavlak/planfilm/releases/latest) indir (Source code, zip), sonra PlanFilm'i bilgisayarına uygun yoldan başlat. Kendi Python paketlerini kurar ve tarayıcında `http://127.0.0.1:8848/` adresinde açılır.
 
 <div align="center">
 
@@ -106,7 +106,7 @@ Depoyu indir, sonra PlanFilm'i bilgisayarına uygun yoldan başlat. Kendi Python
 
 </div>
 
-Ya da önce indirmeden, terminalde tek satırla. Ev klasöründe `PlanFilm` adlı bir klasöre kurar.
+Ya da önce indirmeden, terminalde tek satırla. Son sürümü ev klasöründeki `PlanFilm` klasörüne kurar; güncellemek için yeniden çalıştır.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.sh | sh
