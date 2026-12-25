@@ -100,15 +100,12 @@ python tools/readme/check_links.py README.md README.tr.md
 
 ## Katkı şartları
 
-Pull request'teki kutuyu işaretleyerek şu beş maddeyi kabul edersin:
+Pull request'teki kutuyu işaretleyerek şu dört maddeyi kabul edersin:
 
 - **Lisans.** Katkın (kod, metin, görsel, model) PlanFilm'in geri kalanı gibi [MIT lisansıyla](LICENSE) yayımlanır. Katkın senin kalır; herkes onu bu lisansla kullanabilir, ücretli ürünlerde de.
 - **Gönderme hakkı.** Gönderdiğini sen yaptın ya da bu lisansla paylaşmaya hakkın var. Gönderdiğini okudun. Yapay zekâya yazdırdıysan da sorumlusu sensin.
 - **Ödeme yok.** Katkı gönüllüdür. PlanFilm ya da ona dayanan ücretli bir ürün ileride para kazansa bile, Furkan Cavlak ile yazılı bir anlaşman yoksa sana ödeme ya da pay hakkı doğurmaz.
 - **Garanti ve destek borcu yok.** Katkını olduğu gibi verirsin, ona destek vermek zorunda değilsin. PlanFilm de sana destek borçlu değildir; bir katkıyı almayabilir ya da sonradan çıkarabilir.
-- **Bundan sonrası için.** Bu şartlar, bu bölüm eklendikten sonra açılan pull request'leri kapsar, öncekileri kapsamaz.
-
-Bu, sade dille yazılmış bir metindir; bir avukat incelemedi.
 
 ## Dil
 

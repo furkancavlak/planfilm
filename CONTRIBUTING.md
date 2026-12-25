@@ -100,15 +100,12 @@ python tools/readme/check_links.py README.md README.tr.md
 
 ## Contribution terms
 
-By ticking the box in the pull request you accept these five points:
+By ticking the box in the pull request you accept these four points:
 
 - **Licence.** Your contribution (code, text, pictures, models) is published under the [MIT licence](LICENSE), like the rest of PlanFilm. It stays yours; everyone may use it under that licence, also in paid products.
 - **Your right to send it.** You made it, or you are allowed to share it under this licence. You have read what you send. If an AI tool wrote it, you are still the one responsible for it.
 - **No payment.** Contributing is voluntary. It gives you no right to payment or a share, even if PlanFilm or a paid product built on it earns money one day, unless Furkan Cavlak agreed to it with you in writing.
 - **No warranty, no support duty.** You give the contribution as it is and owe no support for it. PlanFilm owes you no support either, and may decline a contribution or remove it later.
-- **From now on.** These terms cover pull requests opened after this section was added, not earlier ones.
-
-This is a plain-language text; a lawyer has not reviewed it.
 
 ## Language
 
