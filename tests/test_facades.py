@@ -117,6 +117,21 @@ class RoofTests(unittest.TestCase):
         # Every sloped face has a downhill direction for the tile courses.
         self.assertTrue(all(d is not None for d, t in zip(roof.downhill, roof.tags) if t == "slope"))
 
+    def test_the_slab_stays_behind_the_parapet_of_a_flat_roof(self):
+        def reach(points):
+            return [f(p[k] for p in points) for k in (0, 1) for f in (min, max)]
+
+        for level in two_storey():
+            outer, holes = facades.outline(level)
+            for name in ("modern", "bodrum"):
+                spec = facades.CHARACTERS[name]
+                wall = reach(facades.roof_for(spec, outer, holes, level["height"]).vertices)
+                slab = reach(facades.slab_rings(outer, holes, True)[0])
+                for side, sign in enumerate((1, -1, 1, -1)):
+                    inside = sign * (slab[side] - wall[side]) - spec["coping"]
+                    self.assertAlmostEqual(inside, facades.SLAB_INSET, places=4)
+            self.assertEqual(facades.slab_rings(outer, holes, False), [outer, *holes])
+
     def test_flat_parapet_heights(self):
         level = avlu()["floors"][0]
         for key in ("modern", "bodrum"):

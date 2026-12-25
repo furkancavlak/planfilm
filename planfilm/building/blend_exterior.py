@@ -495,14 +495,15 @@ def roof(model, level, top, above=None, drop=0.0):
     model.datum = IDENTITY
     made = []
     flat = sp["roof"] == "flat"
+    planned = facades.plan_roofs(level, sp, above)
     if top:
         outer, holes = facades.outline(level)
         if outer is not None:
-            plates = footprint.convex([outer] + list(holes))
+            plates = footprint.convex(facades.slab_rings(outer, holes, any(r.kind == "flat" for _, r in planned)))
             deck = blend_cladding.ensure(model, sp["deck"]) if flat else "slate"
             obj = model.mesh(*footprint.prisms(plates, z, z + facades.SLAB), "Roof slab", IDENTITY, deck)
             obj[ROOF_TAG] = 1
-            # The slab edge is flush with the outer wall face: it takes the wall finish.
+            # The slab edge shows until the parapet stands: it takes the wall finish.
             obj.data.materials.append(model.materials[blend_cladding.ensure(model, sp["wall"])])
             for poly in obj.data.polygons:
                 if abs(poly.normal.z) < 0.5:
@@ -510,7 +511,7 @@ def roof(model, level, top, above=None, drop=0.0):
             made.append(obj)
         if outer is not None and sp.get("deck") == "fx_gravel":
             made += _roof_terrace(model, level, sp, outer, z + facades.SLAB)
-    for role, plan_roof in facades.plan_roofs(level, sp, above):
+    for role, plan_roof in planned:
         if not plan_roof.ok:
             print("PlanFilm: roof skipped:", plan_roof.reason)
             continue

@@ -18,6 +18,7 @@ away from the upper walls for pitched characters. Open terraces stay open.
 from . import footprint, roofs
 
 SLAB = 0.13  # structural roof slab over the top storey (as the original cornice)
+SLAB_INSET = 0.005  # how far its edge stays behind the parapet of a flat roof
 LOWER_MIN_AREA = 3.0  # m², smaller uncovered strips of a lower storey get no roof
 
 # Materials are names resolved by blend_cladding.RECIPES.
@@ -272,6 +273,22 @@ def roof_for(spec, outer, holes, base, lean=None):
         coping_overhang=flat["coping"],
         coping_thickness=flat["coping_thickness"],
     )
+
+
+def slab_rings(outer, holes, flat):
+    """Rings of the roof slab; ``flat`` when a parapet stands around it.
+
+    The slab's edge then stays just behind the parapet: in one plane they shade each other
+    and a grey band runs along the wall.
+    """
+    rings = [outer, *holes]
+    if not flat:
+        return rings
+    try:
+        inside = [roofs._offset_ring(ring, -SLAB_INSET) for ring in roofs._prepare(outer, holes)]
+    except (ValueError, TypeError, IndexError):
+        return rings
+    return rings if None in inside else inside
 
 
 def plan_roofs(level, spec, above=None):
