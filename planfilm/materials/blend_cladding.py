@@ -442,6 +442,9 @@ SCANS = {
 
 # Repeat widths (m) for sets whose index gives none.
 SIZES = {"Plaster001": 2.0, "WoodSiding009": 2.2}
+# How much of a scan's relief a recipe keeps, where the whole of it is too coarse: a
+# whitewashed wall is brushed smooth many times over.
+RELIEF = {("fx_whitewash", "clay_plaster"): 0.3}
 
 
 def asset_root():
@@ -606,6 +609,7 @@ def build(name):
     if scan:
         paths, size, key = scan
         color, rough, height, strength, distance = _scanned(n, name, paths, size)
+        distance *= RELIEF.get((name, key), 1.0)
         USED.add(key)
         mat["planfilm_scan"] = key
         print("PlanFilm: exterior texture", key, "for", name)
