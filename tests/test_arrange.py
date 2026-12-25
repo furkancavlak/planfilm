@@ -204,6 +204,15 @@ class FoundInHousesTests(unittest.TestCase):
                 desk = arrange.Arranger(level, RECORDS)
                 self.assertGreaterEqual(desk.elbow(bowl, level["items"]), arrange.ELBOW[0])
 
+    def test_of_two_equal_places_the_one_with_the_wider_way_wins(self):
+        level = self.small("hall", 3.0, 1.5, dict(wall=2, offset=0.75, width=0.8, kind="door"), dict(wall=3, offset=0.75, width=0.8, kind="door"))
+        desk = arrange.Arranger(level, RECORDS)
+        d = 0.35
+        piece = dict(kind="cabinet", rotation=0, placed=True, tall=0.8, rect=[1.2, 0.112, 0.6, d])
+        self.assertTrue(desk.roomy(piece))
+        self.assertFalse(desk.roomy({**piece, "rect": [1.2, 0.112, 0.6, 0.62]}))
+        self.assertEqual(list(desk.floor.ways(desk.floor.blocks({**piece, "rect": [1.2, 0.112, 0.6, 0.62]}))), [])
+
     def test_the_report_names_what_was_left_out_and_why(self):
         level = self.small("living", 3.2, 2.6, dict(wall=1, offset=0.7, width=0.9, kind="door"))
         few = {k: v for k, v in RECORDS.items() if k != "sofa"}

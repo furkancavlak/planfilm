@@ -28,6 +28,7 @@ FLAT = ("rug",)
 DOOR, ENTRY = 0.6, 0.9
 # Narrowest way a person walks through a furnished room.
 WALK = 0.56
+EASY = 0.7  # a comfortable way: wished for when two places are equally good, never asked
 STEP = 0.1
 HEAD = 1.95  # what hangs higher is walked under
 TOUCH = 0.015
@@ -189,8 +190,8 @@ def facing(item):
 class Floor:
     """The still parts of a floor, worked out once, and the rules for one piece in it."""
 
-    def __init__(self, level, records):
-        self.level, self.records = level, records
+    def __init__(self, level, records, walk=WALK):
+        self.level, self.records, self.walk = level, records, walk
         self.walls = walls(level)
         self.lines = walls({**level, "openings": []})
         self.zones = list(zones(level))
@@ -337,11 +338,11 @@ class Floor:
                         free.add((i, j))
             # A doorway narrower than the usual way is still a way.
             for wall in self.walls:
-                free -= self._near(wall, WALK / 2 - 0.03, x0, y0)
+                free -= self._near(wall, self.walk / 2 - 0.03, x0, y0)
             for zone, o in self.zones:
                 a, b = (o.low + o.high) / 2, o.line
                 p = (a, b) if o.flat else (b, a)
-                reach = o.thick / 2 + WALK / 2 + STEP
+                reach = o.thick / 2 + self.walk / 2 + STEP
                 line = rect(p[0] - 0.01, p[1] - reach, p[0] + 0.01, p[1] + reach) if o.flat else rect(
                     p[0] - reach, p[1] - 0.01, p[0] + reach, p[1] + 0.01)
                 free |= {c for c in self._near(line, STEP * 0.75, x0, y0)
@@ -366,7 +367,7 @@ class Floor:
         if item["kind"] in FLAT or low > HEAD or high < 0.05:
             return set()
         _, x0, y0 = self._cells()
-        return self._near(corners(item), WALK / 2 - 0.02, x0, y0)
+        return self._near(corners(item), self.walk / 2 - 0.02, x0, y0)
 
     def ways(self, taken):
         """Faults of the ways when the cells in ``taken`` are blocked: (kind, room, text)."""
@@ -392,7 +393,7 @@ class Floor:
             p = (a, o.line) if o.flat else (o.line, a)
             here = set()
             for s in (-1, 1):
-                reach = s * (o.thick / 2 + WALK / 2)
+                reach = s * (o.thick / 2 + self.walk / 2)
                 q = (p[0], p[1] + reach) if o.flat else (p[0] + reach, p[1])
                 if room_at(self.level, *q) is None:
                     continue
@@ -416,7 +417,7 @@ class Floor:
         x, y, w, d = item["rect"]
         cx, cy = x + w / 2, y + d / 2
         _, x0, y0 = self._cells()
-        ahead = WALK / 2 + 0.05
+        ahead = self.walk / 2 + 0.05
         spots = [(cx + fx * (w / 2 + ahead) + fy * q * w / 2, cy + fy * (d / 2 + ahead) + fx * q * d / 2) for q in (-0.7, 0, 0.7)]
         if item["kind"] in ("bed", "single", "sofa"):
             for s in (-1, 1):
