@@ -22,6 +22,7 @@ KEEP_ROOMS = ("terrace", "stairs", "balcony", "garage")
 TURNS = {"N": 0, "S": 180, "W": 270, "E": 90}
 # Metres each side of a toilet's middle line: the least when there is any choice, and enough.
 ELBOW = (0.3, 0.38)
+TIE = 0.12  # places whose scores differ by less are equally good; the one with the wider way wins
 SMALL = 0.82  # a piece may shrink to this share of its real size, no further
 
 
@@ -100,6 +101,8 @@ class Arranger:
                 self.taken |= self.floor.blocks(item)
         self.broken = {(k, r) for k, r, _ in self.floor.ways(self.taken)}
         self.groups = itertools.count(1)
+        self.easy = Floor({**level, "items": []}, records, placement.EASY)
+        self.shadows = {}
         self.wanted = {}  # (room, kind of model) -> how many times it was looked for
         self.room = None
 
@@ -214,10 +217,28 @@ class Arranger:
                     item = self.make(record, kind, x, y, side.turn, scale, **more)
                     found.append((score(side, c, item, w) if score else 0, side, c, item))
             found.sort(key=lambda f: -f[0])
+            first = None
             for value, side, c, item in found[:60]:
-                if value > -50 and self.fits(item, gap):
-                    return self.put(item)
+                if value <= -50 or first and value < first[0] - TIE:
+                    break
+                if self.fits(item, gap):
+                    if self.roomy(item):
+                        return self.put(item)
+                    first = first or (value, item)
+            if first:
+                return self.put(first[1])
         return None
+
+    def roomy(self, item):
+        """Whether the ways between the doors stay as easy as they were with this piece."""
+        def shadow(piece):
+            key = piece["kind"], piece.get("model"), piece.get("z"), piece.get("yaw"), *piece["rect"]
+            if key not in self.shadows:
+                self.shadows[key] = self.easy.blocks(piece)
+            return self.shadows[key]
+        taken = set().union(*(shadow(i) for i in self.items if i["kind"] != "stairs"))
+        before = {(k, r) for k, r, _ in self.easy.ways(taken)}
+        return {(k, r) for k, r, _ in self.easy.ways(taken | shadow(item))} <= before
 
     def corner(self, room, type_, kind, score=None, gap=0.05, small=SMALL, off=0.04, **more):
         """A piece that stands free, in the corner of the room that suits it best."""
