@@ -16,6 +16,8 @@ Frame panels (ajan, isik) draw their own animation: the page renders a stack of
 frames at given times and the script slices the screenshot.
 """
 
+from __future__ import annotations
+
 import ast
 import json
 import re
@@ -23,7 +25,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from __future__ import annotations
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
