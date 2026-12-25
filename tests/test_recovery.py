@@ -5,10 +5,12 @@ from unittest.mock import patch
 
 import cv2
 import numpy as np
-
-from planfilm import agents, orient, painted_floor, recovery, route, tour, vision
-from planfilm.structure import Line
 from tests.test_solid_trace import _plan
+
+from planfilm import agents, painted_floor, recovery, route, vision
+from planfilm.camera import tour
+from planfilm.shared import orient
+from planfilm.structure import Line
 
 
 class RecoveryTest(unittest.TestCase):

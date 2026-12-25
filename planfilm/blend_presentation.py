@@ -5,12 +5,12 @@ camera-only emission sheet, so the masonry rises out of its poché; room names a
 text objects. ``fade`` returns the two inputs to key: the sheet and the labels.
 """
 
-import looks
+import bpy
 import numpy as np
-import presentation_plan
 from mathutils import Matrix
 
-import bpy
+from planfilm import presentation_plan
+from planfilm.materials import looks
 
 # Emission that matches the blueprint paper (2.45, 2.34, 2.13) for a white pixel.
 PAPER = (2.45, 2.34, 2.13)

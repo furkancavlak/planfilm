@@ -3,7 +3,9 @@
 import cv2
 import numpy as np
 
-from . import entry_evidence, orient, painted_floor, solid_trace, vision
+from planfilm.shared import orient
+
+from . import entry_evidence, painted_floor, solid_trace, vision
 
 
 def _candidates(ink, rgb, width, diagonal=False):

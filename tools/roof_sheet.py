@@ -1,4 +1,4 @@
-"""Throwaway contact sheet of planfilm.roofs: hip, gable, shed and flat on five outlines.
+"""Throwaway contact sheet of planfilm.building.roofs: hip, gable, shed and flat on five outlines.
 
 blender --background --factory-startup --python tools/roof_sheet.py -- --out local/yonetmen-1217/cati/ozet.png
 """
@@ -13,7 +13,7 @@ import bpy
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from planfilm import footprint, roofs  # noqa: E402
+from planfilm.building import footprint, roofs
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.join(ROOT, argv[argv.index("--out") + 1]) if "--out" in argv else os.path.join(

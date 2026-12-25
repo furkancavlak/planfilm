@@ -33,10 +33,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from planfilm import looks  # noqa: E402
+from planfilm.materials import looks
 from planfilm.agents import read_plan  # noqa: E402
 from planfilm.engine import find_blender, write  # noqa: E402
-from planfilm.environments import ENVIRONMENTS  # noqa: E402
+from planfilm.landscape.environments import ENVIRONMENTS
 from render_scene_cards import CAMERAS  # noqa: E402
 
 OUT = ROOT / "web" / "catalog" / "preview"

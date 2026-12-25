@@ -25,7 +25,7 @@ Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik kamera klibi k
 
 ## 1. Çimdeki koyu noktaları ayırın
 
-`blend_estate._turf` ince renk desenini ve [yüzey kabartmasını](https://docs.blender.org/manual/en/4.5/render/shader_nodes/vector/bump.html) aynı gürültüden üretir. `_turf_blades` her uygun noktaya dört üçgen ekler. `blend_lighting.canopy` görünmeyen bir yaprak ağıyla gölge düşürür.
+`blend_estate._turf` ince renk desenini ve [yüzey kabartmasını](https://docs.blender.org/manual/en/4.5/render/shader_nodes/vector/bump.html) aynı gürültüden üretir. `_turf_blades` her uygun noktaya dört üçgen ekler. `lighting/blend_rooms.canopy` görünmeyen bir yaprak ağıyla gölge düşürür.
 
 - Her denemede A’ya dönün. Sırayla yalnız kabartma gücünü sıfırlayın, yalnız `Landscape | lawn blades` ağını gizleyin, yalnız `Sun filter` gölgesini kapatın. Çim ağını üretip gizlemek sonraki çiçeklerin rastgele dağılımını korur.
 - Kabartma etkiliyse `Distance` değerini 0,026 metreden 0,002–0,004 metreye indirin. Üçgenler etkiliyse yol kenarındaki çimi koruyup uzak kümeleri seyreltin. Gölge etkiliyse gerçek ağaçların gölgesini turda tek başına deneyin.
@@ -33,7 +33,7 @@ Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik kamera klibi k
 
 ## 2. Gün ışığını tek yönde sınayın
 
-`blend_tour` içinde `landscape=True` seçildiği için `blend_lighting.interior` gökyüzünü `blend_landscape.sky` ile kurar. Yerel HDR panorama bu yolda kullanılmaz. `Afternoon` ile `West light` aynı anda gölge oluşturabilir.
+`blend_tour` içinde `landscape=True` seçildiği için `lighting/blend_rooms.interior` gökyüzünü `blend_landscape.sky` ile kurar. Yerel HDR panorama bu yolda kullanılmaz. `Afternoon` ile `West light` aynı anda gölge oluşturabilir.
 
 - İlk B’de `West light` nesnesini koruyun. `lighting` ve `exterior_path` içindeki enerji anahtarlarını sıfırlayın. Pozlamayı sabit tutun. İkinci deneyde tek güneşle hizalanmış [Sky Texture](https://docs.blender.org/manual/en/4.5/render/shader_nodes/textures/sky.html) kullanıp güneş diskini kapatın.
 - Bir bahçe direğinin dibinde tek gölge yönü arayın. Aynı açık sıva bölgesinde üç renk kanalı da 250/255 ve üzerine çıkan piksel oranı %1’i geçmesin. Girişte ani parlama veya salonda ayrıntı kaybı varsa önceki ışık ayarına dönün.
@@ -48,7 +48,7 @@ Mevcut 360 karelik tur, 120 karelik bahçe çekimi ve 144 karelik kamera klibi k
 ## 4. Yakın yapraklara ve perdeye hareket ekleyin
 
 - `blend_grove.Specimen.foliage` içinde iki yakın ağacı seçin. Yaprak saplarını sabitleyin. Uçlarda 5–15 mm hareket için iki [göreli şekil anahtarı](https://docs.blender.org/manual/en/4.5/animation/shape_keys/workflow.html) kullanın. Ortak esintiyi dallara küçük gecikmelerle dağıtın. `blend_woodland` ve `blend_landscape.surround` içindeki uzak ağaçlar [ortak ağ verisini](https://docs.blender.org/manual/en/4.5/modeling/geometry_nodes/instances.html) korusun.
-- Ayrı B’de `blend_lighting.curtain` için üst rayı sabit tutup eteği 10–25 mm hareket ettirin. Aynı pencerenin iki paneline farklı başlangıç fazları verin. Kapalı pencerelerde hareketi en düşük düzeyde sınayın.
+- Ayrı B’de `lighting/blend_rooms.curtain` için üst rayı sabit tutup eteği 10–25 mm hareket ettirin. Aynı pencerenin iki paneline farklı başlangıç fazları verin. Kapalı pencerelerde hareketi en düşük düzeyde sınayın.
 - 48 kare boyunca sap ve ray bağlantıları yerel konumlarını korumalı. Duvar, cam ve eşya kesişmesi sayısı sıfır olmalı. Kesişme varsa genliği yarıya indirin. Sorun sürerse ilgili paneli sabit bırakın.
 
 ## Kaynak seçimi ve yayın

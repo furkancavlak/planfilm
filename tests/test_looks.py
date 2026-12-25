@@ -3,8 +3,8 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm import looks
 from planfilm.agents import validate
+from planfilm.materials import looks
 
 
 class LookTests(unittest.TestCase):

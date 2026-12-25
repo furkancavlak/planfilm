@@ -6,9 +6,11 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm import drafts, showcase, showcase_hold, staging
-from planfilm.showcase_camera import camera_path
-from planfilm.tour import _check_walls, validate_tour
+from planfilm import drafts
+from planfilm.building import showcase, staging
+from planfilm.camera import showcase_hold
+from planfilm.camera.showcase_camera import camera_path
+from planfilm.camera.tour import _check_walls, validate_tour
 
 AVLU = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
 

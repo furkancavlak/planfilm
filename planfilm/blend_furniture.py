@@ -2,8 +2,9 @@
 
 from math import cos, pi, sin
 
-import blend_soft
 from mathutils import Matrix
+
+from planfilm import blend_soft
 
 
 def leaves(model, x, y, z, radius, size, count):

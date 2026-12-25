@@ -5,9 +5,9 @@ from copy import deepcopy
 from planfilm import rooms
 from planfilm.agents import validate
 from planfilm.autolayout import suggest_layout
+from planfilm.camera.tour import validate_tour
+from planfilm.camera.walk import validate_walk
 from planfilm.interior_agent import proposals
-from planfilm.tour import validate_tour
-from planfilm.walk import validate_walk
 
 FACING = {0: (0, 1), 90: (-1, 0), 180: (0, -1), 270: (1, 0)}
 

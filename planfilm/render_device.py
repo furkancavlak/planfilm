@@ -23,6 +23,19 @@ def backends(platform=None):
     return MAC_BACKENDS if platform == "darwin" else BACKENDS
 
 
+def _denoise_on_gpu(scene, log, environ):
+    """Clean the picture on the card that rendered it: on the CPU this step takes longer
+    than the render itself at 1080p. ``PLANFILM_DENOISE=CPU`` keeps it there for a card
+    with little memory. Says so when this Blender has no such setting."""
+    if str(environ.get("PLANFILM_DENOISE", "")).strip().upper() == "CPU":
+        scene.cycles.denoising_use_gpu = False
+        return
+    if hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = True
+    else:
+        log("PlanFilm: denoising stays on the CPU (no denoising_use_gpu in this Blender)")
+
+
 def choose(prefs, scene, *, platform=None, environ=None, log=print):
     """Select a GPU backend in ``prefs`` and set ``scene.cycles.device``; return the choice."""
     environ = os.environ if environ is None else environ
@@ -43,6 +56,7 @@ def choose(prefs, scene, *, platform=None, environ=None, log=print):
             for d in devices:
                 d.use = d.type == backend
             scene.cycles.device = "GPU"
+            _denoise_on_gpu(scene, log, environ)
             log("PlanFilm:", backend)
             return backend
     scene.cycles.device = "CPU"

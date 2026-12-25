@@ -1,0 +1,10 @@
+"""The house itself: outline, roof, facade, doors, stairs and the order it is built in."""
+
+__all__ = [
+    "doors",  # which way each door turns
+    "facades",  # the four facades and their parts
+    "footprint",  # outline of a storey
+    "roofs",  # roof surfaces over an outline
+    "showcase",  # the clock of the building scene, in frames
+    "staging",  # the staged opening: brick by brick, plaster, roof
+]

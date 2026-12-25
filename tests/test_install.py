@@ -110,7 +110,8 @@ class HintAndReportTests(unittest.TestCase):
         report = install.build_report(steps, ["w"])
         self.assertEqual(
             list(report),
-            ["ok", "python", "venv", "packages", "blender", "materials", "studio", "warnings", "next"],
+            ["ok", "python", "venv", "packages", "blender", "materials", "film_pack", "studio", "warnings",
+             "next"],
         )
         self.assertTrue(report["ok"])
         self.assertTrue(2 <= len(report["next"]) <= 4)

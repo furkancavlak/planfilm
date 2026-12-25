@@ -9,9 +9,10 @@ import json
 import math
 from pathlib import Path
 
-from .environments import ENVIRONMENTS
+from planfilm.camera.tour import validate_tour
+from planfilm.landscape.environments import ENVIRONMENTS
+
 from .furnishings import FURNISHINGS
-from .tour import validate_tour
 
 ROOMS = set(
     "living dining kitchen bedroom bath hall terrace study play closet stairs other".split()
@@ -71,14 +72,14 @@ def validate(plan):
         value = plan.get(key, "avlu")
         require(isinstance(value, str) and value in catalog, "Mobilya veya çevre seçimi geçersiz.")
     if "look" in plan:
-        from .looks import clean
+        from planfilm.materials.looks import clean
 
         try:
             clean(plan["look"])
         except ValueError as exc:
             require(False, str(exc))
     if "opening" in plan:
-        from .staging import settings
+        from planfilm.building.staging import settings
 
         require(plan["opening"] is not None, "Açılış seçimi classic veya staged olmalı.")
         try:
@@ -86,10 +87,18 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "edit" in plan:
-        from .edit import check_key
+        from planfilm.camera.edit import check_key
 
         try:
             check_key(plan)
+        except ValueError as exc:
+            require(False, str(exc))
+    if "film" in plan:
+        from .film_style import clean as clean_film
+
+        require(plan["film"] is not None, "Film seçimi boş olamaz.")
+        try:
+            clean_film(plan["film"])
         except ValueError as exc:
             require(False, str(exc))
     if "pack" in plan:

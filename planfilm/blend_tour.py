@@ -10,20 +10,16 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import blend_assembly
-import blend_blueprint
-import blend_estate
-import blend_facade
-import blend_landscape
-import blend_motion
-import explore_site
-import blender_scene as studio
-import showcase
-import site_layout
-import staging
-from orient import canonical
-from tour import validate_tour
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from planfilm import blend_assembly, blender_scene as studio, film_style
+from planfilm.building import showcase, staging
+from planfilm.building.blend import blend_blueprint, blend_facade
+from planfilm.camera import blend as camera
+from planfilm.camera.tour import validate_tour
+from planfilm.editing import blend as editing
+from planfilm.landscape import explore_site, site_layout
+from planfilm.landscape.blend import blend_estate, blend_landscape
+from planfilm.shared.orient import canonical
 
 
 def ease(t, start, stop):
@@ -155,7 +151,7 @@ def assemble(scene, model, plan, entry, *, dusk=False):
 
 def lighting(scene, model, ground, args, *, presentation=None):
     if presentation is not None:
-        from blend_showcase_build import reveal_ceiling
+        from planfilm.blend_showcase_build import reveal_ceiling
 
     studio.cycles_materials(model)
     before = set(scene.objects)
@@ -356,7 +352,7 @@ def main():
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
     cuts = None
     if args.edit:
-        import edit
+        from planfilm.camera import edit
 
         # Resolved on the uploaded plan (an explicit list is in its coordinates); the
         # setups themselves are in the canonical frame built below.
@@ -386,7 +382,7 @@ def main():
         print("PlanFilm: opening=staged applies to --showcase, --explore and --walk only.")
         args.staged = False
     if args.walk:
-        from walk import validate_walk
+        from planfilm.camera.walk import validate_walk
 
         validate_walk(plan)
     args.levels = plan["floors"]
@@ -398,6 +394,7 @@ def main():
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model(plan)
+    model.film = args.edit and film_style.enabled(plan)
     model.tour = True
     preset = model.look.get("light")
     if preset and args.dusk:
@@ -405,9 +402,7 @@ def main():
         print("PlanFilm: look.light is set; --dusk is ignored.")
         args.dusk = False
     if args.showcase or args.explore or args.walk or args.edit:
-        import blend_showcase_build
-        import blend_showcase_camera
-        import blend_showcase_room
+        from planfilm import blend_showcase_build, blend_showcase_room
 
         height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged)
         blend_showcase_room.furnish(scene, model, plan, staged=args.staged)
@@ -416,32 +411,28 @@ def main():
         height = assemble(scene, model, plan, entry, dusk=args.dusk)
         lighting(scene, model, plan["floors"][0], args)
     if args.dusk:
-        from blend_dusk import dusk
+        from planfilm.lighting.blend import dusk
 
         dusk(scene, model, plan["floors"], entry)
     end_frame = showcase.FRAMES if args.showcase else 480 if args.exterior else 360
     settle = None
     if args.edit:
-        import blend_edit
-
         # The look preset settles its low sun on the finished house.
-        end_frame = settle = blend_edit.prepare(scene, model, plan, args, cuts)
+        end_frame = settle = editing.setups.prepare(scene, model, plan, args, cuts)
     elif args.walk:
-        import blend_walk
-
-        end_frame = blend_walk.draw_path(scene, model, plan, args)
+        end_frame = editing.walk.draw_path(scene, model, plan, args)
     elif args.explore:
-        import blend_explore
-
-        end_frame = blend_explore.draw_path(scene, model, plan, args)
+        end_frame = editing.explore.draw_path(scene, model, plan, args)
     elif args.exterior:
         exterior_path(scene, plan, height)
     elif args.showcase:
-        blend_showcase_camera.draw_path(scene, plan, entry, height)
+        camera.draw_path(scene, plan, entry, height)
     else:
         draw_path(scene, plan, entry, height)
     if preset:
-        studio.blend_lighting.tour_light(
+        from planfilm.lighting.blend import tour_light
+
+        tour_light(
             scene, model, plan["floors"], preset, entry, settle=settle or min(end_frame, 740)
         )
     if args.staged:
@@ -477,12 +468,12 @@ def main():
     if args.samples <= 16:
         scene.cycles.adaptive_threshold = 0.042
     if args.edit:
-        blend_edit.configure(scene, args)
+        editing.setups.configure(scene, args, plan, cuts)
         if args.frames:
-            blend_edit.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
+            editing.setups.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
         else:
             chosen = {int(n) for n in args.setups.split(",")} if args.setups else None
-            blend_edit.render(scene, cuts, args.work, chosen)
+            editing.setups.render(scene, cuts, args.work, chosen)
     elif args.frames:
         scene.cycles.use_animated_seed = False
         scene.cycles.max_bounces = 6
@@ -493,7 +484,7 @@ def main():
             scene.render.filepath = str(args.out.resolve().with_suffix(f".{frame:03}.png"))
             bpy.ops.render.render(write_still=True)
     else:
-        blend_motion.configure_movie(scene, args, end_frame)
+        editing.motion.configure_movie(scene, args, end_frame)
         if args.exterior:
             scene.frame_start = 361
         if args.blend:

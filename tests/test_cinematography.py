@@ -4,9 +4,10 @@ import math
 import unittest
 from copy import deepcopy
 
-from planfilm import cinematography, orient, walk
 from planfilm.agents import ROOT, read_plan
+from planfilm.camera import cinematography, walk
 from planfilm.route import build_route
+from planfilm.shared import orient
 
 WALLS = [[0, 4, 6, 4, 0.2], [6, 4, 6, 0, 0.2], [6, 0, 0, 0, 0.2], [0, 0, 0, 4, 0.2]]
 POINTS = [[3, 2.6], [5.1, 1.0]]

@@ -3,14 +3,14 @@
 import json
 import unittest
 from copy import deepcopy
-from runpy import run_path
 from types import SimpleNamespace
-from unittest.mock import patch
+
+import scene_stubs
 
 from planfilm.adviser import _apply
 from planfilm.agents import ROOT, inspect, read_plan
+from planfilm.camera.tour import _cabinet_parts, validate_tour
 from planfilm.engine import tour_options
-from planfilm.tour import _cabinet_parts, validate_tour
 from planfilm.vision import _Line, _rooms
 
 
@@ -90,9 +90,8 @@ def cabinet_scene(*, rect=None, rotation=0, room="hall", z=1.56, height=3):
 class CabinetTests(unittest.TestCase):
     def test_part_bounds_stay_in_sync_with_the_renderer(self):
         # Record the geometry arguments of the Blender builder without loading Blender.
-        modules = {"blend_soft": SimpleNamespace(), "mathutils": SimpleNamespace(Matrix=None)}
-        with patch.dict("sys.modules", modules):
-            build = run_path(str(ROOT / "planfilm" / "blend_furniture.py"))["build"]
+        scene_stubs.isolate(self, "blend_soft")
+        build = scene_stubs.load("blend_furniture").build
         parts = []
 
         def record(*args, **kwargs):

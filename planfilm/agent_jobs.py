@@ -848,7 +848,7 @@ class AgentJobs:
         calls = result.get("calls")
         look = result.get("look")
         try:
-            look = _module("looks").clean(look) if isinstance(look, dict) else {}
+            look = _module("materials.looks").clean(look) if isinstance(look, dict) else {}
         except ValueError:
             look = {}
         style = result.get("style") if isinstance(result.get("style"), dict) else {}

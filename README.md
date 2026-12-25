@@ -121,6 +121,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | Python 3.11 or newer | The Windows launcher offers to install Python 3.12 if none is found. |
 | Blender 4.5 LTS | Needed for pictures and films, not for editing the plan. `python install.py --blender` downloads it into the project folder: about 400 MB, about 1.5 GB on disk, no admin rights. |
 | A graphics card | Optional. Without a supported GPU, Blender renders on the CPU, only slower. |
+| Film pack | Free (CC0) stone, tile, fabric and furniture for the film. The launcher asks once; Studio also has a button for it, or run `python install.py --film-pack`. |
 | Material pack | Optional. `python install.py --materials` adds the CC0 textures (about 71 MB). |
 
 | If this happens | Do this |

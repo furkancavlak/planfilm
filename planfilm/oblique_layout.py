@@ -17,7 +17,9 @@ points just inside the room at its connections; ``key`` names the neighbour.
 
 import math
 
-from . import rooms, tour
+from planfilm.camera import tour
+
+from . import rooms
 from .adviser import _overlap
 from .agents import vector
 

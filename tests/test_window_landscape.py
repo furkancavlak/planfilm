@@ -1,43 +1,24 @@
 """Check standalone garden selection without loading Blender or a texture pack."""
 
-import sys
 import unittest
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-from planfilm import environments, site_layout
-
-
-def scene_module(name):
-    path = Path(__file__).resolve().parents[1] / "planfilm" / f"{name}.py"
-    spec = spec_from_file_location(name, path)
-    module = module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+import scene_stubs
 
 
 class WindowLandscapeTests(unittest.TestCase):
     def setUp(self):
-        modules = {
-            name: MagicMock()
-            for name in (
-                "bpy",
-                "mathutils",
-                "blend_furniture",
-                "blend_lighting",
-                "blend_materials",
-                "blend_stairs",
-                "blend_estate",
-                "blend_woodland",
-            )
-        }
-        modules.update(environments=environments, site_layout=site_layout)
-        self.enterContext(patch.object(sys, "path", sys.path.copy()))
-        self.enterContext(patch.dict(sys.modules, modules))
-        self.studio = scene_module("blender_scene")
-        self.landscape = scene_module("blend_landscape")
-        sys.modules["blend_landscape"] = self.landscape
+        scene_stubs.isolate(
+            self,
+            "blend_furniture",
+            "lighting.blend",
+            "materials.blend",
+            "building.blend",
+            "landscape.blend_estate",
+            "landscape.blend_woodland",
+        )
+        self.studio = scene_stubs.load("blender_scene")
+        self.landscape = scene_stubs.load("landscape.blend_landscape")
         self.landscape.surround = MagicMock()
         self.levels = [{"height": 3.1}, {"height": 3.5}, {"height": 2.9}]
         self.model = MagicMock()

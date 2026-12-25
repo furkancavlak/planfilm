@@ -44,7 +44,7 @@ click first.
    It never asks questions and never waits for input. Progress lines go to stderr. Flags:
    `--check` (report only; writes nothing, starts nothing), `--no-start` (install, do not start),
    `--no-open` (do not open a browser), `--port N` (default 8848), `--workspace DIR` (Studio
-   workspace), `--blender` (step 5), `--materials`, `--mcp` (step 6), `--stop` (step 8). `--help`
+   workspace), `--blender` (step 5), `--film-pack`, `--materials`, `--mcp` (step 6), `--stop` (step 8). `--help`
    prints usage. Two flags are for the double-click launchers, not for agents: `--ask` asks once
    in Turkish (`[E/h]`) whether to download Blender, but only when stdin and stdout are a terminal,
    so it can never hang an agent or CI; `--foreground` runs Studio attached to the console (no
@@ -55,7 +55,7 @@ click first.
 4. **Read the report.** The last stdout line is always one JSON object (only `--help` prints plain
    text). Keys: `ok`, `python`, `venv`, `packages`, `blender` (`found`, `path`, `version`, or
    `install_hint`, and `download` after `--blender`: `ok`, `action`, `error`, `exit_code`),
-   `materials` (`builtin` or `installed`), `studio` (`running`, `reused`, `url`,
+   `materials` (`builtin` or `installed`), `film_pack` (`ready` or `missing`), `studio` (`running`, `reused`, `url`,
    `pid`, `log`), `warnings`, `next` (short Turkish sentences you can relay or translate), and
    `error` when `ok` is false. Exit codes: 0 ok, 1 unexpected error, 2 Python too old, 3 venv or
    packages failed (an existing `.venv` older than 3.11 also gives 3: rename that folder and run
@@ -81,6 +81,9 @@ click first.
    without a restart.
 
 6. **Optional extras, only if the user asks.**
+   - `python install.py --film-pack`: the free (CC0, Poly Haven) textures and furniture of the
+     film. `film_pack` in the report is `ready` or `missing`. Without it the film is
+     still made, with textures drawn by code, so offer it when the user wants to make a film.
    - `python install.py --materials`: CC0 material pack from Poly Haven (about 71 MB download).
    - `python install.py --mcp`: packages for the MCP server; then follow `docs/mcp.md`.
 

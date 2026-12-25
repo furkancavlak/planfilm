@@ -15,8 +15,9 @@ from http.client import HTTPConnection
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm import agent_jobs, creative, looks, reuse
+from planfilm import agent_jobs, creative, reuse
 from planfilm.agents import ROOT, read_plan
+from planfilm.materials import looks
 from planfilm.studio import UploadPreview, make_server
 
 PNG = (

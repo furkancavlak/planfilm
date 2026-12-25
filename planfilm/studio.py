@@ -16,11 +16,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import access, brief, daylight, looks, reuse
+from planfilm.landscape.environments import ENVIRONMENTS
+from planfilm.materials import looks
+
+from . import access, brief, daylight, film_pack, reuse
 from .agent_jobs import AgentJobs
 from .agents import ROOT, digest, inspect, read_plan, require, trace, validate
 from .engine import find_blender, render, render_options, render_tour, tour_options, write
-from .environments import ENVIRONMENTS
 from .flow import Flow
 from .furnishings import FURNISHINGS
 
@@ -106,7 +108,7 @@ def local_models():
 def look_swatches():
     """CSS colours for the look picker: four plank tones per floor, one paint per wall,
     and roof, wall and accent colours per exterior character (facade)."""
-    from .facades import SWATCHES
+    from planfilm.building.facades import SWATCHES
 
     return dict(
         floor={key: ["#" + tone for tone in value[1]] for key, value in looks.FLOORS.items()},
@@ -208,6 +210,7 @@ class Workspace:
         self.connection_id = 0
         self.walk_check = (None, None)
         self.upload_previews = {}
+        self.pack_job = dict(running=False, done=0, total=0, error=None)
         self.flow = Flow(self)
         self.ai = AgentJobs(self, conflict=RevisionConflict)
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
@@ -265,6 +268,31 @@ class Workspace:
             return None
         if frames and 1 <= (frame := int(frames[-1]) - offset) <= total:
             return dict(frame=frame, total=total)
+
+    def film_pack(self):
+        """State of the film style's free texture and furniture pack."""
+        return dict(film_pack.status(), **self.pack_job)
+
+    def fetch_film_pack(self):
+        """Start the download in the background; a second click joins the running one."""
+        with self.lock:
+            if self.pack_job["running"]:
+                return self.film_pack()
+            self.pack_job = dict(running=True, done=0, total=0, error=None)
+
+        def progress(done, total):
+            self.pack_job.update(done=done, total=total)
+
+        def work():
+            error = None
+            try:
+                film_pack.install(progress)
+            except (OSError, ValueError) as exc:
+                error = str(exc)[:300]
+            self.pack_job = dict(self.pack_job, running=False, error=error)
+
+        threading.Thread(target=work, daemon=True).start()
+        return self.film_pack()
 
     def blender(self):
         """The Blender to use; looked up again while none is known (installed after start)."""
@@ -839,7 +867,7 @@ class Workspace:
     def route_preview(self, body, *, expected=None):
         """Prepare a walk for review without changing the workspace or its outputs."""
         from .route import build_route
-        from .walk import events
+        from planfilm.camera.walk import events
 
         with self.lock:
             require(expected is not None, "Önce güncel planı açın.")
@@ -972,6 +1000,7 @@ class Handler(BaseHTTPRequestHandler):
                         lookSwatches=look_swatches(),
                         opening=brief.opening_catalog(),
                         pack=brief.pack_catalog(),
+                        film=brief.film_catalog(),
                         previews=wizard_previews(),
                     ),
                 )
@@ -1009,6 +1038,8 @@ class Handler(BaseHTTPRequestHandler):
                         instance=os.environ.get("PLANFILM_INSTANCE", ""),
                     ),
                 )
+            if p == "/api/film-pack":
+                return self.reply(200, ws.film_pack())
             if p == "/api/example":
                 return self.reply(200, read_plan(EXAMPLE))
             if p in ("/example-interior.png", "/example-iso.png"):
@@ -1120,6 +1151,14 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if p == "/api/ai/direct/cancel":
                 return self.reply(200, ws.ai.direct_cancel(body.get("job"), expected))
+            if p == "/api/flow/film":
+                require(isinstance(body.get("plan"), dict), "Plan gerekli.")
+                return self.reply(200, brief.film_offer(body["plan"]))
+            if p == "/api/film-pack":
+                # A download starts only from the Studio page, on the user's click.
+                if not studio_page:
+                    raise AgentDisabled("Film paketi yalnız Studio’dan indirilir.")
+                return self.reply(202, ws.fetch_film_pack())
             if p == "/api/flow/suggest":
                 return self.reply(200, brief.suggest(body))
             if p == "/api/flow/preview":

@@ -558,7 +558,7 @@ def _analyze(path, width_m):
 
 def _retry_thin_sills(ink, scale, width_m, previous):
     """Resample a broken CAD sill only if the closed trace agrees with the source."""
-    from . import orient
+    from planfilm.shared import orient
 
     ppm = previous["px_per_m"] * scale
     if (

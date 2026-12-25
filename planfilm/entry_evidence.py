@@ -13,7 +13,7 @@ import math
 import cv2
 import numpy as np
 
-from . import orient
+from planfilm.shared import orient
 
 ARC = 0.38  # ring hit fraction above the neighbouring rings
 ARC_WITH_LEAF = (0.25, 0.6)

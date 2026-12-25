@@ -3,10 +3,12 @@
 import math
 from copy import deepcopy
 
-from . import explore, orient, walk
+from planfilm.camera import explore, walk
+from planfilm.camera.tour import _point
+from planfilm.shared import orient
+
 from .agents import number, require, validate, vector
 from .engine import tour_options
-from .tour import _point
 
 DOOR_WIDTH = 0.95
 FPS = 24

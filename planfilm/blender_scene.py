@@ -14,18 +14,14 @@ from pathlib import Path
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import blend_decor
-import blend_doors
-import blend_furniture
-import blend_lighting
-import blend_materials
-import blend_packs
-import blend_stairs
-import doors
-import looks
-import packs
-import render_device
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from planfilm import blend_decor, blend_furniture, blend_packs, packs, render_device
+from planfilm.building import doors
+from planfilm.building.blend import blend_doors, blend_stairs
+from planfilm.lighting import blend as lighting
+from planfilm.materials import looks
+from planfilm.materials.blend import blend_materials
+from planfilm.shared.rects import subtract
 
 IDENTITY = Matrix.Identity(4)
 
@@ -50,7 +46,7 @@ def finish(name, color, rough=0.64, pattern=None, metallic=0):
 
 
 def palette(style="avlu", look=None, pack=None):
-    from furnishings import palette_overrides
+    from planfilm.furnishings import palette_overrides
 
     overrides = palette_overrides(style)
     if pack:
@@ -142,6 +138,7 @@ class Model:
         self.furnishing = (plan or {}).get("furnishing", "avlu")
         self.environment = (plan or {}).get("environment", "avlu")
         self.look = looks.clean((plan or {}).get("look"))
+        self.film = False  # blend_tour sets it for the finished edited film
         self.plan = plan or {}
         # Optional furniture pack (plan key "pack"): models plus the code pieces' finishes.
         self.pack = packs.load(self.plan)
@@ -217,7 +214,7 @@ class Model:
         self.collection("01 | Slab & flooring")
         if not self.plates(level, holes):
             for room in level["rooms"]:
-                for x, y, w, d in blend_stairs.subtract(room["rect"], holes):
+                for x, y, w, d in subtract(room["rect"], holes):
                     self.surface(x, y, w, d, room["kind"])
         self.datum = IDENTITY
 
@@ -227,7 +224,7 @@ class Model:
         Orthogonal floors return False and keep their rectangle surfaces, as
         does any floor whose outline cannot be derived from its walls and rooms.
         """
-        import footprint
+        from planfilm.building import footprint
 
         if not footprint.applies(level):
             return False
@@ -385,7 +382,7 @@ class Model:
                     if sill + 0.03 < cut:
                         b(m, 0, min(cut, head) - 0.032, w, depth, 0.032, mat)
                     if view == "interior":
-                        blend_lighting.dress_window(self, level, m, w, t, sill, head)
+                        lighting.dress_window(self, level, m, w, t, sill, head)
                 else:
                     b(m, 0, 0, w, t + 0.015, 0.009, "ash")
                     if head < cut:
@@ -405,7 +402,7 @@ class Model:
         self.datum = IDENTITY
         if self.look.get("facade"):
             # The exterior character dresses outside faces only; rooms keep their paint.
-            import blend_exterior
+            from planfilm.building.blend import blend_exterior
 
             first = (self.plan.get("floors") or [None])[0]
             blend_exterior.skin(self, level, list(self.group.objects), ground=level is first)
@@ -432,7 +429,7 @@ def setup(scene, model, level, args, holes):
         spec = level.get("camera", {})
         if not spec:
             # No authored camera: compose from walls, glazing and furniture.
-            import cinematography
+            from planfilm.camera import cinematography
 
             shot = cinematography.still(level, room)
             if shot is not None:
@@ -469,7 +466,7 @@ def setup(scene, model, level, args, holes):
         camera.ortho_scale = max(dx, dy * aspect) * 1.119 / min(aspect, 1)
         cam.location = rot @ ((low + high) / 2 + Vector((0, 0, 40 + dz)))
         camera.clip_end = 500
-        for x, y, w, d in blend_stairs.subtract((-500, -500, 1000, 1000), holes):
+        for x, y, w, d in subtract((-500, -500, 1000, 1000), holes):
             model.box(x + w / 2, -y - d / 2, -0.29, w, d, 0.105, "floor", 0)
     world = scene.world
     world.use_nodes = True
@@ -487,7 +484,7 @@ def setup(scene, model, level, args, holes):
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.55 if interior else 0.23
     if interior:
-        blend_lighting.interior(
+        lighting.interior(
             model, level, scene, key, args.cinema, landscape=getattr(args, "landscape", False)
         )
     scene.render.resolution_x = args.width
@@ -507,8 +504,6 @@ def setup(scene, model, level, args, holes):
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         scene.cycles.denoising_prefilter = "ACCURATE"
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        if hasattr(scene.cycles, "use_denoising_gpu"):
-            scene.cycles.use_denoising_gpu = True
         scene.cycles.filter_width = 1.13
 
     addon = bpy.context.preferences.addons.get("cycles")
@@ -564,7 +559,7 @@ def furnish(model, level):
             continue
         if model.pack and it["kind"] == "chair" and packs.slot(level, index) == "bar_stool":
             # A pack without a fitting stool model still seats the island at counter height.
-            import blend_soft
+            from planfilm import blend_soft
 
             blend_soft.bar_stool(model, w, d)
             continue
@@ -590,7 +585,7 @@ def window_landscape(model, plan, view, floor):
     """Keep legacy interiors on their original HDR and add gardens only when selected."""
     if view != "interior" or "environment" not in plan:
         return False
-    import blend_landscape
+    from planfilm.landscape.blend import blend_landscape
 
     blend_landscape.window_view(model, plan["floors"], floor)
     return True
@@ -635,9 +630,9 @@ def main():
     args.landscape = window_landscape(model, plan, args.view, args.floor)
     setup(scene, model, level, args, holes)
     if args.motion:
-        import blend_motion
+        from planfilm.editing.blend import motion
 
-        blend_motion.animate(scene, args)
+        motion.animate(scene, args)
         return
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(args.out.resolve())

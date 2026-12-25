@@ -4,7 +4,8 @@ import math
 from copy import deepcopy
 from itertools import product
 
-from . import tour, walk
+from planfilm.camera import tour, walk
+
 from .adviser import _at, _overlap
 from .agents import require, validate, vector
 

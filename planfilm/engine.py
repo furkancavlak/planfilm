@@ -13,13 +13,15 @@ import time
 import uuid
 from pathlib import Path
 
-from . import edit as edit_film
+from planfilm.building.showcase import events as showcase_events
+from planfilm.camera import edit as edit_film
+from planfilm.camera.explore import events as explore_events
+from planfilm.camera.tour import validate_tour
+from planfilm.camera.walk import events as walk_events
+from planfilm.camera.walk import validate_walk
+
+from . import film_style
 from .agents import ROOT, VIEWS, digest, require, validate
-from .explore import events as explore_events
-from .showcase import events as showcase_events
-from .tour import validate_tour
-from .walk import events as walk_events
-from .walk import validate_walk
 
 
 MISSING_BLENDER = (
@@ -347,7 +349,10 @@ def tour_options(plan, quality="draft", *, presentation=False, walk=False, edit=
         validate_walk(plan)
     if edit:
         edit_film.validate_edit(plan)
-    return TOUR_QUALITIES[quality]
+    width, samples = TOUR_QUALITIES[quality]
+    if edit and film_style.enabled(plan):
+        samples = min(samples, film_style.SAMPLES)
+    return width, samples
 
 
 def render_tour(
@@ -475,7 +480,8 @@ def render_tour(
     }
 
 
-def check_motion(path, width=None, *, frames=144):
+def check_motion(path, width=None, *, frames=144, fade=0):
+    """Decode and check every frame; the last ``fade`` frames may be black."""
     import cv2
 
     clip = cv2.VideoCapture(str(path))
@@ -497,7 +503,7 @@ def check_motion(path, width=None, *, frames=144):
                 )
             # Check every decoded frame, including the stretches between keyframes.
             thumb = cv2.resize(bgr, (160, 90), interpolation=cv2.INTER_AREA)
-            require(thumb.std() > 1, f"Klipte {i + 1}. kare boş görünüyor.")
+            require(thumb.std() > 1 or i >= frames - fade, f"Klipte {i + 1}. kare boş görünüyor.")
             if first is None:
                 first = thumb
         require(cv2.absdiff(first, thumb).mean() > 0.1, "Klipte hareket saptanmadı.")
@@ -563,6 +569,8 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     existing work folder of the same plan revision and quality; the others are reused
     and every clip is joined again.
     """
+    revision = digest(plan)
+    plan = film_style.dress(plan)
     width, samples = tour_options(plan, quality, presentation=True, edit=True)
     exe = blender or find_blender()
     require(exe, MISSING_BLENDER)
@@ -572,7 +580,6 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     cuts = edit_film.setups(plan)
     events = edit_film.events(plan)
     frames = events[-1]["end"]
-    revision = digest(plan)
     uid = f"kat-1-edit-{uuid.uuid4().hex[:10]}"
     if work is None:
         require(setups is None, "Tek çekimi yeniden çizmek için önceki çalışma klasörünü verin.")
@@ -613,20 +620,37 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     if onstage:
         onstage("render", log_path, frames, 0)
     _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
+    if film_style.enabled(plan):
+        from planfilm import grading
+        from planfilm.editing import music
+
+        font = grading.font_file(exe)
+        if font is None:
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write("PlanFilm: Blender'ın Inter yazı tipi bulunamadı, film yazısız.\n")
+        grading.folders(work, cuts, grading.titles(plan, cuts), font)
+        music.write(work / "music.wav", cuts)
     if onstage:
         onstage("qa")
     film = work / "film.mp4"
     join_cmd = script + [
-        str(ROOT / "planfilm/blend_join.py"), "--",
+        str(ROOT / "planfilm/editing/blend_join.py"), "--",
         "--work", str(work),
         "--cuts", str(work / "cuts.json"),
         "--out", str(film),
         "--width", str(width),
     ]
+    if film_style.enabled(plan):
+        join_cmd += ["--music", str(work / "music.wav")]
     _blender_run(join_cmd, work, log_path, 3600)
-    size = check_motion(film, width, frames=frames)
+    fade = 0
+    if film_style.enabled(plan):
+        from .grading import FADE_OUT as fade
+    size = check_motion(film, width, frames=frames, fade=fade)
     output = folder / f"{uid}.mp4"
     shutil.copyfile(film, output)
+    if film_style.enabled(plan) and chosen is None:
+        film_style.note_speed(quality, time.monotonic() - started, frames)
     timing = {}
     for s in cuts:
         try:

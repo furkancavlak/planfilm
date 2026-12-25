@@ -7,7 +7,9 @@ from copy import deepcopy
 from heapq import heappop, heappush
 from itertools import combinations, permutations, product
 
-from . import oblique_layout, rooms, route, tour, walk
+from planfilm.camera import tour, walk
+
+from . import oblique_layout, rooms, route
 from .adviser import _overlap
 from .agents import approximate, validate, vector
 

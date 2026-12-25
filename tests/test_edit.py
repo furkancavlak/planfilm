@@ -12,10 +12,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, edit, explore, orient, showcase, walk
+from planfilm import brief
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan, validate
+from planfilm.building import showcase
+from planfilm.camera import edit, explore, walk
 from planfilm.engine import edit_selection, find_blender, render_edit, tour_options
+from planfilm.shared import orient
 
 SOURCE = ROOT / "examples" / "avlu.json"
 
@@ -263,7 +266,8 @@ class ExplicitListTests(unittest.TestCase):
 
 class RenderAndJoinTests(unittest.TestCase):
     def setUp(self):
-        self.plan = ege_plan()
+        # The plain film: grading, titles and music are tested in test_film_flow.py.
+        self.plan = {**ege_plan(), "film": "sade"}
         self.cuts = edit.setups(self.plan)
 
     def fake_blender(self, work_seen):
@@ -299,7 +303,9 @@ class RenderAndJoinTests(unittest.TestCase):
             self.assertIn("--edit", tour_args)
             self.assertNotIn("--setups", tour_args)
             self.assertEqual(tour_args[tour_args.index("--width") + 1], "960")
-            verify.assert_called_with(Path(result["work"]) / "film.mp4", 960, frames=result["frames"])
+            verify.assert_called_with(
+                Path(result["work"]) / "film.mp4", 960, frames=result["frames"], fade=0
+            )
             self.assertEqual(result["frames"], edit.frames(self.plan))
             self.assertEqual(result["events"], edit.events(self.plan))
             self.assertEqual(result["rendered"], [s.number for s in self.cuts])
@@ -395,7 +401,7 @@ class RenderAndJoinTests(unittest.TestCase):
             def join():
                 subprocess.run(
                     [str(find_blender()), "--background", "--factory-startup", "--python-exit-code",
-                     "1", "--python", str(ROOT / "planfilm/blend_join.py"), "--", "--work", str(work),
+                     "1", "--python", str(ROOT / "planfilm/editing/blend_join.py"), "--", "--work", str(work),
                      "--cuts", str(work / "cuts.json"), "--out", str(work / "film.mp4"),
                      "--width", "320"],
                     check=True, capture_output=True, timeout=300,
@@ -478,7 +484,9 @@ class LegacyGuardTests(unittest.TestCase):
 
         plan = ege_plan()
         frames = drafts.samples({"kind": "edit", "frames": edit.frames(plan)}, plan)
-        self.assertEqual(len(frames), 3)
+        self.assertEqual(len(frames), 5)  # build, front, two rooms and the closing
+        plain = {**plan, "film": "sade"}
+        self.assertEqual(len(drafts.samples({"kind": "edit", "frames": edit.frames(plain)}, plain)), 3)
         self.assertTrue(all(1 <= f <= edit.frames(plan) for f in frames))
 
 

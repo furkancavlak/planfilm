@@ -2,7 +2,7 @@
 
 `--showcase` seçildiğinde kamera çizimden salona tek çekimde ilerler. Çatı arkadan öne kapanır, koltuklar ilk göründükleri anda gerçek boyutlarındadır. İzleyici tamamlanmış salonu beş saniye görür.
 
-[Tur sözleşmesi](contract.txt) çıktı alanlarını ve Studio bağlantılarını anlatır. [Zamanlama](../planfilm/showcase.py) kamera, model ve olay listesi için ortaktır.
+[Tur sözleşmesi](contract.txt) çıktı alanlarını ve Studio bağlantılarını anlatır. [Zamanlama](../planfilm/building/showcase.py) kamera, model ve olay listesi için ortaktır.
 
 ## 15 saniyelik turla karşılaştırma
 
@@ -33,7 +33,7 @@ Bu örnekler yöntem kaynağıdır. Uygulama mevcut Blender araçlarıyla yapıl
 
 [Yapı üreticisi](../planfilm/blend_showcase_build.py) her katı kendi kotunda kurar. [Avlu](../examples/avlu.json) için 49–132 arasında duvarlar yükselir. Doğramalar ve camlar 133–144 arasında oturur. İki katlı örnekte zemin kat 49–96, üst kat 97–144 aralığında kurulur. Alt kat tavanı ve üst kat döşemesi aynı çizgiyi izler. Merdiven boşluğu korunur.
 
-[Çatı](../planfilm/blend_facade.py) bitişik odaların üzerini örter ve açık terasları dışarıda bırakır. Blender’da şekil anahtarı (Shape Key) her levhanın yalnızca ön kenarını ilerletir. Arka kenar sabit kalır. Ana levha 145–186 boyunca kapanır. Saçaklar altı kare gecikmeyle 192’ye kadar gelir. Spotlar tavan altına gelince görünür ve aydınlatma on karede hedef güce ulaşır.
+[Çatı](../planfilm/building/blend_facade.py) bitişik odaların üzerini örter ve açık terasları dışarıda bırakır. Blender’da şekil anahtarı (Shape Key) her levhanın yalnızca ön kenarını ilerletir. Arka kenar sabit kalır. Ana levha 145–186 boyunca kapanır. Saçaklar altı kare gecikmeyle 192’ye kadar gelir. Spotlar tavan altına gelince görünür ve aydınlatma on karede hedef güce ulaşır.
 
 ## Zeminden bahçeye geçiş
 
@@ -41,7 +41,7 @@ Bu örnekler yöntem kaynağıdır. Uygulama mevcut Blender araçlarıyla yapıl
 
 ## Kamera, kapı ve salon
 
-- [Kamera](../planfilm/showcase_camera.py) 385. karede `tour.path` başlangıcına ilk parçayla aynı yönde ve hızda ulaşır. İçeride yol köşelerini kesmeden kat edilen mesafeye göre ilerler. [Rota denetimi](../planfilm/tour.py) kameranın merkezini izler. Dış yaklaşma, yakın kırpma düzlemi ve kapı hareketini ayrıca kontrol edin.
+- [Kamera](../planfilm/camera/showcase_camera.py) 385. karede `tour.path` başlangıcına ilk parçayla aynı yönde ve hızda ulaşır. İçeride yol köşelerini kesmeden kat edilen mesafeye göre ilerler. [Rota denetimi](../planfilm/camera/tour.py) kameranın merkezini izler. Dış yaklaşma, yakın kırpma düzlemi ve kapı hareketini ayrıca kontrol edin.
 - Uygun boyuttaki kapı kanadı 345–383 arasında 90° açılır. Açık geçitte kanat yoktur. 385. kareden sonra 23 mm odak uzaklığı korunur. Kamera `tour.target` yönüne döner. 481–528 arası son parçanın en çok 10 cm’sine ayrılır. 529–600’de konum, bakış, netlik mesafesi ve pozlama sabittir.
 - [Salon eşyaları](../planfilm/blend_showcase_room.py) ilk göründüklerinde gerçek boyuttadır. Her eşyanın parçaları aynı `item_id` ile hareket eder. Salon koltukları, sandalyeler, sehpa ve bitkiler 433–480 aralığında yerleşir. Gruplar arasında uzak olan önce hareket eder. Koltuk minderleri ve dikişleri beraber hafifçe oturur.
 - Her eşya için 12 cm, 8,5 cm ve 6 cm hareket dört yönde denenir. Duvar, eşya ve kamera yolunun çevresindeki dikdörtgenler boyunca yeterli yer yoksa eşya son konumunda sabit kalır. Bu yöntem köşegen yollarda hareketi gereğinden fazla sınırlayabilir. Halı sabittir. Kumaş simülasyonu kullanılmaz.

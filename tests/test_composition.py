@@ -6,7 +6,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from planfilm import cinematography
+from planfilm.camera import cinematography
 
 
 def box(w, d, t=0.2):

@@ -4,7 +4,7 @@ Plain Python, run outside Blender. Renders the ground-floor interior still of a
 plan with its rugs removed (so the boards fill the lower frame) for each wood under
 day, golden and night, at 768 px and 16 samples with --cinema. The proposal is
 rendered through a temporary in-memory override of looks.FLOORS["smoked"];
-planfilm/looks.py itself is never written.
+planfilm/materials/looks.py itself is never written.
 
 Board pixels are those whose colour changes between the oak and walnut renders of
 the same light. stats.json gives, per image, their mean luminance and R/B warmth.
@@ -31,7 +31,7 @@ OVERRIDE = (
     "spec = importlib.util.spec_from_file_location('looks', r'{path}'); "
     "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); "
     "label = mod.FLOORS['smoked'][0]; mod.FLOORS['smoked'] = (label, {tones!r}); "
-    "sys.modules['looks'] = mod"
+    "sys.modules['planfilm.materials.looks'] = mod"
 )
 
 
@@ -41,7 +41,7 @@ def render(blender, plan, out, label, proposal):
     image = out / f"{label}.png"
     command = [blender, "--background", "--factory-startup", "--python-exit-code", "1"]
     if proposal:
-        expr = OVERRIDE.format(path=ROOT / "planfilm" / "looks.py", tones=PROPOSAL)
+        expr = OVERRIDE.format(path=ROOT / "planfilm/materials/looks.py", tones=PROPOSAL)
         command += ["--python-expr", expr]
     command += [
         "--python", str(ROOT / "planfilm" / "blender_scene.py"), "--",

@@ -7,8 +7,8 @@ import numpy as np
 from planfilm import symbols
 from planfilm.agents import validate
 from planfilm.autolayout import suggest_layout
-from planfilm.tour import validate_tour
-from planfilm.walk import validate_walk
+from planfilm.camera.tour import validate_tour
+from planfilm.camera.walk import validate_walk
 
 
 def apartment(*, interior_door=True, entrance=True):

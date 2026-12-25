@@ -1,0 +1,11 @@
+"""The garden and its surroundings: ground, trees, beds, walk, pool, far landscape.
+
+``environments`` holds the ten gardens; a garden writes only what makes it different. Light
+and sky colours of a garden are in ``planfilm/lighting/settings.py``.
+"""
+
+__all__ = [
+    "environments",  # the ten gardens
+    "explore_site",  # walk, steps and pool before the entrance
+    "site_layout",  # where trees stand and hills rise
+]

@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, director, facades, looks, roofs, studio
+from planfilm import brief, director, studio
 from planfilm.agents import read_plan, validate
+from planfilm.building import facades, roofs
+from planfilm.materials import looks
 
 ROOT = Path(__file__).resolve().parents[1]
 VILLA = ROOT / "local" / "opus-qa-1217" / "checks" / "revfinal" / "villa" / "model.json"
@@ -68,7 +70,7 @@ class LookTests(unittest.TestCase):
 
     def test_every_character_names_known_materials(self):
         try:
-            from planfilm import blend_cladding  # needs bpy; only the names matter here
+            from planfilm.materials import blend_cladding
         except ImportError:
             blend_cladding = None
         names = set()
@@ -80,7 +82,7 @@ class LookTests(unittest.TestCase):
         if blend_cladding:
             self.assertTrue(names <= set(blend_cladding.RECIPES))
         else:
-            source = (ROOT / "planfilm" / "blend_cladding.py").read_text(encoding="utf-8")
+            source = (ROOT / "planfilm/materials/blend_cladding.py").read_text(encoding="utf-8")
             for name in names:
                 self.assertIn(f'"{name}"', source)
 

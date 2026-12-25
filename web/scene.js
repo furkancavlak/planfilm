@@ -19,12 +19,22 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   function options(){
     const values=picks()
+    // Nothing written and no shot picked: the film of the house.
+    if(!values.kind&&!$('prompt').value.trim()&&kinds.edit)values.kind='edit'
     if(Object.keys(look).length)values.look={...look}
     const chosen=openingValue()
     if(chosen!=null)values.opening=chosen
     if(pack)values.pack=pack
-    // Always sent: the pool is built only on an explicit yes.
+    // Always sent: the pool is built only on an explicit yes. A ready-made film has its own garden.
+    if(film){
+      const own={film}
+      if(overrides.quality)own.quality=overrides.quality
+      if(pack)own.pack=pack
+      return own
+    }
     values.pool=pool
+    // "" also takes away a ready-made choice that the plan already carries.
+    if(base?.film)values.film=''
     return values
   }
   // Look rows: floor, walls, facade, light. No value means "the model chooses" (or "unchanged" without a model).
@@ -38,6 +48,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   let pack=''
   // Pool ("Havuz"): the plan reader never finds a drawn pool, so the Çevre step asks. Default no.
   let pool=false
+  // Ready-made film ("Taş ev"): '' or an id. It sets the shot, the look, the light and the garden.
+  let film=''
   function paintPool(){
     chipRow('lookPool','Havuz',[
       [true,'Havuz ekle','Giriş yolunun yanına yansıma havuzu kurulur.'],
@@ -364,8 +376,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   $('pack').hidden=textures.complete
   $('pack').textContent='Katalog taranmış dokularla hazırlandı. Bu kurulumda eksik dokular için yerleşik malzemeler kullanılır.'
   return {
-    async begin(plan,uploaded){
+    async film(id){
+      film=id
+      await match()
+    },
+    async begin(plan,uploaded,style=''){
       base=plan
+      film=style
       overrides={}
       look={}
       opening=''
@@ -402,7 +419,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     },
     // Read-only view of the current choices for the wizard summary; options() stays the request.
     picked(){
-      return {matched,look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
+      return {matched,film,look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
     },
     // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
     looks:paintLooks,

@@ -7,8 +7,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from planfilm import brief, cinematography, orient
+from planfilm import brief
 from planfilm.agents import validate
+from planfilm.camera import cinematography
+from planfilm.shared import orient
 
 WALLS = [[0, 0, 4, 0, 0.2], [4, 0, 4, 5.5, 0.2], [4, 5.5, 0, 5.5, 0.2], [0, 5.5, 0, 0, 0.2]]
 
@@ -173,7 +175,7 @@ class NamedRoomBrief(unittest.TestCase):
         glide = SimpleNamespace(start=(2.0, 3.9, 1.4), target=(2.0, 1.0, 1.0), lens=24)
         with (
             patch.object(cinematography, "still", return_value=outside),
-            patch("planfilm.explore._glide", return_value=glide),
+            patch("planfilm.camera.explore._glide", return_value=glide),
         ):
             result = brief.prepare(salon(), self.PROMPT, {})
         self.assertEqual(
@@ -185,7 +187,7 @@ class NamedRoomBrief(unittest.TestCase):
     def test_no_camera_keeps_the_floor_view_with_a_turkish_notice(self):
         with (
             patch.object(cinematography, "still", return_value=None),
-            patch("planfilm.explore._glide", return_value=None),
+            patch("planfilm.camera.explore._glide", return_value=None),
         ):
             result = brief.prepare(salon(), self.PROMPT, {})
         self.assertIsNone(result["settings"]["room"])

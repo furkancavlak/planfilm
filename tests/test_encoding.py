@@ -23,6 +23,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import install
+
 from planfilm.agents import ROOT
 
 NAME = "örnek klasör şıİğ中"
@@ -132,7 +133,7 @@ class QuietLogTests(unittest.TestCase):
     def test_blender_entry_scripts_set_utf8_streams(self):
         # Blender's Python may ignore PYTHONIOENCODING, so each script Blender runs
         # reconfigures its own streams first thing in main().
-        for name in ("blender_scene.py", "blend_tour.py", "blend_join.py"):
+        for name in ("blender_scene.py", "blend_tour.py", "editing/blend_join.py"):
             tree = ast.parse((ROOT / "planfilm" / name).read_text(encoding="utf-8"))
             main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
             first = ast.unparse(main.body[0])
@@ -142,7 +143,7 @@ class QuietLogTests(unittest.TestCase):
 class ExploreEventTests(unittest.TestCase):
     def test_events_json_survives_a_legacy_code_page(self):
         from planfilm.agents import read_plan
-        from planfilm.explore import events
+        from planfilm.camera.explore import events
 
         source = ROOT / "examples" / "avlu.json"
         plan = read_plan(source)
@@ -151,10 +152,10 @@ class ExploreEventTests(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import explore,json,sys; "
+                "import json,sys; from planfilm.camera import explore; "
                 "print(json.dumps(explore.events(json.loads(sys.stdin.buffer.read().decode('utf-8')))))",
             ],
-            cwd=ROOT / "planfilm", capture_output=True, check=True, timeout=120,
+            cwd=ROOT, capture_output=True, check=True, timeout=120,
             input=json.dumps(plan, ensure_ascii=False).encode("utf-8"), env=legacy_env(),
         )
         self.assertEqual(json.loads(run.stdout.decode("ascii")), events(plan))

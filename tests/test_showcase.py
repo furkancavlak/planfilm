@@ -13,8 +13,16 @@ from unittest.mock import patch
 
 from planfilm.__main__ import cli
 from planfilm.agents import ROOT, digest, read_plan
+from planfilm.building.showcase import (
+    ENTRY_END,
+    FPS,
+    FRAMES,
+    PHASES,
+    SETTLE_END,
+    events,
+    placements,
+)
 from planfilm.engine import render_tour
-from planfilm.showcase import ENTRY_END, FPS, FRAMES, PHASES, SETTLE_END, events, placements
 
 SOURCE = ROOT / "examples" / "avlu.json"
 

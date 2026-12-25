@@ -5,11 +5,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from planfilm import brief, explore_site
+from planfilm import brief
 from planfilm.agents import ROOT, digest, read_plan, validate
-from planfilm.explore import shots
+from planfilm.camera.explore import shots
+from planfilm.camera.tour import validate_tour
+from planfilm.landscape import explore_site
 from planfilm.studio import EXAMPLE, Workspace
-from planfilm.tour import validate_tour
 
 WEB = ROOT / "web"
 
@@ -95,7 +96,7 @@ class WizardPoolQuestionTests(unittest.TestCase):
         self.assertIn("pool=plan?.site?.pool===true", scene)
         flow = (WEB / "flow.js").read_text(encoding="utf-8")
         self.assertIn("[5,'Havuz',pool?'Havuz ekle':'Havuz olmasın']", flow)
-        self.assertIn("['look','opening','pack','pool']", flow)
+        self.assertIn("['look','opening','pack','pool','film']", flow)
 
 
 if __name__ == "__main__":
