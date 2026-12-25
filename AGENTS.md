@@ -22,4 +22,4 @@ Blender yoksa kullanıcıya sor; evet derse `python install.py --blender` onu pr
 - Kod bölümlere ayrılır; ışık, renk gibi bir işe başlamadan `docs/bolumler.md` dosyasını okuyun.
 - Birden fazla ajan aynı anda çalışırken dosya sahipliğini ayırın. Ortak veri biçimi değiştiğinde `docs/contract.txt`, üretici, tüketici ve testleri birlikte güncelleyin.
 - Kişisel çizimleri, model çıktılarını, mutlak cihaz yollarını ve anahtarları commit etmeyin. Görsel test için `examples/avlu.json` kullanın. Görsel sonuçları doğrudan Blender çıktısı ve ayrıca işlenmiş örnek olarak ayırın.
-- Teslimden önce `python -m unittest discover -s tests -v` ve `python -m planfilm inspect examples/avlu.json` çalıştırın. Blender değişikliklerinde örnek bir kare üretip kontrol edin.
+- Teslimden önce `python tools/run_tests.py` (bütün testler, yaklaşık bir dakika) ve `python -m planfilm inspect examples/avlu.json` çalıştırın. Blender değişikliklerinde örnek bir kare üretip kontrol edin; ışık, renk, malzeme, bahçe, mobilya ya da kamera değiştiyse `tools/quality_board.py` panosunu önce ve sonra çizin.

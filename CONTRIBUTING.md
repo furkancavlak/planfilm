@@ -42,6 +42,21 @@ Run the tests and the plan check with the Python inside `.venv`:
 .venv/bin/python -m planfilm inspect examples/avlu.json
 ```
 
+The first command takes several minutes. `tools/run_tests.py` runs the same files side by side in about one, and takes words to run only a part (`tools/run_tests.py packs`):
+
+```sh
+.venv/bin/python tools/run_tests.py
+```
+
+If you changed light, colour, material, garden, furniture or camera, draw the board of twelve frames before and after, and look at both. It needs Blender and the furniture packs. A frame the program's own review rejects (blank, blocked, crushed to black) is marked `KUSUR` (fault) and listed at the end; the review does not replace your eyes.
+
+```sh
+.venv/bin/python tools/quality_board.py local/pano/once
+.venv/bin/python tools/quality_board.py local/pano/sonra --beside local/pano/once
+```
+
+On Windows write `.venv\Scripts\python.exe` instead of `.venv/bin/python`.
+
 For a quick render once Blender is installed: `.venv/bin/python -m planfilm render examples/avlu.json --view top --quality draft --out local/out` (on Windows `.venv\Scripts\python.exe` instead). The picture lands in `local/out`.
 
 ## The code in five lines
@@ -61,8 +76,8 @@ The plan format is described in [docs/contract.txt](docs/contract.txt).
 The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for these:
 
 - Say in one or two sentences what changed and why, and link the issue.
-- The tests and `python -m planfilm inspect examples/avlu.json` pass.
-- If you changed a Blender script, render one example frame and look at it. Use `examples/avlu.json` for visual tests.
+- All tests (`python tools/run_tests.py`) and `python -m planfilm inspect examples/avlu.json` pass.
+- If you changed a Blender script, render one example frame and look at it; for light, colour, material, garden, furniture or camera, the board of twelve frames before and after. Use `examples/avlu.json` for visual tests.
 - Do not commit personal drawings, model outputs, absolute paths from your computer, or keys. `local/` is ignored by Git for this reason.
 - If a shared data format changes, update `docs/contract.txt`, the code that writes it, the code that reads it and the tests together.
 - AI assistance is welcome. Mention it in the pull request.
