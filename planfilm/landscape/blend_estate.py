@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import transmission
 
-from . import explore_site
+from . import blend_meadow, explore_site
 from .environments import GARDENS, borders, environment, paving, tones
 
 LAWN_Z = -0.43
@@ -62,7 +62,9 @@ def _material(model, key, low, high=None, frequency=1.0, roughness=0.82, emissio
 
 def _turf(model):
     """Opaque grass, with broad growth variation beneath fine blade texture."""
-    _material(model, "estate_lawn", (0.034, 0.074, 0.018), (0.122, 0.196, 0.054), 0.85, 0.93)
+    # Under the film's own grass the ground takes its warmer green.
+    low, high = ((0.042, 0.069, 0.012), (0.19, 0.2, 0.05)) if model.film else ((0.034, 0.074, 0.018), (0.122, 0.196, 0.054))
+    _material(model, "estate_lawn", low, high, 0.85, 0.93)
     mat = model.materials["estate_lawn"]
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     shader = nodes.get("Principled BSDF")
@@ -577,6 +579,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     rng = random.Random(8043)
     key = environment(model)
     garden = GARDENS[key]
+    before = set(bpy.data.objects)
     planting = Planting(rng, garden.shrubs)
     _site_palette(model)
     if key == "koru":
@@ -685,8 +688,11 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
         grass_positions = [point for point in grass_positions if pick.random() < garden.grass]
     _grasses(model, rng, grass_positions)
     _beds(model, rng, planting.roots)
-    _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale)
+    if not model.film:
+        _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale)
     _borders(model, key, site)
+    if model.film:
+        blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z)
     if key == "kir":
         blooms.extend(grass_positions[::6])
     if key not in {"modern", "vaha", "lavanta"}:

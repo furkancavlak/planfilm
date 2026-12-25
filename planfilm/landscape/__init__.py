@@ -7,5 +7,6 @@ and sky colours of a garden are in ``planfilm/lighting/settings.py``.
 __all__ = [
     "environments",  # the ten gardens
     "explore_site",  # walk, steps and pool before the entrance
+    "meadow",  # where the finished film's grass and flowers stand
     "site_layout",  # where trees stand and hills rise
 ]

@@ -5,7 +5,7 @@ import math
 import bpy
 from mathutils import Matrix
 
-from . import site_layout
+from . import blend_meadow, site_layout
 from .blend_estate import LAWN_Z, _turf
 from .blend_woodland import prototypes
 from .environments import GARDENS, environment, woodland
@@ -46,6 +46,9 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     root = bpy.data.objects.new("Window landscape" if reveal is None else "Forest reveal", None)
     model.group.objects.link(root)
     _landform(model, site, slope).parent = root
+    if model.film:
+        for grass in blend_meadow.field(model, site, slope, LAWN_Z):
+            grass.parent = root
     models = prototypes(model)
     used = set()
     for x, y, h, width, yaw, species in woodland(key, site_layout.planting(site)):
