@@ -1,0 +1,41 @@
+{
+ "id": "concrete_wall_001",
+ "name": "Concrete Wall 001",
+ "kind": "wall",
+ "facades": [
+  "iskandinav"
+ ],
+ "size_m": [
+  1.5,
+  1.5
+ ],
+ "maps": {
+  "color": "polyhaven/concrete_wall_001/concrete_wall_001_diff_1k.jpg",
+  "roughness": "polyhaven/concrete_wall_001/concrete_wall_001_rough_1k.jpg",
+  "displacement": "polyhaven/concrete_wall_001/concrete_wall_001_disp_1k.jpg"
+ },
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/concrete_wall_001",
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/concrete_wall_001.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/concrete_wall_001/concrete_wall_001_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_001/concrete_wall_001_diff_1k.jpg",
+   "size": 79320,
+   "sha256": "c3c936da86d57997d9fc4022371c3798c8d438aeecb8f41546104da6d3947c02"
+  },
+  {
+   "path": "polyhaven/concrete_wall_001/concrete_wall_001_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_001/concrete_wall_001_rough_1k.jpg",
+   "size": 156479,
+   "sha256": "d0964c690a8de99fb4f6657e0d3474eea9f9f293d080f4e5c871a55857d9448b"
+  },
+  {
+   "path": "polyhaven/concrete_wall_001/concrete_wall_001_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_001/concrete_wall_001_disp_1k.jpg",
+   "size": 35022,
+   "sha256": "ddca0ada7ef3997bb3b2bd16d71ef929d1a251408db7ec251cf7e47c449f8092"
+  }
+ ]
+}

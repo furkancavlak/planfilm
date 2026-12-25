@@ -1,0 +1,41 @@
+{
+ "id": "clay_plaster",
+ "name": "Clay Plaster",
+ "kind": "wall",
+ "facades": [
+  "ege"
+ ],
+ "size_m": [
+  2.0,
+  2.0
+ ],
+ "maps": {
+  "color": "polyhaven/clay_plaster/clay_plaster_diff_1k.jpg",
+  "roughness": "polyhaven/clay_plaster/clay_plaster_rough_1k.jpg",
+  "displacement": "polyhaven/clay_plaster/clay_plaster_disp_1k.jpg"
+ },
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/clay_plaster",
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/clay_plaster.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/clay_plaster/clay_plaster_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+   "size": 354209,
+   "sha256": "82e43c68bddebb55a18577ae3cb0d01c02c23f086d342a854ff8a174d9f4fd73"
+  },
+  {
+   "path": "polyhaven/clay_plaster/clay_plaster_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_rough_1k.jpg",
+   "size": 345709,
+   "sha256": "e91a6238456b54a82dbf2c025e0b046851c90e7e772fe2affd26a46b243ce7b7"
+  },
+  {
+   "path": "polyhaven/clay_plaster/clay_plaster_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_disp_1k.jpg",
+   "size": 392452,
+   "sha256": "63ef77917491199b7e9a2895c29a665e192c6a8b8a10e9bcd800f9b34a91734d"
+  }
+ ]
+}

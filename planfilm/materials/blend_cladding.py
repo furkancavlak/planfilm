@@ -10,8 +10,8 @@ the same at walk-film distance and from the air. Three coordinate frames:
   follow each face's downhill direction.
 * ``plane``: world x and y, for decks.
 
-Image textures replace a procedural recipe when ``local/assets/exterior-textures.json``
-lists the recipe's scan (``SCANS``) and its colour file exists on disk; the
+Image textures replace a procedural recipe when the files of the recipe's scan
+(``SCANS``, a record of ``surfaces.py``) are on this computer; the
 procedural recipe stays the fallback for machines without the pack, and the log
 says so. Scans are
 tinted to the character's colour (as ``blend_materials`` does for interior
@@ -19,13 +19,10 @@ scans), scaled by their real tile size and, on walls, sampled twice with an
 offset blended by a large noise so big walls do not show the repeat.
 """
 
-import json
-import os
-from pathlib import Path
-
 import bpy
 
-PACKAGE = Path(__file__).resolve().parents[1]
+from . import surfaces
+
 UV_NAME = "RoofUV"
 
 
@@ -429,8 +426,8 @@ RECIPES = {
 
 # The image texture of a recipe: its id, the colour the scan is tinted to, how much of its own
 # contrast and of its relief is kept, the coordinates and whether the scan is turned a quarter
-# (planks running vertically). One each, and each in the free pack (tools/film_manifest.py),
-# so that every machine draws the same house.
+# (planks running vertically). One each, and each comes with the film pack (``facades`` of its
+# record), so that every machine draws the same house.
 SCANS = {
     "fx_stone": ("rustic_stone_wall", "bcaa8e", 0.9, 1.0, "facade", False),
     "fx_whitewash": ("beige_wall_001", "f4f2ec", 0.35, 1.5, "facade", False),
@@ -442,82 +439,13 @@ SCANS = {
 }
 
 
-def asset_root():
-    return PACKAGE.parent / "local" / "assets"
-
-
-_INDEX = {}
-
-
-def _index():
-    """Texture sets from the optional cache index, keyed by id. {} when absent."""
-    if "sets" in _INDEX:
-        return _INDEX["sets"]
-    sets = {}
-    file = Path(os.environ.get("PLANFILM_ASSETS", asset_root())) / "exterior-textures.json"
-    try:
-        data = json.loads(file.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        data = None
-    entries = []
-    if isinstance(data, list):
-        entries = data
-    elif isinstance(data, dict):
-        found = data.get("sets", data.get("textures", data))
-        if isinstance(found, dict):
-            entries = [dict(v, id=v.get("id", k)) for k, v in found.items() if isinstance(v, dict)]
-        elif isinstance(found, list):
-            entries = found
-    for entry in entries:
-        if isinstance(entry, dict) and isinstance(entry.get("id"), str):
-            sets[entry["id"]] = (entry, file.parent)
-    _INDEX["sets"] = sets
-    return sets
-
-
-def _map(entry, base, roles):
-    maps = entry.get("maps") if isinstance(entry.get("maps"), dict) else entry
-    for role in roles:
-        value = maps.get(role)
-        if isinstance(value, dict):
-            value = value.get("path")
-        if not isinstance(value, str):
-            continue
-        for root in (base, base.parent, base.parent.parent):
-            path = (root / value).resolve()
-            if path.is_file():
-                return path
-    return None
-
-
-def _size(entry):
-    for key in ("tile_size_m", "tile_m", "size_m", "tile_size", "size", "real_size_m"):
-        value = entry.get(key)
-        if isinstance(value, (list, tuple)) and value:
-            value = value[0]
-        if isinstance(value, (int, float)) and 0.05 <= value <= 50:
-            return float(value)
-    return None
-
-
 def scan_for(name):
-    """(paths by role, tile size in m, set id) for the first available scan, else None."""
+    """(paths by map, tile size in m, surface id) of the recipe's scan, None when it is not here."""
     if name not in SCANS:
         return None
     key = SCANS[name][0]
-    if key not in _index():
-        return None
-    entry, base = _index()[key]
-    color = _map(entry, base, ("color", "colour", "diffuse", "albedo", "basecolor", "Color"))
-    if color is None:
-        return None
-    paths = dict(color=color)
-    for role, names in (("roughness", ("roughness", "rough", "Roughness")),
-                        ("height", ("height", "displacement", "disp", "Displacement"))):
-        path = _map(entry, base, names)
-        if path:
-            paths[role] = path
-    return paths, _size(entry) or 2.0, key
+    found = surfaces.maps(key)
+    return (*found, key) if found else None
 
 
 def _image(path, color):
@@ -564,8 +492,8 @@ def _scanned(n, name, paths, size):
     rough, height = 0.8, None
     if "roughness" in paths:
         rough = sample(paths["roughness"], vectors[0], False)
-    if "height" in paths:
-        heights = [sample(paths["height"], vec, False) for vec in vectors]
+    if "displacement" in paths:
+        heights = [sample(paths["displacement"], vec, False) for vec in vectors]
         height = heights[0] if len(heights) == 1 else n.mix(blend, heights[0], heights[1])
     return color, rough, height, 0.8, 0.02 * size / 2 * relief
 

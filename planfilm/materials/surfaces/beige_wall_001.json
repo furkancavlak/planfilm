@@ -1,0 +1,42 @@
+{
+ "id": "beige_wall_001",
+ "name": "Beige Wall 001",
+ "kind": "wall",
+ "facades": [
+  "bodrum",
+  "modern"
+ ],
+ "size_m": [
+  3.0,
+  3.0
+ ],
+ "maps": {
+  "color": "polyhaven/beige_wall_001/beige_wall_001_diff_1k.jpg",
+  "roughness": "polyhaven/beige_wall_001/beige_wall_001_rough_1k.jpg",
+  "displacement": "polyhaven/beige_wall_001/beige_wall_001_disp_1k.jpg"
+ },
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/beige_wall_001",
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/beige_wall_001.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/beige_wall_001/beige_wall_001_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_diff_1k.jpg",
+   "size": 33074,
+   "sha256": "72104704d0b9bd3713c5f6238971252b63eccf6e61263059c674caa8f3d0fa6d"
+  },
+  {
+   "path": "polyhaven/beige_wall_001/beige_wall_001_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_rough_1k.jpg",
+   "size": 151256,
+   "sha256": "fc8328f47f4d2d82d5311a75bcb5c8cd8979d171a0ee097ad9e44ca9c5a00d60"
+  },
+  {
+   "path": "polyhaven/beige_wall_001/beige_wall_001_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_disp_1k.jpg",
+   "size": 149252,
+   "sha256": "c74c538357976119482da48f92fde76667612ee53b840766545ab1795de3d200"
+  }
+ ]
+}

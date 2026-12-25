@@ -18,7 +18,8 @@ from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
-from planfilm.materials import looks
+from planfilm.building import facades
+from planfilm.materials import looks, surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -289,20 +290,46 @@ class Speed(unittest.TestCase):
 
 
 class Pack(unittest.TestCase):
-    def test_every_facade_texture_comes_with_the_pack(self):
+    def test_every_facade_surface_comes_with_the_pack(self):
         # A texture that lies only on the maintainer's disk makes a film nobody else gets.
         source = (ROOT / "planfilm/materials/blend_cladding.py").read_text(encoding="utf-8")
         scans = next(
             ast.literal_eval(node.value) for node in ast.parse(source).body
             if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "SCANS"
         )
-        data = json.loads(film_pack.LIST.read_text(encoding="utf-8"))
-        files = {f["path"] for f in data["files"]}
-        sets = {s["id"]: s for s in data["textures"]}
-        self.assertEqual({key for key, *_ in scans.values()}, set(sets))
-        for entry in sets.values():
-            self.assertEqual(set(entry["maps"]), {"color", "roughness", "displacement"})
-            self.assertLessEqual({"assets/" + path for path in entry["maps"].values()}, files)
+        used = {}
+        for facade, choices in facades.CHARACTERS.items():
+            for value in choices.values():
+                if value in scans:
+                    used.setdefault(scans[value][0], set()).add(facade)
+        records = surfaces.defaults()
+        self.assertEqual({name: set(record["facades"]) for name, record in records.items()}, used)
+        listed = {f["path"] for f in film_pack.listing()["files"]}
+        for name, record in records.items():
+            self.assertEqual(set(record["maps"]), set(surfaces.MAPS), name)
+            self.assertEqual({f["path"] for f in record["files"]}, set(record["maps"].values()), name)
+            self.assertLessEqual({"assets/" + f["path"] for f in record["files"]}, listed)
+
+    def test_a_new_surface_is_only_a_new_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = dict(surfaces.records()["dark_planks"], id="tahta", kind="floor", facades=[], files=[])
+            record["maps"] = {"color": "tahta/renk.jpg"}
+            path = Path(tmp) / "tahta.json"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            with patch.dict(os.environ, PLANFILM_SURFACES=tmp):
+                self.assertIn("tahta", surfaces.records())
+                self.assertNotIn("tahta", surfaces.defaults())
+                self.assertEqual(film_pack.listing(surface="tahta")["files"], [])
+                self.assertIsNone(surfaces.maps("tahta"))
+                (Path(tmp) / "tahta").mkdir()
+                (Path(tmp) / "tahta/renk.jpg").write_bytes(b"x")
+                self.assertEqual(surfaces.maps("tahta"), ({"color": (Path(tmp) / "tahta/renk.jpg").resolve()}, 2.0))
+                for key, bad in (("maps", {"color": "../x.jpg"}), ("kind", "ceiling"), ("size_m", [2])):
+                    path.write_text(json.dumps({**record, key: bad}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "tahta"):
+                        surfaces.records()
+        with self.assertRaises(ValueError):
+            film_pack.listing(surface="../x")
 
     def test_list_is_free_pinned_and_stays_in_its_folders(self):
         data = film_pack.listing()
@@ -335,7 +362,7 @@ class Pack(unittest.TestCase):
         data = dict(
             files=[dict(path="assets/polyhaven/x/x.jpg", url="https://dl.polyhaven.org/x.jpg",
                         size=4, sha256=digest or hashlib.sha256(b"good").hexdigest(), page="p")],
-            textures=[dict(id="x")], meta={},
+            meta={},
         )
 
         class Reply:
@@ -360,8 +387,6 @@ class Pack(unittest.TestCase):
             with a, b, c:
                 self.assertFalse(film_pack.status()["ready"])
                 self.assertTrue(film_pack.install()["ready"])
-                index = json.loads((Path(tmp) / "a" / film_pack.INDEX).read_text(encoding="utf-8"))
-                self.assertEqual(index["sets"], [{"id": "x"}])
                 own = film_pack.target("assets/polyhaven/x/x.jpg")
                 own.write_bytes(b"mine, longer")
                 with self.assertRaises(ValueError):
