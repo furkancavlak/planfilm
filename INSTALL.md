@@ -26,7 +26,11 @@ click first.
 ## Steps
 
 1. **Clone.** If the repository is not on disk yet, clone it with the URL the user gave you
-   (`git clone <url>`), then `cd` into the folder that contains `install.py`.
+   (`git clone <url>`), then `cd` into the folder that contains `install.py`. `main` holds work that
+   is newer and less tested than a release, so unless the user asked for `main`, move the fresh clone
+   to the latest release: open `https://github.com/furkancavlak/planfilm/releases/latest`, read its
+   tag, then run `git fetch --tags` and `git checkout <tag>` (or clone with `--branch <tag>`).
+   Leave a copy the user already had on the version it is on.
 
 2. **Find Python 3.11+.** Try `python3 --version`, `python --version`, and on Windows `py -3 --version`.
    If none is 3.11 or newer, ask the user before installing Python (for example from
@@ -132,9 +136,15 @@ Work through the TODO list above, starting with step 1, and finish with step 8.
   System Settings > Privacy & Security, scroll down to Security and click Open Anyway.
 - Linux: run `./start.sh` in a terminal (non-interactive, like an agent run).
 - One line in a terminal, without cloning first. `<REPO>` is the GitHub repository (for example
-  `furkancavlak/planfilm`); it installs into `~/PlanFilm` or `%USERPROFILE%\PlanFilm`:
+  `furkancavlak/planfilm`); it installs the latest release into `~/PlanFilm` or
+  `%USERPROFILE%\PlanFilm`, and run again later it moves that copy to the newest release:
   - macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/<REPO>/main/kur.sh | sh`
   - Windows PowerShell: `irm https://raw.githubusercontent.com/<REPO>/main/kur.ps1 | iex`
+  - Another version: set `PLANFILM_VERSION` to a release tag (test releases such as
+    `v2.0.0-beta.1` too) or to `main`: `curl -fsSL <address of kur.sh> | PLANFILM_VERSION=main sh`,
+    or `$env:PLANFILM_VERSION = "main"` before the PowerShell line. If the latest release cannot be
+    found, the installer stops and changes nothing; it never falls back to `main` on its own.
+  - A copy with your own changes or commits, or one downloaded as an archive, is left as it is.
 - Anywhere: `python install.py` (stop it later with `python install.py --stop`).
 
 ## Turkish room labels on macOS and Linux
