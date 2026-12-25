@@ -10,10 +10,12 @@ compare the boards: a change should improve every house, not only the one being 
 Needs Blender and the furniture packs (local/assets); a pack that is missing is written on
 its frame. About two minutes with an RTX 4060 Ti. Each frame carries its render time, the
 share of its area that is burnt to white, the share of the front its garden tree hides
-(outside) and, beside an earlier board, how far it moved.
+(outside) and, beside an earlier board, how far it moved. Frames the program's own frame
+review rejects (blank, blocked, crushed to black) are marked on the board and listed.
 """
 
 import argparse
+import base64
 import copy
 import json
 import subprocess
@@ -26,7 +28,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from planfilm.agents import brief
+from planfilm.agents import art_critic, brief
 from planfilm import engine, film_style, grading
 from planfilm.materials import looks
 from planfilm.camera import edit, film_shots  # noqa: E402
@@ -106,13 +108,20 @@ def burnt(picture):
     return 100 * sum(darkest[WHITE:]) / sum(darkest)
 
 
+def faults(file, plan):
+    """What the program's own frame review finds wrong enough to reject in one frame."""
+    source = "data:image/png;base64," + base64.b64encode(file.read_bytes()).decode()
+    found = art_critic.review_frames([{"frame": None, "src": source}], plan)
+    return found["issues"] if found["review"] else []
+
+
 def moved(before, after):
     """Mean difference of two pictures, in percent of the full range."""
     difference = ImageChops.difference(before.convert("RGB"), after.convert("RGB").resize(before.size))
     return sum(ImageStat.Stat(difference).mean) / 3 / 2.55
 
 
-def board(folders, rows, font, out, trees=None):
+def board(folders, rows, font, out, trees=None, plan=None):
     """One board; with two folders every frame stands under its earlier self."""
     w, h, bar = *TILE, 34
     picture = Image.new("RGB", (4 * w, 3 * len(folders) * (h + bar)), (24, 32, 30))
@@ -139,6 +148,8 @@ def board(folders, rows, font, out, trees=None):
                 if earlier:
                     numbers.append(f"fark %{moved(earlier, im):.1f}")
                 earlier = im
+                if faults(file, plan or {}):
+                    numbers.append("KUSUR")
             when = "" if len(folders) == 1 else ("Önce · ", "Sonra · ")[k]
             pen.text((x + 10, y + 5), f"{index + 1}. {when}{label}", font=letters, fill="white")
             pen.text((x + w - 10, y + 8), " · ".join(numbers), font=small, fill=(190, 205, 198), anchor="ra")
@@ -182,9 +193,13 @@ def main():
         key: hidden(dressed(plan, facade, pack, garden))
         for key, _, facade, pack, garden, subject in rows if subject == "exterior"
     }
-    board([folder], rows, font, folder / "pano.jpg", trees)
+    board([folder], rows, font, folder / "pano.jpg", trees, plan)
     if args.beside:
-        board([args.beside.resolve(), folder], rows, font, folder / "once-sonra.jpg", trees)
+        board([args.beside.resolve(), folder], rows, font, folder / "once-sonra.jpg", trees, plan)
+    for key, label, *_ in rows:
+        if (folder / f"{key}.png").is_file():
+            for issue in faults(folder / f"{key}.png", plan):
+                print(f"KUSUR {key}: {issue}")
     print(folder / "pano.jpg")
 
 
