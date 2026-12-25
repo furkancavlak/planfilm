@@ -18,7 +18,7 @@ OUTSIDE = dict(
 )
 INSIDE = dict(
     elevation=28, power=8.0, color=(1.0, 0.86, 0.68),
-    sky=1.3, tint=(1.0, 1.0, 1.0), depth=1.0, exposure=1.35, lamps=0.6,
+    sky=1.3, tint=(1.0, 1.0, 1.0), depth=1.0, exposure=1.35, lamps=1.6,
 )
 # What each garden changes, outside and inside. A garden that is not here has the common light.
 GARDENS = {
