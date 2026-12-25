@@ -430,7 +430,7 @@ RECIPES = {
 # record), so that every machine draws the same house.
 SCANS = {
     "fx_stone": ("rustic_stone_wall", "bcaa8e", 0.9, 1.0, "facade", False),
-    "fx_whitewash": ("beige_wall_001", "f4f2ec", 0.35, 1.5, "facade", False),
+    "fx_whitewash": ("clay_plaster", "f4f2ec", 0.35, 0.3, "facade", False),
     "fx_render": ("beige_wall_001", "eeebe3", 0.25, 1.5, "facade", False),
     "fx_limestone": ("clay_plaster", "e2d8c4", 0.6, 1.0, "facade", False),
     "fx_dark_cladding": ("dark_planks", "342d28", 0.85, 1.0, "facade", True),

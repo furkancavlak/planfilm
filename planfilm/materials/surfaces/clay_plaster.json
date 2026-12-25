@@ -3,6 +3,7 @@
  "name": "Clay Plaster",
  "kind": "wall",
  "facades": [
+  "bodrum",
   "ege"
  ],
  "size_m": [
