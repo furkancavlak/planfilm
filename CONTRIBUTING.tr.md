@@ -75,12 +75,24 @@ Plan biçimi [docs/contract.txt](docs/contract.txt) içinde anlatılıyor (İngi
 
 [Pull request şablonu](.github/PULL_REQUEST_TEMPLATE.md) bunları sorar:
 
+- **Önce issue (konu).** Açık bir konunun altına yaz ya da [yeni bir tane aç](https://github.com/furkancavlak/planfilm/issues/new/choose); her pull request tek bir konuyu çözsün. Yazım hatası, kırık bağlantı gibi küçük düzeltmeler doğrudan pull request olarak gelebilir.
 - Neyin neden değiştiğini bir iki cümleyle yaz ve konuyu bağla.
 - Bütün testler (`python tools/run_tests.py`) ve `python -m planfilm inspect examples/avlu.json` geçiyor.
 - Bir Blender betiğini değiştirdiysen bir örnek kare üret ve ona bak; ışık, renk, malzeme, bahçe, mobilya ya da kamera değiştiyse 12 karelik panoyu önce ve sonra çiz. Görsel testlerde `examples/avlu.json` kullan.
+- Görüntü değişiyorsa aynı karenin öncesini ve sonrasını ekle.
 - Kişisel çizimleri, model çıktılarını, bilgisayarına ait mutlak yolları ve anahtarları commit etme. `local/` klasörü bu yüzden Git dışında tutulur.
 - Ortak bir veri biçimi değişiyorsa `docs/contract.txt` dosyasını, onu yazan kodu, okuyan kodu ve testleri birlikte güncelle.
 - Yapay zekâ yardımı memnuniyetle karşılanır. Kullandıysan pull request'te belirt.
+
+## Neyi kabul etmiyoruz
+
+- Önceden bir konuda anlaşılmamış büyük değişiklikler.
+- Lisansı burada paylaşmaya izin vermeyen kod, model, görsel ya da ses.
+- Yalnız biçim değiştiren ya da göndereninin okuyup denemediği kod.
+
+## Bir değişiklik kullanıcıya nasıl ulaşır
+
+Birleşen değişiklik `main` dalına girer. Kullanıcılar onu bir sonraki [sürümle](https://github.com/furkancavlak/planfilm/releases) alır, çünkü tek satırlık kurulum `main` dalını değil son sürümü indirir. Büyük değişiklikler önce deneme sürümü olarak çıkar, örneğin `v2.0.0-beta.1`. Sürümü ve [CHANGELOG.md](CHANGELOG.md) dosyasını bakımcı yazar; senin bir şey eklemen gerekmez.
 
 ## Denetimler ne yapar
 
@@ -101,9 +113,14 @@ README'deki görseller üretilir. Şablonları ve metinleri [`tools/readme/`](to
 python tools/readme/check_links.py README.md README.tr.md
 ```
 
-## Lisans
+## Katkı şartları
 
-PlanFilm [MIT lisansı](LICENSE) altındadır. Bir katkı gönderdiğinde onun aynı lisansla yayımlanmasını kabul etmiş olursun.
+Pull request'teki kutuyu işaretleyerek şu dört maddeyi kabul edersin:
+
+- **Lisans.** Katkın (kod, metin, görsel, model) PlanFilm'in geri kalanı gibi [MIT lisansıyla](LICENSE) yayımlanır. Katkın senin kalır; herkes onu bu lisansla kullanabilir, ücretli ürünlerde de.
+- **Gönderme hakkı.** Gönderdiğini sen yaptın ya da bu lisansla paylaşmaya hakkın var. Gönderdiğini okudun. Yapay zekâya yazdırdıysan da sorumlusu sensin.
+- **Ödeme yok.** Katkı gönüllüdür. PlanFilm ya da ona dayanan ücretli bir ürün ileride para kazansa bile, Furkan Cavlak ile yazılı bir anlaşman yoksa sana ödeme ya da pay hakkı doğurmaz.
+- **Garanti ve destek borcu yok.** Katkını olduğu gibi verirsin, ona destek vermek zorunda değilsin. PlanFilm de sana destek borçlu değildir; bir katkıyı almayabilir ya da sonradan çıkarabilir.
 
 ## Dil
 

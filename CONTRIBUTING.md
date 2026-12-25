@@ -75,12 +75,24 @@ The plan format is described in [docs/contract.txt](docs/contract.txt).
 
 The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for these:
 
+- **Issue first.** Comment on an open one or [open a new one](https://github.com/furkancavlak/planfilm/issues/new/choose), and keep one issue to one pull request. A typo, a broken link or another small fix can come straight as a pull request.
 - Say in one or two sentences what changed and why, and link the issue.
 - All tests (`python tools/run_tests.py`) and `python -m planfilm inspect examples/avlu.json` pass.
 - If you changed a Blender script, render one example frame and look at it; for light, colour, material, garden, furniture or camera, the board of twelve frames before and after. Use `examples/avlu.json` for visual tests.
+- If the picture changes, attach the same frame before and after.
 - Do not commit personal drawings, model outputs, absolute paths from your computer, or keys. `local/` is ignored by Git for this reason.
 - If a shared data format changes, update `docs/contract.txt`, the code that writes it, the code that reads it and the tests together.
 - AI assistance is welcome. Mention it in the pull request.
+
+## What we do not take
+
+- Large changes that were not agreed on in an issue first.
+- Code, models, pictures or sounds whose licence does not allow sharing them here.
+- Code that only changes formatting, or that its sender has not read and tried.
+
+## How a change reaches users
+
+A merged change lands on `main`. Users get it with the next [release](https://github.com/furkancavlak/planfilm/releases), because the one-line installer takes the latest release and not `main`. Larger changes come out as a test release first, for example `v2.0.0-beta.1`. The maintainer writes the release and [CHANGELOG.md](CHANGELOG.md); you do not need to edit either.
 
 ## What the checks do
 
@@ -101,9 +113,14 @@ The pictures in the README are generated. Their templates and words are in [`too
 python tools/readme/check_links.py README.md README.tr.md
 ```
 
-## Licence
+## Contribution terms
 
-PlanFilm is under the [MIT licence](LICENSE). By sending a contribution you agree that it is published under the same licence.
+By ticking the box in the pull request you accept these four points:
+
+- **Licence.** Your contribution (code, text, pictures, models) is published under the [MIT licence](LICENSE), like the rest of PlanFilm. It stays yours; everyone may use it under that licence, also in paid products.
+- **Your right to send it.** You made it, or you are allowed to share it under this licence. You have read what you send. If an AI tool wrote it, you are still the one responsible for it.
+- **No payment.** Contributing is voluntary. It gives you no right to payment or a share, even if PlanFilm or a paid product built on it earns money one day, unless Furkan Cavlak agreed to it with you in writing.
+- **No warranty, no support duty.** You give the contribution as it is and owe no support for it. PlanFilm owes you no support either, and may decline a contribution or remove it later.
 
 ## Language
 
