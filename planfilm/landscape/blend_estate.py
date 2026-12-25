@@ -137,14 +137,25 @@ def _bollard(model, x, y):
 class Planting:
     """Batch tapered twigs and folded leaf silhouettes by material."""
 
-    def __init__(self, rng, density=1.0):
+    def __init__(self, rng, density=1.0, house=()):
         self.rng = rng
+        self.house = house  # room rects no twig or leaf may reach into
         self.density = density
         self.selection = random.Random(981)
         self.roots = []
         self.parts = {key: ([], []) for key in ("estate_bark", "estate_shrub", "estate_sage")}
 
+    def indoors(self, *points):
+        """Whether any point lies within a room or its outside wall."""
+        return any(
+            x - 0.12 < p.x < x + w + 0.12 and y - 0.12 < -p.y < y + d + 0.12
+            for p in points
+            for x, y, w, d in self.house
+        )
+
     def branch(self, start, end, base, tip):
+        if self.indoors(start, end):
+            return
         points, faces = self.parts["estate_bark"]
         direction = (end - start).normalized()
         across = direction.cross(Vector((1, 0, 0))).normalized()
@@ -176,6 +187,8 @@ class Planting:
             base = start.lerp(end, t)
             middle = base + forward * size * 0.48
             spread = across * size * self.rng.uniform(0.15, 0.27)
+            if self.indoors(base, base + forward * size, middle + spread, middle - spread):
+                continue
             first = len(points)
             points.extend(
                 (
@@ -580,7 +593,8 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     key = environment(model)
     garden = GARDENS[key]
     before = set(bpy.data.objects)
-    planting = Planting(rng, garden.shrubs)
+    indoors = [r["rect"] for r in levels[0]["rooms"] if r["kind"] != "terrace"]
+    planting = Planting(rng, garden.shrubs, indoors)
     _site_palette(model)
     if key == "koru":
         _material(model, "boardwalk", (0.11, 0.051, 0.018), (0.43, 0.22, 0.071), 8)
