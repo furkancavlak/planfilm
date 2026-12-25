@@ -1,5 +1,6 @@
 """The finished film from the Studio side: shots, titles, music, request and pack."""
 
+import ast
 import hashlib
 import json
 import math
@@ -288,6 +289,21 @@ class Speed(unittest.TestCase):
 
 
 class Pack(unittest.TestCase):
+    def test_every_facade_texture_comes_with_the_pack(self):
+        # A texture that lies only on the maintainer's disk makes a film nobody else gets.
+        source = (ROOT / "planfilm/materials/blend_cladding.py").read_text(encoding="utf-8")
+        scans = next(
+            ast.literal_eval(node.value) for node in ast.parse(source).body
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "SCANS"
+        )
+        data = json.loads(film_pack.LIST.read_text(encoding="utf-8"))
+        files = {f["path"] for f in data["files"]}
+        sets = {s["id"]: s for s in data["textures"]}
+        self.assertEqual({key for key, *_ in scans.values()}, set(sets))
+        for entry in sets.values():
+            self.assertEqual(set(entry["maps"]), {"color", "roughness", "displacement"})
+            self.assertLessEqual({"assets/" + path for path in entry["maps"].values()}, files)
+
     def test_list_is_free_pinned_and_stays_in_its_folders(self):
         data = film_pack.listing()
         self.assertEqual(data["licence"], "CC0-1.0")

@@ -18,7 +18,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import fetch_materials  # noqa: E402
 
-TEXTURES = ["polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
+# The outside walls of every facade (SCANS in planfilm/materials/blend_cladding.py).
+TEXTURES = ["polyhaven/" + name for name in (
+    "rustic_stone_wall", "clay_plaster", "beige_wall_001", "dark_planks", "concrete_wall_001")]
 MATERIALS = ["linen", "oak", "plaster", "rug", "stone", "veneer"]
 ROLES = {"color", "roughness", "displacement"}
 SKY = dict(
