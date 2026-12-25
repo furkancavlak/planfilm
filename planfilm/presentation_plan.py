@@ -506,7 +506,7 @@ def pack_tones(palette):
     pick = lambda *keys: next((p[k] for k in keys if k in p), None)  # noqa: E731
     roles = {
         "rug": pick("rug"), "rug_field": pick("rug"), "rug_border": pick("stripe", "rug"),
-        "sofa": pick("seat", "linen"), "cushion": pick("seat", "linen"),
+        "sofa": pick("sofa", "seat", "linen"), "cushion": pick("sofa", "seat", "linen"),
         "cushion_seam": pick("oak", "walnut"), "pillow": pick("velvet", "rust"),
         "bed": pick("walnut", "oak"), "throw": pick("blanket", "velvet"),
         "chair": pick("oak", "walnut"), "chair_back": pick("walnut", "oak"),

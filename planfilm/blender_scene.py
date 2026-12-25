@@ -93,6 +93,7 @@ def palette(style="avlu", look=None, pack=None):
         "stone": {"tile": "c1bdb4", "marble": "eae5dc", "slate": "969187"},
         "weave": {
             "linen": "d2bda4",
+            "sofa": overrides.get("linen", "d2bda4"),
             "cotton": "f5f2ed",
             "drapery": "e1d6c4",
             "rust": "bd6b44",

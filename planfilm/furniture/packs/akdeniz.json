@@ -4,21 +4,22 @@
  "name": "Akdeniz / Ege yazlık",
  "code_style": "akdeniz",
  "palette": {
-  "walnut": "e9e3d7",
+  "walnut": "8f6040",
   "oak": "b98d62",
   "ash": "d8c4a6",
   "linen": "ede5d4",
-  "seat": "e4dac8",
-  "velvet": "3f6e8c",
-  "blanket": "4c7d98",
-  "rust": "c47a52",
-  "rug": "cdb38c",
-  "stripe": "3f6e8c",
+  "seat": "b4573a",
+  "velvet": "ae5a3a",
+  "blanket": "b9603f",
+  "rust": "cf8f3e",
+  "rug": "ac563c",
+  "stripe": "ecdfc6",
   "brass": "8d7552",
   "marble": "eadfcb",
   "wall": "f8f6f1",
-  "ocean": "5b88a4",
-  "sage": "e8e2d7"
+  "ocean": "8b9a74",
+  "sage": "93a07f",
+  "sofa": "2d5040"
  },
  "finishes": {
   "linen": {
@@ -30,16 +31,21 @@
    "tile_m": 0.27
   },
   "velvet": {
-   "scan": "linen",
-   "tile_m": 0.27
+   "scan": "velvet",
+   "tile_m": 0.3
   },
   "rug": {
-   "scan": "hessian",
-   "tile_m": 0.4
+   "scan": "jacquard",
+   "tile_m": 0.9,
+   "figure": "dcb893"
   },
   "drapery": {
    "scan": "linen",
    "tile_m": 0.27
+  },
+  "sofa": {
+   "scan": "velvet",
+   "tile_m": 0.3
   }
  },
  "scans": {
@@ -51,24 +57,26 @@
    "roughness": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
    "height": "polyhaven/rough_linen/rough_linen_disp_1k.jpg"
   },
-  "hessian": {
-   "color": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
-   "tile_m": 0.2688,
+  "velvet": {
+   "color": "polyhaven/velour_velvet/velour_velvet_diff_1k.jpg",
+   "tile_m": 0.2842,
    "source": "polyhaven",
    "licence": "CC0-1.0",
-   "roughness": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
-   "height": "polyhaven/hessian_230/hessian_230_disp_1k.jpg"
+   "roughness": "polyhaven/velour_velvet/velour_velvet_rough_1k.jpg",
+   "height": "polyhaven/velour_velvet/velour_velvet_disp_1k.jpg"
+  },
+  "jacquard": {
+   "color": "polyhaven/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "tile_m": 0.2529,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "height": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg"
   }
  },
  "slots": {
-  "dining_chair": [
-   "painted_wooden_chair_01"
-  ],
   "bar_stool": [
    "painted_wooden_stool"
-  ],
-  "coffee_table": [
-   "small_wooden_table_01"
   ],
   "dining_table": [
    "painted_wooden_table",
@@ -76,12 +84,6 @@
   ],
   "kitchen_table": [
    "wooden_table_02"
-  ],
-  "tv_unit": [
-   "painted_wooden_cabinet"
-  ],
-  "sideboard": [
-   "painted_wooden_cabinet"
   ],
   "nightstand": [
    "painted_wooden_nightstand"
@@ -116,25 +118,46 @@
    "page": "https://polyhaven.com/a/rough_linen"
   },
   {
-   "path": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_diff_1k.jpg",
-   "size": 1062404,
-   "sha256": "ef9ac1a0129b6d0f44b6d5beb68db7be7a0adf11e09fe52fd2cdc9370b27d4ba",
-   "page": "https://polyhaven.com/a/hessian_230"
+   "path": "polyhaven/velour_velvet/velour_velvet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_diff_1k.jpg",
+   "size": 735556,
+   "sha256": "e6e92d808b3456deb892ff17905f3b44717fcfbcbce9fcf03ad7abcabda799df",
+   "page": "https://polyhaven.com/a/velour_velvet"
   },
   {
-   "path": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_rough_1k.jpg",
-   "size": 923890,
-   "sha256": "469ea3c219147ba83d7a650d7769cc43f25b5e3d8ea8ae4e5e89e7226a32658a",
-   "page": "https://polyhaven.com/a/hessian_230"
+   "path": "polyhaven/velour_velvet/velour_velvet_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_rough_1k.jpg",
+   "size": 943960,
+   "sha256": "82b6f22e9a225af76dc8960dab3ed4a936ad8a8061e9272137c3367af2970952",
+   "page": "https://polyhaven.com/a/velour_velvet"
   },
   {
-   "path": "polyhaven/hessian_230/hessian_230_disp_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_disp_1k.jpg",
-   "size": 720828,
-   "sha256": "11036badefd81c129f111ef49d3b393c0f0a297bd62053f850cbcf3706006a17",
-   "page": "https://polyhaven.com/a/hessian_230"
+   "path": "polyhaven/velour_velvet/velour_velvet_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_disp_1k.jpg",
+   "size": 538411,
+   "sha256": "57976a3b9cf2106400e440fb9d5bf2940a45bb3bdd8a547007baad8c4920d04c",
+   "page": "https://polyhaven.com/a/velour_velvet"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "size": 1338234,
+   "sha256": "4534bf28534ebd8f24544c389a76f42630bca7621ae55feabbb8da32f98e6bf4",
+   "page": "https://polyhaven.com/a/floral_jacquard"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "size": 1283819,
+   "sha256": "08070e242615135bc2420e3859659a5533325cb07c78a9decffe3e0373ec6ef7",
+   "page": "https://polyhaven.com/a/floral_jacquard"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "size": 1119093,
+   "sha256": "a00b483d3bb86634caf8ff53ccc6639c0e7fb5bfef70fc8c13d3a59c0ffa957b",
+   "page": "https://polyhaven.com/a/floral_jacquard"
   }
  ]
 }

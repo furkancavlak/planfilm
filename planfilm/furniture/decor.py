@@ -8,12 +8,14 @@ a bed head, a picture and a shelf on free stretches of wall in living and dining
 Blender imports this file by path (like packs.py and looks.py), so it must use only the
 standard library. Coordinates are plan metres (+y down). Each result is a dict::
 
-    kind   "upper" | "hood" | "art" | "shelf"
+    kind   "upper" | "hood" | "splash" | "art" | "shelf" | "ledge" | "lamp" | "side"
     host   index of the item the piece belongs to (animations move them together)
     rect   [x, y, w, d] plan bounding box of the piece against the wall face
     rotation  as for items: 0 faces down, 90 left, 180 up, 270 right (the room side)
     z, h   bottom and height above the floor, metres
 """
+
+from . import styling
 
 FACING = {0: (0, 1), 90: (-1, 0), 180: (0, -1), 270: (1, 0)}
 # What stands against a wall and reaches above picture height, per kind.
@@ -23,6 +25,7 @@ _UPPER_BOTTOM = 1.45
 _UPPER_HEIGHT = 0.72
 _ART_DEPTH = 0.035
 _SHELF_DEPTH = 0.22
+_BETWEEN = 0.13  # two pictures of a pair
 _ROOMS = {"living", "dining", "bedroom", "hall"}
 
 
@@ -106,7 +109,7 @@ def _backed_by(item, face):
     a0, a1 = _along(item["rect"], face["axis"])
     if min(a1, face["high"]) - max(a0, face["low"]) < 0.5 * (a1 - a0):
         return False
-    return -0.05 <= _gap_to_face(item["rect"], face) <= 0.15
+    return -0.05 <= _gap_to_face(item["rect"], face) <= 0.2
 
 
 def _free(level, face, items, lo, hi, window_margin, upper=False):
@@ -179,6 +182,11 @@ def kitchen(level):
             clear = _free(level, face, [], a0, a1, 0.05, upper=True)
             if len(clear) != 1 or clear[0][1] - clear[0][0] < width - 1e-3:
                 break
+            # Tiles from the worktop to the cabinets, as wide as the unit below.
+            rect, rotation = _piece(face, (a0 + a1) / 2, width, 0.012)
+            result.append(
+                dict(kind="splash", host=index, rect=rect, rotation=rotation, z=0.9, h=round(_UPPER_BOTTOM - 0.9 + 0.05, 3))
+            )
             hob = item["kind"] == "counter" and width > 0.93
             if hob:
                 # The hob is drawn 0.44 m from the item's left end (as seen from the front).
@@ -203,6 +211,12 @@ def _hob_low(item):
 def _art_size(span):
     width = max(0.5, min(1.3, 0.7 * span))
     return width, width * 0.72
+
+
+def _pair(span):
+    """Width of each of two upright pictures side by side; 0 where one picture is enough."""
+    width = min(0.74, (0.66 * span - _BETWEEN) / 2)
+    return width if width >= 0.44 else 0
 
 
 def rooms(level):
@@ -265,16 +279,21 @@ def rooms(level):
                 span = min(span, a1 - a0)
                 top_of_host = {"sofa": 0.9, "bed": 1.05, "single": 1.0}.get(items[host]["kind"], 0.95)
                 bottom = top_of_host + 0.3
-            width, h = _art_size(span)
+            pair = _pair(span) if kind in ("living", "dining", "bedroom") else 0
+            if pair and bottom + pair * 1.32 > height - 0.35:
+                pair = 0
+            width, h = (pair, pair * 1.32) if pair else _art_size(span)
             if bottom + h > height - 0.35:
                 continue
             if host is None:
-                bottom = max(1.15, min(1.5 - h / 2, height - 0.45 - h))
-            rect, rotation = _piece(face, centre, width, _ART_DEPTH)
-            result.append(
-                dict(kind="art", host=host if host is not None else _host_for(items, rect), rect=rect,
-                     rotation=rotation, z=round(bottom, 3), h=round(h, 3), seed=len(result))
-            )
+                bottom = max(1.05 if pair else 1.15, min(1.5 - h / 2, height - 0.45 - h))
+            step = (pair + _BETWEEN) / 2
+            for shift in (-step, step) if pair else (0,):
+                rect, rotation = _piece(face, centre + shift, width, _ART_DEPTH)
+                result.append(
+                    dict(kind="art", host=host if host is not None else _host_for(items, rect), rect=rect,
+                         rotation=rotation, z=round(bottom, 3), h=round(h, 3), seed=len(result))
+                )
             count["art"] += 1
             used_faces.add((face["wall"], face["normal"]))
         elif kind == "living" and count["shelf"] < 1 and span >= 1.3:
@@ -324,8 +343,51 @@ def _host_for(items, rect):
     return best[1] if best else None
 
 
-def dress(level):
-    """Everything to hang on this floor's walls, kitchen first."""
+def standing(level):
+    """A floor lamp and a small table at the two ends of a living room sofa, where free."""
+    result = []
+    items = level["items"]
+    taken = [i["rect"] for i in items if i["kind"] != "rug"]
+    walls = [
+        [min(x1, x2) - t / 2, min(y1, y2) - t / 2, abs(x2 - x1) + t, abs(y2 - y1) + t]
+        for x1, y1, x2, y2, t in level["walls"]
+    ]
+    doors = list(styling.doors(level))
+    for index, sofa in enumerate(items):
+        if sofa["kind"] != "sofa":
+            continue
+        front = FACING.get(sofa.get("rotation", 0) % 360)
+        room = _room_at(level, sofa["rect"][0] + sofa["rect"][2] / 2, sofa["rect"][1] + sofa["rect"][3] / 2)
+        if front is None or room is None or room["kind"] != "living":
+            continue
+        axis = 0 if front[1] else 1
+        low, high = _along(sofa["rect"], axis)
+        back = _across(sofa["rect"], axis)
+        wanted = [("lamp", 0.44), ("side", 0.42)]
+        for end in (1, -1):
+            for kind, size in list(wanted):
+                along = high + 0.07 if end > 0 else low - 0.07 - size
+                # Level with the back of the sofa, away from the walk past its front.
+                across = back[0] + 0.02 if front[axis ^ 1] > 0 else back[1] - 0.02 - size
+                rect = [along, across, size, size] if axis == 0 else [across, along, size, size]
+                if not styling.inside(rect, room["rect"], 0.05):
+                    continue
+                if any(styling.overlap(rect, r, 0.03) for r in taken + walls + doors):
+                    continue
+                rect = [round(v, 4) for v in rect]
+                taken.append(rect)
+                result.append(
+                    dict(kind=kind, host=index, rect=rect, rotation=sofa.get("rotation", 0), z=0.0,
+                         h=1.58 if kind == "lamp" else 0.52, seed=index)
+                )
+                wanted.remove((kind, size))
+                break
+    return result
+
+
+def dress(level, film=False):
+    """Everything to hang on this floor's walls, kitchen first; in a finished film also
+    what stands beside a sofa."""
     if not level.get("items"):
         return []
-    return kitchen(level) + rooms(level)
+    return kitchen(level) + rooms(level) + (standing(level) if film else [])
