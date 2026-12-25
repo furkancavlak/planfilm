@@ -165,6 +165,31 @@ class Shots(unittest.TestCase):
         shot = film_shots.kitchen(plan, 72, (500, 572))
         self.assertTrue(shot is None or not film_shots.poor(plan, shot))
 
+    def test_a_house_with_a_stair_shows_it_once_between_its_storeys(self):
+        rooms = [
+            dict(name="Merdiven", kind="stairs", rect=[0, 0, 2.4, 4]),
+            dict(name="Hol", kind="hall", rect=[0, 4, 5, 4]),
+        ]
+        walls = [[0, 0, 2.4, 0, 0.2], [2.4, 0, 2.4, 4, 0.1], [0, 4, 5, 4, 0.1], [5, 4, 5, 8, 0.2],
+                 [5, 8, 0, 8, 0.2], [0, 8, 0, 0, 0.2]]
+        gap = [dict(wall=2, kind="passage", offset=0.9, width=1.4)]
+        for turn, front in ((0, True), (180, False)):
+            item = dict(kind="stairs", rect=[0.3, 0.4, 0.92, 3.16], rotation=turn)
+            level = dict(name="Kat", height=3, walls=walls, openings=gap, rooms=rooms, items=[item])
+            plan = dict(floors=[level, dict(level)])
+            shot = film_shots.stair(plan, 72, (500, 572))
+            # A flight whose foot is at the far wall cannot be entered from the hall.
+            self.assertEqual(shot is not None, front)
+        level["items"] = [dict(item, rotation=0)]
+        shot = film_shots.stair(plan, 72, (500, 572))
+        self.assertEqual((shot.floor, plan["floors"][0]["rooms"][shot.room]["name"]), (0, "Hol"))
+        self.assertGreater(shot.eye0[1], 4)
+        level["openings"] = []
+        self.assertIsNone(film_shots.stair(dict(floors=[level, level]), 72, (500, 572)))
+        self.assertIsNone(film_shots.stair(dict(floors=[dict(level, openings=gap)]), 72, (500, 572)))
+        two = film_style.dress(scene_plans.two_storeys(AVLU))
+        self.assertNotIn("Merdiven", [s.title for s in edit.setups(two)])
+
     def test_twin_storeys_are_not_shown_twice(self):
         two = scene_plans.two_storeys(AVLU)
         rooms = film_shots.chosen_rooms(two)

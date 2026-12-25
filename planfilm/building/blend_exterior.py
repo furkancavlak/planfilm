@@ -275,6 +275,7 @@ def soften(objects, flags_of, radius):
         lo = obj.matrix_world @ Vector(obj.bound_box[0])
         hi = obj.matrix_world @ Vector(obj.bound_box[6])
         near.append((obj, Vector(map(min, lo, hi)) - Vector((0.01,) * 3), Vector(map(max, lo, hi)) + Vector((0.01,) * 3)))
+    top = max(hi.z for _, _, hi in near) - 0.01
     for obj, lo, hi in near:
         flags = flags_of.get(obj.name)
         if not flags or not any(flags):
@@ -283,7 +284,9 @@ def soften(objects, flags_of, radius):
                   and all(a[k] <= hi[k] and lo[k] <= b[k] for k in range(3))]
         free = []
         for face in faces[obj.name]:
-            free.append(not any(_touching(face, f) for fs in others for f in fs))
+            # The roof lies on the wall's upper edge: rounded, it leaves a dark slot below it.
+            under = face[0].z > 0.5 and face[2].z > top - 0.03
+            free.append(not under and not any(_touching(face, f) for fs in others for f in fs))
         mesh = obj.data
         attr = mesh.attributes.get("bevel_weight_edge") or mesh.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
         edge_faces = {}
