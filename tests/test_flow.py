@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -236,6 +237,9 @@ class Brief(unittest.TestCase):
     def test_pack_catalog_marks_missing_models(self):
         from planfilm.furniture import packs
 
+        # Packs of the person who runs the tests do not count.
+        own = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, PLANFILM_FURNITURE=own))
         cat = brief.pack_catalog()
         self.assertEqual(set(cat), set(packs.available()))
         self.assertEqual(

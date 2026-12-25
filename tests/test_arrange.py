@@ -1,0 +1,179 @@
+"""The arranger fills any house without a fault, and the checker sees a fault when there is one."""
+
+import copy
+import json
+import math
+import unittest
+from pathlib import Path
+
+from planfilm.furniture import arrange, placement
+from tests.full_set import RECORDS
+from tests.houses import house
+
+AVLU = json.loads((Path(__file__).parents[1] / "examples/avlu.json").read_text(encoding="utf-8"))
+NEEDED = {
+    "living": ("sofa", "tv_unit"), "kitchen": ("range", "sink_unit", "fridge"), "dining": ("dining_table",),
+    "master": ("double_bed", "wardrobe"), "children": ("child_bed",), "guest": ("single_bed",),
+    "bath": ("vanity", "toilet"), "study": ("desk",), "play": ("toy_shelf",), "laundry": ("washer",),
+}
+
+
+def room():
+    """One 5 x 4 m living room: a door at the left of the south wall, a window in the north one."""
+    return {
+        "name": "Kat", "height": 2.8,
+        "walls": [[0, 0, 5, 0, 0.2], [0, 4, 5, 4, 0.2], [0, 0, 0, 4, 0.2], [5, 0, 5, 4, 0.2]],
+        "openings": [dict(wall=1, offset=0.8, width=0.9, kind="door"), dict(wall=0, offset=2.5, width=1.4, kind="window")],
+        "rooms": [{"name": "Salon", "kind": "living", "rect": [0, 0, 5, 4]}], "items": [],
+    }
+
+
+def piece(name, x, y, turn=0, **more):
+    """A record's piece with its middle at x, y."""
+    w, d, h = RECORDS[name]["size_m"]
+    if turn % 180:
+        w, d = d, w
+    kind = {"sofa": "sofa", "side_table": "coffee", "armchair": "chair", "dining_table": "table"}.get(name, "cabinet")
+    return dict(kind=kind, model=name, rotation=turn, tall=h, rect=[x - w / 2, y - d / 2, w, d], **more)
+
+
+def kinds(*items):
+    level = room()
+    level["items"] = list(items)
+    return {f.kind for f in placement.faults(level, records=RECORDS)}
+
+
+class CheckerTests(unittest.TestCase):
+    def setUp(self):
+        d = RECORDS["bookcase"]["size_m"][1]
+        self.good = piece("bookcase", 4.89 - d / 2, 2.0, 90)
+
+    def test_a_piece_in_its_place_has_no_fault(self):
+        self.assertEqual(kinds(self.good), set())
+
+    def test_an_empty_living_room(self):
+        self.assertEqual(kinds(), {"empty"})
+
+    def test_two_pieces_in_each_other(self):
+        self.assertIn("overlap", kinds(self.good, piece("side_table", 4.6, 2.0)))
+
+    def test_a_small_turned_piece_in_another(self):
+        self.assertIn("overlap", kinds(piece("sofa", 2.5, 2.4), piece("armchair", 3.7, 2.4, 0, yaw=30)))
+
+    def test_a_turned_piece_that_only_its_box_touches(self):
+        a, b = piece("side_table", 2.0, 2.0, 0, yaw=45), piece("side_table", 2.45, 2.45, 0, yaw=45)
+        self.assertNotIn("overlap", kinds(a, b))
+
+    def test_a_piece_in_the_wall(self):
+        self.assertIn("wall", kinds(piece("sofa", 2.5, 0.3)))
+
+    def test_a_rug_across_the_threshold(self):
+        def rug(y):
+            return dict(kind="rug", rotation=0, placed=True, rect=[0.4, y, 0.8, 1.2])
+        self.assertIn("wall", kinds(self.good, rug(3.2)))
+        self.assertEqual(kinds(self.good, rug(2.6)), set())
+
+    def test_a_piece_outside_the_house(self):
+        self.assertIn("outside", kinds(self.good, piece("side_table", 7, 2)))
+
+    def test_a_piece_before_the_door(self):
+        self.assertIn("door", kinds(piece("side_table", 0.8, 3.4)))
+
+    def test_a_tall_piece_before_the_window(self):
+        d = RECORDS["bookcase"]["size_m"][1]
+        self.assertIn("window", kinds(piece("bookcase", 2.5, 0.11 + d / 2)))
+
+    def test_a_low_piece_may_stand_under_the_window(self):
+        d = RECORDS["tv_unit"]["size_m"][1]
+        self.assertEqual(kinds(piece("tv_unit", 2.5, 0.11 + d / 2)), set())
+
+    def test_a_piece_in_the_air(self):
+        self.assertIn("float", kinds(self.good, piece("bowl", 2.5, 2.5, z=0.8)))
+
+    def test_a_bowl_on_the_table_is_not_in_the_air(self):
+        table = piece("dining_table", 2.8, 2.0)
+        self.assertNotIn("float", kinds(table, piece("bowl", 2.8, 2.0, z=RECORDS["dining_table"]["top"])))
+
+    def test_a_bookcase_away_from_its_wall(self):
+        self.assertIn("back", kinds(piece("bookcase", 3.5, 2.0, 90)))
+
+    def test_a_bookcase_that_looks_at_the_wall(self):
+        d = RECORDS["bookcase"]["size_m"][1]
+        self.assertLessEqual({"front", "back"}, kinds(piece("bookcase", 4.89 - d / 2, 2.0, 270)))
+
+    def test_an_armchair_with_its_back_to_the_group(self):
+        self.assertIn("front", kinds(piece("armchair", 2.5, 2.0, 0, faces=[2.5, 0.5])))
+
+    def test_a_way_that_is_too_narrow(self):
+        level = room()
+        level["walls"].append([2.5, 0, 2.5, 4, 0.1])
+        level["openings"].append(dict(wall=4, offset=0.7, width=0.9, kind="passage"))
+        level["rooms"] = [{"name": "Salon", "kind": "living", "rect": [0, 0, 2.5, 4]}, {"name": "Hol", "kind": "hall", "rect": [2.5, 0, 2.5, 4]}]
+        level["openings"][1]["offset"] = 4.0
+        level["items"] = [piece("sofa", 1.3, 2.0)]
+        self.assertIn("way", {f.kind for f in placement.faults(level, records=RECORDS)})
+        level["items"] = [piece("tv_unit", 0.33, 1.9, 270)]
+        self.assertNotIn("way", {f.kind for f in placement.faults(level, records=RECORDS)})
+
+    def test_a_wardrobe_nobody_gets_to(self):
+        d, s = RECORDS["wardrobe"]["size_m"][1], RECORDS["sofa"]["size_m"][1]
+        wardrobe = piece("wardrobe", 3.0, 0.11 + d / 2)
+        self.assertIn("reach", kinds(wardrobe, piece("sofa", 3.0, 0.11 + d + 0.1 + s / 2)))
+
+
+class ArrangeTests(unittest.TestCase):
+    def check(self, plan):
+        laid = arrange.dress(plan, RECORDS)
+        what = arrange.roles(plan["floors"])
+        for f, level in enumerate(laid["floors"]):
+            self.assertEqual(placement.faults(level, records=RECORDS), [], (plan["name"], f))
+            for r, place in enumerate(level["rooms"]):
+                inside = [i for i in level["items"] if placement.room_at(level, *placement.middle(i)) == r]
+                have = {t for i in inside for t in RECORDS.get(i.get("model"), {}).get("types", ())}
+                w, d = place["rect"][2:]
+                if w * d < 5 or min(w, d) < 2:
+                    continue
+                for need in NEEDED.get(what.get((f, r)), ()):
+                    self.assertIn(need, have, (plan["name"], f, place))
+            for item in level["items"]:  # nothing is drawn by code but rugs, showers and stairs
+                self.assertTrue(item.get("model") or item.get("placed") or item["kind"] == "stairs", item)
+        return laid
+
+    def test_random_houses_are_full_and_without_a_fault(self):
+        for seed in range(12):
+            with self.subTest(seed=seed):
+                self.check(house(seed))
+
+    def test_the_example(self):
+        self.check(AVLU)
+
+    def test_the_owners_plan_is_not_changed(self):
+        plan = copy.deepcopy(AVLU)
+        arrange.dress(plan, RECORDS)
+        self.assertEqual(plan, AVLU)
+
+    def test_the_same_plan_gives_the_same_rooms(self):
+        self.assertEqual(arrange.dress(AVLU, RECORDS), arrange.dress(AVLU, RECORDS))
+
+    def test_pieces_keep_their_real_size(self):
+        for level in arrange.furnish(house(3), RECORDS)["floors"]:
+            for item in level["items"]:
+                if item.get("model"):
+                    w, d, _ = RECORDS[item["model"]]["size_m"]
+                    self.assertGreaterEqual(item.get("scale", 1), 0.69)
+                    self.assertLessEqual(item.get("scale", 1), 1)
+                    if "scale" not in item and "stretch" not in item:
+                        self.assertAlmostEqual(math.prod(item["rect"][2:]), w * d, places=3)
+
+    def test_a_house_too_small_for_the_sofa_still_gets_seats(self):
+        level = room()
+        level["walls"] = [[0, 0, 2.4, 0, 0.2], [0, 2.6, 2.4, 2.6, 0.2], [0, 0, 0, 2.6, 0.2], [2.4, 0, 2.4, 2.6, 0.2]]
+        level["openings"] = [dict(wall=1, offset=0.7, width=0.8, kind="door")]
+        level["rooms"][0]["rect"] = [0, 0, 2.4, 2.6]
+        out = arrange.dress({"name": "Küçük", "floors": [level]}, RECORDS)["floors"][0]
+        self.assertEqual(placement.faults(out, records=RECORDS), [])
+        self.assertTrue(any(i["kind"] in ("chair", "sofa") for i in out["items"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

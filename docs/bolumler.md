@@ -10,7 +10,7 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `building/` | Evin kendisi: kat sınırı, çatı, cephe, kapı, merdiven, inşa sırası | `facades.py` (dört cephe), `laying.py` (kiremit, taş, tuğla dizimi), `showcase.py` (inşa saati) | `test_facades.py`, `test_roofs.py`, `test_staging.py` |
 | `landscape/` | Bahçe ve çevre: zemin, ağaç, yatak, yol, havuz, uzak manzara | `environments.py` (on bahçe) | `test_environments.py`, `test_site_layout.py` |
 | `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `surfaces/<ad>.json` (her kaplama ayrı kayıt), `looks.py`, `blend_cladding.py` | `test_looks.py`, `test_facades.py` |
-| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py` | `test_packs.py`, `test_furnishings.py` |
+| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py`; odayı baştan dizen takımda `arrange.py` | `test_packs.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
 | `reader/` | Çizimi okur: duvar, oda, kapı, pencere, yazı | modüllerin başındaki sabitler | `test_vision.py`, `test_structure.py`, `test_room_reader.py` |
 | `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py` |

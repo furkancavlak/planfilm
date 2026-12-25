@@ -262,6 +262,21 @@ def place(model, level, index, item, w, d, room):
     return True
 
 
+def exact(model, item):
+    """A piece the arranger chose and measured: it stands as the item says, or not at all."""
+    name = item["model"]
+    info = template(model.pack, name, model.materials) if model.pack and name in model.pack["assets"] else None
+    if info is None:
+        say(f"piece {name} missing, its place stays free")
+        return
+    x, y, w, d = item["rect"]
+    turn = item.get("yaw", item.get("rotation", 0))
+    k = item.get("scale", 1.0)
+    size = [k * v for v in item.get("stretch") or (1, 1, 1)]
+    matrix = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0))) @ Matrix.Rotation(-math.radians(turn), 4, "Z")
+    _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+
+
 def _screen(model, slot_w, w, h):
     """The code-built TV on top of a model TV unit (as blend_furniture.build draws it).
 
@@ -305,6 +320,8 @@ def _hang(model, slot, x, y, ceiling, lowest, footprint, index=None):
 
 def pendant(model, x, y, start, ceiling, size):
     """Replace the lighting section's pendant over a table (size 0.49) or an island (0.32)."""
+    if model.pack.get("rooms") == "full":
+        return True  # the arranger has hung the lamps of its tables itself
     slot = "island_pendant" if size < 0.4 else "pendant"
     # The code globe ends 0.21 m under ``start``; a model hangs no lower (walk clearance).
     return _hang(model, slot, x, y, ceiling, start - 0.21, 1.2 if slot == "pendant" else 0.8)
