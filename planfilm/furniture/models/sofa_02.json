@@ -13,6 +13,20 @@
   0.818,
   0.71
  ],
+ "fabric": {
+  "key": "sofa",
+  "like": [
+   "10110c",
+   "060603",
+   "1c1d18"
+  ],
+  "unlike": [
+   "1b0f09",
+   "331a0f",
+   "5c2210",
+   "24160d"
+  ]
+ },
  "source": "polyhaven",
  "licence": "CC0-1.0",
  "page": "https://polyhaven.com/a/sofa_02",

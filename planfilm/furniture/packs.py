@@ -34,7 +34,8 @@ Pack file (format 1)::
 Files are paths relative to the asset root (``PLANFILM_ASSETS`` or ``local/assets``)
 and may be glTF/GLB from any library or generator. A model record may carry ``yaw_deg``
 (a quarter turn so the front faces -Y), ``scale`` (unit fix), ``mount`` (floor, ceiling),
-``decimate`` (triangle target), ``glow`` (material name parts that light up with the
+``decimate`` (triangle target), ``fabric`` (which palette colour its cloth takes, and the
+cloth's and the other parts' colours in its picture; see upholstery.py), ``glow`` (material name parts that light up with the
 lamps) and ``light`` (its lamp output, 1 = the code-built pendant). A slot lists candidates in order; the
 first that fits the item's rectangle is used, otherwise the code-built piece is.
 """
@@ -155,6 +156,9 @@ def _check_asset(spec, need, label):
     need(type(spec.get("scale", 1)) in (int, float) and 0.001 <= spec.get("scale", 1) <= 1000, label + " scale")
     need(spec.get("mount", "floor") in MOUNTS, label + " mount")
     need(spec.get("decimate") is None or (type(spec["decimate"]) is int and spec["decimate"] >= 500), label + " decimate")
+    cloth = spec.get("fabric")
+    need(cloth is None or (isinstance(cloth, dict) and cloth.get("key") in COLOURS and all(
+        isinstance(cloth.get(k), list) and cloth[k] and all(map(_hex, cloth[k])) for k in ("like", "unlike"))), label + " fabric")
     glow = spec.get("glow", [])
     need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
     need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")

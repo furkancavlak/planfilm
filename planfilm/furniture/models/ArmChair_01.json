@@ -13,6 +13,17 @@
   0.766,
   1.065
  ],
+ "fabric": {
+  "key": "velvet",
+  "like": [
+   "b4b1ae",
+   "5a5550"
+  ],
+  "unlike": [
+   "4a453b",
+   "332e25"
+  ]
+ },
  "source": "polyhaven",
  "licence": "CC0-1.0",
  "page": "https://polyhaven.com/a/ArmChair_01",
