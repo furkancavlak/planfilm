@@ -98,7 +98,7 @@ Model calls go to the provider you chose and can use up your quota or cost money
 
 ## Install
 
-Download the repository, then start PlanFilm the way your computer prefers. It sets up its own Python packages and opens in your browser at `http://127.0.0.1:8848/`.
+Download the [latest release](https://github.com/furkancavlak/planfilm/releases/latest) (Source code, zip), then start PlanFilm the way your computer prefers. It sets up its own Python packages and opens in your browser at `http://127.0.0.1:8848/`.
 
 <div align="center">
 
@@ -106,7 +106,7 @@ Download the repository, then start PlanFilm the way your computer prefers. It s
 
 </div>
 
-Or one line in a terminal, without downloading first. It installs into a `PlanFilm` folder in your home folder.
+Or one line in a terminal, without downloading first. It installs the latest release into a `PlanFilm` folder in your home folder; run it again to update.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.sh | sh

@@ -4,7 +4,7 @@ English · [Türkçe](#güvenlik-türkçe)
 
 ## Supported version
 
-Only the latest `main` branch is supported. Fixes go there; there are no older release lines.
+The [latest release](https://github.com/furkancavlak/planfilm/releases/latest) and `main` are supported. A fix goes to `main` first and reaches users with a new release; older releases get no fixes.
 
 ## What counts as a security problem
 
@@ -25,12 +25,12 @@ Please include:
 
 - what an attacker can do, in one or two sentences;
 - the steps or a small file that shows it;
-- your operating system and the commit of `main` you tested (`git rev-parse HEAD`);
+- your operating system and the version you tested (`git describe --tags --always`);
 - how you would fix it, if you have an idea.
 
 ## What to expect
 
-The maintainer will answer as soon as possible. This is a small volunteer project, so there is no bug bounty. Once a fix is on `main`, the advisory can be published with credit to you if you want it.
+The maintainer will answer as soon as possible. This is a small volunteer project, so there is no bug bounty. Once a release has the fix, the advisory can be published with credit to you if you want it.
 
 ---
 
@@ -38,7 +38,7 @@ The maintainer will answer as soon as possible. This is a small volunteer projec
 
 ### Desteklenen sürüm
 
-Yalnızca en güncel `main` dalı desteklenir. Düzeltmeler oraya girer; eski bir sürüm hattı yoktur.
+[Son sürüm](https://github.com/furkancavlak/planfilm/releases/latest) ve `main` desteklenir. Düzeltme önce `main` dalına girer, kullanıcılara yeni bir sürümle ulaşır; eski sürümler düzeltme almaz.
 
 ### Ne güvenlik sorunu sayılır
 
@@ -59,9 +59,9 @@ Gizli olarak <https://github.com/furkancavlak/planfilm/security/advisories/new> 
 
 - bir saldırganın ne yapabildiğini, bir iki cümleyle;
 - bunu gösteren adımları ya da küçük bir dosyayı;
-- işletim sistemini ve denediğin `main` commit'ini (`git rev-parse HEAD`);
+- işletim sistemini ve denediğin sürümü (`git describe --tags --always`);
 - bir fikrin varsa nasıl düzeltilebileceğini.
 
 ### Ne beklemeli
 
-Bakımcı olabildiğince çabuk yanıt verir. Bu küçük, gönüllü bir proje; ödül (bug bounty) yoktur. Düzeltme `main` dalına girdikten sonra, istersen adın anılarak bildirim yayımlanabilir.
+Bakımcı olabildiğince çabuk yanıt verir. Bu küçük, gönüllü bir proje; ödül (bug bounty) yoktur. Düzeltme bir sürümle yayımlandıktan sonra, istersen adın anılarak bildirim yayımlanabilir.
