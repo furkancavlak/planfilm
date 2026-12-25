@@ -290,6 +290,20 @@ class Model:
         openings = level.get("openings", [])
         return 0 <= entry < len(openings) and openings[entry] is op
 
+    def _beside_stairwell(self, level, wall, offset):
+        """True for an opening of an upper storey with the open stairwell on one side."""
+        floors = self.plan.get("floors") or []
+        if not floors or level is floors[0]:
+            return False
+        x1, y1, x2, y2, _ = level["walls"][wall]
+        long = math.hypot(x2 - x1, y2 - y1)
+        dx, dy = (x2 - x1) / long, (y2 - y1) / long
+        return any(
+            x <= x1 + dx * offset - dy * side <= x + w and y <= y1 + dy * offset + dx * side <= y + d
+            for side in (-0.3, 0.3)
+            for x, y, w, d in (r["rect"] for r in level["rooms"] if r["kind"] == "stairs")
+        )
+
     def walls(self, level, view):
         self.collection("02 | Structure & joinery")
         full = level["height"]
@@ -356,6 +370,9 @@ class Model:
                     b(m, 0, 0, w, t, top - min(0.001, top / 2), "wall")
                     b(m, 0, top - 0.03, w, t + 0.045, 0.03, "marble")
                 if op["kind"] == "passage":
+                    if self._beside_stairwell(level, i, m):
+                        # No boards beyond this wall: finish the bare slab edge.
+                        b(m, 0, -0.021, w, t, 0.025, "plank0", 0.002)
                     continue
                 mat = "black" if win else "oak"
                 depth = 0.064 if win else t + 0.025

@@ -167,6 +167,12 @@ def skin(model, level, objects, ground=False):
         for poly, out in zip(mesh.polygons, flags):
             if out:
                 poly.material_index = len(mesh.materials) - 1
+        top = max((world @ v.co).z for v in mesh.vertices)
+        if obj.active_material.name != "cap" or top > level["height"] - 0.01:
+            # Covered by the next box, but its edge shows in the joint between two storeys.
+            for poly in mesh.polygons:
+                if (turn @ poly.normal).z > 0.5:
+                    poly.material_index = len(mesh.materials) - 1
         inset = {"trim": 0.025, "base": 0 if ground else 0.012}.get(obj.active_material.name, 0)
         if inset:
             # The skirting stands 11 mm proud of the wall and would read as a light
@@ -176,6 +182,8 @@ def skin(model, level, objects, ground=False):
                 if out:
                     for i in poly.vertices:
                         mesh.vertices[i].co -= poly.normal * inset
+    if soft:
+        _close_joints(objects, soft)
     if sp.get("soft") and soft:
         walls = [o for o in objects if o.type == "MESH" and o.active_material
                  and o.active_material.name in ("wall", "cap", "base", "trim", "marble")]
@@ -213,6 +221,45 @@ def _touching(face, other):
         if min(a1, b1) - max(a0, b0) < 0.005:
             return False
     return True
+
+
+def _close_joints(objects, outside):
+    """Keep the small edge radius off the joints between the boxes of one wall plane.
+
+    Rounded there, every joint is a groove whose floor has the inside paint: a light
+    hairline across dark cladding."""
+    walls = [o for o in objects if o.type == "MESH" and o.active_material
+             and o.active_material.name in ("wall", "cap", "base", "trim")]
+    bpy.context.view_layer.update()
+    faces = {obj.name: _box_faces(obj) for obj in walls}
+    reach = {}
+    for name, rows in faces.items():
+        points = [p for row in rows for p in row[3]]
+        reach[name] = [(min(p[k] for p in points), max(p[k] for p in points)) for k in range(3)]
+    for obj in walls:
+        mod = obj.modifiers.get("Edge radius")
+        if mod is None or obj.name not in outside:
+            continue
+        here = reach[obj.name]
+        others = [
+            faces[n] for n, there in reach.items() if n != obj.name
+            and all(a[0] <= b[1] + 0.01 and b[0] <= a[1] + 0.01 for a, b in zip(here, there))
+        ]
+        # A level face meets the next box, the storey above or the roof.
+        joined = {
+            face[4] for face in faces[obj.name]
+            if abs(face[0].z) > 0.5 or any(_touching(face, f) for rows in others for f in rows)
+        }
+        mesh = obj.data
+        edges = {}
+        for poly in mesh.polygons:
+            for key in poly.edge_keys:
+                edges.setdefault(key, []).append(poly.index)
+        weight = mesh.attributes.new("edge_radius", "FLOAT", "EDGE")
+        for edge in mesh.edges:
+            weight.data[edge.index].value = 0.0 if joined & set(edges.get(edge.key, ())) else 1.0
+        mod.limit_method = "WEIGHT"
+        mod.edge_weight = "edge_radius"
 
 
 def soften(objects, flags_of, radius):

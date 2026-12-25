@@ -164,7 +164,9 @@ def reveal_ceiling(scene, obj, plan):
         for t in range(start, start + 11):
             _key(obj.data, "energy", power * _ease(t, start, start + 10), t)
     else:
-        _show(obj, start + 1)
+        # No lamp hangs in a room whose walls are still bare brick.
+        late = staging.enabled(plan) and len(levels) > 1
+        _show(obj, staging.furnished(len(levels)) if late else start + 1)
 
 
 def _presentation(model, plan, ground, opening, ink, timeline):
@@ -332,25 +334,35 @@ def _depth(levels):
     return min(ys), max(ys)
 
 
+def _under_boards(objects, height, gap=0.003):
+    """End a storey's walls just below the boards above.
+
+    Both would lie in one plane, and a doorway over such a wall shows flickering patches."""
+    for obj in objects:
+        if obj.type != "MESH" or not obj.active_material or obj.active_material.name not in ("wall", "cap"):
+            continue
+        for v in obj.data.vertices:
+            if abs((obj.matrix_world @ v.co).z - height) < 0.001:
+                v.co.z -= gap
+
+
 def _span(levels):
     xs = [v for level in levels for r in level["rooms"] for v in (r["rect"][0], r["rect"][0] + r["rect"][2])]
     return min(xs), max(xs)
 
 
 def _board_frames(objects, levels, i, timeline):
-    """Lay finished floor boards rear to front, ahead of the slab or roof above."""
+    """Lay finished floor boards rear to front, on the top storey ahead of the roof."""
     rear, front = _depth([levels[i]])
     cover = _Sweep(levels, i)
     top = i == len(levels) - 1
-    if top:
-        window = timeline["boards"]
-    else:
-        bricks = timeline["levels"][i]["bricks"]
-        window = (bricks - 6, cover.edges[-1][0] - 8)
     frames = {}
     for obj in objects:
         y = -obj.matrix_world.translation.y
-        frames[obj] = staging.board_frame(y, window, rear, front, cover.arrival(y))
+        # Below another storey nobody looks in from above: the boards follow the paint.
+        frames[obj] = staging.board_frame(
+            y, timeline["boards"], rear, front, cover.arrival(y) if top else None
+        )
     return frames
 
 
@@ -406,6 +418,8 @@ def build(scene, model, plan, entry, staged=False):
         middle = set(scene.objects)
         model.walls(level, "interior")
         parts = set(scene.objects) - before
+        if not top:
+            _under_boards(parts, level["height"])
         if staged:
             shell = set(scene.objects) - middle
             masonry = (parts - shell) | {
