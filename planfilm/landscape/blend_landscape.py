@@ -7,7 +7,7 @@ from mathutils import Matrix
 
 from . import blend_meadow, site_layout
 from .blend_estate import LAWN_Z, _turf
-from .blend_woodland import prototypes
+from .blend_woodland import choose, prototypes
 from .environments import GARDENS, environment, woodland
 
 
@@ -51,31 +51,38 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
             grass.parent = root
     models = prototypes(model)
     used = set()
-    for x, y, h, width, yaw, species in woodland(key, site_layout.planting(site)):
+    for number, (x, y, h, width, yaw, species) in enumerate(woodland(key, site_layout.planting(site))):
         z = LAWN_Z + slope * site_layout.rise(site, x, y) - 0.21
-        for source in models[species]:
+        for source in choose(models[species], number, h):
             obj = source
-            if species in used:
+            if source in used:
                 obj = source.copy()
                 model.group.objects.link(obj)
             obj.parent = root
             obj.location = x, -y, z
             obj.rotation_euler.z = yaw
             obj.scale = (width / 10, width / 10, h / 10)
-        used.add(species)
+            used.add(source)
+    parts = [obj for variants in models for pair in variants for obj in pair]
+    leaves = {obj.active_material for obj in parts}
+    for obj in parts:
+        if obj not in used:
+            bpy.data.objects.remove(obj)
     # A hint of blue scattered daylight separates successive layers of trees.
     # The distance comes from the actual mesh hit, including in reflections.
-    for material in {obj.active_material for parts in models for obj in parts}:
+    # In the film the air is clear: only the far rows pale a little, without turning blue.
+    near, far, depth, color = (10, 120, 0.07, (0.80, 0.84, 0.86, 1)) if model.film else (8, 65, 0.145, (0.61, 0.76, 0.89, 1))
+    for material in leaves:
         tree = material.node_tree
         distance = tree.nodes.new("ShaderNodeCameraData")
         haze = tree.nodes.new("ShaderNodeMapRange")
-        haze.inputs["From Min"].default_value = 8
-        haze.inputs["From Max"].default_value = 65
-        haze.inputs["To Max"].default_value = 0.026 if dusk else 0.145
+        haze.inputs["From Min"].default_value = near
+        haze.inputs["From Max"].default_value = far
+        haze.inputs["To Max"].default_value = 0.026 if dusk else depth
         if hasattr(material, "cycles"):
             material.cycles.emission_sampling = "NONE"
         bsdf = tree.nodes.get("Principled BSDF")
-        bsdf.inputs["Emission Color"].default_value = (0.61, 0.76, 0.89, 1)
+        bsdf.inputs["Emission Color"].default_value = color
         tree.links.new(distance.outputs["View Distance"], haze.inputs["Value"])
         tree.links.new(haze.outputs["Result"], bsdf.inputs["Emission Strength"])
     if reveal is None:

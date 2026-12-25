@@ -9,4 +9,5 @@ __all__ = [
     "explore_site",  # walk, steps and pool before the entrance
     "meadow",  # where the finished film's grass and flowers stand
     "site_layout",  # where trees stand and hills rise
+    "tree_form",  # how the finished film's trees and bushes grow
 ]

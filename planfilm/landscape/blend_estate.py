@@ -8,8 +8,8 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import transmission
 
-from . import blend_meadow, explore_site
-from .environments import GARDENS, borders, environment, paving, tones
+from . import blend_crown, blend_meadow, explore_site
+from .environments import GARDENS, borders, environment, outside, paving, tones
 
 LAWN_Z = -0.43
 
@@ -143,6 +143,7 @@ class Planting:
         self.density = density
         self.selection = random.Random(981)
         self.roots = []
+        self.spots = {"estate_shrub": [], "estate_sage": []}  # for the film's grown bushes
         self.parts = {key: ([], []) for key in ("estate_bark", "estate_shrub", "estate_sage")}
 
     def indoors(self, *points):
@@ -212,6 +213,15 @@ class Planting:
         if self.density < 1 and self.selection.random() >= self.density:
             return
         self.roots.append((x, y, radius))
+        # The grown bush keeps its leaves off the wall: a little further out, and smaller there.
+        at, room = (x, y), radius + 1
+        for u, v, w, d in self.house:
+            at = outside(at, (u, v, u + w, v + d), 0.36)
+        for u, v, w, d in self.house:
+            room = min(room, math.hypot(max(u - at[0], 0, at[0] - u - w), max(v - at[1], 0, at[1] - v - d)))
+        if room > 0.3:
+            number = len(self.roots)
+            self.spots[material].append((*at, 2.39996 * number, min(radius, room - 0.04), number % blend_crown.SHRUBS))
         root = Vector((x, -y, LAWN_Z - 0.008))
         for index in range(9):
             angle = index * 2.39996 + self.rng.uniform(-0.30, 0.30)
@@ -229,7 +239,23 @@ class Planting:
                 self.branch(center, tip, 0.0025, 0.0006)
                 self.leaves(center, tip, radius * 0.30, 8, material)
 
+    def grown(self, model):
+        """The film's bushes: fine leaves on real twigs instead of large folded ones."""
+        shades = {"estate_shrub": ("#2f4a1c", "#7b9440"), "estate_sage": ("#4a5f45", "#93a37a")}
+        key = environment(model)
+        if key != "avlu":
+            foliage = GARDENS[key].foliage
+            shades = {"estate_shrub": (foliage[1],) * 2, "estate_sage": (foliage[2],) * 2}
+        low, high = (1, 1) if key == "avlu" else (0.35, 1.15)
+        for i, (name, (dark, light)) in enumerate(shades.items()):
+            leaf = blend_crown.leaf_material(name + "_grown", tones(dark, low, 1)[0], tones(light, high, 1)[0])
+            bushes = blend_crown.shrubs(name, 40 + 10 * i, model.materials["estate_bark"], leaf)
+            blend_meadow.scatter(model, "Landscape | " + name, bushes, self.spots[name], lambda x, y: LAWN_Z, leaf)
+
     def build(self, model):
+        if model.film:
+            self.grown(model)
+            return
         names = ("Landscape | branches", "Landscape | dark leaves", "Landscape | sage leaves")
         for name, (material, (points, faces)) in zip(names, self.parts.items()):
             if faces:

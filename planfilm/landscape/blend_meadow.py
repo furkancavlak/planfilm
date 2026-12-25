@@ -111,7 +111,7 @@ def _flower(name, stem, petal, seed, petals, size):
     return _mesh(name, points, faces, [stem, petal], index)
 
 
-def _scatter(model, name, sources, places, height, mat):
+def scatter(model, name, sources, places, height, mat):
     """One light object whose points carry linked copies of the sources."""
     if not places:
         return None
@@ -201,7 +201,7 @@ def lawn(model, levels, objects, level_z):
     sources = [_tuft("lawn", mat, 100 + q, meadow.PATCH, 640, **look) for q in range(meadow.KINDS)]
     sources += [_tuft("lawn edge", mat, 200 + q, meadow.PATCH / 2, 160, **look) for q in range(meadow.KINDS)]
     places = meadow.lawn(site_layout.bounds(levels), _clear(levels, objects, level_z), min(1.0, cover * 1.3))
-    return _scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
+    return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
 
 
 def field(model, site, slope, level_z):
@@ -217,9 +217,9 @@ def field(model, site, slope, level_z):
     def height(x, y):
         return meadow.ground(site, slope, x, y, level_z)
 
-    made = [_scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass), height, mat)]
+    made = [scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
-    made.append(_scatter(model, "Meadow | flowers", heads, meadow.flowers(site, garden.grass), height, pale))
+    made.append(scatter(model, "Meadow | flowers", heads, meadow.flowers(site, garden.grass), height, pale))
     return [obj for obj in made if obj]

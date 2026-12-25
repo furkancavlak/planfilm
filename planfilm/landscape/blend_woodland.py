@@ -6,7 +6,9 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
+from . import blend_crown
 from .environments import GARDENS, environment, tones
+from .tree_form import Habit
 
 UP = Vector((0, 0, 1))
 
@@ -234,8 +236,48 @@ def specimen(model, name, seed, shape, height=10, bark="Bark"):
     return tree.objects(model, name, height, bark)
 
 
+# The finished film's trees: per species the courtyard's leaf colours and two grown forms,
+# then one low bush with several stems for the edge of the wood.
+_FILM = (
+    ("#3d5226", "#7d9246", ((82, Habit()), (511, Habit(fork=2.2, radius=3.6)))),
+    ("#375027", "#6b8a43", ((317, Habit(fork=3.0, radius=4.1)), (640, Habit(fork=2.5, radius=3.8, lobes=24)))),
+    ("#465829", "#8b9c51", ((204, Habit(fork=2.0, radius=3.4)), (733, Habit(fork=2.8, radius=3.9, lobes=18)))),
+)
+_BUSH = Habit(fork=0.7, radius=4.3, lobes=17, lobe=1.7, leaf=0.17, droop=0.5)
+BUSH_HEIGHT = 5.2
+
+
+def _grown(model, name, index, garden, key):
+    """Variants of one broadleaved species, the bush last."""
+    dark, light, forms = _FILM[index]
+    if key == "avlu":
+        dark, light = tones(dark, 1, 1)[0], tones(light, 1, 1)[0]
+    else:
+        dark, light = tones(garden.foliage[index], 0.4, 1.2)
+    leaf = blend_crown.leaf_material(name, dark, light)
+    model.materials[name] = leaf
+    bark = model.materials["Bark"]
+    made = [
+        blend_crown.broadleaf(model, f"{name} {'ab'[i]}", seed, habit, bark, leaf)
+        for i, (seed, habit) in enumerate(forms)
+    ]
+    return [*made, blend_crown.broadleaf(model, f"{name} bush", 900 + index, _BUSH, bark, leaf)]
+
+
+def needles(color):
+    """Dark and light end of a conifer's green."""
+    return tones(color, 0.45, 1.5)
+
+
+def choose(variants, number, height):
+    """The variant a planted tree shows: bushes low down, the grown forms in turn above."""
+    if len(variants) < 3:
+        return variants[number % len(variants)]
+    return variants[-1] if height < BUSH_HEIGHT else variants[number % (len(variants) - 1)]
+
+
 def prototypes(model):
-    """Return three linked wood/foliage pairs with shared origins at the root flare."""
+    """Per species its variants: linked wood/foliage pairs with origins at the root flare."""
     _surface(model, "Bark", (0.029, 0.02, 0.014), (0.19, 0.149, 0.107))
     variants = (
         ("Hornbeam", 82, 0.23, 2.53, 0.51, (0.022, 0.057, 0.011), (0.23, 0.36, 0.049)),
@@ -254,13 +296,21 @@ def prototypes(model):
                 dark, light = tones(garden.foliage[index], 0.3, 1.55)
             if shape != "broadleaf":
                 name = f"{shape.title()} {index + 1}"
+            if shape == "broadleaf" and model.film:
+                pairs.append(_grown(model, name, index, garden, key))
+                continue
+            if shape in blend_crown.CONIFERS and model.film:
+                leaf = blend_crown.leaf_material(name, *needles(garden.foliage[index]), through=0.12)
+                bark = model.materials["Bark"]
+                pairs.append([blend_crown.conifer(model, f"{name} {s}", seed + s, shape, bark, leaf) for s in (0, 1)])
+                continue
             _surface(model, name, dark, light, leaves=True)
             if shape != "broadleaf":
-                pairs.append(specimen(model, name, seed, shape))
+                pairs.append([specimen(model, name, seed, shape)])
                 continue
             tree = _Tree(seed)
             tree.crown(fork, width, habit)
-            pairs.append(tree.objects(model, name))
+            pairs.append([tree.objects(model, name)])
     finally:
         model.datum = old_datum
     return pairs

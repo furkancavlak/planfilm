@@ -6,8 +6,10 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
-from .blend_woodland import specimen
+from . import blend_crown
+from .blend_woodland import needles, specimen
 from .environments import CROWNS, GARDENS, environment, outside, tones
+from .tree_form import Habit
 
 GROUND = -0.43
 
@@ -222,6 +224,20 @@ def grove(model, site):
         root = bpy.data.objects.new(name, None)
         model.group.objects.link(root)
         root.location = (x, -y, GROUND)
+        if getattr(model, "film", False) and shape == "broadleaf":
+            dark, light = tones(garden.foliage[index - 1], 0.33, 1.12)
+            leaf = blend_crown.leaf_material(name, dark, light)
+            habit = Habit(fork=1.9, radius=3.9, leaf=min(0.24, 0.072 * 10 / height), lobes=20)
+            for part in blend_crown.broadleaf(
+                model, name, seed, habit, model.materials["grove bark"], leaf, height, True, ("structure", "foliage")
+            ):
+                part.parent = root
+            continue
+        if getattr(model, "film", False) and shape in blend_crown.CONIFERS:
+            leaf = blend_crown.leaf_material(name, *needles(garden.foliage[index - 1]), through=0.12)
+            for part in blend_crown.conifer(model, name, seed, shape, model.materials["grove bark"], leaf, height):
+                part.parent = root
+            continue
         _material(model, name, dark, light, 9.5, 0.81, foliage=True)
         if shape != "broadleaf":
             for part in specimen(model, name, seed, shape, height, "grove bark"):
