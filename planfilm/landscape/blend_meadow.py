@@ -158,20 +158,20 @@ def scatter(model, name, sources, places, height, mat):
     return obj
 
 
-def _clear(levels, objects, level_z):
+def _clear(levels, objects, level_z, taken=()):
     """Whether a spot is bare lawn: no room, step, path, bed or water above it."""
     from mathutils.bvhtree import BVHTree
 
     points, faces = [], []
     for obj in objects:
         name = obj.active_material.name if obj.type == "MESH" and obj.active_material else ""
-        if not name or name.startswith(("estate_lawn", "estate_sward", "estate_shrub", "estate_sage", "estate_grass", "estate_floret", "estate_bark", "leaf")):
+        if "when" in obj or not name or name.startswith(("estate_lawn", "estate_sward", "estate_shrub", "estate_sage", "estate_grass", "estate_floret", "estate_bark", "leaf")):
             continue
         k, world = len(points), obj.matrix_basis
         points += [world @ v.co for v in obj.data.vertices]
         faces += [tuple(k + i for i in p.vertices) for p in obj.data.polygons]
     tree = BVHTree.FromPolygons(points, faces) if faces else None
-    rooms = [r["rect"] for r in levels[0]["rooms"]]
+    rooms = [*(r["rect"] for r in levels[0]["rooms"]), *taken]
     down = Vector((0, 0, -1))
 
     def free(x, y, reach):
@@ -189,8 +189,10 @@ def _clear(levels, objects, level_z):
     return free
 
 
-def lawn(model, levels, objects, level_z):
-    """Mown grass over the level garden, up to the edges of what was built there."""
+def lawn(model, levels, objects, level_z, taken=()):
+    """Mown grass over the level garden, up to the edges of what was built there.
+
+    ``taken`` are further rectangles without grass."""
     from . import site_layout
 
     cover = GARDENS[environment(model)].grass
@@ -200,7 +202,7 @@ def lawn(model, levels, objects, level_z):
     look = dict(height=(0.035, 0.085), lean=0.7, width=(0.0016, 0.0032))
     sources = [_tuft("lawn", mat, 100 + q, meadow.PATCH, 640, **look) for q in range(meadow.KINDS)]
     sources += [_tuft("lawn edge", mat, 200 + q, meadow.PATCH / 2, 160, **look) for q in range(meadow.KINDS)]
-    places = meadow.lawn(site_layout.bounds(levels), _clear(levels, objects, level_z), min(1.0, cover * 1.3))
+    places = meadow.lawn(site_layout.bounds(levels), _clear(levels, objects, level_z, taken), min(1.0, cover * 1.3))
     return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
 
 

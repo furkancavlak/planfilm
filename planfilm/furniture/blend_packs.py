@@ -98,12 +98,27 @@ def template(pack, name, materials=None):
     high = Vector((max(xs), max(ys), max(zs)))
     mesh.transform(Matrix.Translation(-Vector(((low.x + high.x) / 2, (low.y + high.y) / 2, low.z))))
     mesh.name = "Pack | " + name
+    if spec.get("tone"):
+        _tone(mesh, spec["tone"])
     for mat in mesh.materials:
         if mat and any(part.lower() in mat.name.lower() for part in spec.get("glow", [])):
             _glow(mat, False)
     _remove([o for o in bpy.data.objects if o not in before])
     _TEMPLATES[name] = dict(mesh=mesh, size=tuple(high - low), triangles=triangles)
     return _TEMPLATES[name]
+
+
+def _tone(mesh, tone):
+    """Shift the hue (0.5 keeps it), saturation and brightness of a model's own pictures."""
+    for mat in mesh.materials:
+        bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat and mat.node_tree else None
+        links = bsdf.inputs["Base Color"].links if bsdf else ()
+        if links:
+            source, node = links[0].from_socket, mat.node_tree.nodes.new("ShaderNodeHueSaturation")
+            for key, value in zip(("Hue", "Saturation", "Value"), tone):
+                node.inputs[key].default_value = value
+            mat.node_tree.links.new(source, node.inputs["Color"])
+            mat.node_tree.links.new(node.outputs[0], bsdf.inputs["Base Color"])
 
 
 def _upholster(mesh, spec, materials):
@@ -268,13 +283,13 @@ def exact(model, item):
     info = template(model.pack, name, model.materials) if model.pack and name in model.pack["assets"] else None
     if info is None:
         say(f"piece {name} missing, its place stays free")
-        return
+        return None
     x, y, w, d = item["rect"]
     turn = item.get("yaw", item.get("rotation", 0))
     k = item.get("scale", 1.0)
     size = [k * v for v in item.get("stretch") or (1, 1, 1)]
     matrix = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0))) @ Matrix.Rotation(-math.radians(turn), 4, "Z")
-    _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+    return _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
 
 
 def _screen(model, slot_w, w, h):

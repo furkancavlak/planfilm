@@ -86,3 +86,22 @@ def _mirrored(plan, w, d):
         for item in level["items"]:
             item["rotation"] = 90
     return plan
+
+
+def with_entrance(plan, seed):
+    """The house with a front door to the street and, now and then, a porch before it."""
+    rng = random.Random(seed)
+    level = plan["floors"][0]
+    front = max(y for _, y, _, _, _ in level["walls"])
+    wall = next(i for i, (a, y, b, v, _) in enumerate(level["walls"]) if y == v == front)
+    wide = level["walls"][wall][2]
+    taken = [(o["offset"] - o["width"] / 2, o["offset"] + o["width"] / 2) for o in level["openings"] if o["wall"] == wall]
+    spots = [x / 10 for x in range(8, int(wide * 10) - 8) if all(x / 10 + 0.55 < a or x / 10 - 0.55 > b for a, b in taken)]
+    door = rng.choice(spots)
+    level["openings"].append(dict(wall=wall, offset=door, width=0.95, kind="door"))
+    if rng.random() < 0.3:
+        long = min(wide - 0.2, rng.uniform(2.2, 6))
+        x = max(0.0, min(wide - long, door - long / 2))
+        level["rooms"].append({"name": "Veranda", "kind": "terrace", "rect": [round(x, 2), front, round(long, 2), round(rng.uniform(1.2, 2.4), 2)]})
+    plan["tour"] = {"entry": len(level["openings"]) - 1}
+    return plan

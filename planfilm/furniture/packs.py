@@ -68,7 +68,8 @@ TYPES = tuple(SLOTS) + tuple(
     "floor_lamp tree console pouf side_table tray cat piano vase bowl sink_unit range drawer_unit chest fridge "
     "wall_shelf hood stove coffee_machine table_lamp wardrobe bench child_bed toy_shelf rocking_horse teddy tent "
     "desk_chair guitar vanity toilet towel_ladder coat_rack umbrella_stand washer basket garden_dog garden_bicycle "
-    "garden_float garden_oven garden_swing garden_lounger garden_boots garden_barrow".split()
+    "garden_float garden_oven garden_swing garden_lounger garden_boots garden_barrow garden_chair "
+    "garden_lantern garden_pot garden_bottle".split()
 )
 MOUNTS = ("floor", "ceiling", "wall")
 # Plan keys the pack may recolour; everything else keeps the renderer's colour.
@@ -166,6 +167,10 @@ def _check_asset(spec, need, label):
     cloth = spec.get("fabric")
     need(cloth is None or (isinstance(cloth, dict) and cloth.get("key") in COLOURS and all(
         isinstance(cloth.get(k), list) and cloth[k] and all(map(_hex, cloth[k])) for k in ("like", "unlike"))), label + " fabric")
+    for key, low, high in (("tone", 0, 2), ("fire", -20, 20)):
+        value = spec.get(key)
+        need(value is None or (isinstance(value, list) and len(value) == 3 and all(
+            type(v) in (int, float) and low <= v <= high for v in value)), label + " " + key)
     glow = spec.get("glow", [])
     need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
     need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")

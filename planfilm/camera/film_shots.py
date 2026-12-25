@@ -13,6 +13,7 @@ import math
 from planfilm import film_style
 from planfilm.building import staging
 from planfilm.landscape import environments, explore_site, site_layout
+from planfilm.landscape import yard as yards
 
 from . import cinematography, edit
 
@@ -21,6 +22,7 @@ ASPECT = 9 / 16
 # Frames of the plan, the four building beats, the front, the closing, a detail and the stair.
 PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (96, 72, 84, 96), 96, 144, 72, 72
 ROOMS = 5
+GARDEN_SHOT = 96  # each near view of a planned garden
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
 TOTAL = 52  # seconds the rooms are stretched towards
@@ -48,6 +50,12 @@ def signature(plan, site):
 
     ``side`` is the front corner to look from: 1 when they lie left of the house's middle,
     seen from the street, and -1 to the right. No points when the garden has neither."""
+    laid = plan.get("yard")
+    if laid:
+        # The pool, or the paved places, on the ground a planned garden uses.
+        areas = [laid["pool"]] if laid["pool"] else [p["rect"] for p in laid["paving"]]
+        near = [(u, y + d, LAWN) for x, y, w, d in areas for u in (x, x + w)]
+        return near, 1 if sum(p[0] for p in near) / len(near) < site.house.cx else -1
     yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan))
     if yard is None:
         return [], 1
@@ -434,11 +442,15 @@ def tree_place(plan, cuts, usual=None):
         key=lambda p: math.dist(p, usual),
     )
     box = (house.left, house.rear, house.right, house.front)
+    laid = plan.get("yard")
+    used = [*yards.taken(laid), *laid["beds"], *([x - 1, y - 1, 2, 2] for x, y, _ in laid["palms"])] if laid else []
     best = None
     for place in [usual, *places]:
         if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
             continue  # its branches would come through the wall
         if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:
+            continue
+        if any(x - 1.4 < place[0] < x + w + 1.4 and y - 1.4 < place[1] < y + d + 1.4 for x, y, w, d in used):
             continue
         if yard and yard.pool and place[1] > house.front:
             if yard.pool.right - yard.pool.width - 1.5 < place[0] < yard.pool.right + 1.5:
@@ -453,6 +465,58 @@ def tree_place(plan, cuts, usual=None):
         if worst <= COVER:
             break
     return best[1] if best else usual
+
+
+def garden(plan, scene):
+    """Near views of a planned garden: over the water to the loungers, and the set table."""
+    laid, site, out = plan.get("yard"), edit.Site(plan), []
+    if not laid:
+        return out
+
+    def middle(kind):
+        found = [i["rect"] for i in laid["items"] if i["kind"] == kind]
+        return [sum(r[k] + r[k + 2] / 2 for r in found) / len(found) for k in (0, 1)] if found else None
+
+    def shot(title, eye, target, lens):
+        start = edit._moved(eye, target, "slide", 0.5)
+        half = [(b - a) / 2 for a, b in zip(start[0], start[1])]
+        start = [edit._shift(p, *(-v for v in half)) for p in start]
+        return edit._build(0, title, "exterior", "slide", GARDEN_SHOT, start, lens, outside=True,
+                           exposure=edit.EXTERIOR_EXPOSURE, sun=edit.EXTERIOR_SUN, scene=scene, fstop=8.0)
+
+    rest, table, options = middle("garden_lounger"), middle("garden_table"), []
+    if laid["pool"]:
+        x, y, w, d = laid["pool"]
+        aim = rest or (x + w / 2, y - 1.5)
+        lean = 0.12 * w if x + w / 2 < laid["path"][0] else -0.12 * w
+        options.append([("Havuz başı", (aim[0] + lean * k, y + d + back, high), (aim[0] + 0.02 * w, aim[1], 0.35), 22)
+                        for k, back, high in ((1, 0.2, 0.75), (2, 0.6, 1.0), (-1, 0.2, 0.9))])
+    if table:
+        paved = [p["rect"] for p in laid["paving"] if p["name"] == "dining"]
+        w = min(5.5, max(r[0] + r[2] for r in paved) - min(r[0] for r in paved))
+        centre, inner = table[0], 1 if table[0] > laid["path"][0] else -1
+        aim = (centre + inner * 0.25, table[1] - 0.6, 0.3)
+        eyes = [(centre - inner * w * k / 100, table[1] + back, 1.25 + (back - 2.75) * 0.28)
+                for back in (2.75, 3.1, 3.5, 4.0, 4.5) for k in (28, 20, 36, 10, 44, 0, -10, -20, -30, -40)]
+        posts = laid["pergola"]["posts"] if laid["pergola"] else []
+
+        def screened(eye):
+            """How far posts stand into the middle of the picture; near places first."""
+            turns = (abs(math.remainder(_heading(eye, post) - _heading(eye, aim), 2 * math.pi)) for post in posts)
+            return round(sum(max(0.0, 0.55 - turn) for turn in turns) * 4 + eye[1] - table[1])
+
+        options.append([("Bahçe sofrası", eye, aim, 20) for eye in sorted(eyes, key=screened)])
+    for choices in options:
+        # A lens that stands in a pot or a lounger looks for another place.
+        for choice in choices:
+            s = shot(*choice)
+            eyes = [edit.pose(s, i).eye for i in (0, s.frames // 2, s.frames - 1)]
+            if any(kind == "camera" for kind, _ in yards.faults(plan, laid, [e[:2] for e in eyes])):
+                continue
+            if edit._first_clear(site, [s], lambda s, i: 10**6):
+                out.append(s)
+                break
+    return out
 
 
 def side_of(plan, cuts):
@@ -493,6 +557,7 @@ def generated(plan):
         return (window[0], window[0] + frames)
 
     finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", slot(FRONT))]
+    finished += garden(plan, slot(GARDEN_SHOT))
     avoid, rooms = None, []
     for floor, index in chosen_rooms(plan):
         s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
@@ -505,7 +570,7 @@ def generated(plan):
     seen = {(s.floor, s.room) for s in rooms}
     detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
     climb = stair(plan, STAIR, slot(STAIR))
-    fixed = sum(c.frames for c in cuts) + FRONT + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
+    fixed = sum(c.frames for c in cuts) + sum(s.frames for s in finished if s) + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
     if rooms:
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
         rooms = [s._replace(frames=frames) for s in rooms]
