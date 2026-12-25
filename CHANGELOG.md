@@ -2,6 +2,10 @@
 
 What changed for people who use PlanFilm. The newest version is on top; the maintainer updates this file with each [release](https://github.com/furkancavlak/planfilm/releases).
 
+## Unreleased
+
+- The one-line installer takes the latest release instead of `main`. `PLANFILM_VERSION` chooses another version.
+
 ## 1.0.1 (2026-12-25)
 
 **Security**
