@@ -2022,9 +2022,10 @@ def _frame_image(entry):
 
 # Darker than this a surface has no texture left, and a daylight frame with more of it than
 # this share reads as underexposed, whatever its average is: a bright sky or window lifts
-# the mean of a frame whose garden or sofa is a black hole. Checked on twelve frames from
-# before the film's light was fixed and on the frames that were approved after it.
-CRUSHED, CRUSHED_SHARE = 0.094, 0.09
+# the mean of a frame whose garden or sofa is a black hole. Dark woods around a well lit
+# house are fine, so the middle of the frame, where the subject stands, has to be dark too.
+# Checked on twelve frames from before the film's light was fixed and on those after it.
+CRUSHED, CRUSHED_SHARE, CRUSHED_MIDDLE = 0.094, 0.09, 0.07
 # Lights that are meant to be dark: there the user's choice stands.
 DARK_LIGHTS = ("dusk", "night")
 
@@ -2141,8 +2142,10 @@ def _analyze_frame(rgb, furnished, dark_light=False):
         shot = "interior"
     clipped = float((gray > 0.97).mean())
     crushed = float((gray < CRUSHED).mean())
+    middle = gray[h // 4 : h - h // 4, w // 4 : w - w // 4]
     metrics["crushed"] = crushed
-    if dark_light:
+    metrics["crushed_middle"] = float((middle < CRUSHED).mean())
+    if dark_light or metrics["crushed_middle"] < CRUSHED_MIDDLE:
         crushed = 0.0
 
     if shot in ("plan", "overview"):

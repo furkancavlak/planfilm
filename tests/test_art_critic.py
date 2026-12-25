@@ -285,6 +285,10 @@ class FrameTests(unittest.TestCase):
         self.assertTrue(result["review"])
         self.assertTrue(any("siyah" in s for s in result["issues"]), result["issues"])
         self.assertGreater(result["metrics"]["frames"][0]["brightness"], 0.4)
+        image[100:, 60:160], image[:, :40] = 170, rng.integers(0, 18, (144, 40, 1), np.uint8)
+        edge = review_frames([{"frame": 7, "src": data_url(image)}], house())
+        self.assertGreater(edge["metrics"]["frames"][0]["crushed"], 0.14)
+        self.assertFalse(any("dokusu" in s for s in edge["issues"]), edge["issues"])
         evening = review_frames(frames, house() | {"look": {"light": "dusk"}})
         self.assertFalse(any("siyah" in s for s in evening["issues"]), evening["issues"])
 
