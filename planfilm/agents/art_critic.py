@@ -2020,7 +2020,17 @@ def _frame_image(entry):
     return decoded[0] if decoded else None
 
 
-def _light(shot, mean, contrast, clipped, out):
+# Darker than this a surface has no texture left, and a daylight frame with more of it than
+# this share reads as underexposed, whatever its average is: a bright sky or window lifts
+# the mean of a frame whose garden or sofa is a black hole. Dark woods around a well lit
+# house are fine, so the middle of the frame, where the subject stands, has to be dark too.
+# Checked on twelve frames from before the film's light was fixed and on those after it.
+CRUSHED, CRUSHED_SHARE, CRUSHED_MIDDLE = 0.094, 0.09, 0.07
+# Lights that are meant to be dark: there the user's choice stands.
+DARK_LIGHTS = ("dusk", "night")
+
+
+def _light(shot, mean, contrast, clipped, out, crushed=0.0):
     dark, bright, flat = {
         "interior": (0.2, 0.85, 0.3),
         "exterior": (0.15, 0.9, 0.25),
@@ -2032,6 +2042,15 @@ def _light(shot, mean, contrast, clipped, out):
                 f"görüntü karanlık (ortalama parlaklık {_pct(mean)}); iç ışıkları veya "
                 "pozlamayı artırın.",
                 mean < 0.1,
+            )
+        )
+    elif crushed >= CRUSHED_SHARE:
+        out.append(
+            (
+                35,
+                f"görüntünün {_pct(crushed)} kadarı dokusu seçilmeyen siyah; bu bölgenin ışığını "
+                "artırın veya kamerayı değiştirin.",
+                True,
             )
         )
     elif mean > bright:
@@ -2049,7 +2068,7 @@ def _light(shot, mean, contrast, clipped, out):
         out.append((6, "kontrast düşük; ışık yönünü ve gölgeleri belirginleştirin.", False))
 
 
-def _analyze_frame(rgb, furnished):
+def _analyze_frame(rgb, furnished, dark_light=False):
     h, w = rgb.shape[:2]
     rgbf = rgb.astype(np.float32) / 255
     gray8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
@@ -2122,6 +2141,12 @@ def _analyze_frame(rgb, furnished):
     else:
         shot = "interior"
     clipped = float((gray > 0.97).mean())
+    crushed = float((gray < CRUSHED).mean())
+    middle = gray[h // 4 : h - h // 4, w // 4 : w - w // 4]
+    metrics["crushed"] = crushed
+    metrics["crushed_middle"] = float((middle < CRUSHED).mean())
+    if dark_light or metrics["crushed_middle"] < CRUSHED_MIDDLE:
+        crushed = 0.0
 
     if shot in ("plan", "overview"):
         obj = ~bg
@@ -2202,7 +2227,7 @@ def _analyze_frame(rgb, furnished):
     if shot == "exterior":
         if blocked:
             out.append((30, "kamera bir yüzeye çok yakın; dış çekimde evi kadraja alın.", True))
-        _light(shot, mean, hi - lo, clipped, out)
+        _light(shot, mean, hi - lo, clipped, out, crushed)
         return shot, out, metrics, thumb
 
     if blocked >= 0.3:
@@ -2254,7 +2279,7 @@ def _analyze_frame(rgb, furnished):
                     False,
                 )
             )
-    _light(shot, mean, hi - lo, clipped, out)
+    _light(shot, mean, hi - lo, clipped, out, crushed)
     return shot, out, metrics, thumb
 
 
@@ -2264,6 +2289,8 @@ def review_frames(images: list[dict], plan: dict) -> dict:
         isinstance(f, dict) and isinstance(f.get("items"), list) and f["items"]
         for f in (plan.get("floors") if isinstance(plan.get("floors"), list) else [])
     )
+    look = plan.get("look") if isinstance(plan, dict) else None
+    dark_light = isinstance(look, dict) and look.get("light") in DARK_LIGHTS
     frames, skipped = [], 0
     for index, entry in enumerate(images if isinstance(images, list) else []):
         if len(frames) >= MAX_FRAMES:
@@ -2292,7 +2319,7 @@ def review_frames(images: list[dict], plan: dict) -> dict:
 
     thumbs = []
     for index, frame, rgb in frames:
-        shot, found, metrics, thumb = _analyze_frame(rgb, furnished)
+        shot, found, metrics, thumb = _analyze_frame(rgb, furnished, dark_light)
         tag = f"Kare {frame}" if frame is not None else f"Görsel {index + 1}"
         score = max(0, 100 - sum(p for p, _, _ in found))
         severe |= any(s for _, _, s in found)

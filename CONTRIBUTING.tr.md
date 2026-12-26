@@ -42,6 +42,21 @@ Testleri ve plan denetimini `.venv` içindeki Python ile çalıştır:
 .venv/bin/python -m planfilm inspect examples/avlu.json
 ```
 
+İlk komut birkaç dakika sürer. `tools/run_tests.py` aynı dosyaları yan yana, yaklaşık bir dakikada çalıştırır; kelime verirsen yalnız o bölümü (`tools/run_tests.py packs`):
+
+```sh
+.venv/bin/python tools/run_tests.py
+```
+
+Işığa, renge, malzemeye, bahçeye, mobilyaya ya da kameraya dokunduysan 12 karelik panoyu önce ve sonra çiz, ikisine de bak. Blender ve mobilya paketleri gerekir. Programın kendi denetiminin reddettiği kare (boş, önü kapalı, siyaha gömülmüş) `KUSUR` diye işaretlenir ve sonda listelenir; bu denetim gözün yerini tutmaz.
+
+```sh
+.venv/bin/python tools/quality_board.py local/pano/once
+.venv/bin/python tools/quality_board.py local/pano/sonra --beside local/pano/once
+```
+
+Windows'ta `.venv/bin/python` yerine `.venv\Scripts\python.exe` yaz.
+
 Blender kuruluysa hızlı bir render için: `.venv/bin/python -m planfilm render examples/avlu.json --view top --quality draft --out local/out` (Windows'ta onun yerine `.venv\Scripts\python.exe`). Görsel `local/out` içine düşer.
 
 ## Beş satırda kod haritası
@@ -62,8 +77,8 @@ Plan biçimi [docs/contract.txt](docs/contract.txt) içinde anlatılıyor (İngi
 
 - **Önce issue (konu).** Açık bir konunun altına yaz ya da [yeni bir tane aç](https://github.com/furkancavlak/planfilm/issues/new/choose); her pull request tek bir konuyu çözsün. Yazım hatası, kırık bağlantı gibi küçük düzeltmeler doğrudan pull request olarak gelebilir.
 - Neyin neden değiştiğini bir iki cümleyle yaz ve konuyu bağla.
-- Testler ve `python -m planfilm inspect examples/avlu.json` geçiyor.
-- Bir Blender betiğini değiştirdiysen bir örnek kare üret ve ona bak. Görsel testlerde `examples/avlu.json` kullan.
+- Bütün testler (`python tools/run_tests.py`) ve `python -m planfilm inspect examples/avlu.json` geçiyor.
+- Bir Blender betiğini değiştirdiysen bir örnek kare üret ve ona bak; ışık, renk, malzeme, bahçe, mobilya ya da kamera değiştiyse 12 karelik panoyu önce ve sonra çiz. Görsel testlerde `examples/avlu.json` kullan.
 - Görüntü değişiyorsa aynı karenin öncesini ve sonrasını ekle.
 - Kişisel çizimleri, model çıktılarını, bilgisayarına ait mutlak yolları ve anahtarları commit etme. `local/` klasörü bu yüzden Git dışında tutulur.
 - Ortak bir veri biçimi değişiyorsa `docs/contract.txt` dosyasını, onu yazan kodu, okuyan kodu ve testleri birlikte güncelle.

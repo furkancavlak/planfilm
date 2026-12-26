@@ -35,6 +35,10 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 
 `materials/surfaces/` içine bir kayıt eklemek yeter: ad, tür (duvar, çatı, zemin), gerçek ölçü, kaynak, lisans, önizleme, indirme adresi ve onu kendiliğinden kullanan cepheler. `python tools/surface_record.py` kaydı yazar, `python -m planfilm.furniture.film_pack --install --surface <ad>` yalnız onu indirir. Paylaşmayacağınız kaplamalar depoya değil `local/surfaces/` klasörüne girer.
 
+## Hazır modelin kumaşı
+
+Kumaşı ile ahşabı tek resimde duran bir model, kaydına `fabric` yazılınca paketin rengini alır: `key` paketteki renk adı, `like` kumaşın o resimdeki renkleri, `unlike` ahşabın ve metalin renkleri. Ayırmayı `furniture/upholstery.py` yapar; yeni renk ya da paket için modele yeniden dokunulmaz.
+
 ## Kontrol panosu
 
 Işığa, renge, malzemeye, bahçeye ya da kameraya dokunan her değişiklikten önce ve sonra aynı 12 kareyi çizin:
@@ -44,4 +48,4 @@ python tools/quality_board.py local/pano/once
 python tools/quality_board.py local/pano/sonra --beside local/pano/once
 ```
 
-Her karede süre, beyazda patlayan alanın yüzdesi, dış karelerde ön ağacın örttüğü pay ve önceki panoya göre fark yazar. Yalnız kod taşındıysa fark %0,1'in altında kalmalıdır. `--plan` ile başka bir plan verilebilir.
+Her karede süre, beyazda patlayan alanın yüzdesi, dış karelerde ön ağacın örttüğü pay ve önceki panoya göre fark yazar. Boş, önü kapalı ya da siyaha gömülmüş kare `KUSUR` diye işaretlenir ve sonda listelenir. Yalnız kod taşındıysa fark %0,1'in altında kalmalıdır. `--plan` ile başka bir plan verilebilir.

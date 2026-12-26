@@ -276,6 +276,22 @@ class FrameTests(unittest.TestCase):
         self.assertTrue(any(s.startswith("Kare 700") and "yakın" in s for s in result["issues"]))
         self.assertTrue(result["review"])
 
+    def test_a_black_hole_is_rejected_unless_the_light_is_meant_to_be_dark(self):
+        rng = np.random.default_rng(1)
+        image = rng.integers(120, 230, (144, 256, 1), np.uint8).repeat(3, 2)
+        image[100:, 60:160] = rng.integers(0, 18, (44, 100, 1), np.uint8)
+        frames = [{"frame": 7, "src": data_url(image)}]
+        result = review_frames(frames, house())
+        self.assertTrue(result["review"])
+        self.assertTrue(any("siyah" in s for s in result["issues"]), result["issues"])
+        self.assertGreater(result["metrics"]["frames"][0]["brightness"], 0.4)
+        image[100:, 60:160], image[:, :40] = 170, rng.integers(0, 18, (144, 40, 1), np.uint8)
+        edge = review_frames([{"frame": 7, "src": data_url(image)}], house())
+        self.assertGreater(edge["metrics"]["frames"][0]["crushed"], 0.14)
+        self.assertFalse(any("dokusu" in s for s in edge["issues"]), edge["issues"])
+        evening = review_frames(frames, house() | {"look": {"light": "dusk"}})
+        self.assertFalse(any("siyah" in s for s in evening["issues"]), evening["issues"])
+
     def test_overview_is_not_judged_as_an_interior(self):
         clean = review_frames([{"frame": None, "src": data_url(overview())}], {})
         frame = clean["metrics"]["frames"][0]

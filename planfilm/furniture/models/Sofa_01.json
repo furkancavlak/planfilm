@@ -13,6 +13,15 @@
   0.658,
   0.796
  ],
+ "fabric": {
+  "key": "velvet",
+  "like": [
+   "a89c92"
+  ],
+  "unlike": [
+   "26100a"
+  ]
+ },
  "source": "polyhaven",
  "licence": "CC0-1.0",
  "page": "https://polyhaven.com/a/Sofa_01",

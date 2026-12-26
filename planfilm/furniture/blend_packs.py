@@ -11,9 +11,10 @@ unchanged. Anything that cannot be used falls back to the code-built piece.
 import math
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
-from . import packs
+from . import packs, upholstery
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()
@@ -31,7 +32,7 @@ def _remove(objects):
             bpy.data.objects.remove(obj, do_unlink=True)
 
 
-def template(pack, name):
+def template(pack, name, materials=None):
     """The shared, normalised mesh of an asset, or None (logged once) if unusable."""
     if name in _TEMPLATES:
         return _TEMPLATES[name]
@@ -79,6 +80,8 @@ def template(pack, name):
         spec.get("scale", 1), 4
     )
     mesh.transform(fix)
+    if spec.get("fabric") and materials:
+        _upholster(mesh, spec["fabric"], materials)
     triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
     target = spec.get("decimate")
     if target and triangles > target:
@@ -101,6 +104,93 @@ def template(pack, name):
     _remove([o for o in bpy.data.objects if o not in before])
     _TEMPLATES[name] = dict(mesh=mesh, size=tuple(high - low), triangles=triangles)
     return _TEMPLATES[name]
+
+
+def _upholster(mesh, spec, materials):
+    """Dye the model's own fabric in the set's colour; its wood and metal stay as they are."""
+    cloth = materials.get(spec["key"])
+    if cloth is None or not mesh.uv_layers.active:
+        return
+    mesh.calc_loop_triangles()
+    count = len(mesh.loop_triangles)
+    corners, loops, owner = (np.empty(n, dtype=np.int32) for n in (count * 3, count * 3, count))
+    areas, uv = np.empty(count, dtype=np.float32), np.empty(len(mesh.loops) * 2, dtype=np.float32)
+    mesh.loop_triangles.foreach_get("vertices", corners)
+    mesh.loop_triangles.foreach_get("loops", loops)
+    mesh.loop_triangles.foreach_get("polygon_index", owner)
+    mesh.loop_triangles.foreach_get("area", areas)
+    mesh.uv_layers.active.data.foreach_get("uv", uv)
+    corners, uv = corners.reshape(-1, 3), uv.reshape(-1, 2)[loops].reshape(-1, 3, 2)
+    slots = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("material_index", slots)
+    colours, pictures = np.zeros((count, 3)), {}
+    for index, mat in enumerate(mesh.materials):
+        image = _picture(mat)
+        if image is None:
+            continue
+        pixels = np.empty(len(image.pixels), dtype=np.float32)
+        image.pixels.foreach_get(pixels)
+        pictures[index] = pixels.reshape(image.size[1], image.size[0], -1)
+        here = slots[owner] == index
+        colours[here] = upholstery.read(pictures[index], uv[here])
+    dyed = upholstery.fabric(corners, len(mesh.vertices), areas, colours, spec)
+    for index, picture in pictures.items():
+        here = dyed & (slots[owner] == index)
+        if not here.any():
+            continue
+        shade = np.where(colours <= 0.04045, colours / 12.92, ((colours + 0.055) / 1.055) ** 2.4)
+        grey = float(np.average(shade[here] @ (0.2126, 0.7152, 0.0722), weights=areas[here]))
+        where = upholstery.mask(picture, spec)
+        mesh.materials.append(_dye(mesh.materials[index], tuple(cloth.diffuse_color), grey, where))
+        slots[owner[here]] = len(mesh.materials) - 1
+    mesh.polygons.foreach_set("material_index", slots)
+
+
+def _picture(mat):
+    """The image behind a material's base colour, or None."""
+    bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat and mat.node_tree else None
+    links = bsdf.inputs["Base Color"].links if bsdf else ()
+    node = links[0].from_node if links else None
+    return node.image if node and node.type == "TEX_IMAGE" and node.image and node.image.size[0] else None
+
+
+def _dye(mat, colour, grey, where):
+    """A copy of ``mat`` in ``colour``: the picture keeps its folds and weave, not its hue.
+
+    ``where`` is the dye's strength per pixel; wood that shares a piece with the cloth is 0.
+    """
+    mat = mat.copy()
+    tree = mat.node_tree
+    socket = tree.nodes["Principled BSDF"].inputs["Base Color"]
+    picture = socket.links[0].from_socket
+    shade = tree.nodes.new("ShaderNodeRGBToBW")
+    tree.links.new(picture, shade.inputs[0])
+    # Around 1 where the cloth has its usual tone; a near-black leather has noisy
+    # extremes, so the darkest creases and brightest scuffs are held back.
+    level = tree.nodes.new("ShaderNodeMapRange")
+    level.inputs["From Max"].default_value = 2 * max(grey, 1e-4)
+    level.inputs["To Min"].default_value, level.inputs["To Max"].default_value = 0.2, 1.8
+    tree.links.new(shade.outputs[0], level.inputs["Value"])
+    dye = tree.nodes.new("ShaderNodeVectorMath")
+    dye.operation = "SCALE"
+    dye.inputs[0].default_value = colour[:3]
+    tree.links.new(level.outputs[0], dye.inputs["Scale"])
+    height, width = where.shape
+    image = bpy.data.images.new(mat.name + " cloth", width, height, alpha=False)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(np.dstack([where] * 3 + [np.ones_like(where)]).astype(np.float32).ravel())
+    image.pack()
+    cloth = tree.nodes.new("ShaderNodeTexImage")
+    cloth.image = image
+    for link in picture.node.inputs["Vector"].links:
+        tree.links.new(link.from_socket, cloth.inputs["Vector"])
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    tree.links.new(cloth.outputs["Color"], mix.inputs[0])
+    tree.links.new(picture, mix.inputs[6])
+    tree.links.new(dye.outputs[0], mix.inputs[7])
+    tree.links.new(mix.outputs[2], socket)
+    return mat
 
 
 def _glow(mat, on, strength=4.0):
@@ -150,7 +240,7 @@ def place(model, level, index, item, w, d, room):
         return False
     measured = {}
     for asset in packs.candidates(pack, name):
-        info = template(pack, asset)
+        info = template(pack, asset, model.materials)
         if info is not None:
             measured[asset] = info["size"]
     choice = packs.choose(pack, level, index, measured)
@@ -193,7 +283,7 @@ def _hang(model, slot, x, y, ceiling, lowest, footprint, index=None):
     pack = model.pack
     stats = _stats(model)
     for asset in pack.get("slots", {}).get(slot, []):
-        info = template(pack, asset)
+        info = template(pack, asset, model.materials)
         if info is None:
             continue
         sx, sy, sz = info["size"]
