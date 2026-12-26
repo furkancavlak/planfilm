@@ -63,6 +63,12 @@ def _tokens(text):
     # only inside words with real letters so plan codes like 1-06 stay numeric.
     if len(re.findall(r"[a-z]", plain)) >= 2:
         plain = re.sub(r"(?<=[a-z])0|0(?=[a-z])", "o", plain)
+        # Capitals of hand lettering inside a word: KITCt-lEN, CL03Z7, PO2Ch, T22ACZ.
+        plain = re.sub(r"(?<=[a-z]c)(?:t[-—]?[l1]|h[l1])", "h", plain)
+        plain = re.sub(r"(?<=[a-z])3(?=[a-z])", "s", plain)
+        plain = re.sub(r"(?<=[a-z]{4})7\b", "t", plain)
+        plain = re.sub(r"(?<=[a-z])2{1,2}(?=[a-z]{2})", lambda two: "r" * len(two[0]), plain)
+        plain = re.sub(r"(?<=[a-z]{5})z\b", "e", plain)
     return re.findall(r"[a-z]+", plain)
 
 

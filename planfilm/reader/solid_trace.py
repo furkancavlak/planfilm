@@ -313,7 +313,7 @@ def _square_corners(lines, ppm, tol):
     wall steps in between them. Joined with the step at the next corner it would
     be a second outer wall inside the first. A recess with both sides drawn stays.
     """
-    low, high = tol, ppm
+    low, high = tol, 0.6 * ppm
     near = tol + max((line.thickness for line in lines), default=0) / 2
     for near_x in (min, max):
         for near_y in (min, max):
@@ -354,6 +354,42 @@ def _square_corners(lines, ppm, tol):
     return lines
 
 
+def _corner_windows(lines, ink, ppm, tol):
+    """Walls that are window all the way from one corner to the next, as beside a bay."""
+    found = []
+    for vertical in (False, True):
+        field = ink.T if vertical else ink
+        along = [o for o in lines if o.vertical == vertical]
+        across = sorted((o for o in lines if o.vertical != vertical), key=lambda o: o.axis)
+        for i, a in enumerate(across):
+            for b in across[i + 1 :]:
+                if not 0.5 * ppm <= b.axis - a.axis <= 1.8 * ppm:
+                    continue
+                ends = [(p, q) for p in (a.start, a.end) for q in (b.start, b.end)]
+                p, q = min(ends, key=lambda pair: abs(pair[0] - pair[1]))
+                if abs(p - q) > tol + (a.thickness + b.thickness) / 2:
+                    continue
+                axis = round((p + q) / 2)
+                beside = [
+                    o
+                    for o in along
+                    if min(o.end, b.axis) - max(o.start, a.axis) > 0.5 * (b.axis - a.axis)
+                ]
+                # Only the outside of the house, where no wall lies further out.
+                if any(o.axis <= axis + 2 * tol for o in beside) and any(
+                    o.axis >= axis - 2 * tol for o in beside
+                ):
+                    continue
+                stub = min(along, key=lambda o: abs(o.axis - axis), default=None)
+                if stub and abs(stub.axis - axis) <= 2 * tol:
+                    axis = stub.axis
+                thick = max(2, min(a.thickness, b.thickness))
+                band = field[max(0, axis - thick) : axis + thick + 1, a.axis : b.axis]
+                if band.size and ((band > 90).mean(axis=1) > 0.85).any():
+                    found.append(Line(vertical, axis, a.axis, b.axis, thick))
+    return lines + found
+
+
 def _candidate(ink, cut, ppm):
     tol, d = max(2.0, 0.12 * ppm), max(3.0, 0.3 * ppm)
     lines = _strokes(ink, cut, ppm)
@@ -370,6 +406,7 @@ def _candidate(ink, cut, ppm):
     lines = _merge(lines, 2, _closer(jambs, ink, ppm, d))
     lines = _snap_ends(lines, d)
     lines = _merge(lines, 2, _closer(lines, ink, ppm, d))
+    lines = _corner_windows(_merge(_snap_ends(lines, d), 2), ink, ppm, tol)
     lines = _merge(_snap_ends(lines, d), 2)
     lines = _prune(lines, ink.shape, ppm, d)
     lines = _drop_furniture(lines, ink, cut, ppm)
