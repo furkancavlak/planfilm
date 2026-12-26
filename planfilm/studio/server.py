@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import access, daylight, reuse
+from . import access, daylight, naming, reuse
 from planfilm.agents import brief
 from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
@@ -518,20 +518,35 @@ class Workspace:
             path.write_bytes(raw)
             return trace(path, width)
 
-    def preview_upload(self, raw, width, *, try_reuse, expected=None):
+    def preview_upload(self, raw, width, *, try_reuse, expected=None, token=None, answers=None):
+        """Read a drawing and furnish it. With the ``token`` of an earlier preview of the same
+        drawing and the user's ``answers`` about its rooms, that reading is furnished again."""
         from planfilm.agents.autolayout import suggest_layout
 
         with self.lock:
             self._check_revision(expected)
             require(not self.busy, "İşlem tamamlanana kadar bekleyin.")
             revision, source = digest(self.data["plan"]), self.data["source"]
+            earlier = self.upload_previews.get(token) if token else None
         key = reuse.source_key(raw)
         reuse.check_width(width)
         suffix = reuse.image_suffix(raw)
+        if token:
+            require(
+                earlier is not None and earlier.expires > time.monotonic() and not earlier.reused
+                and (earlier.sha256, earlier.width) == (key, width),
+                "Önizleme oturumu bulunamadı. Çizimi yeniden önizleyin.",
+            )
         record = reuse.approved(self.root, key, width) if try_reuse else None
         if record is None:
-            bare = self._trace_upload(raw, width)
-            plan = suggest_layout(bare)
+            if token:
+                traces = naming.named(earlier.bare, answers)
+            else:
+                traces = [self._trace_upload(raw, width)]
+            for bare in traces:
+                plan = suggest_layout(bare)
+                if "tour" in plan:
+                    break
             validate(plan)
             direction = direct_upload(raw, bare, plan)
         else:
@@ -579,6 +594,7 @@ class Workspace:
             accessProposals=copy.deepcopy(passages),
             barePlan=copy.deepcopy(bare) if plan != bare else None,
             direction=copy.deepcopy(direction["report"]),
+            rooms=naming.listing(bare, plan) if record is None else None,
             # Display-only. Flow resolves every choice again using this upload token.
             variants={
                 key: copy.deepcopy(value)
@@ -1117,10 +1133,18 @@ class Handler(BaseHTTPRequestHandler):
                 width = float(q.get("width", ["12"])[0])
                 find_approved = q.get("reuse", ["1"])
                 require(find_approved in (["0"], ["1"]), "Planı yeniden kullanma seçimi geçersiz.")
+                token, answers = q.get("token", [""])[0], None
+                if token:
+                    answers = json.loads(q.get("answers", ["null"])[0])
                 return self.reply(
                     200,
                     ws.preview_upload(
-                        raw, width, try_reuse=find_approved == ["1"], expected=expected
+                        raw,
+                        width,
+                        try_reuse=find_approved == ["1"] and not token,
+                        expected=expected,
+                        token=token,
+                        answers=answers,
                     ),
                 )
             if p == "/api/analyze":
