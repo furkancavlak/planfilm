@@ -174,12 +174,12 @@ Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir:
 - [x] Ajanın mimar, iç mimar ve eleştirmen olarak üç ayrı rol üstlenir
 - [x] 7 soruluk sihirbaz; her tıklamada sahne anında değişir
 - [x] Boş bir odaya tek tıkla hazır eşya takımı koyar
+- [x] Sabahtan geceye beş ayrı ışık
 
 **Gelecekte eklenecekler**
 
 - [ ] Evin gerçek parselinden çevre modeli ([#8](https://github.com/furkancavlak/planfilm/issues/8))
 - [ ] Web üzerinden sanal tur olarak gezilebilme ([#9](https://github.com/furkancavlak/planfilm/issues/9))
-- [ ] Daha iyi ışık ve kamera çekimleri ([#10](https://github.com/furkancavlak/planfilm/issues/10))
 - [ ] Müşterinin webden tek tıkla içini dekore edebilmesi ([#11](https://github.com/furkancavlak/planfilm/issues/11))
 - [ ] Fotogerçekçi film görünümü ([#12](https://github.com/furkancavlak/planfilm/issues/12))
 - [ ] Ve daha pek çok fikir: [yol haritasının tamamı](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
