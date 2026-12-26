@@ -1133,7 +1133,10 @@ def _destinations(level, start):
         rooms_by_point[point].add(room)
 
     start = start[:2]
-    add(route._room(level, *start), start)
+    # The stairs are no way through, except where they stand in the entrance hall itself.
+    first = route._room(level, *start)
+    entered = next((group for group in _room_groups(level) if first in group), ())
+    add(first, start)
     views = {}
     for i, room in enumerate(level["rooms"]):
         if room["kind"] == "stairs":
@@ -1157,7 +1160,7 @@ def _destinations(level, start):
             i is not None
             and j is not None
             and i != j
-            and all(level["rooms"][room]["kind"] != "stairs" for room in (i, j))
+            and all(level["rooms"][n]["kind"] != "stairs" or n in entered for n in (i, j))
             and _can_walk(level, a, b, z)
         ):
             add(i, a)
@@ -1300,10 +1303,10 @@ def _entrances(plan):
         inside = route._room(level, *intro["path"][-1][:2])
         if inside is None:
             continue
-        kind = level["rooms"][inside]["kind"]
-        if kind != "stairs":
-            front = path[0][1] > path[-1][1]
-            entrances.append((not front, kind != "hall", -opening["width"], i, path))
+        # A stairwell is often the entrance hall as well; any other room goes before it.
+        rank = {"hall": 0, "stairs": 2}.get(level["rooms"][inside]["kind"], 1)
+        front = path[0][1] > path[-1][1]
+        entrances.append((not front, rank, -opening["width"], i, path))
     return [(entry, path) for _, _, _, entry, path in sorted(entrances)[:4]]
 
 

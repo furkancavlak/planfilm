@@ -118,6 +118,13 @@ class Answers(unittest.TestCase):
                 laid = suggest_layout(naming.named(trace(), dict(rooms=[], entrance=room))[0])
                 tour.validate_tour(laid)
 
+    def test_front_door_may_open_into_the_stair_hall(self):
+        answers = [[0, 0, "living"], [0, 1, "stairs"], [0, 3, "kitchen"]]
+        laid = suggest_layout(naming.named(trace(), dict(rooms=answers, entrance=1))[0])
+        tour.validate_tour(laid)
+        self.assertTrue(laid["tour"]["walk"])
+        self.assertIsNone(naming.listing(laid, laid)["entrance"])
+
     def test_wrong_answers_are_refused(self):
         for answers in (
             None,
