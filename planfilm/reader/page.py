@@ -15,6 +15,7 @@ LETTERS = 70  # letters that make a paragraph
 PLAN = 0.13  # shortest side of a plan, as a share of the shorter side of the page
 DENSE = 0.5  # more ink than this is a picture
 STROKE = 0.3  # a wall that parts rooms is at least this long, as a share of the plan
+INNER = 0.18  # and a piece of a wall between two rooms at least this
 NEAR = 0.04  # a mark this close to a plan belongs to it, as a share of the plan
 
 
@@ -48,13 +49,26 @@ def _parted(part):
     ways = 0
     for field in (part, part.T.copy()):
         high, wide = field.shape
-        run = np.ones((1, max(3, round(STROKE * wide))), np.uint8)
-        long = cv2.morphologyEx(field, cv2.MORPH_OPEN, run).any(axis=1)
-        edge, inner = round(0.2 * high), round(0.12 * high)
-        if not (long[:edge].any() and long[-edge:].any()):
+
+        def walls(share):
+            run = np.ones((1, max(3, round(share * wide))), np.uint8)
+            return cv2.morphologyEx(field, cv2.MORPH_OPEN, run).any(axis=1)
+
+        long = walls(STROKE)
+        rows = np.flatnonzero(long)
+        # A porch or outside steps may stand before the walls.
+        if not len(rows) or rows[-1] - rows[0] < 0.5 * high:
             return 0
-        ways += bool(long[inner:-inner].any())
+        inner = round(0.12 * high)
+        # Doors break the walls between rooms into shorter pieces.
+        ways += bool(walls(INNER)[rows[0] + inner : max(0, rows[-1] - inner)].any())
     return ways
+
+
+def _pictured(stats, page):
+    """Whether a picture, such as the house from the street, fills a good part of the page."""
+    _, _, wide, high, area = stats[1:].T
+    return bool(np.any((area > 0.15 * page) & (area > DENSE * wide * high)))
 
 
 def _beside(box, others):
@@ -70,13 +84,17 @@ def _beside(box, others):
 
 
 def plans(ink):
-    """Return the page with nothing but its plans, or None when it has no paragraphs."""
+    """Return the page with nothing but its plans, or None without paragraphs or a picture."""
     side = min(ink.shape)
     marks = (ink > INK).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(marks, connectivity=8)
-    written = _paragraphs(marks, stats, labels, side) if count < 60000 else None
-    if written is None:
+    if count >= 60000:
         return None
+    written = _paragraphs(marks, stats, labels, side)
+    if written is None:
+        if not _pictured(stats, marks.size):
+            return None
+        written = np.zeros_like(labels)
     # A block of letters takes the pale rim of its strokes along.
     lettered = cv2.dilate(written.astype(np.float32), np.ones((5, 5), np.uint8)).astype(int)
     rest = np.where(written > 0, np.uint8(0), marks)
