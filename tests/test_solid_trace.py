@@ -123,6 +123,18 @@ class SolidTraceTest(unittest.TestCase):
             self.assertEqual(len(uprights), 4 if recess else 3, flip)
             self.assertEqual(_closed(bounds, lines, PPM), 2)
 
+    def test_a_short_wall_at_a_plain_corner_stays(self):
+        lines = [
+            solid_trace.Line(False, 60, 71, 657, 20),
+            solid_trace.Line(True, 60, 71, 1194, 20),
+            solid_trace.Line(True, 668, 71, 865, 20),
+            solid_trace.Line(True, 668, 977, 1194, 20),
+            solid_trace.Line(False, 1204, 71, 479, 20),
+            solid_trace.Line(False, 1204, 591, 657, 20),
+        ]
+        kept = solid_trace._square_corners(list(lines), 54.5, 6.5)
+        self.assertEqual(len(kept), len(lines))
+
     def test_a_window_from_the_house_corner_to_a_bay_is_a_wall(self):
         for drawn in (True, False):
             ink = np.zeros((9 * PPM, 12 * PPM), np.uint8)
