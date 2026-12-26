@@ -567,7 +567,10 @@ def _room_setup(plan, number, frames, floor, index, scene, avoid):
         if reach < 1.6:
             return None
         target = (a + w / 2, b + d / 2, eye[2] - math.tan(math.radians(9)) * reach)
-    order = [m for m in ("push", "slide", "pan", "pull", "rise") if m != avoid] + [avoid]
+    moves = ("push", "slide", "pan", "pull", "rise")
+    if any("model" in i for i in level.get("items", [])):
+        moves = ("slide", "pull", "pan", "push", "rise")  # nothing grows out of the picture
+    order = [m for m in moves if m != avoid] + [avoid]
     exposure = INTERIOR_EXPOSURE.get(room["kind"], 1.1)
     # Generous moves of any kind first, then smaller ones, then a still frame.
     for scale in (1.0, 0.6, 0.35, 0.0):

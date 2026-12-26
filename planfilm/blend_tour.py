@@ -365,6 +365,12 @@ def main():
     for level in plan.get("floors", []) if args.edit else []:
         for line in level.get("laid", []):
             print("PlanFilm: yerleşim", level.get("name", ""), line, flush=True)
+    if cuts and plan.get("yard"):
+        from planfilm.landscape import yard
+
+        eyes = [eye[:2] for s in cuts if s.outside and s.subject == "exterior" and s.eye0[2] < 2.5 for eye in (s.eye0, s.eye1)]
+        for _, line in yard.faults(plan, plan["yard"], eyes):
+            print("PlanFilm: yerleşim Bahçe kusur:", line, flush=True)
     # The scene, facade, garden and every camera mode are laid out for a front
     # (+Y) entrance. Build a turned copy for a side or top entrance; the saved
     # plan, its opening indices and the validated route are left untouched.

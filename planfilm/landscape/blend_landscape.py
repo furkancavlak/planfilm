@@ -45,7 +45,12 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     model.datum = Matrix.Identity(4)
     root = bpy.data.objects.new("Window landscape" if reveal is None else "Forest reveal", None)
     model.group.objects.link(root)
-    _landform(model, site, slope).parent = root
+    floor = _landform(model, site, slope)
+    floor.parent = root
+    if model.film and model.plan.get("yard"):
+        from .blend_yard import dig
+
+        dig(model.plan["yard"], floor)
     if model.film:
         for grass in blend_meadow.field(model, site, slope, LAWN_Z):
             grass.parent = root

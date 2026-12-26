@@ -2,7 +2,9 @@
 
 import bpy
 
-__all__ = ["area", "curves"]
+from .blend_shape import Shape
+
+__all__ = ["Shape", "area", "curves"]
 
 
 def curves(id_data):

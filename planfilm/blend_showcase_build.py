@@ -22,7 +22,7 @@ from planfilm.building.showcase import (
 )
 from planfilm.building.showcase import walls_end as storey_walls_end
 from planfilm.landscape import explore_site
-from planfilm.landscape.blend import blend_estate, blend_landscape
+from planfilm.landscape.blend import blend_estate, blend_landscape, blend_yard
 from planfilm.shared.rects import subtract
 
 
@@ -311,10 +311,13 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         end = min(GARDEN_END, start + 52)
         for t in range(start, end + 1):
             _key(tree, "scale", (max(0.0001, _ease(t, start, end)),) * 3, t)
+    laid = [p for p in garden if "when" in p]
+    if laid:
+        blend_yard.animate(laid, ROOF_END + 1, GARDEN_END - 4)
     planting = [
         p
         for p in garden
-        if not p.parent and p.type == "MESH" and p.active_material.name != "estate_lawn"
+        if "when" not in p and not p.parent and p.type == "MESH" and p.active_material.name != "estate_lawn"
     ]
     _rise(scene, planting, "Garden", ROOF_END + 1, GARDEN_END - 32, offset=-1.08)
     if staged:

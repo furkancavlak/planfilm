@@ -600,11 +600,34 @@ def _borders(model, key, site):
             model.mesh(points, faces, f"Border | {key} | {mat}", Matrix.Identity(4), mat)
 
 
+def _planned(model, planting, rng, site, yard, levels, before):
+    """The garden laid by ``yard.py``: only the planting behind the house is the usual one."""
+    from . import blend_yard, yard as ground
+    from .blend_grove import grove
+
+    blend_yard.lawn(model, site.bounds, yard, LAWN_Z)
+    blend_yard.build(model, yard)
+    grove(model, site)
+    min_x, min_y, max_x, front = site.bounds
+    model.collection("09 | Perennial borders")
+    for i in range(36):
+        x = min_x - 4 + i * (max_x - min_x + 8) / 35
+        planting.shrub(x, min_y - rng.uniform(2.8, 4.6), rng.uniform(0.75, 1.25), "estate_shrub" if i % 3 else "estate_sage")
+    for x in (min_x - 2.1, max_x + 2.1):
+        for j in range(math.ceil((front - 2.4 - min_y + 3.1) / 0.91)):
+            planting.shrub(x + rng.uniform(-0.38, 0.38), min_y - 3.1 + j * 0.91, rng.uniform(0.74, 1.18), "estate_shrub" if j % 2 else "estate_sage")
+    planting.build(model)
+    _beds(model, rng, planting.roots)
+    blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z, [*ground.taken(yard), *yard["beds"]])
+    model.datum = Matrix.Identity(4)
+
+
 def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     """Place the forecourt beyond the ground-floor landing in plan metres.
 
     The pool is built only when the plan asks for one (explore_site.wants_pool)."""
-    site = explore_site.forecourt(levels, entrance, pool)
+    yard = model.plan.get("yard") if model.film else None
+    site = explore_site.forecourt(levels, entrance, pool and not yard)
     if site is None:
         return
     rooms = [room["rect"] for room in levels[0]["rooms"]]
@@ -624,6 +647,9 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     _site_palette(model)
     if key == "koru":
         _material(model, "boardwalk", (0.11, 0.051, 0.018), (0.43, 0.22, 0.071), 8)
+    if yard:
+        _planned(model, planting, rng, site, yard, levels, before)
+        return
     ground_mid_y = (min_y + front) / 2
     model.box(
         (min_x + max_x) / 2,

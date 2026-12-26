@@ -191,6 +191,8 @@ class _Scene:
                     )
             self.walls.append((x1, y1, (x2 - x1) / length, (y2 - y1) / length, length, t / 2, gaps))
         self.items = []
+        # Pieces laid by a whole furniture set know their height and which side is the front.
+        self.measured = any("model" in item for item in level.get("items", []))
         for item in level.get("items", []):
             x, y, w, d = item["rect"]
             kind = item["kind"]
@@ -198,7 +200,7 @@ class _Scene:
                 (
                     kind,
                     (x, y, x + w, y + d),
-                    HEIGHT.get(kind, 0.8),
+                    item.get("tall", HEIGHT.get(kind, 0.8)),
                     SUBJECT.get(kind, 0.4),
                     _front(item),
                 )
@@ -248,6 +250,7 @@ class _Sight:
     """
 
     def __init__(self, scene, x, y, skip=None):
+        self.measured = scene.measured
         self.z, self.walls = scene.z, scene.walls
         self.items = [item for index, item in enumerate(scene.items) if index != skip]
         self.eye = (x, y)
@@ -792,7 +795,7 @@ def _composition(view, k, lens, group, has_lead, blank):
     middle = [view.hit(k + j) for j in range(-m, m + 1)]
     plain = sum(h.surface == "wall" and not h.item < h.distance for h in middle) / len(middle)
     yaw = k * STEP
-    tv = crowd = second = 0.0
+    tv = crowd = second = face = 0.0
     legible, held = 0, not has_lead
     for item in view.items:
         if not item.visible or item.height < 0.25:
@@ -805,6 +808,9 @@ def _composition(view, k, lens, group, has_lead, blank):
         inside = _overlap(a, b, -inner, inner) / (b - a) if b - a > 1e-6 else 0.0
         if item.lead and inside >= 0.8:
             held = True
+        if item.lead and item.kind in SEATS and view.scene.measured:
+            # The cushions of a sofa and the headboard of a bed, not their backs.
+            face = 1.5 * min(0.5, item.facing)
         if item.kind == "tv" and item.distance <= 7:
             back = 0.15 if item.facing < -0.2 else 0.0
             tv = max(tv, seen + back + (0.1 if item.distance < 2.2 else 0.0))
@@ -822,6 +828,7 @@ def _composition(view, k, lens, group, has_lead, blank):
             second = max(second, min(1.0, SUBJECT[item.kind] / 2.6) * depth)
     return (
         0.7 * second * (1.0 if held else 0.5)
+        + face
         + 0.12 * min(3, legible)
         - 1.5 * max(0.0, blank - 0.25)
         - 0.9 * max(0.0, plain - 0.35)
@@ -834,7 +841,9 @@ def _composition(view, k, lens, group, has_lead, blank):
 def _frame(view, eye, k, lens, group, has_lead):
     score, focus, metrics = view.evaluate(k, lens)
     score += _composition(view, k, lens, group, has_lead, metrics["blank"])
-    return score - 0.03 * abs(lens - 21) - eye.cost, focus
+    # A whole furnished room is shown wide.
+    zoom = 0.09 * (lens - 19) if view.scene.measured else 0.03 * abs(lens - 21)
+    return score - zoom - eye.cost, focus
 
 
 def main_room(level):
