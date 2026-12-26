@@ -363,7 +363,7 @@ def bridge(gray, floor, ground=True):
             joined[4] = max(wall[4], walls[j][4])
             gap = high, min(walls[j][along], walls[j][along + 2])
         trial = dict(floor, walls=[*walls[:i], joined, *walls[i + 1 :]], openings=[])
-        blanks(gray, trial, only=i, ground=ground and not _entered(floor))
+        blanks(gray, trial, only=i, ground=ground and not entered(floor))
         found = [
             (joined[along] + o["offset"] - o["width"] / 2, o["width"])
             for o in trial["openings"]
@@ -460,7 +460,7 @@ def blanks(gray, floor, only=None, ground=True):
                 floor["openings"].append(opening)
             else:
                 outer.append(opening)
-    if ground and len(outer) <= 2 and not _entered(floor):
+    if ground and len(outer) <= 2 and not entered(floor):
         floor["openings"].extend(outer)
     floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
 
@@ -478,7 +478,7 @@ def _blank(ink, wall, floor):
     return ~plane[top:bottom, start:end].any(axis=0)
 
 
-def _entered(floor):
+def entered(floor):
     """Whether a door leads outside."""
     return any(
         o["kind"] == "door" and orient.outward(floor, o) is not None for o in floor["openings"]
