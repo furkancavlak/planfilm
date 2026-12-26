@@ -23,6 +23,7 @@ TURNS = {"N": 0, "S": 180, "W": 270, "E": 90}
 # Metres each side of a toilet's middle line: the least when there is any choice, and enough.
 ELBOW = (0.3, 0.38)
 TIE = 0.12  # places whose scores differ by less are equally good; the one with the wider way wins
+ELBOWS = 0.25  # between a seat and a seat, table or bed that belongs to something else
 SMALL = 0.82  # a piece may shrink to this share of its real size, no further
 
 
@@ -139,11 +140,21 @@ class Arranger:
                     rect=[round(x - w / 2, 4), round(y - d / 2, 4), round(w, 4), round(d, 4)])
         if scale != 1:
             item["scale"] = scale
+        tall = scale * (more.get("stretch") or (1, 1, 1))[2]
+        if tall != 1:
             for key in ("body", "top"):
                 if record.get(key):
-                    item[key] = round(record[key] * scale, 3)
+                    item[key] = round(record[key] * tall, 3)
         item.update(more)
         return item
+
+    def _seats(self, a, b):
+        """Whether one of two pieces in this room is a seat and the other one is used beside it."""
+        soft = {a["kind"], b["kind"]}
+        if not soft & {"chair", "sofa"} or not soft <= {"chair", "sofa", "table", "desk", "bed"} or self.room is None:
+            return False
+        x, y, w, d = self.room["rect"]
+        return all(x <= u <= x + w and y <= v <= y + d for u, v in (middle(a), middle(b)))
 
     def fits(self, item, gap=0.02, ways=True, inside=True):
         """Whether the rules allow a piece here, with ``gap`` to its neighbours."""
@@ -158,6 +169,8 @@ class Arranger:
             near = 0 if item.get("group") is not None and item.get("group") == other.get("group") else gap
             if item.get("z") or other.get("z"):
                 near = 0
+            elif near and self._seats(item, other):
+                near = max(near, ELBOWS)
             if self.floor.clash(item, other, near):
                 return False
         if not self.floor.carried(item, self.items):
@@ -676,10 +689,15 @@ class Arranger:
         """Units of a run from one end of a free stretch, stretched a little to fill it."""
         a, b = span[0] + 0.012, span[1] - 0.012
         sizes = [pick[k]["size_m"] for k in order]
-        joint = 0.004
-        length = sum(s[0] for s in sizes) + joint * (len(order) - 1)
+        # One worktop: the tops of the units stand level and meet, whatever each model measures.
+        tops = [pick[k].get("counter") for k in order]
+        level = max((t[0] for t in tops if t), default=0)
+        flip = side.turn in (180, 270)
+        rims = [(t[1:][::-1] if flip else t[1:]) if t else (0, 0) for t in tops]
+        joints = [0.004 - (a[1] + b[0] if s and t else 0) for a, b, s, t in zip(rims, rims[1:], tops, tops[1:])] + [0]
+        length = sum(s[0] for s in sizes) + sum(joints)
         room = b - a
-        least = sum(s[0] * (1 if k in ("range", "fridge") else 0.86) for k, s in zip(order, sizes)) + joint * (len(order) - 1)
+        least = sum(s[0] * (1 if k in ("range", "fridge") else 0.86) for k, s in zip(order, sizes)) + sum(joints)
         if least > room:
             return None
         soft = sum(s[0] for k, s in zip(order, sizes) if k not in ("range", "fridge"))
@@ -691,11 +709,12 @@ class Arranger:
         at = a if not end else b - used
         # Seen from the front the left end is the low end only on two of the sides.
         out = []
-        for unit, size in zip(order, sizes):
+        for unit, size, counter, joint in zip(order, sizes, tops, joints):
             record = pick[unit]
             wide = size[0] * (1 if unit in ("range", "fridge") else k)
             x, y = side.point(at + wide / 2, GAP + size[1] / 2)
-            stretch = None if abs(wide / size[0] - 1) < 1e-3 else [round(wide / size[0], 4), 1, 1]
+            rise = round(level / counter[0], 4) if counter else 1
+            stretch = None if abs(wide / size[0] - 1) < 1e-3 and rise == 1 else [round(wide / size[0], 4), 1, rise]
             kind = {"fridge": "cabinet", "sink_unit": "sink"}.get(unit, "counter")
             more = {"stretch": stretch} if stretch else {}
             out.append(self.make(record, kind, x, y, side.turn, 1.0, group=group, unit=unit, **more))
