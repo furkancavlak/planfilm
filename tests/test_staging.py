@@ -103,6 +103,12 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(frames[0], 129)
         self.assertEqual(staging.board_frame(8, window, 0, 8, cover=150), 142)
 
+    def test_a_moment_between_two_frames_is_found(self):
+        for tenth in range(0, 11):
+            t = staging.when(tenth / 10, 20, 46)
+            self.assertAlmostEqual(staging.ease(t, 20, 46), tenth / 10)
+        self.assertEqual([staging.when(v, 20, 46) for v in (-1, 2)], [20, 46])
+
     def test_invalid_storey_count(self):
         for count in (0, -1, 1.0, None):
             with self.subTest(count=count), self.assertRaises(ValueError):

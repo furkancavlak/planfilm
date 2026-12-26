@@ -14,6 +14,8 @@ Pure standard library. Blender imports this file by path, so the storyboard impo
 falls back to a plain import outside the package.
 """
 
+import math
+
 from .showcase import FLOORS_END, PLAN_END, ROOF_END, floor_end, walls_end
 
 KEY = "opening"
@@ -74,6 +76,12 @@ def enabled(plan):
 def ease(t, start, end):
     u = max(0.0, min(1.0, (t - start) / (end - start)))
     return u * u * (3 - 2 * u)
+
+
+def when(share, start, end):
+    """The moment ``ease`` reaches ``share``, between two frames as well."""
+    share = max(0.0, min(1.0, share))
+    return start + (end - start) * (0.5 - math.sin(math.asin(1 - 2 * share) / 3))
 
 
 def timeline(count):
