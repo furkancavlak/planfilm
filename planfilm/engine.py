@@ -198,6 +198,19 @@ def render_options(plan, floor, view, quality, *, movie=False):
     return (1920, 32 if view != "interior" else 48) if quality == "final" else (1000, 8)
 
 
+def failure(log_path):
+    """What to tell the user after Blender stopped with an error."""
+    from planfilm.furniture.packs import MISMATCH
+
+    text = f"Blender işlemi başarısız. Yerel kayıt {log_path.name}"
+    try:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return text
+    found = next((line.split(MISMATCH, 1)[1].strip() for line in reversed(lines) if MISMATCH in line), None)
+    return f"Çekim başlamadan durdu, sahne plana uymuyor. {found}. Yerel kayıt {log_path.name}" if found else text
+
+
 def check_artifacts(base, width):
     from PIL import Image, ImageStat
 
@@ -299,7 +312,7 @@ def render(
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         if result.returncode:
-            raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {uid}.log")
+            raise ValueError(failure(folder / f"{uid}.log"))
         if onstage:
             onstage("qa")
         if movie:
@@ -458,7 +471,7 @@ def render_tour(
                     f"Blender turu zaman aşımına uğradı. Yerel kayıt {log_path.name}"
                 ) from error
         if result.returncode:
-            raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+            raise ValueError(failure(log_path))
         if onstage:
             onstage("qa")
         size = check_motion(clip, width, frames=frames)
@@ -546,7 +559,7 @@ def _blender_run(cmd, cwd, log_path, timeout):
     if killed:
         raise ValueError(f"Blender zaman aşımına uğradı. Yerel kayıt {log_path.name}")
     if process.returncode:
-        raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+        raise ValueError(failure(log_path))
 
 
 def edit_selection(numbers, cuts):

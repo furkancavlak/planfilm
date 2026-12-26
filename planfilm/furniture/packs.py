@@ -63,7 +63,15 @@ SLOTS = (
     "dining_table kitchen_table balcony_table tv_unit nightstand dresser sideboard "
     "bookcase double_bed single_bed desk plant pendant island_pendant living_ceiling"
 ).split()
-MOUNTS = ("floor", "ceiling")
+# Further kinds of a set that lays its own rooms (``"rooms": "full"``, see arrange.py).
+TYPES = tuple(SLOTS) + tuple(
+    "floor_lamp tree console pouf side_table tray cat piano vase bowl sink_unit range drawer_unit chest fridge "
+    "wall_shelf hood stove coffee_machine table_lamp wardrobe bench child_bed toy_shelf rocking_horse teddy tent "
+    "desk_chair guitar vanity toilet towel_ladder coat_rack umbrella_stand washer basket garden_dog garden_bicycle "
+    "garden_float garden_oven garden_swing garden_lounger garden_boots garden_barrow garden_chair "
+    "garden_lantern garden_pot garden_bottle".split()
+)
+MOUNTS = ("floor", "ceiling", "wall")
 # Plan keys the pack may recolour; everything else keeps the renderer's colour.
 COLOURS = set(
     "wall cap trim base black white earth soil leaf leaf2 leaf3 sage paper ocean sky "
@@ -132,7 +140,7 @@ def check_model(record, name):
     need(isinstance(record.get("name"), str) and record["name"].strip(), "name")
     for key in ("types", "packs"):
         need(isinstance(record.get(key), list) and all(isinstance(v, str) for v in record[key]), key)
-    need(record["types"] and all(t in SLOTS for t in record["types"]), "types")
+    need(record["types"] and all(t in TYPES for t in record["types"]), "types")
     for key in ("source", "licence"):
         need(isinstance(record.get(key), str) and record[key], key)
     files = record.get("files", [])
@@ -159,6 +167,10 @@ def _check_asset(spec, need, label):
     cloth = spec.get("fabric")
     need(cloth is None or (isinstance(cloth, dict) and cloth.get("key") in COLOURS and all(
         isinstance(cloth.get(k), list) and cloth[k] and all(map(_hex, cloth[k])) for k in ("like", "unlike"))), label + " fabric")
+    for key, low, high in (("tone", 0, 2), ("fire", -20, 20), ("counter", 0, 1.2)):
+        value = spec.get(key)
+        need(value is None or (isinstance(value, list) and len(value) == 3 and all(
+            type(v) in (int, float) and low <= v <= high for v in value)), label + " " + key)
     glow = spec.get("glow", [])
     need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
     need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")
@@ -204,10 +216,13 @@ def check(pack):
     need(isinstance(assets, dict), "assets")
     for name, spec in assets.items():
         _check_asset(spec, need, "asset " + name)
+    need(pack.get("rooms") in (None, "full"), "rooms")
+    images = pack.get("images", {})
+    need(isinstance(images, dict) and all(map(_relative, images.values())), "images")
     slots = pack.get("slots", {})
     need(isinstance(slots, dict), "slots")
     for slot, names in slots.items():
-        need(slot in SLOTS, "unknown slot " + str(slot))
+        need(slot in TYPES, "unknown slot " + str(slot))
         need(isinstance(names, list) and all(n in assets for n in names), "slot " + slot)
     return pack
 
@@ -232,6 +247,27 @@ def load(plan):
     for key in {k for names in slots.values() for k in names if k in known}:
         assets.setdefault(key, known[key])
     return check({**pack, "slots": slots, "assets": assets})
+
+
+MISMATCH = "PlanFilm: sahne plana uymuyor:"  # the line the engine looks for in a failed render's log
+
+
+def full(plan):
+    """{id: record} of a pack that lays its own rooms, or None for every other plan.
+
+    Only models that are on this computer; ``rank`` is their order in each kind."""
+    pack = load(plan)
+    if not pack or pack.get("rooms") != "full":
+        return None
+    out = {}
+    for kind, names in pack["slots"].items():
+        for place, name in enumerate(names):
+            record = pack["assets"][name]
+            if asset_path(record["file"]).is_file():
+                row = out.setdefault(name, {**record, "id": name, "types": [], "rank": {}})
+                row["types"].append(kind)
+                row["rank"][kind] = place
+    return out
 
 
 def validate_choice(plan):

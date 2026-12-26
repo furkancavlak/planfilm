@@ -33,7 +33,7 @@ class Format(unittest.TestCase):
             lambda p: p["assets"]["Sofa_01"].update(file="../../etc/x.gltf"),
             lambda p: p["assets"]["Sofa_01"].update(file="C:/x.gltf"),
             lambda p: p["assets"]["Sofa_01"].update(yaw_deg=45),
-            lambda p: p["assets"]["Sofa_01"].update(mount="wall"),
+            lambda p: p["assets"]["Sofa_01"].update(mount="roof"),
             lambda p: p["slots"].update(sofa=["nope"]),
             lambda p: p["slots"].update(toaster=["Sofa_01"]),
             lambda p: p["palette"].update(walnut="red"),

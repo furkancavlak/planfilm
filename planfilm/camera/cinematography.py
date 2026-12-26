@@ -190,15 +190,23 @@ class _Scene:
                         (op["offset"] - half, op["offset"] + half, "window" if window else "open")
                     )
             self.walls.append((x1, y1, (x2 - x1) / length, (y2 - y1) / length, length, t / 2, gaps))
+        for x1, y1, x2, y2 in level.get("leaves", []):
+            length = math.hypot(x2 - x1, y2 - y1)
+            self.walls.append((x1, y1, (x2 - x1) / length, (y2 - y1) / length, length, 0.02, []))
         self.items = []
-        for item in level.get("items", []):
+        # Pieces laid by a whole furniture set know their height and which side is the front.
+        self.measured = any("model" in item for item in level.get("items", []))
+        self.units, self.covers = [], []
+        # A stove stands as high as its pipe.
+        pipes = {s["host"] for s in level.get("dressing", []) if s["type"] == "rod" and s["r"] > 0.03}
+        for index, item in enumerate(level.get("items", [])):
             x, y, w, d = item["rect"]
             kind = item["kind"]
             self.items.append(
                 (
                     kind,
                     (x, y, x + w, y + d),
-                    HEIGHT.get(kind, 0.8),
+                    level["height"] if index in pipes else item.get("tall", HEIGHT.get(kind, 0.8)),
                     SUBJECT.get(kind, 0.4),
                     _front(item),
                 )
@@ -248,6 +256,7 @@ class _Sight:
     """
 
     def __init__(self, scene, x, y, skip=None):
+        self.measured, self.units, self.covers = scene.measured, scene.units, scene.covers
         self.z, self.walls = scene.z, scene.walls
         self.items = [item for index, item in enumerate(scene.items) if index != skip]
         self.eye = (x, y)
@@ -664,9 +673,17 @@ class _StillView(_View):
     def __init__(self, sight, x, y, room, lead):
         super().__init__(sight, x, y, 0.0, room, lead)
         self.items = [item for item in self.items if item.visible or item.closest < 0.75]
+        self.units = None
 
     def hit(self, k):
         return super().hit(k % TURN)
+
+
+def off(x, y, x1, y1, x2, y2):
+    """Distance from a point to a straight piece."""
+    dx, dy = x2 - x1, y2 - y1
+    u = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(x - x1 - u * dx, y - y1 - u * dy)
 
 
 def _free(level, x, y, rect, z, clearance, skip=None):
@@ -682,6 +699,9 @@ def _free(level, x, y, rect, z, clearance, skip=None):
         u = max(0.0, min(length, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length))
         px, py = x1 + (x2 - x1) * u / length, y1 + (y2 - y1) * u / length
         if math.hypot(x - px, y - py) < t / 2 + wall:
+            return False
+    for x1, y1, x2, y2 in level.get("leaves", []):
+        if off(x, y, x1, y1, x2, y2) < 0.35:
             return False
     for index, item in enumerate(level.get("items", [])):
         if index == skip or item["kind"] == "rug":
@@ -783,6 +803,65 @@ def blocked(level, eye, yaw, lens):
     return screened(_View(_Scene(level, eye[2]), eye[0], eye[1], yaw), 0, lens)
 
 
+def _cooking(scene, level, room):
+    """Note where one cooks: a photograph of a kitchen shows its range and its sink."""
+    if not scene.measured or room["kind"] != "kitchen":
+        return
+    x0, y0, w, d = room["rect"]
+    for item in level["items"]:
+        a, b, iw, id_ = item["rect"]
+        if not (x0 <= a + iw / 2 <= x0 + w and y0 <= b + id_ / 2 <= y0 + d):
+            continue
+        box = (a, b, a + iw, b + id_)
+        if item.get("unit") in ("range", "sink_unit"):
+            scene.units.append((box, _front(item), 1.0 if item["unit"] == "range" else 0.5))
+        elif item["kind"] == "table" or item.get("mount") == "ceiling":
+            scene.covers.append(box)
+
+
+def cooks(level, eye, yaw, lens, room):
+    """How much of a kitchen's range and sink one camera position shows, 0 to 1."""
+    scene = _Scene(level, eye[2])
+    _cooking(scene, level, room)
+    view = _StillView(_Sight(scene, eye[0], eye[1]), eye[0], eye[1], room["rect"], None)
+    view.base = yaw
+    whole = sum(u[2] for u in scene.units)
+    return _worktop(view, 0, math.degrees(math.atan(SENSOR / 2 / lens))) / whole if whole else 0.0
+
+
+def _worktop(view, k, half):
+    """How well the range and the sink of a kitchen are seen: 0 hidden or out of frame, 1 whole.
+
+    A table counts as cover when it stands between, a lamp when it hangs there at eye height."""
+    if view.units is None:
+        view.units = []
+        for box, front, weight in view.scene.units:
+            x0, y0, x1, y1 = box
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            r = math.hypot(cx - view.x, cy - view.y)
+            if r < 0.6:
+                continue
+            bearing = _bearing(cx - view.x, cy - view.y)
+            lo, hi = _extent(view.x, view.y, box, bearing)
+            toward = ((view.x - cx) * front[0] + (view.y - cy) * front[1]) / r if front else 1.0
+            cover = 0.0
+            for other in view.scene.covers:
+                a, b = (other[0] + other[2]) / 2, (other[1] + other[3]) / 2
+                near = math.hypot(a - view.x, b - view.y)
+                if near < 1e-6 or near > r - 0.3:
+                    continue
+                rel = math.remainder(_bearing(a - view.x, b - view.y) - bearing, 360)
+                p, q = _extent(view.x, view.y, other, bearing + rel)
+                cover = max(cover, _overlap(rel + p, rel + q, lo, hi) / max(hi - lo, 1e-6))
+            view.units.append((bearing, lo, hi, weight * max(0.0, min(1.0, 2.0 * toward - 0.4)) * (1 - min(1.0, cover))))
+    yaw = view.base + k * STEP
+    score = 0.0
+    for bearing, lo, hi, worth in view.units:
+        rel = math.remainder(bearing - yaw, 360)
+        score += worth * _overlap(rel + lo, rel + hi, -half, half) / max(hi - lo, 1e-6)
+    return score
+
+
 def _composition(view, k, lens, group, has_lead, blank):
     """Still-only adjustments: a second furnished group in depth, legible
     seating, and no blank centre, dominant screen or looming foreground."""
@@ -791,8 +870,12 @@ def _composition(view, k, lens, group, has_lead, blank):
     m = max(1, int(half // STEP) // 2)  # The central half of the frame.
     middle = [view.hit(k + j) for j in range(-m, m + 1)]
     plain = sum(h.surface == "wall" and not h.item < h.distance for h in middle) / len(middle)
+    # A wall that starts right beside the lens is a blurred stripe over the full height.
+    n = int(half // STEP)
+    close = sum(h.surface == "wall" and h.distance < 1.3 and not h.item < h.distance
+                for h in (view.hit(k + j) for j in range(-n, n + 1))) / (2 * n + 1)
     yaw = k * STEP
-    tv = crowd = second = 0.0
+    tv = crowd = second = face = 0.0
     legible, held = 0, not has_lead
     for item in view.items:
         if not item.visible or item.height < 0.25:
@@ -805,6 +888,9 @@ def _composition(view, k, lens, group, has_lead, blank):
         inside = _overlap(a, b, -inner, inner) / (b - a) if b - a > 1e-6 else 0.0
         if item.lead and inside >= 0.8:
             held = True
+        if item.lead and item.kind in SEATS and view.scene.measured:
+            # The cushions of a sofa and the headboard of a bed, not their backs.
+            face = 1.5 * min(0.5, item.facing)
         if item.kind == "tv" and item.distance <= 7:
             back = 0.15 if item.facing < -0.2 else 0.0
             tv = max(tv, seen + back + (0.1 if item.distance < 2.2 else 0.0))
@@ -822,10 +908,13 @@ def _composition(view, k, lens, group, has_lead, blank):
             second = max(second, min(1.0, SUBJECT[item.kind] / 2.6) * depth)
     return (
         0.7 * second * (1.0 if held else 0.5)
+        + (2.0 * _worktop(view, k, inner) if view.scene.units else 0.0)
+        + face
         + 0.12 * min(3, legible)
         - 1.5 * max(0.0, blank - 0.25)
         - 0.9 * max(0.0, plain - 0.35)
         - 2.0 * max(0.0, tv - 0.12)
+        - (3.0 * max(0.0, close - 0.06) if view.scene.measured else 0.0)
         - 1.2 * max(0.0, crowd - 0.45)
         - 4.0 * max(0.0, screened(view, k, lens) - 0.15)
     )
@@ -834,7 +923,9 @@ def _composition(view, k, lens, group, has_lead, blank):
 def _frame(view, eye, k, lens, group, has_lead):
     score, focus, metrics = view.evaluate(k, lens)
     score += _composition(view, k, lens, group, has_lead, metrics["blank"])
-    return score - 0.03 * abs(lens - 21) - eye.cost, focus
+    # A whole furnished room is shown wide.
+    zoom = 0.09 * (lens - 19) if view.scene.measured else 0.03 * abs(lens - 21)
+    return score - zoom - eye.cost, focus
 
 
 def main_room(level):
@@ -873,6 +964,7 @@ def still(level, room=None):
     has_lead = lead is not None
     group = GROUP.get(level["items"][lead]["kind"]) if has_lead else None
     scene = _Scene(level, z)
+    _cooking(scene, level, room)
     views = {}
     best, key = None, None
 

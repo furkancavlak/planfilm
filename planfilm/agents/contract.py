@@ -65,6 +65,8 @@ def approximate_warnings(plan):
 
 
 def validate(plan):
+    if isinstance(plan, dict) and isinstance(plan.get("version"), int) and plan["version"] > 1:
+        require(False, "Bu plan daha yeni bir PlanFilm ile kaydedilmiş. Açmak için PlanFilm'i güncelleyin.")
     require(
         isinstance(plan, dict) and plan.get("version") == 1 and short(plan.get("name")),
         "Geçerli bir PlanFilm v1 projesi ve proje adı gerekli.",
@@ -110,12 +112,18 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "site" in plan:
+        from planfilm.landscape import yard
+
         site = plan["site"]
         require(
             isinstance(site, dict)
-            and set(site) <= {"pool"}
-            and isinstance(site.get("pool", False), bool),
-            "Arsa seçimi geçersiz. site yalnız pool: true veya false içerebilir.",
+            and set(site) <= {"pool", "garden", "without"}
+            and isinstance(site.get("pool", False), bool)
+            and isinstance(site.get("garden", True), bool)
+            and isinstance(site.get("without", []), list)
+            and all(isinstance(v, str) and v in yard.PARTS for v in site.get("without", [])),
+            "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false) ile without "
+            "(bahçede istenmeyen parçalar) içerebilir.",
         )
     floors = plan.get("floors")
     require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")

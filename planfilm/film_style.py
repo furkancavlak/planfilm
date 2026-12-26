@@ -12,8 +12,9 @@ Pure standard library.
 import json
 from pathlib import Path
 
-from planfilm.building import footprint
-from planfilm.furniture import styling
+from planfilm.building import doors, footprint
+from planfilm.furniture import arrange, packs, styling
+from planfilm.landscape import yard
 
 KEY = "film"
 PLAIN = "sade"
@@ -33,6 +34,8 @@ PRESETS = {
         "pack": "akdeniz",
     },
 }
+# Gardens that are laid out for the house when the furniture set has garden pieces.
+YARDS = ("avlu", "ege", "lavanta")
 # Outside of a house whose owner chose none: a bare box would spoil the film.
 FACADE = "modern"
 # Furniture of a house whose owner chose neither a pack nor a furnishing style.
@@ -73,6 +76,13 @@ def dress(plan):
                 {"name": "Adsız alan", "kind": "other", "rect": [round(v, 4) for v in rect]} for rect in spaces
             )]}
             out["floors"] = floors
+    records = packs.full(out)
+    if records:
+        out = arrange.dress(out, records)
+        # Open door leaves are in the way of a camera like any wall.
+        out["floors"] = [{**level, "leaves": leaves} for level, leaves in zip(out["floors"], doors.standing(out))]
+        garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
+        return {**out, "yard": garden} if garden else out
     # Seating groups get the rug and the armchair a finished room has.
     full = [styling.fill(level) for level in out.get("floors") or []]
     if any(a is not b for a, b in zip(full, out.get("floors") or [])):

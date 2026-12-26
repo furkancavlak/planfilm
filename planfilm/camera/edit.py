@@ -199,6 +199,8 @@ def _interior_free(level, rects, eye, wall=0.3, tall=0.3):
         px, py = x1 + (x2 - x1) * u / length, y1 + (y2 - y1) * u / length
         if math.hypot(x - px, y - py) < t / 2 + wall:
             return False
+    if any(cinematography.off(x, y, *leaf) < 0.25 for leaf in level.get("leaves", [])):
+        return False
     for item in level.get("items", []):
         if item["kind"] == "rug":
             continue
@@ -453,7 +455,9 @@ def _build_setups(plan, site, number, slices, staged):
     windows = sorted(
         (w for w in house.windows if w["n"][1] > 0.5),
         key=lambda w: (-w["width"], abs(w["centre"][0] - cx)),
-    ) or sorted(house.windows, key=lambda w: -w["width"])
+    ) or sorted(  # none in front: a side the evening sun reaches, else the wall is black
+        house.windows, key=lambda w: (not _sunny(w["n"]), -w["width"])
+    )
     for w in windows[:4]:
         (wx, wy), (nx, ny) = w["centre"], w["n"]
         z = (w["sill"] + w["head"]) / 2
@@ -487,6 +491,27 @@ def _build_setups(plan, site, number, slices, staged):
     return [s for s in out if s is not None]
 
 
+def _before_door(s, door, posts):
+    """How far posts stand into the picture of a door, 0 when none does; over the whole move."""
+    worst = 0.0
+    for eye in (s.eye0, s.eye1):
+        aim, reach = math.atan2(door[1] - eye[1], door[0] - eye[0]), math.dist(eye[:2], door)
+        for post in posts:
+            if math.dist(eye[:2], post) < reach:
+                turn = math.remainder(math.atan2(post[1] - eye[1], post[0] - eye[0]) - aim, 2 * math.pi)
+                worst = max(worst, 0.42 - abs(turn))
+    return round(worst, 2)
+
+
+SUN = 247  # bearing of the film's sun, as in lighting/settings.py
+
+
+def _sunny(normal):
+    """Whether the film's sun shines on a wall that faces this way."""
+    a = math.radians(SUN)
+    return normal[0] * math.sin(a) - normal[1] * math.cos(a) > 0.25
+
+
 def _exterior(site, number, frames, title, variant, scene):
     """A finished exterior: ``street`` pushes up the front walk, ``corner`` pulls back
     off a front corner."""
@@ -506,6 +531,9 @@ def _exterior(site, number, frames, title, variant, scene):
                            _moved(eye, target, "push", AMOUNTS[True]["push"]), 26,
                            outside=True, exposure=EXTERIOR_EXPOSURE, sun=EXTERIOR_SUN, scene=scene)
                 )
+        # A pergola beside the walk may not stand between the lens and the door.
+        posts = ((site.plan.get("yard") or {}).get("pergola") or {}).get("posts", ())
+        options.sort(key=lambda s: _before_door(s, (x, y), posts))
     else:
         for side in (-1, 1):
             for radius, z in ((0.8 * span + 3, 2.6), (0.65 * span + 2.5, 2.2), (span + 4, 3.4)):
@@ -567,7 +595,10 @@ def _room_setup(plan, number, frames, floor, index, scene, avoid):
         if reach < 1.6:
             return None
         target = (a + w / 2, b + d / 2, eye[2] - math.tan(math.radians(9)) * reach)
-    order = [m for m in ("push", "slide", "pan", "pull", "rise") if m != avoid] + [avoid]
+    moves = ("push", "slide", "pan", "pull", "rise")
+    if any("model" in i for i in level.get("items", [])):
+        moves = ("slide", "pull", "pan", "push", "rise")  # nothing grows out of the picture
+    order = [m for m in moves if m != avoid] + [avoid]
     exposure = INTERIOR_EXPOSURE.get(room["kind"], 1.1)
     # Generous moves of any kind first, then smaller ones, then a still frame.
     for scale in (1.0, 0.6, 0.35, 0.0):
