@@ -11,7 +11,7 @@ import numpy as np
 
 from planfilm.shared import orient
 
-from . import cad_openings, solid_trace
+from . import cad_openings, solid_trace, wing
 from .compact_rooms import refine
 from .room_reader import read_rooms
 from .structure import Line
@@ -636,6 +636,59 @@ def _openings(floor, bars, ppm):
     return openings, [] if entry else sills
 
 
+def _treads(ink, floor, room):
+    """Whether the lines in a room are the treads of a stair: evenly apart and one way only."""
+    ppm = floor["px_per_m"]
+    left, top = floor["source_box"][:2]
+    x, y, w, h = (round(v * ppm) for v in room["rect"])
+    inset = max(2, round(0.12 * ppm))
+    part = ink[top + y + inset : top + y + h - inset, left + x + inset : left + x + w - inset]
+    if min(part.shape) < 0.7 * ppm:
+        return False
+    ways = []
+    for field in (part, part.T):
+        marks = (field > 70).astype(np.uint8)
+        run = cv2.morphologyEx(marks, cv2.MORPH_OPEN, np.ones((1, round(0.6 * ppm)), np.uint8))
+        rows = np.flatnonzero(run.any(axis=1))
+        starts = rows[np.diff(rows, prepend=-9) > 2]
+        steps = np.diff(starts) / ppm
+        best = count = 0
+        for i, step in enumerate(steps):
+            even = i and abs(step - steps[i - 1]) <= 0.15 * step
+            count = (count + 1 if even else 1) if 0.18 <= step <= 0.36 else 0
+            best = max(best, count)
+        ways.append(best >= 4)
+    return ways[0] != ways[1]
+
+
+def _by_drawing(ink, floor):
+    """Name the rooms without a title that hold a stair or a toilet."""
+    rooms = floor["rooms"]
+    for cell in wing.toilet_rooms(255 - ink, floor):
+        # In a larger room round letters pass for a bowl.
+        if rooms[cell]["rect"][2] * rooms[cell]["rect"][3] <= 2.5:
+            rooms[cell].update(name="WC", kind="bath")
+    for room in rooms:
+        small = room["rect"][2] * room["rect"][3] <= 14
+        if room["kind"] == "other" and small and _treads(ink, floor, room):
+            room.update(name="Merdiven", kind="stairs")
+
+
+def _living(rooms):
+    """The one large room of a house is its living room, also when only DINING could be read."""
+    sizes = {}
+    for room in rooms:
+        key = room["kind"], room["name"]
+        sizes[key] = sizes.get(key, 0) + room["rect"][2] * room["rect"][3]
+    unread = max((size for (kind, _), size in sizes.items() if kind == "other"), default=0)
+    dining = max((key for key in sizes if key[0] == "dining"), key=sizes.get, default=None)
+    if not dining or sizes[dining] < 20 or unread > 10 or any(k == "living" for k, _ in sizes):
+        return
+    for room in rooms:
+        if (room["kind"], room["name"]) == dining:
+            room.update(kind="living", name="Salon")
+
+
 def _entrance(floor, sills):
     """A house has a way in. Without a leaf it is the gap with a single line across, a doorstep."""
     best = None
@@ -655,18 +708,62 @@ def _entrance(floor, sills):
         best[1].update(kind="door", sill=0, height=2.18)
 
 
+def _cells(bars):
+    """The walls, their bounds and the closed pieces of floor between them."""
+    from . import vision
+
+    lines = [bar.line for bar in bars]
+    xs0, ys0, xs1, ys1 = zip(*(line.coords() for line in lines))
+    bounds = (min(xs0), min(ys0), max(xs1), max(ys1))
+    return lines, bounds, *vision._rooms(lines, bounds)
+
+
+def _flues(bars, pieces, bounds, width_m):
+    """The walls that only go round a flue, a closed cell far too small for a room, and the
+    pieces of floor without it."""
+    ppm = (bounds[2] - bounds[0]) / width_m
+    cells = {}
+    for label, left, right, top, bottom in pieces:
+        cells.setdefault(label, []).append((left, right, top, bottom))
+    found, tiny = [], set()
+    for label, parts in cells.items():
+        if sum((r - l) * (b - t) for l, r, t, b in parts) >= 0.45 * ppm * ppm:
+            continue
+        tiny.add(label)
+        left, right = min(p[0] for p in parts), max(p[1] for p in parts)
+        top, bottom = min(p[2] for p in parts), max(p[3] for p in parts)
+        for bar in bars:
+            u, v, r, t = bar.line.coords()
+            slack = bar.line.thickness
+            within = left - slack <= u and r <= right + slack
+            within = within and top - slack <= v and t <= bottom + slack
+            if within and not bar.gaps:
+                found.append(bar)
+    return found, [piece for piece in pieces if piece[0] not in tiny]
+
+
+def _area(pieces):
+    return sum((right - left) * (bottom - top) for _, left, right, top, bottom in pieces)
+
+
 def read(ink, scale, width_m, hollow=False):
     """A plan of the sheet from its filled walls, or None when they close no rooms."""
     from . import vision
 
     traced = []
     for left, top, bars in storeys(ink, width_m, hollow):
-        lines = [bar.line for bar in bars]
-        xs0, ys0, xs1, ys1 = zip(*(line.coords() for line in lines))
-        bounds = (min(xs0), min(ys0), max(xs1), max(ys1))
-        pieces, fallback = vision._rooms(lines, bounds)
+        lines, bounds, pieces, fallback = _cells(bars)
         if fallback:
             return None
+        flues, others = _flues(bars, pieces, bounds, width_m)
+        if len(others) < len(pieces):
+            left_over = [bar for bar in bars if not any(bar is flue for flue in flues)]
+            alone = _cells(left_over)
+            if not alone[3] and _area(alone[2]) >= _area(others):
+                bars, (lines, bounds, pieces, _) = left_over, alone
+            else:
+                # The flue stands in an outer wall, which needs its sides.
+                pieces = others
         # Walls that close no room show that one is missing.
         inside = sum(bar.line.length for bar in _trimmed(bars, pieces, 2))
         open_ = inside < (1 - UNEXPLAINED) * sum(line.length for line in lines)
@@ -708,7 +805,9 @@ def read(ink, scale, width_m, hollow=False):
             floor["approximate"] = True
         floor["openings"], sills = _openings(floor, bars, ppm)
         floor["rooms"] = refine(255 - ink, floor, read_rooms(255 - ink, floor, index))
+        _by_drawing(ink, floor)
         if not index:
+            _living(floor["rooms"])
             _entrance(floor, sills)
         for cell, hint in cues(ink, floor).items():
             floor["rooms"][cell]["layout_hint"] = hint
