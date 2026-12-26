@@ -87,6 +87,32 @@ class RecoveryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             agents.validate(plan)
 
+    def test_a_clean_gap_beats_a_door_found_on_a_window(self):
+        ink = np.zeros((400, 500), np.uint8)
+        for x0, y0, x1, y1 in ((50, 50, 450, 58), (50, 50, 58, 350), (442, 50, 450, 350)):
+            ink[y0:y1, x0:x1] = 240
+        ink[342:351, 50:450] = 240
+        ink[342:351, 150:195] = 0  # a clean gap
+        ink[342:351, 300:350] = 0  # a window
+        ink[[343, 346, 349], 300:350] = 100
+        floor = dict(
+            walls=[[0, 5.93, 8, 5.93, 0.18]],
+            rooms=[dict(name="Oda 1", kind="other", rect=[0, 0, 8, 5.93])],
+            source_box=[50, 50, 400, 300],
+            px_per_m=50,
+            height=3,
+        )
+        found = dict(wall=0, kind="door", offset=5.5, width=0.9)
+        (door,) = recovery._blank_door(ink, floor, [found])
+        self.assertEqual(door["kind"], "door")
+        self.assertAlmostEqual(door["offset"], 2.45, delta=0.05)
+        # A door drawn in a clean gap stays, and so does one without another gap.
+        drawn = dict(found, offset=2.45)
+        self.assertEqual(recovery._blank_door(ink, floor, [drawn]), [drawn])
+        self.assertEqual(recovery._blank_door(ink, floor, [found, drawn]), [drawn, found])
+        ink[342:351, 150:195] = 240
+        self.assertEqual(recovery._blank_door(ink, floor, [found]), [found])
+
     def test_matching_entries_require_a_party_wall(self):
         floor = dict(
             walls=[[2, 4, 2, 6, 0.16], [18, 4, 18, 6, 0.16]],
