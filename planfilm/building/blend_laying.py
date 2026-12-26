@@ -355,7 +355,6 @@ def brickwork(model, walls, bottom, top, name, build, base=0.0):
     count = max(1, round((top - bottom) / COURSE))
     spots, arrive, leave = [], [], []
     rise = [staging.ease(t, first, last) * count for t in range(first, last + 1)]
-    climb = [(t, -0.6 + (height + 1.2) * staging.ease(t, *plaster)) for t in range(plaster[0], plaster[1] + 1)]
     for k, u, z, w, h, row in laying.bricks(walls, bottom, top, BLOCK / 2, COURSE / 2):
         wall = walls[k]
         (x, y), (ox, oy) = wall.at(u), wall.out
@@ -366,7 +365,8 @@ def brickwork(model, walls, bottom, top, name, build, base=0.0):
         course = (row + 1) / 2 - 0.25
         laid = next((first + n for n, done in enumerate(rise) if done >= min(course, count - 0.01)), last)
         arrive.append(laid - SETTLE + 3.0 * _wave(spot, walls, bottom, top) + pick.uniform(0, 1.2))
-        leave.append(next((t for t, level in climb if level >= base + z), plaster[1]))
+        # A close shot shows the time between two frames too: no waiting for the next one.
+        leave.append(staging.when((base + z + 0.6) / (height + 1.2), *plaster))
     obj = scatter(model, name, [piece], spots)
     set_frames(obj, arrive, leave, (0.35, 0.12, 0.3))
     return obj
