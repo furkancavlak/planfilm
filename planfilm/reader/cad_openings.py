@@ -382,20 +382,117 @@ def bridge(gray, floor, ground=True):
         if not found or blank - sum(w for _, w in found) > 0.3 or (bare and not meets):
             skipped.add((tuple(wall), stop))
             continue
-        for k, piece in ((i, wall), (j, walls[j] if j is not None else None)):
-            for opening in openings:
-                if piece is None or opening["wall"] != k:
+        _join(floor, i, j, joined, along)
+
+
+def _join(floor, i, j, joined, along):
+    """Put one wall in the place of wall ``i`` and, unless it is None, of wall ``j``."""
+    walls, openings = floor["walls"], floor["openings"]
+    for k, piece in ((i, walls[i]), (j, walls[j] if j is not None else None)):
+        for opening in openings:
+            if piece is None or opening["wall"] != k:
+                continue
+            sign = 1 if piece[along] <= piece[along + 2] else -1
+            place = piece[along] + sign * opening["offset"]
+            opening.update(wall=i, offset=round(place - joined[along], 6))
+    walls[i] = joined
+    if j is not None:
+        del walls[j]
+        for opening in openings:
+            opening["wall"] -= opening["wall"] > j
+        if floor.get("parapets"):
+            floor["parapets"][:] = [k - (k > j) for k in floor["parapets"]]
+
+
+def panes(gray, floor):
+    """Windows where an outer wall was traced as two pieces with only glass lines between them.
+
+    A pane is two or more thin lines that run from one piece to the next inside the
+    thickness of the wall, with a room on one side of them and the open air or a terrace on
+    the other. Where a door leaf or its arc is drawn beside them they are a threshold.
+    """
+    walls, ppm = floor["walls"], floor["px_per_m"]
+    height = floor.get("height", 2.7)
+
+    def gaps():
+        for i, wall in enumerate(walls):
+            for flat in (0, 1):
+                along = 1 - flat
+                if wall[flat] != wall[flat + 2] or wall[along] == wall[along + 2]:
                     continue
-                sign = 1 if piece[along] <= piece[along + 2] else -1
-                place = piece[along] + sign * opening["offset"]
-                opening.update(wall=i, offset=round(place - joined[along], 6))
-        walls[i] = joined
-        if j is not None:
-            del walls[j]
-            for opening in openings:
-                opening["wall"] -= opening["wall"] > j
-            if floor.get("parapets"):
-                floor["parapets"][:] = [k - (k > j) for k in floor["parapets"]]
+                end = max(wall[along], wall[along + 2])
+                for j, other in enumerate(walls):
+                    if j == i or other[flat] != other[flat + 2] or abs(other[flat] - wall[flat]) > 0.05:
+                        continue
+                    start = min(other[along], other[along + 2])
+                    if 0.4 <= start - end <= 5 and not {i, j} & set(floor.get("parapets", [])):
+                        yield start - end, i, j, flat, end, start
+
+    skipped = set()
+    while found := min((g for g in gaps() if (*g[3:], walls[g[1]][g[3]]) not in skipped), default=None):
+        width, i, j, flat, end, start = found
+        along = 1 - flat
+        wall, other = walls[i], walls[j]
+        joined = list(wall)
+        joined[along], joined[along + 2] = min(wall[along], wall[along + 2]), max(other[along], other[along + 2])
+        joined[4] = max(wall[4], other[4])
+        middle, step = (end + start) / 2, 0.3 + joined[4] / 2
+        sides = [
+            orient._room(floor, *((middle, wall[flat] + s) if flat else (wall[flat] + s, middle)))
+            for s in (-step, step)
+        ]
+        inside = [bool(room) and room.get("kind") != "terrace" for room in sides]
+        if inside[0] == inside[1] or not _glazed(gray, joined, floor, end, start):
+            skipped.add((flat, end, start, wall[flat]))
+            continue
+        _join(floor, i, j, joined, along)
+        sill = min(0.86, height * 0.32)
+        floor["openings"].append(
+            {
+                "wall": i - (i > j),
+                "kind": "window",
+                "offset": round(middle - joined[along], 6),
+                "width": round(width, 6),
+                "sill": round(sill, 6),
+                "height": round(min(1.38, height - sill), 6),
+            }
+        )
+        floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
+
+
+def _glazed(gray, wall, floor, end, start):
+    """Whether separate thin lines run the whole way between two places on a wall."""
+    ppm = floor["px_per_m"]
+    vertical, first, _, axis, half, _ = _geometry(wall, floor["source_box"][:2], ppm)
+    plane = gray.T if vertical else gray
+    along = 1 if vertical else 0
+    base = min(wall[along], wall[along + 2])
+    a, b = (first + round((v - base) * ppm) for v in (end, start))
+    trim = max(2, (b - a) // 12)
+    band = plane[max(0, axis - half - 2) : axis + half + 3, max(0, a + trim) : b - trim]
+    if band.shape[0] < 4 or band.shape[1] < 8:
+        return False
+    # A line is darker than the glass beside it nearly everywhere along the pane.
+    level = np.median(band)
+    dark = (band < level - 24).mean(axis=1) > 0.85
+    lines = np.flatnonzero(np.diff(np.concatenate([[0], dark.astype(int)])) == 1)
+    if len(lines) < 2 or dark.mean() >= 0.6:
+        return False
+    # Also in a soft picture a leaf and its arc are darker than the floor beside them.
+    ink = plane < np.median(plane[plane > 127]) - 40
+    near = cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    # A leaf may stand half open or be left out: then a good part of the arc is what shows.
+    arcs = (
+        _arc_fraction(near, at, axis, (b - a) * size, toward, side, half)
+        for at, toward in ((a, 1), (b - 1, -1))
+        for side in (-1, 1)
+        for size in (0.9, 0.95, 1.0, 1.05)
+    )
+    return (
+        max(arcs) < 0.45
+        and not _swing(near, a, b, axis, half)
+        and not _leaf_beside(ink, [a, b], b - a, axis, half, max(3, round(0.04 * ppm)))
+    )
 
 
 def blanks(gray, floor, only=None, ground=True):

@@ -962,6 +962,7 @@ def _fill_gaps(plan, ink, scale, ground=True):
             px_per_m=floor["px_per_m"] * scale,
             source_box=[value * scale for value in floor["source_box"]],
         )
+        cad_openings.panes(255 - ink, drawn)
         cad_openings.bridge(255 - ink, drawn, ground=ground and index == 0)
         cad_openings.blanks(255 - ink, drawn, ground=ground and index == 0)
     return plan
