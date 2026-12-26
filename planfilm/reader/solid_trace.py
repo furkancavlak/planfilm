@@ -313,9 +313,8 @@ def _square_corners(lines, ppm, tol):
     wall steps in between them. Joined with the step at the next corner it would
     be a second outer wall inside the first. A recess with both sides drawn stays.
     """
-    # Walls that meet in a plain corner may each stop at the face of the other.
+    low, high = tol, 0.6 * ppm
     near = tol + max((line.thickness for line in lines), default=0) / 2
-    high = 0.6 * ppm
     for near_x in (min, max):
         for near_y in (min, max):
             long = [line for line in lines if line.length >= ppm]
@@ -334,11 +333,12 @@ def _square_corners(lines, ppm, tol):
 
             upright, end_y, gap_y = reach(True, x, y, near_y)
             level, end_x, gap_x = reach(False, y, x, near_x)
-            if not (near < gap_x <= high and near < gap_y <= high):
+            if not (low < gap_x <= high and low < gap_y <= high):
                 continue
             steps = [
                 line
                 for line in lines
+                # In a plain corner each wall may stop at the face of the other.
                 if line is not upright
                 and line is not level
                 and line.length <= 1.5 * ppm
