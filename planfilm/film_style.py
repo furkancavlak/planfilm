@@ -13,13 +13,14 @@ import json
 from pathlib import Path
 
 from planfilm.building import footprint
+from planfilm.furniture import styling
 
 KEY = "film"
 PLAIN = "sade"
 CHOICES = {
     "tasev": (
         "Taş ev",
-        "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve aydınlık Akdeniz mobilyaları.",
+        "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve sıcak renkli Akdeniz mobilyaları.",
     ),
     PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }
@@ -72,6 +73,10 @@ def dress(plan):
                 {"name": "Adsız alan", "kind": "other", "rect": [round(v, 4) for v in rect]} for rect in spaces
             )]}
             out["floors"] = floors
+    # Seating groups get the rug and the armchair a finished room has.
+    full = [styling.fill(level) for level in out.get("floors") or []]
+    if any(a is not b for a, b in zip(full, out.get("floors") or [])):
+        out["floors"] = full
     return out
 
 

@@ -8,6 +8,8 @@ import importlib
 import sys
 from unittest.mock import MagicMock, patch
 
+import numpy  # noqa: F401 - loads once per process, so it must not first load inside a test
+
 import planfilm
 
 

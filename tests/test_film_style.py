@@ -159,6 +159,14 @@ class Grade(unittest.TestCase):
         picture = np.full((90, 160, 3), 128, np.uint8)
         self.assertLess(abs(grading.grade(picture, "room")[30:60, 60:100].mean() - 128), 2)
 
+    def test_grade_adds_no_visible_grain_and_no_bands(self):
+        for width in (480, 960, 1920):
+            wall = np.full((width * 9 // 16, width, 3), 150, np.uint8)
+            middle = (slice(width // 5, width // 3), slice(width * 2 // 5, width * 3 // 5))
+            step = grading.grade(wall, "room", 3)[middle].astype(float) - grading.grade(wall, "room", 4)[middle]
+            self.assertLess(step.std(), 1.3)  # crawling dots measured 4.7 at draft size
+            self.assertGreater(step.std(), 0.4)  # none at all would leave bands in the sky
+
     def test_folder_is_graded_once(self):
         with tempfile.TemporaryDirectory() as td:
             folder = Path(td) / "setup-01"

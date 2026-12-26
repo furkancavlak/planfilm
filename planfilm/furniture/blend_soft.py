@@ -288,8 +288,8 @@ def sofa(m, w, d):
     arm_width = design.arm_width if design is default else min(w * 0.24, design.arm_width)
     sofa_support(m, w, d, design.support)
     m.box(0, 0, 0.122, w - 0.116, d - 0.103, 0.068, "walnut", 0.021)
-    m.box(0, 0.013, 0.169, w - 0.015, d - 0.029, 0.153, "linen", 0.042)
-    m.box(0, half_depth - 0.08, 0.262, w - 0.02, 0.146, 0.486 + design.back_rise, "linen", 0.061)
+    m.box(0, 0.013, 0.169, w - 0.015, d - 0.029, 0.153, "sofa", 0.042)
+    m.box(0, half_depth - 0.08, 0.262, w - 0.02, 0.146, 0.486 + design.back_rise, "sofa", 0.061)
     for s in (-1, 1):
         pad(
             m,
@@ -297,7 +297,7 @@ def sofa(m, w, d):
             arm_width,
             d - 0.021,
             design.arm_height,
-            "linen",
+            "sofa",
             kind="arm",
             rounding=design.arm_rounding,
         )
@@ -312,7 +312,7 @@ def sofa(m, w, d):
             width - 0.007,
             d - 0.144,
             0.154,
-            "linen",
+            "sofa",
             (-0.045, 0, 0),
         )
         pad(
@@ -321,7 +321,7 @@ def sofa(m, w, d):
             width - 0.012,
             0.464 + design.back_rise,
             0.199,
-            "linen",
+            "sofa",
             (1.339, m.rng.uniform(-0.025, 0.025), m.rng.uniform(-0.02, 0.02)),
             "back",
         )

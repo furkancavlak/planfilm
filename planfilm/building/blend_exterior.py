@@ -124,7 +124,7 @@ def _inside(cells, x, y):
 
 
 def skin(model, level, objects, ground=False):
-    """Give outside faces of wall-built boxes the facade materials (slot 2)."""
+    """Give outside faces of wall-built boxes, and whole window frames, the facade materials (slot 2)."""
     sp = spec(model)
     if not sp:
         return
@@ -164,8 +164,10 @@ def skin(model, level, objects, ground=False):
         if obj.active_material.name in ("wall", "cap"):
             soft[obj.name] = flags
         mesh.materials.append(model.materials[blend_cladding.ensure(model, target)])
+        # A window frame is one piece of joinery: the room sees the finish the garden sees.
+        whole = obj.get("window_frame")
         for poly, out in zip(mesh.polygons, flags):
-            if out:
+            if out or whole:
                 poly.material_index = len(mesh.materials) - 1
         top = max((world @ v.co).z for v in mesh.vertices)
         if obj.active_material.name != "cap" or top > level["height"] - 0.01:

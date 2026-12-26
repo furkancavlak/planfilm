@@ -57,10 +57,10 @@ OPENING_CAMERAS = {
 
 # Furniture packs (packs.py): Turkish label and one-line detail for the Studio row.
 PACKS = {
-    "iskandinav": ("Sıcak modern", "Açık meşe, keten ve sade hatlar; gerçek koltuk, sehpa ve lambalar."),
+    "iskandinav": ("Sıcak modern", "Kiremit kanepe, yeşil koltuk ve mutfak, meşe; gerçek sehpa ve lambalar."),
     "klasik": ("Klasik takım", "Koyu ceviz, kadife ve pirinç; gerçek kanepe, yemek takımı ve büfe."),
     "endustriyel": ("Endüstriyel loft", "Koyu ahşap, deri ve metal; gerçek kanepe, raf ve sarkıt lambalar."),
-    "akdeniz": ("Akdeniz yazlık", "Beyaz badana, açık ahşap ve hasır; gerçek yemek masası ve bitkiler."),
+    "akdeniz": ("Akdeniz yazlık", "Koyu yeşil kanepe, kiremit tonları ve desenli halı; gerçek yemek masası ve bitkiler."),
 }
 
 

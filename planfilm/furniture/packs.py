@@ -25,6 +25,7 @@ Pack file (format 1)::
       "code_style": "klasik",                 # blend_soft design for code-built pieces
       "palette": {"walnut": "4a2a1f", ...},   # sRGB hex for the shared code materials
       "finishes": {"linen": {"scan": "velvet", "tile_m": 0.3, "contrast": 0}},
+                                              # "figure": hex of a second yarn
       "scans": {"velvet": {"color": "polyhaven/velour_velvet/..._diff_1k.jpg", ...}},
       "slots": {"sofa": ["Sofa_01", "sofa_03"], "armchair": ["ArmChair_01"]},
       "files": [...]                          # downloads of the scans, as in a model record
@@ -66,9 +67,9 @@ MOUNTS = ("floor", "ceiling")
 COLOURS = set(
     "wall cap trim base black white earth soil leaf leaf2 leaf3 sage paper ocean sky "
     "oak walnut ash plank0 plank1 plank2 plank3 tile marble slate linen cotton drapery "
-    "rust velvet seat blanket rug stripe brass ceramic".split()
+    "rust velvet seat sofa blanket rug stripe brass ceramic".split()
 )
-FINISHABLE = set("oak walnut ash marble linen cotton drapery rust velvet seat blanket rug stripe".split())
+FINISHABLE = set("oak walnut ash marble linen cotton drapery rust velvet seat sofa blanket rug stripe".split())
 OUTDOOR = ("terrace",)
 
 
@@ -194,6 +195,7 @@ def check(pack):
         need(key in FINISHABLE and isinstance(spec, dict) and spec.get("scan") in scans, "finish " + key)
         need(0.05 <= spec.get("tile_m", 1) <= 10, "finish " + key + " tile_m")
         need(0 <= spec.get("contrast", 0) <= 3, "finish " + key + " contrast")
+        need("figure" not in spec or _hex(spec["figure"]), "finish " + key + " figure")
     assets = pack.get("assets", {})
     need(isinstance(assets, dict), "assets")
     for name, spec in assets.items():

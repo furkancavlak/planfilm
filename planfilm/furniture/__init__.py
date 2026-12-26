@@ -8,4 +8,5 @@ __all__ = [
     "film_pack",  # the free models and textures, and their download
     "furnishings",  # colours and shapes of the code-built styles
     "packs",  # which model fits which piece of the layout
+    "styling",  # what a finished film adds round a sofa
 ]

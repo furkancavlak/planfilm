@@ -256,7 +256,10 @@ def finishes(materials, pack):
     from planfilm.materials.blend import blend_materials
 
     root = packs.asset_root()
-    for key, spec in pack.get("finishes", {}).items():
+    specs = dict(pack.get("finishes", {}))
+    if "linen" in specs:
+        specs.setdefault("sofa", specs["linen"])
+    for key, spec in specs.items():
         scan = pack["scans"][spec["scan"]]
         path = root / scan["color"]
         if not path.is_file():
@@ -267,7 +270,13 @@ def finishes(materials, pack):
                 _scan(blend_materials, materials[name], root, scan, spec, axis)
 
 
-FABRIC = set("linen cotton drapery rust velvet seat blanket rug stripe".split())
+FABRIC = set("linen cotton drapery rust velvet seat sofa blanket rug stripe".split())
+
+
+def _linear(code):
+    """An sRGB hex colour as a linear shader colour."""
+    parts = [v / 255 for v in bytes.fromhex(code.lstrip("#"))]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in parts) + (1,)
 
 
 def _scan(bm, mat, root, scan, spec, axis):
@@ -310,7 +319,18 @@ def _scan(bm, mat, root, scan, spec, axis):
         albedo = punch.outputs["Color"]
     gain = tuple(t / a for t, a in zip(tint, bm.mean_rgb(image)))
     tinted = surface.vector(albedo, "MULTIPLY", gain, -535, 460)
-    surface.connect(surface.blend(tint, tinted, 0.88, -285, 460), surface.bsdf["Base Color"])
+    colour = surface.blend(tint, tinted, 0.88, -285, 460)
+    if spec.get("figure"):
+        # Two yarns: the scan's lighter figure is woven in its own colour.
+        middle = sum(bm.mean_rgb(image)) / 3
+        figure = surface.node("MapRange", -700, 700)
+        figure.inputs["From Min"].default_value = middle * 0.92
+        figure.inputs["From Max"].default_value = middle * 1.14
+        surface.connect(albedo, figure.inputs["Value"])
+        woven = surface.blend(colour, _linear(spec["figure"]), 0.5, -60, 560)
+        surface.connect(figure.outputs[0], woven.node.inputs[0])
+        colour = woven
+    surface.connect(colour, surface.bsdf["Base Color"])
     for role, socket in (("roughness", "Roughness"), ("height", None)):
         if role not in scan or not (root / scan[role]).is_file():
             continue

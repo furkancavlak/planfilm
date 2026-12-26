@@ -93,6 +93,7 @@ def palette(style="avlu", look=None, pack=None):
         "stone": {"tile": "c1bdb4", "marble": "eae5dc", "slate": "969187"},
         "weave": {
             "linen": "d2bda4",
+            "sofa": overrides.get("linen", "d2bda4"),
             "cotton": "f5f2ed",
             "drapery": "e1d6c4",
             "rust": "bd6b44",
@@ -376,31 +377,35 @@ class Model:
                     continue
                 mat = "black" if win else "oak"
                 depth = 0.064 if win else t + 0.025
+
+                def bar(*size, win=win, mat=mat):
+                    piece = b(*size, mat)
+                    if win and piece is not None:
+                        piece["window_frame"] = 1  # blend_exterior.skin paints both sides alike
+
                 for side in (-1, 1):
-                    b(
+                    bar(
                         m + side * (w / 2 - 0.022),
                         0,
                         sill,
                         0.044,
                         depth,
                         min(cut, head) - sill,
-                        mat,
                     )
                 if win:
                     b(m, 0, sill, w, 0.005, min(cut, head) - sill, "glass", 0)
-                    b(m, 0, sill, w, depth, 0.04, mat)
+                    bar(m, 0, sill, w, depth, 0.04)
                     for p in range(1, math.ceil(w / 1.16)):
-                        b(
+                        bar(
                             left + w * p / math.ceil(w / 1.16),
                             0,
                             sill,
                             0.036,
                             depth,
                             min(cut, head) - sill,
-                            mat,
                         )
                     if sill + 0.03 < cut:
-                        b(m, 0, min(cut, head) - 0.032, w, depth, 0.032, mat)
+                        bar(m, 0, min(cut, head) - 0.032, w, depth, 0.032)
                     if view == "interior":
                         lighting.dress_window(self, level, m, w, t, sill, head)
                 else:
@@ -421,7 +426,7 @@ class Model:
             wall(a, end)
         self.datum = IDENTITY
         if self.look.get("facade"):
-            # The exterior character dresses outside faces only; rooms keep their paint.
+            # The exterior character dresses outside faces and window frames; rooms keep their paint.
             from planfilm.building.blend import blend_exterior
 
             first = (self.plan.get("floors") or [None])[0]

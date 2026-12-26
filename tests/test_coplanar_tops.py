@@ -53,6 +53,25 @@ class CoplanarTopTests(unittest.TestCase):
                     self.assertGreater(ends[0], max(0, bottom))
                     self.assertLess(ends[0], top)
 
+    def test_every_bar_of_a_window_is_marked_as_its_frame(self):
+        # The mark lets the facade paint the frame the same inside and outside.
+        walls = scene_stubs.load("blender_scene").Model.walls
+        level = json.loads((ROOT / "examples" / "avlu.json").read_text("utf-8"))["floors"][0]
+        made = []
+
+        def box(*args):
+            made.append((args[6], {}))
+            return made[-1][1]
+
+        model = SimpleNamespace(
+            collection=lambda name: None, box=box, look={}, plan={},
+            _beside_stairwell=lambda *place: False,
+        )
+        walls(model, level, "iso")
+        self.assertTrue(any(mat == "black" for mat, _ in made))
+        for mat, mark in made:
+            self.assertEqual("window_frame" in mark, mat == "black", mat)
+
 
 if __name__ == "__main__":
     unittest.main()

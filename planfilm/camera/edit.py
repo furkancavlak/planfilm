@@ -25,6 +25,7 @@ from typing import NamedTuple
 
 from planfilm import film_style
 from planfilm.building import showcase, staging
+from planfilm.furniture import decor
 from planfilm.landscape import site_layout
 from planfilm.shared import orient
 
@@ -962,6 +963,19 @@ def _default_title(plan, s):
 _MEMO = {}
 
 
+def _with_lamps(plan):
+    """The plan as the camera meets it: a finished film's floor lamps stand in the way like
+    a tall plant does. They come after the real pieces, so no index moves."""
+    if not film_style.enabled(plan):
+        return plan
+    floors = []
+    for level in plan["floors"]:
+        lamps = [p for p in decor.standing(level) if p["kind"] == "lamp"] if level.get("items") else []
+        extra = [{"kind": "plant", "rect": p["rect"], "rotation": 0} for p in lamps]
+        floors.append({**level, "items": [*level["items"], *extra]} if extra else level)
+    return {**plan, "floors": floors}
+
+
 def setups(plan):
     """The resolved setup list of a plan, in canonical plan metres.
 
@@ -977,7 +991,7 @@ def setups(plan):
         check_key(plan)
         cuts = _explicit(turned, plan, frame)
     else:
-        cuts = generated(turned)
+        cuts = generated(_with_lamps(turned))
     if len(_MEMO) > 16:
         _MEMO.clear()
     _MEMO[key] = tuple(cuts)
