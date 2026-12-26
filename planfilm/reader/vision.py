@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 
 from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, wing
+from planfilm.shared import orient
 from planfilm.shared.image import read_image as _read_image
 
 from planfilm.agents.contract import number, require, validate
@@ -577,9 +578,201 @@ def _slants(plan):
 
 
 def _trace(ink, scale, width_m, colours):
+    """Read the sheet, then read storeys that stayed open or without doors one by one."""
+    plan = _trace_sheet(ink, scale, width_m, colours)
+    if len(plan["floors"]) > 1 and not all(map(_settled, plan["floors"])):
+        return _each_storey(plan, ink, scale, width_m, colours)
+    return plan
+
+
+def _settled(floor):
+    """Whether a storey is closed, has a window and enough doors to join its rooms."""
+    from planfilm.agents.autolayout import _room_groups
+
+    kinds = [opening["kind"] for opening in floor["openings"]]
+    return (
+        not floor.get("approximate")
+        and "window" in kinds
+        and len(kinds) - kinds.count("window") >= len(list(_room_groups(floor))) - 1
+    )
+
+
+def _each_storey(plan, ink, scale, width_m, colours):
+    """Read every storey of a sheet as a drawing of its own.
+
+    A hall that runs through the house can split one storey into two plans. Close
+    neighbours are therefore read together first, and kept so only when that closes.
+    """
+    floors = plan["floors"]
+    boxes = [[v * scale for v in _extent(floor)] for floor in floors]
+    rgb = None
+
+    def around(members):
+        a = [min(boxes[i][k] for i in members) for k in (0, 1)]
+        return [*a, *(max(boxes[i][k] for i in members) for k in (2, 3))]
+
+    def density(units):
+        """Pixels per metre when the widest of these storeys is as wide as the house."""
+        return max(box[2] - box[0] for box in map(around, units)) / width_m
+
+    def gap(a, b, k):
+        return max(a[k], b[k]) - min(a[k + 2], b[k + 2])
+
+    def halves(i, j):
+        """Whether two plans look like the two sides of one hall: close, and as long."""
+        a, b = boxes[i], boxes[j]
+        ppm = density([[i, j], *([k] for k in range(len(boxes)) if k not in (i, j))])
+        return any(
+            gap(a, b, k) <= 2.2 * ppm
+            and -gap(a, b, 1 - k) >= 0.8 * max(a[3 - k] - a[1 - k], b[3 - k] - b[1 - k])
+            for k in (0, 1)
+        )
+
+    def alone(members, ppm):
+        box = around(members)
+        room = 1.2 * ppm
+        for i, other in enumerate(boxes):
+            if i not in members:
+                apart = max(gap(box, other, k) for k in (0, 1))
+                room = min(room, max(0.3 * ppm, apart / 2))
+        left, top = (max(0, int(v - room)) for v in box[:2])
+        right, bottom = (int(v + room) for v in box[2:])
+        part = ink[top:bottom, left:right].copy()
+
+        def colour():
+            nonlocal rgb
+            if rgb is None:
+                rgb = colours()
+            if rgb.shape[:2] != ink.shape[:2]:
+                return cv2.cvtColor(255 - part, cv2.COLOR_GRAY2RGB)
+            return rgb[top:bottom, left:right]
+
+        # The order on paper does not tell which storey has the front door.
+        best = None
+        for ground in (True, False):
+            try:
+                found = _trace_sheet(part, scale, (box[2] - box[0]) / ppm, colour, ground=ground)
+            except ValueError:
+                continue
+            if len(found["floors"]) != 1 or found["floors"][0].get("approximate"):
+                continue
+            if best is None or _clearer(found, best):
+                best = found
+            if _settled(best["floors"][0]):
+                break
+        if best is None:
+            return None
+        floor = best["floors"][0]
+        floor["source_box"][0] += left / scale
+        floor["source_box"][1] += top / scale
+        return best
+
+    joined, taken = {}, set()
+    for i in range(len(floors)):
+        for j in range(i + 1, len(floors)):
+            if i in taken or j in taken or not halves(i, j):
+                continue
+            rest = [[k] for k in range(len(floors)) if k not in (i, j)]
+            found = alone([i, j], density([[i, j], *rest]))
+            if found and _reachable(found["floors"][0]):
+                joined[i] = found, [i, j]
+                taken |= {i, j}
+    singles = [[i] for i in range(len(floors)) if i not in taken]
+    ppm = density([*(members for _, members in joined.values()), *singles])
+
+    result = []
+    for i, floor in enumerate(floors):
+        if i in joined:
+            found = joined[i][0]
+        elif i in taken:
+            continue
+        else:
+            found = alone([i], ppm)
+            if found and not _clearer(found, {"floors": [floor]}):
+                found = None
+        if found:
+            result.append((_rescale(found["floors"][0], ppm / scale), found["notes"]))
+        else:
+            own = [note for note in plan["notes"] if note.startswith(f"{floor['name']} ")]
+            result.append((_rescale(floor, ppm / scale), own))
+    return _stack(plan["notes"][:3], result)
+
+
+def _rescale(floor, ppm):
+    """Measure a floor with the pixels per metre of the whole sheet."""
+    ratio = floor["px_per_m"] / ppm
+    if abs(ratio - 1) > 0.002:
+        for wall in floor["walls"]:
+            wall[:4] = [round(v * ratio, 6) for v in wall[:4]]
+            wall[4] = round(min(3, max(0.01, wall[4] * ratio)), 6)
+        for room in floor["rooms"]:
+            room["rect"] = [round(v * ratio, 6) for v in room["rect"]]
+        for opening in floor["openings"]:
+            opening["offset"] = round(opening["offset"] * ratio, 6)
+            opening["width"] = round(opening["width"] * ratio, 6)
+        floor["px_per_m"] = round(ppm, 6)
+    return floor
+
+
+def _front_door(floor):
+    """Whether a door leads outside from a room that is no bedroom or bathroom."""
+    for opening in floor["openings"]:
+        side = orient.outward(floor, opening) if opening["kind"] == "door" else None
+        if side is None:
+            continue
+        wall = floor["walls"][opening["wall"]]
+        x, y = orient.door_center(wall, opening["offset"])
+        nx, ny = orient.NORMALS[side]
+        depth = orient.INSIDE + wall[4] / 2
+        inside = orient._room(floor, x - depth * nx, y - depth * ny)
+        if inside and inside["kind"] not in ("bedroom", "bath"):
+            return True
+    return False
+
+
+def _extent(floor):
+    """The walls of a floor in source pixels."""
+    x, y, ppm = *floor["source_box"][:2], floor["px_per_m"]
+    xs = [v for wall in floor["walls"] for v in wall[0:4:2]]
+    ys = [v for wall in floor["walls"] for v in wall[1:4:2]]
+    return x + min(xs) * ppm, y + min(ys) * ppm, x + max(xs) * ppm, y + max(ys) * ppm
+
+
+def _stack(notes, read):
+    """Name storeys that were read one by one and set them over each other as on paper.
+
+    Of two storeys the one with the only front door is the ground floor.
+    """
+    if len(read) == 2 and [_front_door(floor) for floor, _ in read] == [False, True]:
+        read.reverse()
+    bounds = [(_extent(floor), None) for floor, _ in read]
+    notes = list(notes)
+    for index, (floor, own) in enumerate(read):
+        box = bounds[index][0]
+        x, y = _origin(box, bounds)
+        ppm = floor["px_per_m"]
+        dx, dy = (floor["source_box"][0] - x) / ppm, (floor["source_box"][1] - y) / ppm
+        for wall in floor["walls"]:
+            wall[:4] = [round(v + d, 6) for v, d in zip(wall[:4], (dx, dy, dx, dy))]
+        for room in floor["rooms"]:
+            room["rect"][:2] = round(room["rect"][0] + dx, 6), round(room["rect"][1] + dy, 6)
+        floor["source_box"] = [round(v, 3) for v in (x, y, box[2] - x, box[3] - y)]
+        name = f"{index}. Kat" if index else "Zemin"
+        for note in own:
+            note = re.sub(r"^(Zemin|\d+\. Kat)(?= )", name, note)
+            if note not in notes:
+                notes.append(note)
+        floor["name"] = name
+    floors = [floor for floor, _ in read]
+    plan = {"version": 1, "name": "Plan taslağı", "floors": floors, "notes": notes}
+    validate(plan)
+    return plan
+
+
+def _trace_sheet(ink, scale, width_m, colours, ground=True):
     plan = error = None
     try:
-        plan = _read(ink, scale, width_m, colours)
+        plan = _read(ink, scale, width_m, colours, ground)
     except ValueError as exc:
         error = exc
     painted = hatched_walls.solid(ink, width_m)
@@ -587,7 +780,11 @@ def _trace(ink, scale, width_m, colours):
         solid, factor, stages = painted
         try:
             filled = _read(
-                solid, scale * factor, width_m, lambda: cv2.cvtColor(255 - solid, cv2.COLOR_GRAY2RGB)
+                solid,
+                scale * factor,
+                width_m,
+                lambda: cv2.cvtColor(255 - solid, cv2.COLOR_GRAY2RGB),
+                ground,
             )
         except ValueError:
             filled = None
@@ -678,7 +875,7 @@ def _add_windows(plan, gray, scale):
         floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
 
 
-def _read(ink, scale, width_m, colours):
+def _read(ink, scale, width_m, colours, ground=True):
     from . import recovery
 
     diagonal = _mostly_diagonal(ink)
@@ -690,15 +887,17 @@ def _read(ink, scale, width_m, colours):
         except _NoPanel as exc:
             error = exc
         if result:
-            _fill_gaps(result, ink, scale)
+            _fill_gaps(result, ink, scale, ground)
             floors = result["floors"]
             if len(floors) != 1:
                 return result
             if not floors[0].get("approximate"):
                 # Gaps between solid walls were kept as gaps. Look for the doors in them.
                 grey = cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
-                doors = recovery.recover(ink, grey, scale, width_m, diagonal=False)
-                if doors and _clearer(_fill_gaps(doors, ink, scale), result):
+                doors = recovery.recover(
+                    ink, grey, scale, width_m, diagonal=False, ground=ground
+                )
+                if doors and _clearer(_fill_gaps(doors, ink, scale, ground), result):
                     return doors
                 return result
 
@@ -707,24 +906,29 @@ def _read(ink, scale, width_m, colours):
         retraced = _retry_thin_sills(ink, scale, width_m, result["floors"][0])
         if retraced:
             return retraced
-    recovered = recovery.recover(ink, colours(), scale, width_m, diagonal=diagonal)
+    recovered = recovery.recover(
+        ink, colours(), scale, width_m, diagonal=diagonal, ground=ground
+    )
     if recovered:
-        return _fill_gaps(recovered, ink, scale)
+        return _fill_gaps(recovered, ink, scale, ground)
     if result:
         return result
     raise error
 
 
-def _fill_gaps(plan, ink, scale):
-    """Doors and passages where the drawing leaves a wall blank."""
+def _fill_gaps(plan, ink, scale, ground=True):
+    """Doors and passages where the drawing leaves a wall blank.
+
+    ``ground`` tells whether the first floor of the plan is the ground floor.
+    """
     for index, floor in enumerate(plan["floors"]):
         drawn = dict(
             floor,
             px_per_m=floor["px_per_m"] * scale,
             source_box=[value * scale for value in floor["source_box"]],
         )
-        cad_openings.bridge(255 - ink, drawn, ground=index == 0)
-        cad_openings.blanks(255 - ink, drawn, ground=index == 0)
+        cad_openings.bridge(255 - ink, drawn, ground=ground and index == 0)
+        cad_openings.blanks(255 - ink, drawn, ground=ground and index == 0)
     return plan
 
 

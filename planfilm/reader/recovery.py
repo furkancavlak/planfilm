@@ -232,7 +232,8 @@ def _slant_windows(ink, edge, ppm, wall_index):
         )
 
 
-def recover(ink, rgb, scale, width_m, *, diagonal):
+def recover(ink, rgb, scale, width_m, *, diagonal, ground=True):
+    """A plan of one storey; the ground floor only when its front door is found."""
     gray = 255 - ink
     for bounds, lines, pieces, slants in _candidates(ink, rgb, width_m, diagonal):
         x, y, a, b = bounds
@@ -248,9 +249,9 @@ def recover(ink, rgb, scale, width_m, *, diagonal):
             continue
         floor = _level(bounds, lines, pieces, ppm)
         doors = entry_evidence.detect(ink, floor, rgb=rgb)
-        if not doors:
+        if ground and not doors:
             continue
-        entries = _entries(floor, doors)
+        entries = _entries(floor, doors) if doors else []
         floor["openings"] = _openings(ink, floor, entries, [] if slants else lines)
         floor["rooms"] = vision.read_rooms(gray, floor, 0, open_plan=True, textured=not slants)
         if any(orient.outward(floor, op) is None for op in entries):
