@@ -23,9 +23,10 @@ from . import angled_rooms, cad_rooms, textured_rooms
 
 _ROOM_LABELS = (
     ("living", "Salon", "salon|oturma odası|oturma alanı|living room|living|lounge|great room"),
+    ("living", "Kış bahçesi", "kış bahçesi|sun porch|sun room|sunroom|solarium|conservatory"),
     ("dining", "Yemek odası", "yemek odası|yemek alanı|dining room|dining"),
     ("kitchen", "Mutfak", "mutfak|açık mutfak|kitchen"),
-    ("bedroom", "Yatak odası", "yatak odası|yatak|bedroom"),
+    ("bedroom", "Yatak odası", "yatak odası|yatak|bedroom|bed|bldroom|budroom|bidroom|chamber|sleeping porch"),
     (
         "bedroom",
         "Ebeveyn yatak odası",
@@ -35,9 +36,9 @@ _ROOM_LABELS = (
     ("bedroom", "Çocuk odası", "çocuk odası|çocuk|genç odası|kids room"),
     ("bath", "Banyo", "banyo|bathroom|bath"),
     ("bath", "Ebeveyn banyosu", "ebeveyn banyo|ebeveyn banyosu|ensuite"),
-    ("bath", "WC", "wc|w c|tuvalet|lavabo|toilet"),
+    ("bath", "WC", "wc|w c|tuvalet|lavabo|toilet|lavatory|powder room"),
     ("hall", "Hol", "hol|holü|koridor|hall|hallway|corridor"),
-    ("hall", "Antre", "antre|giriş holü|g holü|vestibül|foyer|entrance hall|entry"),
+    ("hall", "Antre", "antre|giriş holü|g holü|vestibül|foyer|entrance hall|entry|entrance lobby|ent lobby|lobby"),
     ("hall", "Servis girişi", "mud room|mudroom|servis girişi"),
     ("hall", "Sahanlık", "sahanlık|landing"),
     ("terrace", "Teras", "teras|terrace|veranda|porch|screen porch|open porch"),
@@ -59,6 +60,11 @@ def _tokens(text):
     # G that is read as Q: BED QOOM, DINING ROOIZI, LIVINQ 200M.
     plain = re.sub(r"\b(?:2[o0]{2}[mnu]|[rq][o0]{2}(?!f)[a-z0-9]{1,3})\b", "room", plain)
     plain = re.sub(r"(?<=[a-z]{3})q\b", "g", plain)
+    plain = re.sub(r"\brm\b", "room", plain)
+    # The same letters as digits or in pieces: LIVIN6, DIfllNG, 5UN.
+    plain = re.sub(r"(?<=[a-z]{4})[36]\b", "g", plain)
+    plain = re.sub(r"\b5(?=[a-z]{2})", "s", plain)
+    plain = re.sub(r"(?<=[a-z])fll(?=[a-z])", "n", plain)
     # Soft scans often turn a small O into a zero (H0L, BANY0). Repair it
     # only inside words with real letters so plan codes like 1-06 stay numeric.
     if len(re.findall(r"[a-z]", plain)) >= 2:
