@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import cad_openings, double_lines, hatched_walls, ink_rescue, wing
+from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, wing
 from planfilm.shared.image import read_image as _read_image
 
 from planfilm.agents.contract import number, require, validate
@@ -17,6 +17,11 @@ from .structure import Line as _Line
 from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
+
+CUT_CORNER = (
+    "Eğik duvarla kesilen köşe düz köşe olarak okundu. Eğik duvardaki pencere ve kapı alınmadı; "
+    "köşeyi çizimle karşılaştırın."
+)
 
 
 def _load(path):
@@ -506,7 +511,38 @@ def _analyze(path, width_m):
     ink, scale = _load(path)
     plan = error = None
     try:
-        plan = _read(ink, scale, width_m, lambda: _colours(path))
+        plan = _trace(ink, scale, width_m, lambda: _colours(path))
+    except ValueError as exc:
+        error = exc
+    squared = None if plan and _slants(plan) else cut_corners.square(ink, width_m)
+    if squared is not None:
+        try:
+            whole = _trace(
+                squared, scale, width_m, lambda: cv2.cvtColor(255 - squared, cv2.COLOR_GRAY2RGB)
+            )
+        except ValueError:
+            whole = None
+        if whole and (plan is None or _clearer(whole, plan)):
+            whole["notes"].append(CUT_CORNER)
+            return whole
+    if plan is None:
+        raise error
+    return plan
+
+
+def _slants(plan):
+    """Whether the plan already has a wall that is neither level nor upright."""
+    return any(
+        abs(wall[0] - wall[2]) > 0.05 and abs(wall[1] - wall[3]) > 0.05
+        for floor in plan["floors"]
+        for wall in floor["walls"]
+    )
+
+
+def _trace(ink, scale, width_m, colours):
+    plan = error = None
+    try:
+        plan = _read(ink, scale, width_m, colours)
     except ValueError as exc:
         error = exc
     painted = hatched_walls.solid(ink, width_m)
@@ -551,6 +587,13 @@ def _clearer(new, old):
     return score(new) > score(old)
 
 
+def _reachable(floor):
+    """Whether there are enough doors and passages to join all rooms and the street."""
+    rooms = {room["name"] for room in floor["rooms"] if room["kind"] != "terrace"}
+    ways = sum(opening["kind"] != "window" for opening in floor["openings"])
+    return ways > 0 and 2 * ways >= len(rooms)
+
+
 def _add_windows(plan, gray, scale):
     """Panes that the solid walls swallow still show in the drawing as it is."""
     for floor in plan["floors"]:
@@ -570,6 +613,8 @@ def _add_windows(plan, gray, scale):
 
 
 def _read(ink, scale, width_m, colours):
+    from . import recovery
+
     diagonal = _mostly_diagonal(ink)
     result = None
     error = ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
@@ -580,20 +625,41 @@ def _read(ink, scale, width_m, colours):
             error = exc
         if result:
             floors = result["floors"]
-            if len(floors) != 1 or not floors[0].get("approximate"):
+            if len(floors) != 1:
+                return result
+            if not floors[0].get("approximate"):
+                if _reachable(floors[0]):
+                    return result
+                # Gaps between solid walls were kept as gaps. Look for the doors in them.
+                grey = cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
+                doors = recovery.recover(ink, grey, scale, width_m, diagonal=False)
+                if doors and _clearer(doors, result):
+                    return _bridge(doors, ink, scale)
                 return result
 
     # Only retry a missing or unsupported footprint, never a working trace.
-    from . import recovery
-
     if result:
         retraced = _retry_thin_sills(ink, scale, width_m, result["floors"][0])
         if retraced:
             return retraced
     recovered = recovery.recover(ink, colours(), scale, width_m, diagonal=diagonal)
-    if recovered or result:
-        return recovered or result
+    if recovered:
+        return _bridge(recovered, ink, scale)
+    if result:
+        return result
     raise error
+
+
+def _bridge(plan, ink, scale):
+    """Doors in the blank gaps that split a wall of a recovered plan."""
+    for floor in plan["floors"]:
+        drawn = dict(
+            floor,
+            px_per_m=floor["px_per_m"] * scale,
+            source_box=[value * scale for value in floor["source_box"]],
+        )
+        cad_openings.bridge(255 - ink, drawn)
+    return plan
 
 
 def _retry_thin_sills(ink, scale, width_m, previous):
