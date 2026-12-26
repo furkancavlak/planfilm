@@ -1,5 +1,6 @@
 """Open a drawing safely, whatever the user picked."""
 
+from io import BytesIO
 from pathlib import Path
 from struct import error as StructError
 
@@ -8,7 +9,7 @@ from PIL import Image, ImageOps
 
 def read_image(path, max_side):
     """Decode a bounded local raster, flatten transparency and honour orientation."""
-    if not isinstance(path, (str, Path)):
+    if not isinstance(path, (str, Path, BytesIO)):
         raise ValueError("PNG veya JPEG dosyası seçin.")
     try:
         with Image.open(path, formats=("JPEG", "PNG")) as source:

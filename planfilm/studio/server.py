@@ -1,5 +1,6 @@
 """A loopback-only workspace. Model calls require explicit opt-in on fresh uploads."""
 
+import base64
 import copy
 import json
 import os
@@ -24,6 +25,7 @@ from planfilm.agents import brief
 from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
 from planfilm.agents.contract import ROOT, digest, inspect, read_plan, require, validate
+from planfilm.reader import straight
 from planfilm.reader.vision import trace
 from planfilm.engine import find_blender, render, render_options, render_tour, tour_options, write
 from .flow import Flow
@@ -39,6 +41,7 @@ RAW_UPLOAD_ROUTES = (
     "/api/analyze",
     "/api/match",
     "/api/preview",
+    "/api/straight",
     "/api/flow/finish",
     "/api/ai/start",
     "/api/ai/direct",
@@ -501,6 +504,13 @@ class Workspace:
 
     def match_upload(self, raw, width=None):
         return reuse.summary(reuse.approved(self.root, reuse.source_key(raw), width))
+
+    def straighten(self, raw):
+        """A crooked or shaded drawing made straight, for the browser to go on with."""
+        if reuse.approved(self.root, reuse.source_key(raw), None):
+            return dict(image=None)  # its approved plan belongs to the picture as it is
+        better = straight.photo(raw)
+        return dict(image=None if better is raw else base64.b64encode(better).decode("ascii"))
 
     def _trace_upload(self, raw, width):
         with tempfile.TemporaryDirectory(dir=self.root) as folder:
@@ -1101,6 +1111,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/match":
                 width = float(q["width"][0]) if "width" in q else None
                 return self.reply(200, ws.match_upload(raw, width))
+            if p == "/api/straight":
+                return self.reply(200, ws.straighten(raw))
             if p == "/api/preview":
                 width = float(q.get("width", ["12"])[0])
                 find_approved = q.get("reuse", ["1"])
