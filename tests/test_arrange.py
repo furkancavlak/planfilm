@@ -311,6 +311,29 @@ class SeenTests(unittest.TestCase):
         self.assertGreater(total, 4)
         self.assertGreaterEqual(seen, total - 1)
 
+    def test_no_camera_looks_through_an_open_door_leaf(self):
+        from planfilm.building import doors
+
+        level = FoundInHousesTests.small("living", 5, 4, dict(wall=0, offset=2.5, width=1.8, kind="door"))
+        plan = arrange.dress({"floors": [level]}, RECORDS)
+        level = plan["floors"][0]
+        [level["leaves"]] = doors.standing(plan)
+        self.assertEqual(len(level["leaves"]), 2)
+        shot = cinematography.still(level, level["rooms"][0])
+        yaw = math.atan2(shot.target[1] - shot.eye[1], shot.target[0] - shot.eye[0])
+        for x1, y1, x2, y2 in level["leaves"]:
+            self.assertGreater(cinematography.off(*shot.eye[:2], x1, y1, x2, y2), 0.34)
+            ahead = [math.dist(shot.eye[:2], p) for p in ((x1, y1), (x2, y2))
+                     if abs(math.remainder(math.atan2(p[1] - shot.eye[1], p[0] - shot.eye[0]) - yaw, 2 * math.pi)) < 0.5]
+            self.assertFalse([a for a in ahead if a < 0.9])
+
+    def test_the_plaster_is_filmed_on_the_side_the_sun_reaches(self):
+        from planfilm.camera import edit
+        from planfilm.lighting import settings
+
+        self.assertEqual(edit.SUN, settings.OUTSIDE["bearing"])
+        self.assertEqual([edit._sunny(n) for n in ((0, 1), (-1, 0), (1, 0), (0, -1))], [True, True, False, False])
+
     def test_no_bush_stands_before_a_door_or_a_deep_window(self):
         import random
 

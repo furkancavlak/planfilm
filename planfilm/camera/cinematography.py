@@ -190,18 +190,23 @@ class _Scene:
                         (op["offset"] - half, op["offset"] + half, "window" if window else "open")
                     )
             self.walls.append((x1, y1, (x2 - x1) / length, (y2 - y1) / length, length, t / 2, gaps))
+        for x1, y1, x2, y2 in level.get("leaves", []):
+            length = math.hypot(x2 - x1, y2 - y1)
+            self.walls.append((x1, y1, (x2 - x1) / length, (y2 - y1) / length, length, 0.02, []))
         self.items = []
         # Pieces laid by a whole furniture set know their height and which side is the front.
         self.measured = any("model" in item for item in level.get("items", []))
         self.units, self.covers = [], []
-        for item in level.get("items", []):
+        # A stove stands as high as its pipe.
+        pipes = {s["host"] for s in level.get("dressing", []) if s["type"] == "rod" and s["r"] > 0.03}
+        for index, item in enumerate(level.get("items", [])):
             x, y, w, d = item["rect"]
             kind = item["kind"]
             self.items.append(
                 (
                     kind,
                     (x, y, x + w, y + d),
-                    item.get("tall", HEIGHT.get(kind, 0.8)),
+                    level["height"] if index in pipes else item.get("tall", HEIGHT.get(kind, 0.8)),
                     SUBJECT.get(kind, 0.4),
                     _front(item),
                 )
@@ -674,6 +679,13 @@ class _StillView(_View):
         return super().hit(k % TURN)
 
 
+def off(x, y, x1, y1, x2, y2):
+    """Distance from a point to a straight piece."""
+    dx, dy = x2 - x1, y2 - y1
+    u = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(x - x1 - u * dx, y - y1 - u * dy)
+
+
 def _free(level, x, y, rect, z, clearance, skip=None):
     """Whether a lens at (x, y, z) keeps ``clearance`` from walls and furniture."""
     wall, low, tall = clearance
@@ -687,6 +699,9 @@ def _free(level, x, y, rect, z, clearance, skip=None):
         u = max(0.0, min(length, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / length))
         px, py = x1 + (x2 - x1) * u / length, y1 + (y2 - y1) * u / length
         if math.hypot(x - px, y - py) < t / 2 + wall:
+            return False
+    for x1, y1, x2, y2 in level.get("leaves", []):
+        if off(x, y, x1, y1, x2, y2) < 0.35:
             return False
     for index, item in enumerate(level.get("items", [])):
         if index == skip or item["kind"] == "rug":

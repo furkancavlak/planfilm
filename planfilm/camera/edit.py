@@ -199,6 +199,8 @@ def _interior_free(level, rects, eye, wall=0.3, tall=0.3):
         px, py = x1 + (x2 - x1) * u / length, y1 + (y2 - y1) * u / length
         if math.hypot(x - px, y - py) < t / 2 + wall:
             return False
+    if any(cinematography.off(x, y, *leaf) < 0.25 for leaf in level.get("leaves", [])):
+        return False
     for item in level.get("items", []):
         if item["kind"] == "rug":
             continue
@@ -453,7 +455,9 @@ def _build_setups(plan, site, number, slices, staged):
     windows = sorted(
         (w for w in house.windows if w["n"][1] > 0.5),
         key=lambda w: (-w["width"], abs(w["centre"][0] - cx)),
-    ) or sorted(house.windows, key=lambda w: -w["width"])
+    ) or sorted(  # none in front: a side the evening sun reaches, else the wall is black
+        house.windows, key=lambda w: (not _sunny(w["n"]), -w["width"])
+    )
     for w in windows[:4]:
         (wx, wy), (nx, ny) = w["centre"], w["n"]
         z = (w["sill"] + w["head"]) / 2
@@ -497,6 +501,15 @@ def _before_door(s, door, posts):
                 turn = math.remainder(math.atan2(post[1] - eye[1], post[0] - eye[0]) - aim, 2 * math.pi)
                 worst = max(worst, 0.42 - abs(turn))
     return round(worst, 2)
+
+
+SUN = 247  # bearing of the film's sun, as in lighting/settings.py
+
+
+def _sunny(normal):
+    """Whether the film's sun shines on a wall that faces this way."""
+    a = math.radians(SUN)
+    return normal[0] * math.sin(a) - normal[1] * math.cos(a) > 0.25
 
 
 def _exterior(site, number, frames, title, variant, scene):
