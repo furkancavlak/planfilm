@@ -88,6 +88,22 @@ def _bars(solid, weight):
     return lines
 
 
+def _piers(solid, walls, weight):
+    """Square pieces of wall between two windows, once in each direction."""
+    lines = []
+    # The panes run from one pier to the next.
+    core = np.ones((max(3, round(0.6 * weight)),) * 2, np.uint8)
+    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, core)
+    _, _, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    for x, y, w, h, area in stats[1:].tolist():
+        if 0.6 * weight <= min(w, h) and max(w, h) <= 1.8 * weight and area > 0.75 * w * h:
+            if walls[y + h // 2, x + w // 2]:
+                continue
+            lines.append(Line(False, y + h // 2, x, x + w - 1, h))
+            lines.append(Line(True, x + w // 2, y, y + h - 1, w))
+    return lines
+
+
 def _meets(line, tip, other, slack):
     """Whether a crossing wall stands at this end of a wall."""
     return (
@@ -108,7 +124,7 @@ def _settle(lines, slack):
     return [line for line in lines if line.end > line.start]
 
 
-def _held(sheet, lines):
+def _held(sheet, lines, piers=()):
     """The bars that belong to a house. Heavy letters touch nothing and line up with no wall."""
 
     ppm, slack = sheet.ppm, sheet.slack
@@ -126,19 +142,26 @@ def _held(sheet, lines):
             high - low <= WIDEST_WINDOW * ppm and _between(sheet, line, low + 1, high) in ("window", "sill")
         )
 
+    def aligned(line, wall):
+        return (
+            wall.vertical == line.vertical
+            and abs(wall.axis - line.axis) <= near
+            and beside(line, wall)
+        )
+
+    near = max(2, slack / 3)
     sizes = [line.length + sum(o.length for o in lines if touch(line, o)) for line in lines]
     walls = [line for line, size in zip(lines, sizes) if size >= 1.5 * ppm]
-    rest = [line for line, size in zip(lines, sizes) if size < 1.5 * ppm]
-    fresh, near = walls, max(2, slack / 3)
+    rest = [line for line, size in zip(lines, sizes) if size < 1.5 * ppm] + list(piers)
+    fresh = walls
     while fresh:
         # Piers between windows hold on to each other, from the wall outwards.
-        fresh = [
+        # The pier at a corner also begins the wall round the corner.
+        fresh = [line for line in rest if any(aligned(line, o) for o in fresh)] or [
             line
             for line in rest
-            if any(
-                o.vertical == line.vertical and abs(o.axis - line.axis) <= near and beside(line, o)
-                for o in fresh
-            )
+            if any(touch(line, wall) for wall in walls)
+            and any(aligned(line, o) for o in rest if o is not line)
         ]
         walls = walls + fresh
         rest = [line for line in rest if line not in fresh]
@@ -491,7 +514,7 @@ def _traced(ink, ppm, level, solid):
         return None
     sheet = _Sheet(ink, solid, _painted(solid.shape, lines), ppm, level, slack)
     lines = solid_trace._merge(solid_trace._snap_axes(lines, slack), 2)
-    lines = _held(sheet, _settle(lines, slack))
+    lines = _held(sheet, _settle(lines, slack), _piers(solid, sheet.walls, weight))
     if not 4 <= len(lines) <= 300:
         return None
     bars = _houses(_close(sheet, lines), slack)[0]
@@ -520,6 +543,10 @@ def _explained(solid, weight, lines):
     size = max(2, round(0.6 * weight))
     heavy = cv2.morphologyEx(solid[house], cv2.MORPH_OPEN, np.ones((size, size), np.uint8)) > 0
     walls = _painted(solid.shape, lines, weight // 2 + 1)[house] > 0
+    # A chimney is a block, far wider than any wall.
+    block = np.ones((max(3, round(1.7 * weight)),) * 2, np.uint8)
+    chimneys = cv2.morphologyEx(solid[house], cv2.MORPH_OPEN, block)
+    walls |= cv2.dilate(chimneys, np.ones((2 * weight + 1,) * 2, np.uint8)) > 0
     return np.count_nonzero(heavy & ~walls) <= UNEXPLAINED * np.count_nonzero(heavy)
 
 
@@ -584,14 +611,17 @@ def _openings(floor, bars, ppm):
             if all(sides):
                 kind = "door" if kind in ("door", "leaf") else "passage"
             elif kind not in ("door", "leaf"):
-                kind = "window" if kind in ("window", "sill") or width > 1.6 else "blank"
+                kind = kind if kind in ("window", "sill") else "window" if width > 1.6 else "blank"
             entry |= kind == "door" and not all(sides)
             found.append([index, kind, offset, width])
-    openings = []
+    openings, sills = [], []
     for index, kind, offset, width in found:
         if kind in ("blank", "leaf"):
             kind = ("window" if kind == "leaf" else "passage") if entry else "door"
             entry = True
+        if kind == "sill":
+            sills.append(len(openings))
+            kind = "window"
         window = kind == "window"
         openings.append(
             dict(
@@ -603,7 +633,26 @@ def _openings(floor, bars, ppm):
                 height=1.38 if window else 2.18,
             )
         )
-    return openings
+    return openings, [] if entry else sills
+
+
+def _entrance(floor, sills):
+    """A house has a way in. Without a leaf it is the gap with a single line across, a doorstep."""
+    best = None
+    for index in sills:
+        opening = floor["openings"][index]
+        if not 0.7 <= opening["width"] <= 2.0:
+            continue
+        x, y = orient.door_center(floor["walls"][opening["wall"]], opening["offset"])
+        beside = ((0.35, 0), (-0.35, 0), (0, 0.35), (0, -0.35))
+        rooms = filter(None, (orient._room(floor, x + dx, y + dy) for dx, dy in beside))
+        likely = ("hall", "stairs", "living", "other", "kitchen")
+        ranks = [likely.index(room["kind"]) for room in rooms if room["kind"] in likely]
+        order = min(ranks, default=len(likely)), abs(opening["width"] - 0.95)
+        if best is None or order < best[0]:
+            best = order, opening
+    if best:
+        best[1].update(kind="door", sill=0, height=2.18)
 
 
 def read(ink, scale, width_m, hollow=False):
@@ -657,8 +706,10 @@ def read(ink, scale, width_m, hollow=False):
         )
         if open_:
             floor["approximate"] = True
-        floor["openings"] = _openings(floor, bars, ppm)
+        floor["openings"], sills = _openings(floor, bars, ppm)
         floor["rooms"] = refine(255 - ink, floor, read_rooms(255 - ink, floor, index))
+        if not index:
+            _entrance(floor, sills)
         for cell, hint in cues(ink, floor).items():
             floor["rooms"][cell]["layout_hint"] = hint
         floor["px_per_m"] = round(ppm / scale, 6)
