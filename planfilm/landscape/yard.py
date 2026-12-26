@@ -31,6 +31,7 @@ CANOPY = 1.46  # radius of the open parasol
 FACE = 0.3  # from the edge of a room to the outside of its stone wall, and a little air
 TERRACE, DINING = 2.8, 4.2  # depth of the two paved places
 BESIDE, JOINT = 0.12, 0.02  # from the front path to what stands beside it, and to its paving
+STRIP = 0.5  # ground narrower than this between path and paving is paved too
 STEPS = 0.78
 POOL = (2.8, 6.4)
 PERGOLA = 6.5
@@ -199,13 +200,17 @@ def _pave(yard, x0, x1, end, name):
 def _join(yard):
     """Lay the paving beside the front path up to the path, so no strip of earth shows between."""
     x, _, w, _ = yard.path
-    for area in yard.paving:
-        a, _, b, _ = area["rect"]
-        if 0 < x - (a + b) < BESIDE + 0.01:
-            area["rect"][2] = round(x - JOINT - a, 4)
-        elif 0 < a - (x + w) < BESIDE + 0.01:
-            area["rect"][0] = round(x + w + JOINT, 4)
-            area["rect"][2] = round(a + b - area["rect"][0], 4)
+    rects = [area["rect"] for area in yard.paving]
+    left = [r for r in rects if 0 < x - (r[0] + r[2]) < STRIP]
+    right = [r for r in rects if 0 < r[0] - (x + w) < STRIP]
+    if left:
+        near = max(left, key=lambda r: r[0] + r[2])
+        near[2] = round(x - JOINT - near[0], 4)
+    if right:
+        near = min(right, key=lambda r: r[0])
+        end = near[0] + near[2]
+        near[0] = round(x + w + JOINT, 4)
+        near[2] = round(end - near[0], 4)
 
 
 def _water(yard, parts, place):
