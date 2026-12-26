@@ -295,6 +295,39 @@ class OddRoomTests(unittest.TestCase):
 class SeenTests(unittest.TestCase):
     """What the film shows of a laid house."""
 
+    def test_the_worktops_of_one_run_are_level_and_meet(self):
+        pairs = turns = 0
+        for seed in range(20):
+            for level in arrange.dress(house(seed), RECORDS)["floors"]:
+                units = [i for i in level["items"] if RECORDS.get(i.get("model"), {}).get("counter")]
+                ends = []
+                for i in units:
+                    high, left, right = RECORDS[i["model"]]["counter"]
+                    self.assertAlmostEqual(high * i.get("stretch", [1, 1, 1])[2], 0.912, delta=0.001)
+                    x, y, w, d = i["rect"]
+                    low, wide = (x, w) if i["rotation"] % 180 == 0 else (y, d)
+                    if i["rotation"] in (180, 270):
+                        left, right = right, left
+                    ends.append((i["rotation"], low + left, low + wide - right))
+                for turn, _, high in ends:
+                    for other, low, _ in ends:
+                        if turn == other and abs(low - high) < 0.06:
+                            pairs, turns = pairs + 1, turns | 1 << turn // 90
+                            self.assertLess(abs(low - high), 0.008)
+        self.assertGreater(pairs, 8)
+        self.assertEqual(turns, 15)  # along each of the four walls
+
+    def test_a_seat_keeps_elbow_room_from_another_group(self):
+        desk = arrange.Arranger(room(), RECORDS)
+        desk.room = desk.level["rooms"][0]
+        desk.put(piece("armchair", 2.5, 2.0, group=1))
+        half = sum(RECORDS[n]["size_m"][0] for n in ("armchair", "dining_chair")) / 2
+        chair = {"kind": "chair", **{k: v for k, v in piece("dining_chair", 2.5 + half + 0.1, 2.0, group=2).items() if k != "kind"}}
+        self.assertFalse(desk.fits(chair))
+        self.assertTrue(desk.fits({**chair, "group": 1}))
+        chair["rect"][0] += 0.2
+        self.assertTrue(desk.fits(chair))
+
     def test_the_kitchen_is_photographed_with_its_range_in_view(self):
         seen = total = 0
         for seed in range(6):
