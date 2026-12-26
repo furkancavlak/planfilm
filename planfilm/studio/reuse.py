@@ -12,6 +12,7 @@ from PIL import Image
 
 from planfilm.agents.contract import number, read_plan, require, validate
 from planfilm.engine import write
+from planfilm.shared.image import PIXELS, TOO_LARGE
 
 IMAGE_LIMIT = 24 * 1024**2
 WIDTH_TOLERANCE = 0.010000001
@@ -40,10 +41,7 @@ def source_key(raw):
 def image_suffix(raw):
     try:
         with Image.open(BytesIO(raw), formats=("PNG", "JPEG")) as image:
-            require(
-                image.width * image.height <= 40_000_000,
-                "Görsel en fazla 40 milyon piksel olabilir.",
-            )
+            require(image.width * image.height <= PIXELS, TOO_LARGE)
             suffix = ".png" if image.format == "PNG" else ".jpg"
             image.verify()
             return suffix
