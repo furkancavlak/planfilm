@@ -221,11 +221,14 @@ def _corners(walls, kinds, images):
             spots = [seat + s * 0.1 * k for k in range(8) for s in (1, -1)]
             found += [(abs(c - seat), n, side, c) for n, c in enumerate(spots) if walls.free(room, side, c, 0.78, 1.25, 2.11)]
         if found:
-            times = [s["image"] for s in walls.out if s["type"] == "art"]
-            here = {s["image"] for s in walls.out if s["type"] == "art" and s["room"] == room}
-            image = min((v for v in images if v != "t3" and v not in here), key=times.count, default=None)
+            _, _, side, c = min(found, key=lambda f: f[:2])
+            art, spot = [s for s in walls.out if s["type"] == "art"], side.point(c, 0)
+            times = [s["image"] for s in art]
+            here = {s["image"] for s in art if s["room"] == room}
+            # The picture seen least; of those the one whose twin hangs farthest away.
+            image = min((v for v in images if v != "t3" and v not in here), default=None, key=lambda v: (
+                times.count(v), -min((math.dist(s["at"], spot) for s in art if s["image"] == v), default=99)))
             if image:
-                _, _, side, c = min(found, key=lambda f: f[:2])
                 walls.hang("art", room, side, c, 0.62, 0.86, 1.25, image=image)
 
 
