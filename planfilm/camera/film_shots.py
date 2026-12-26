@@ -25,6 +25,7 @@ ROOMS = 5
 GARDEN_SHOT = 96  # each near view of a planned garden
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
+NEAR_BLOOM = 1.6  # metres a climbing plant in the picture keeps from the lens
 TOTAL = 52  # seconds the rooms are stretched towards
 # The tree by the house may hide this share of the walls at most, in any view of it.
 COVER = 0.05
@@ -503,10 +504,17 @@ def garden(plan, scene):
                 for back in (2.75, 3.1, 3.5, 4.0, 4.5) for k in (28, 20, 36, 10, 44, 0, -10, -20, -30, -40)]
         posts = laid["pergola"]["posts"] if laid["pergola"] else []
 
+        blooms = [(*(a + (b - a) * k / 4 for a, b in zip(p, q)), thick) for path, thick, _ in laid["vines"]
+                  for p, q in zip(path, path[1:]) for k in range(5)]
+
+        def aside(eye, point):
+            return abs(math.remainder(_heading(eye, point) - _heading(eye, aim), 2 * math.pi))
+
         def screened(eye):
-            """How far posts stand into the middle of the picture; near places first."""
-            turns = (abs(math.remainder(_heading(eye, post) - _heading(eye, aim), 2 * math.pi)) for post in posts)
-            return round(sum(max(0.0, 0.55 - turn) for turn in turns) * 4 + eye[1] - table[1])
+            """How far posts stand into the middle of the picture and flowers hang before the lens; near places first."""
+            close = max((NEAR_BLOOM + thick - math.dist(eye, (x, y, z)) for x, y, z, thick in blooms
+                         if aside(eye, (x, y)) < 0.85 and abs(z - eye[2]) < 0.6 * math.dist(eye[:2], (x, y)) + thick), default=0)
+            return round(sum(max(0.0, 0.55 - aside(eye, post)) for post in posts) * 4 + max(0, close) * 6 + eye[1] - table[1])
 
         options.append([("Bahçe sofrası", eye, aim, 20) for eye in sorted(eyes, key=screened)])
     for choices in options:
