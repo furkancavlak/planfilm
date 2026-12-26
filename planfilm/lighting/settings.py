@@ -64,8 +64,9 @@ METER = dict(
 )
 
 
-# An outside setup with less than this share of its walls in the sun counts as shaded.
-SHADED = 0.25
+# An outside setup with less than this share of its walls in the sun counts as shaded. A
+# side wall in shadow has the garden beside it in shadow too: a dark third of the picture.
+SHADED = 0.55
 
 
 def scene_light(plan, inside):
