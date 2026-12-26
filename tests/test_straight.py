@@ -70,6 +70,14 @@ def shaded(image):
     return Image.fromarray((pixels * np.linspace(0.6, 1, pixels.shape[1])[None, :, None]).astype(np.uint8))
 
 
+def on_table(image, colour):
+    """The sheet on a table of this colour, a little of which shows on every side."""
+    grain = np.random.default_rng(1).normal(0, 6, (image.height + 200, image.width + 200, 1))
+    table = Image.fromarray(np.clip(np.array(colour) + grain, 0, 255).astype(np.uint8))
+    table.paste(image, (100, 100))
+    return table
+
+
 def lean(data):
     """Degrees that half and four fifths of the long lines lean at most."""
     grey = np.asarray(Image.open(io.BytesIO(data)).convert("L"))
@@ -124,6 +132,39 @@ class StraightTests(unittest.TestCase):
         usual = read(raw(drawing()))
         self.assertEqual(usual, (3, 3, 2))
         self.assertEqual(read(straight.photo(raw(shaded(tipped(turned(drawing(), -2), 0.03))))), usual)
+
+    def test_the_table_round_a_sheet_is_left_out(self):
+        usual = read(raw(drawing()))
+        for name, colour in (("dark", (60, 45, 35)), ("oak", (150, 115, 80)), ("light", (205, 200, 195))):
+            for change in (lambda image: image, lambda image: shaded(image.rotate(2, fillcolor=colour, resample=Image.Resampling.BICUBIC))):
+                with self.subTest(table=name):
+                    better = straight.photo(raw(change(on_table(drawing(), colour))))
+                    pixels = np.asarray(Image.open(io.BytesIO(better)).convert("L"))
+                    self.assertGreater(min(pixels[:40].min(), pixels[:, :40].min(), pixels[-40:].min(), pixels[:, -40:].min()), 200)
+                    self.assertEqual(read(better), usual)
+
+    def test_a_house_on_a_coloured_ground_is_no_sheet(self):
+        house = drawing().crop((80, 80, 1081, 781))
+        thin = Image.new("RGB", (1000, 700), "white")
+        ImageDraw.Draw(thin).rectangle((0, 0, 999, 699), outline=(20, 20, 20), width=10)
+        for name, image, grain in (("thick", house, 0), ("thin", thin, 0), ("thin, scanned", thin, 6)):
+            with self.subTest(walls=name):
+                noise = np.random.default_rng(1).normal(0, grain, (860, 1160, 1))
+                ground = Image.fromarray(np.clip(np.array((190, 200, 180)) + noise, 0, 255).astype(np.uint8))
+                ground.paste(image, (80, 80))
+                data = raw(ground)
+                self.assertIs(straight.photo(data), data)
+
+    def test_two_storeys_on_cards_side_by_side_both_stay(self):
+        for grain in (0, 6):
+            with self.subTest(grain=grain):
+                card = drawing()
+                page = np.random.default_rng(1).normal(0, grain, (card.height + 320, 2 * card.width + 480, 1))
+                page = Image.fromarray(np.clip(np.array((150, 140, 130)) + page, 0, 255).astype(np.uint8))
+                for x in (160, card.width + 320):
+                    page.paste(card, (x, 160))
+                data = raw(page)
+                self.assertIs(straight.photo(data), data)
 
     def test_a_slanted_house_is_left_as_it_is(self):
         w, h = drawing().size
