@@ -308,7 +308,7 @@ class Builder:
             beam("Pergola lath", w + 0.1, (0.014, 0.022), Matrix.Translation((x - 0.05, -y - 0.4 - 0.4 * i, top + 0.012)) @ along, 0.42 + 0.1 * i / max(1, rows))
 
     def parasol(self, x, y, turn):
-        teak, high, reach = self.mats["garden teak"], 2.35, 1.45
+        teak, high, reach = self.mats["garden teak"], 2.35, ground.CANOPY - 0.01
         pole = Shape()
         pole.lathe([(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.25, 0.07), (0.05, 0.08), (0.05, 0.22), (0.0, 0.22)], self.mats["travertine"])
         pole.tube([(0, 0, 0.05), (0, 0, high + 0.13)], 0.022, teak, 14)

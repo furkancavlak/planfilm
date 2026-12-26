@@ -167,7 +167,7 @@ def _check_asset(spec, need, label):
     cloth = spec.get("fabric")
     need(cloth is None or (isinstance(cloth, dict) and cloth.get("key") in COLOURS and all(
         isinstance(cloth.get(k), list) and cloth[k] and all(map(_hex, cloth[k])) for k in ("like", "unlike"))), label + " fabric")
-    for key, low, high in (("tone", 0, 2), ("fire", -20, 20)):
+    for key, low, high in (("tone", 0, 2), ("fire", -20, 20), ("counter", 0, 1.2)):
         value = spec.get(key)
         need(value is None or (isinstance(value, list) and len(value) == 3 and all(
             type(v) in (int, float) and low <= v <= high for v in value)), label + " " + key)

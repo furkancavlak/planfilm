@@ -181,7 +181,10 @@ def poor(plan, shot):
     eye = edit._shift(pose.eye, 0, 0, -base)
     room = level["rooms"][shot.room]
     blank = cinematography.assess(level, eye, pose.yaw, shot.lens, room)["blank"]
-    return blank > 0.1 or cinematography.blocked(level, eye, pose.yaw, shot.lens) > 0.12
+    # The wall behind a range and a sink in full view carries tiles, a hood and shelves,
+    # and the tall piece beside them is the fridge.
+    most, tall = (0.3, 0.25) if cinematography.cooks(level, eye, pose.yaw, shot.lens, room) > 0.65 else (0.1, 0.12)
+    return blank > most or cinematography.blocked(level, eye, pose.yaw, shot.lens) > tall
 
 
 def kitchen(plan, frames, scene, avoid=(), only=None):

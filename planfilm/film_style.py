@@ -13,7 +13,7 @@ import json
 import statistics
 from pathlib import Path
 
-from planfilm.building import footprint
+from planfilm.building import doors, footprint
 from planfilm.furniture import arrange, packs, styling
 from planfilm.landscape import yard
 
@@ -121,6 +121,8 @@ def dress(plan):
     records = packs.full(out)
     if records:
         out = arrange.dress(out, records)
+        # Open door leaves are in the way of a camera like any wall.
+        out["floors"] = [{**level, "leaves": leaves} for level, leaves in zip(out["floors"], doors.standing(out))]
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
     # Seating groups get the rug and the armchair a finished room has.
