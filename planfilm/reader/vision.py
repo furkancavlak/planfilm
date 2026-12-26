@@ -876,9 +876,13 @@ def _stack(notes, read):
 def _trace_sheet(ink, scale, width_m, colours, ground=True):
     from . import thick
 
-    filled = thick.read(ink, scale, width_m)
-    if filled and all(map(_settled, filled["floors"])):
-        return filled
+    # First take the walls for filled bars, then for pairs of outlines.
+    barred = []
+    for hollow in (False, True):
+        found = thick.read(ink, scale, width_m, hollow)
+        if found and all(map(_settled, found["floors"])):
+            return found
+        barred += [found] if found else []
     plan = error = None
     try:
         plan = _read(ink, scale, width_m, colours, ground)
@@ -905,8 +909,9 @@ def _trace_sheet(ink, scale, width_m, colours, ground=True):
             elif _clearer(shaded, plan):
                 _borrow_names(shaded, plan)
                 plan = shaded
-    if filled and (plan is None or _clearer(filled, plan)):
-        return filled
+    for found in barred:
+        if plan is None or _clearer(found, plan):
+            plan = found
     if plan is None:
         raise error
     return plan

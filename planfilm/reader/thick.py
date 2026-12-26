@@ -1,4 +1,4 @@
-"""Plans whose walls are filled bars, clearly heavier than every other line.
+"""Plans whose walls are bars, filled or drawn as two outlines, heavier than every other line.
 
 Only the bars are walls here. What the drawing puts between the ends of two bars says
 what the gap is: panes make a window, the arc of a leaf a door, nothing a passage.
@@ -421,8 +421,58 @@ def _apart(ink, ppm):
         yield from cut(column, False)
 
 
-def trace(ink, ppm):
-    """Walls with their gaps, the largest house of a drawing; None without filled walls."""
+def _hollow(ink, ppm, faint):
+    """The strips of paper between the two outlines of a wall, or None without any."""
+    line = (ink > faint).astype(np.uint8)
+    # The end of a wall at a door is often drawn as two ticks with paper between them.
+    tick, gap = max(4, round(0.025 * ppm)), max(5, round(0.15 * ppm))
+    ends = np.zeros_like(line)
+    for a, b in (((1, tick), (1, gap)), ((tick, 1), (gap, 1))):
+        strokes = cv2.morphologyEx(line, cv2.MORPH_OPEN, np.ones(a, np.uint8))
+        ends |= cv2.morphologyEx(strokes, cv2.MORPH_CLOSE, np.ones(b, np.uint8))
+    line |= ends
+    paper = 1 - line
+    count, names, stats, _ = cv2.connectedComponentsWithStats(paper, connectivity=4)
+    depth = cv2.distanceTransform(paper, cv2.DIST_L2, 3)
+    deepest = np.zeros(count, np.float32)
+    np.maximum.at(deepest, names.ravel(), depth.ravel())
+    length = stats[:, cv2.CC_STAT_AREA] / np.maximum(1, 2 * deepest)
+    strip = (deepest <= 0.2 * ppm) & (deepest >= max(1.5, 0.012 * ppm)) & (length > 1.2 * deepest)
+    strip[0] = False
+    if not strip.any():
+        return None
+    # Two strips side by side are the panes of a window or the treads of a stair, not walls.
+    panes = np.zeros(count, bool)
+    long, short = stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]
+    for grid, along, over in ((names, long, short), (names.T, short, long)):
+        reach = max(4, round(0.03 * ppm))
+        edge = grid[:-reach] * (grid[1 : 1 - reach] == 0)
+        beyond = np.zeros_like(edge)
+        for step in range(2, reach + 1):
+            ahead = grid[step : len(grid) - reach + step]
+            beyond = np.where(beyond == 0, ahead, beyond)
+        pair = strip[edge] & strip[beyond]
+        for side in (edge, beyond):
+            shared = np.bincount(side[pair], minlength=count)
+            panes |= (shared > 0.5 * along) & (along > 1.5 * over)
+    strip &= ~panes
+    solid = strip[names].astype(np.uint8)
+    # Take the outlines in as well.
+    grown = cv2.dilate(solid, np.ones((3, 3), np.uint8))
+    for _ in range(max(1, round(0.02 * ppm))):
+        grown = cv2.dilate(grown, np.ones((3, 3), np.uint8)) & (line | grown)
+    return grown
+
+
+def trace(ink, ppm, hollow=False):
+    """Walls with their gaps, the largest house of a drawing; None without such walls."""
+    if hollow:
+        for faint in (60, 20):
+            solid = _hollow(ink, ppm, faint)
+            bars = None if solid is None else _traced(ink, ppm, 120.0, solid)
+            if bars:
+                return bars
+        return None
     for level in _levels(ink):
         bars = _traced(ink, ppm, level, (ink >= level).astype(np.uint8))
         if bars:
@@ -473,7 +523,7 @@ def _explained(solid, weight, lines):
     return np.count_nonzero(heavy & ~walls) <= UNEXPLAINED * np.count_nonzero(heavy)
 
 
-def storeys(ink, width_m):
+def storeys(ink, width_m, hollow=False):
     """The traced storeys of a sheet with their corner on it."""
     from . import vision
 
@@ -483,7 +533,7 @@ def storeys(ink, width_m):
     found = []
     for left, top, right, bottom in _apart(ink, ppm):
         if min(right - left, bottom - top) > 2 * ppm:
-            bars = trace(ink[top:bottom, left:right], ppm)
+            bars = trace(ink[top:bottom, left:right], ppm, hollow)
             if bars:
                 found.append((left, top, bars))
     most = max((sum(b.line.length for b in bars) for _, _, bars in found), default=0)
@@ -556,12 +606,12 @@ def _openings(floor, bars, ppm):
     return openings
 
 
-def read(ink, scale, width_m):
+def read(ink, scale, width_m, hollow=False):
     """A plan of the sheet from its filled walls, or None when they close no rooms."""
     from . import vision
 
     traced = []
-    for left, top, bars in storeys(ink, width_m):
+    for left, top, bars in storeys(ink, width_m, hollow):
         lines = [bar.line for bar in bars]
         xs0, ys0, xs1, ys1 = zip(*(line.coords() for line in lines))
         bounds = (min(xs0), min(ys0), max(xs1), max(ys1))
