@@ -192,8 +192,11 @@ def _blank_door(ink, floor, doors):
 
     Furniture beside a window can look like the leaf of a door. The panes fill the gap.
     """
-    if not doors or _filled(ink, floor, doors[0]) < 0.8:
+    crossed = [door for door in doors if _filled(ink, floor, door) >= 0.8]
+    if not doors or doors[0] not in crossed:
         return doors
+    if len(crossed) < len(doors):
+        return [door for door in doors if door not in crossed] + crossed
     gaps = [
         op
         for op in vision.detect_openings(255 - ink, floor)

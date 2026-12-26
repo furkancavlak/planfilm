@@ -109,6 +109,7 @@ class RecoveryTest(unittest.TestCase):
         # A door drawn in a clean gap stays, and so does one without another gap.
         drawn = dict(found, offset=2.45)
         self.assertEqual(recovery._blank_door(ink, floor, [drawn]), [drawn])
+        self.assertEqual(recovery._blank_door(ink, floor, [found, drawn]), [drawn, found])
         ink[342:351, 150:195] = 240
         self.assertEqual(recovery._blank_door(ink, floor, [found]), [found])
 
