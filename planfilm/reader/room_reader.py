@@ -944,8 +944,11 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
             siblings = by_name[room["name"]]
             if len({(hit.kind, hit.name) for hit in siblings}) == 1:
                 label = siblings[0]
-                entrances = _entrances(room, floor)
-                if entrances >= 2 and (label.kind == "stairs" or _corridor(room, floor)):
+                if label.kind != "hall" and (
+                    _corridor(room, floor)
+                    or label.kind == "stairs"
+                    and _entrances(room, floor) >= 2
+                ):
                     # A room open to the hall lends it no name: the other rooms open onto it.
                     room.update(kind="hall", name="Hol")
                     continue
