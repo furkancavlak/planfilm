@@ -426,6 +426,23 @@ class Floor:
         return any(self.parts.get(c) in self.ways_found for p in spots for c in self._around(p, x0, y0))
 
 
+def astray(item, points, slack=0.02):
+    """How a built piece differs from its place in the plan, or None.
+
+    ``points`` are the corners of its box in the scene as (x, y, z) in plan metres."""
+    turn = math.radians(item.get("yaw", item.get("rotation", 0)))
+    cx, cy = middle(item)
+    c, s = math.cos(turn), math.sin(turn)
+    own = [((x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s, z) for x, y, z in points]
+    w, d = item["rect"][2:]
+    if item.get("rotation", 0) % 180:
+        w, d = d, w
+    z = item.get("z", 0.0)
+    want = (-w / 2, w / 2), (-d / 2, d / 2), (z, z + item["tall"])
+    off = max(max(abs(min(p[k] for p in own) - low), abs(max(p[k] for p in own) - high)) for k, (low, high) in enumerate(want))
+    return f"plandaki yerinden ya da ölçüsünden {round(off * 100)} cm farklı" if off > slack else None
+
+
 def faults(level, items=None, records=None):
     """Every ``Fault`` of a furnished floor; an empty list means it is fine."""
     items = level.get("items", []) if items is None else items

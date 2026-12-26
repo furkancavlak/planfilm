@@ -249,6 +249,9 @@ def load(plan):
     return check({**pack, "slots": slots, "assets": assets})
 
 
+MISMATCH = "PlanFilm: sahne plana uymuyor:"  # the line the engine looks for in a failed render's log
+
+
 def full(plan):
     """{id: record} of a pack that lays its own rooms, or None for every other plan.
 

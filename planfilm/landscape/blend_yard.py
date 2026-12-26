@@ -594,6 +594,7 @@ def build(model, yard):
     _palette(model, builder.lit)
     for step in (builder.stones, builder.pool, builder.pergola, builder.pieces, builder.beds, builder.boxes, builder.vines, builder.fruit, builder.strings):
         step()
+    blend_packs.audit(yard["items"], lambda item: "Bahçe:")
     return builder.made
 
 
