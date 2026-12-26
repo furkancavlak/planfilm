@@ -481,6 +481,7 @@ function begin(origin,plan,analysis){
     $('extras').append(label)
     if(id==='layout')input.onchange=overview
   }
+  roomNames()
   const report=analysis?.direction
   // The layout dropdown (recommendation preselected, bare plan included) replaces the
   // bare-plan checkbox when agents ran. Nothing is applied before the user approves.
@@ -494,6 +495,53 @@ function begin(origin,plan,analysis){
   // A model run may have finished while the plan was still being traced.
   if(origin==='upload'&&ai.job?.token&&ai.job.token===analysis?.token)aiAdopt(ai.job)
   return requestPage(true)
+}
+// What each room is and, when the drawing shows none, where the front door stands. The answers
+// go back with the drawing; the server furnishes the same reading again.
+function roomNames(){
+  const el=$('roomNames'),found=source==='upload'&&upload?.rooms
+  el.replaceChildren()
+  el.hidden=!found
+  if(!found)return
+  const unread=found.floors.flatMap(f=>f.rooms).filter(r=>!r.known&&r.area>=3).length,door=found.entrance
+  el.open=!!door||!!unread&&!upload.named
+  const title=[door?'Giriş kapısını seç':null,unread&&!upload.named?unread+' odanın adını kontrol et':null].filter(Boolean).join(', ')
+  el.append(node('summary',title||'Oda adları'))
+  if(unread)el.append(node('p','Bu odaların adı çizimden okunamadı, ne oldukları tahmin edildi. Yanlış olanı düzelt; mobilya buna göre yerleşir.'))
+  const rows=[]
+  const select=(label,options,value)=>{
+    const row=node('label',label),box=node('select')
+    for(const [id,text] of options)box.add(new Option(text,id))
+    box.value=value
+    row.append(box)
+    el.append(row)
+    return box
+  }
+  const size=n=>String(n).replace('.',',')+' m²'
+  for(const [i,level] of found.floors.entries()){
+    if(found.floors.length>1)el.append(node('strong',level.name))
+    for(const r of level.rooms)
+      rows.push([i,r.room,select(r.name+' · '+size(r.area),Object.entries(found.choices),r.kind)])
+  }
+  let entry=null
+  if(door){
+    const rooms=found.floors[0].rooms.filter(r=>door.includes(r.room))
+    el.append(node('strong','Giriş kapısı'))
+    el.append(node('p',rooms.length?'Çizimde giriş kapısı bulunamadı. Film için kapının hangi odaya açıldığını seç.':
+      'Çizimde giriş kapısı bulunamadı ve dış duvarlarda kapıya yer yok. Kapıyı editörde ekleyebilirsin.'))
+    if(rooms.length)entry=select('Kapının açıldığı oda',[['','Seç'],...rooms.map(r=>[r.room,r.name+' · '+size(r.area)])],'')
+  }
+  const apply=button('Odaları onayla',()=>run(async()=>{
+    const answers={rooms:rows.map(([f,room,box])=>[f,room,box.value]),entrance:entry?.value?Number(entry.value):null}
+    const {width}=upload
+    const analysis=await api('preview?width='+width+'&reuse=0&token='+encodeURIComponent(upload.token)+
+      '&answers='+encodeURIComponent(JSON.stringify(answers)),file)
+    aiDrop()
+    Object.assign(analysis,{file,width,named:true,at:Date.now(),variants:variantPlans(analysis.variants,analysis.direction)})
+    await begin('upload',analysis.plan,analysis)
+  },'Odalar yeniden döşeniyor…'))
+  apply.type='button'
+  el.append(apply)
 }
 async function requestPage(fresh=false){
   show(2)

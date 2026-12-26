@@ -199,6 +199,12 @@ footer svg{width:16px;height:16px}
 .direction label{margin:10px 0 0;font-size:13px}
 .direction select{padding:8px 10px;font-size:14px;margin-top:4px}
 .direction>details{margin-top:4px}
+#request .room-names{padding:10px 14px}
+.room-names p{margin:8px 0 0;font-size:13px}
+.room-names>strong{display:block;margin-top:14px}
+.room-names label{display:grid;grid-template-columns:1fr minmax(130px,45%);align-items:center;gap:10px;margin-top:8px}
+.room-names select{margin-top:0}
+.room-names>button{margin:14px 0 4px;background:var(--teal);color:#fff;border-radius:9px;padding:9px 16px;font-weight:650}
 .before-after{display:flex;align-items:stretch;gap:8px;margin:10px 0 2px}
 .before-after>div{flex:1;min-width:0;border-radius:8px;background:#f3f4f0;padding:7px 10px}
 .before-after>div.after{background:var(--pale);color:var(--teal)}
