@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, wing
+from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
 from planfilm.shared import orient
 from planfilm.shared.image import read_image as _read_image
 
@@ -19,6 +19,7 @@ from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
 
+PRINTED = 45  # pixels per metre at which a small printed plan is read well
 DOORWAY = 2.0  # widest gap in a wall that still parts two rooms, in metres
 CUT_CORNER = (
     "Eğik duvarla kesilen köşe düz köşe olarak okundu. Eğik duvardaki pencere ve kapı alınmadı; "
@@ -567,14 +568,67 @@ def _drawn(ink):
     return max(0, left - edge), max(0, top - edge), min(w, right + edge), min(h, bottom + edge)
 
 
+def _abreast(ink):
+    """How many times wider the drawings are together than the widest of them."""
+    marked = np.pad((ink > 90).any(axis=0), 1)
+    edges = np.flatnonzero(np.diff(marked.astype(np.int8)))
+    widest = (edges[1::2] - edges[::2]).max() if len(edges) else ink.shape[1]
+    return ink.shape[1] / widest
+
+
+def _same_size(plan):
+    """Give the ground floor of a printed house the size of the storey over it.
+
+    Each plan on a page is drawn to fit its place. An upper storey that is wider and
+    deeper by the same share is the same house drawn larger, not one that overhangs.
+    """
+    if len(plan["floors"]) != 2:
+        return
+
+    def box(floor):
+        xs, ys = ([v for wall in floor["walls"] for v in wall[k:4:2]] for k in (0, 1))
+        return min(xs), min(ys), max(xs), max(ys)
+
+    ground, upper = plan["floors"]
+    a, b = box(ground), box(upper)
+    wide, deep = ((b[k + 2] - b[k]) / max(0.1, a[k + 2] - a[k]) for k in (0, 1))
+    if not (1.05 < min(wide, deep) and max(wide, deep) < min(1.4, 1.12 * min(wide, deep))):
+        return
+    _rescale(ground, ground["px_per_m"] / wide)
+    dx, dy = (b[k] - a[k] * wide for k in (0, 1))
+    for wall in ground["walls"]:
+        wall[:4] = [round(v + d, 6) for v, d in zip(wall[:4], (dx, dy, dx, dy))]
+    for room in ground["rooms"]:
+        room["rect"][:2] = round(room["rect"][0] + dx, 6), round(room["rect"][1] + dy, 6)
+    x, y, *size = ground["source_box"]
+    ppm = ground["px_per_m"]
+    ground["source_box"] = [round(x - dx * ppm, 3), round(y - dy * ppm, 3), *size]
+
+
 def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
+    printed = page.plans(ink)
+    if printed is not None:
+        ink = printed
     left, top, right, bottom = map(int, _drawn(ink))
-    plan = _analyze_ink(
-        ink[top:bottom, left:right], scale, width_m, lambda: _colours(path)[top:bottom, left:right]
-    )
+    ink = ink[top:bottom, left:right]
+    grown = 1.0
+    if printed is not None:
+        # A plan is small on its page. Letters and panes are read better in a larger one.
+        grown = min(PRINTED * width_m / max(1, right - left) * _abreast(ink), 3200 / max(ink.shape))
+        grown = float(max(1.0, grown))
+        ink = cv2.resize(ink, None, fx=grown, fy=grown, interpolation=cv2.INTER_CUBIC)
+
+    def colours():
+        if printed is not None:
+            return cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
+        return _colours(path)[top:bottom, left:right]
+
+    plan = _analyze_ink(ink, scale * grown, width_m, colours)
+    if printed is not None:
+        _same_size(plan)
     for floor in plan["floors"]:
         x, y, w, h = floor["source_box"]
         floor["source_box"] = [round(x + left / scale, 3), round(y + top / scale, 3), w, h]

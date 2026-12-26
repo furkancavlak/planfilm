@@ -40,7 +40,7 @@ _ROOM_LABELS = (
     ("hall", "Antre", "antre|giriş holü|g holü|vestibül|foyer|entrance hall|entry"),
     ("hall", "Servis girişi", "mud room|mudroom|servis girişi"),
     ("hall", "Sahanlık", "sahanlık|landing"),
-    ("terrace", "Teras", "teras|terrace|veranda"),
+    ("terrace", "Teras", "teras|terrace|veranda|porch|screen porch|open porch"),
     ("terrace", "Balkon", "balkon|balcony"),
     ("study", "Çalışma odası", "çalışma odası|çalışma|ofis|study room|study|office"),
     ("play", "Oyun odası", "oyun odası|oyun|playroom"),
@@ -55,6 +55,10 @@ _ROOM_LABELS = (
 def _tokens(text):
     plain = unicodedata.normalize("NFKD", text.lower().replace("ı", "i"))
     plain = "".join(c for c in plain if not unicodedata.combining(c))
+    # Hand lettering has a round R that is read as Q or 2, a wide M that falls apart and a
+    # G that is read as Q: BED QOOM, DINING ROOIZI, LIVINQ 200M.
+    plain = re.sub(r"\b(?:2[o0]{2}[mnu]|[rq][o0]{2}(?!f)[a-z0-9]{1,3})\b", "room", plain)
+    plain = re.sub(r"(?<=[a-z]{3})q\b", "g", plain)
     # Soft scans often turn a small O into a zero (H0L, BANY0). Repair it
     # only inside words with real letters so plan codes like 1-06 stay numeric.
     if len(re.findall(r"[a-z]", plain)) >= 2:
@@ -454,7 +458,11 @@ def _pick(labels):
     if not labels:
         return None
     best = max(labels, key=lambda label: label.score)
-    if any(label.kind != best.kind and best.score - label.score < 9 for label in labels):
+    rivals = [label for label in labels if best.score - label.score < 9]
+    kinds = {label.kind for label in rivals}
+    if kinds == {"living", "dining"}:  # DINING AND LIVING ROOM is a living room with a table
+        return max((x for x in rivals if x.kind == "living"), key=lambda label: label.score)
+    if len(kinds) > 1:
         return None
     if best.name in ("Banyo", "Yatak odası"):
         # A generic single word can score just above the full title on the same line.
@@ -467,6 +475,9 @@ def _pick(labels):
             ):
                 return label
     return best
+
+
+_SIZES = 0.67, 1.5  # a second and a third reading, as a share of the usual enlargement
 
 
 def _corridor(room, floor):
@@ -864,6 +875,22 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
         ]
         for i in unknown
     }
+    if not _tesseract_reads():
+        # The Windows reader misses other words at every size, so a room that is still
+        # unread is looked up at two more. A title that was read is never questioned.
+        usual = min(3, 2500 / max(image.shape))
+        for zoom in dict.fromkeys(min(usual * size, 2500 / max(image.shape)) for size in _SIZES):
+            if zoom == usual:
+                continue
+            unread = [i for i in unknown if not candidates[i]]
+            hits = _scan(image, left, top, zoom=zoom) if unread else []
+            for i in unread:
+                candidates[i] = [
+                    hit
+                    for hit in hits
+                    if _inside(hit.x, hit.y, boxes[i])
+                    and not any(_inside(hit.x, hit.y, box) for box in protected)
+                ]
     if _tesseract_reads():
         # Downscaled or recompressed scans lose small labels on the whole
         # floor. Re-read unread rooms as normalized, cleaned tiles batched in
