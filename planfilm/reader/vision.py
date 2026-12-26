@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
+from . import boards, cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
 from planfilm.shared import orient
 from planfilm.shared.image import read_image as _read_image
 
@@ -605,6 +605,20 @@ def _same_size(plan):
     ground["source_box"] = [round(x - dx * ppm, 3), round(y - dy * ppm, 3), *size]
 
 
+def _without_boards(ink, scale, width_m):
+    """Read a plan with its floor boards taken out, or None when that gives no rooms."""
+    bare = boards.sand(ink, width_m)
+    if bare is None:
+        return None
+    try:
+        plan = _analyze_ink(
+            bare, scale, width_m, lambda: cv2.cvtColor(255 - bare, cv2.COLOR_GRAY2RGB)
+        )
+    except ValueError:
+        return None
+    return None if any(floor.get("approximate") for floor in plan["floors"]) else plan
+
+
 def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
@@ -626,7 +640,8 @@ def _analyze(path, width_m):
             return cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
         return _colours(path)[top:bottom, left:right]
 
-    plan = _analyze_ink(ink, scale * grown, width_m, colours)
+    plan = _without_boards(ink, scale, width_m) if printed is None else None
+    plan = plan or _analyze_ink(ink, scale * grown, width_m, colours)
     if printed is not None:
         _same_size(plan)
     for floor in plan["floors"]:
