@@ -576,6 +576,35 @@ def _abreast(ink):
     return ink.shape[1] / widest
 
 
+def _same_size(plan):
+    """Give the ground floor of a printed house the size of the storey over it.
+
+    Each plan on a page is drawn to fit its place. An upper storey that is wider and
+    deeper by the same share is the same house drawn larger, not one that overhangs.
+    """
+    if len(plan["floors"]) != 2:
+        return
+
+    def box(floor):
+        xs, ys = ([v for wall in floor["walls"] for v in wall[k:4:2]] for k in (0, 1))
+        return min(xs), min(ys), max(xs), max(ys)
+
+    ground, upper = plan["floors"]
+    a, b = box(ground), box(upper)
+    wide, deep = ((b[k + 2] - b[k]) / max(0.1, a[k + 2] - a[k]) for k in (0, 1))
+    if not (1.05 < min(wide, deep) and max(wide, deep) < min(1.4, 1.12 * min(wide, deep))):
+        return
+    _rescale(ground, ground["px_per_m"] / wide)
+    dx, dy = (b[k] - a[k] * wide for k in (0, 1))
+    for wall in ground["walls"]:
+        wall[:4] = [round(v + d, 6) for v, d in zip(wall[:4], (dx, dy, dx, dy))]
+    for room in ground["rooms"]:
+        room["rect"][:2] = round(room["rect"][0] + dx, 6), round(room["rect"][1] + dy, 6)
+    x, y, *size = ground["source_box"]
+    ppm = ground["px_per_m"]
+    ground["source_box"] = [round(x - dx * ppm, 3), round(y - dy * ppm, 3), *size]
+
+
 def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
@@ -598,6 +627,8 @@ def _analyze(path, width_m):
         return _colours(path)[top:bottom, left:right]
 
     plan = _analyze_ink(ink, scale * grown, width_m, colours)
+    if printed is not None:
+        _same_size(plan)
     for floor in plan["floors"]:
         x, y, w, h = floor["source_box"]
         floor["source_box"] = [round(x + left / scale, 3), round(y + top / scale, 3), w, h]
