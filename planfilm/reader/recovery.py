@@ -172,6 +172,39 @@ def _entries(floor, doors):
     return [first]
 
 
+def _filled(ink, floor, op):
+    """How much of an opening the clearest line along its wall covers, such as a pane."""
+    ppm = floor["px_per_m"]
+    a, b, c, d, thickness = floor["walls"][op["wall"]]
+    x, y = orient.door_center((a, b, c, d, thickness), op["offset"])
+    along, across = 0.3 * op["width"], 0.3 * thickness
+    upright = abs(c - a) < abs(d - b)
+    w, h = (across, along) if upright else (along, across)
+    left, top = floor["source_box"][:2]
+    box = [(x - w) * ppm + left, (y - h) * ppm + top, (x + w) * ppm + left, (y + h) * ppm + top]
+    x0, y0, x1, y1 = (max(0, round(v)) for v in box)
+    patch = ink[y0 : y1 + 1, x0 : x1 + 1] > 40
+    return float(patch.mean(axis=0 if upright else 1).max()) if patch.size else 1.0
+
+
+def _blank_door(ink, floor, doors):
+    """A clean gap in an outer wall is the front door when the found one is drawn over.
+
+    Furniture beside a window can look like the leaf of a door. The panes fill the gap.
+    """
+    if not doors or _filled(ink, floor, doors[0]) < 0.8:
+        return doors
+    gaps = [
+        op
+        for op in vision.detect_openings(255 - ink, floor)
+        if op["kind"] == "passage"
+        and 0.65 <= op["width"] <= 1.4
+        and orient.outward(floor, op) is not None
+        and _filled(ink, floor, op) < 0.3
+    ]
+    return [dict(gaps[0], kind="door")] if len(gaps) == 1 else doors
+
+
 def _openings(ink, floor, entries, lines):
     # A door symbol at a threshold overrides a conflicting window hypothesis.
     found = entries.copy()
@@ -248,7 +281,7 @@ def recover(ink, rgb, scale, width_m, *, diagonal, ground=True):
         ):
             continue
         floor = _level(bounds, lines, pieces, ppm)
-        doors = entry_evidence.detect(ink, floor, rgb=rgb)
+        doors = _blank_door(ink, floor, entry_evidence.detect(ink, floor, rgb=rgb))
         if ground and not doors:
             continue
         entries = _entries(floor, doors) if doors else []
