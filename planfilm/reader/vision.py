@@ -633,8 +633,8 @@ def _read(ink, scale, width_m, colours):
                 # Gaps between solid walls were kept as gaps. Look for the doors in them.
                 grey = cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
                 doors = recovery.recover(ink, grey, scale, width_m, diagonal=False)
-                if doors and _clearer(doors, result):
-                    return _bridge(doors, ink, scale)
+                if doors and _clearer(_bridge(doors, ink, scale), result):
+                    return doors
                 return result
 
     # Only retry a missing or unsupported footprint, never a working trace.
