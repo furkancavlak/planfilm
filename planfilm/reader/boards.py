@@ -13,13 +13,17 @@ LONG = 1.5  # boards reach at least this far; the treads of a stair do not, in m
 PITCH = (0.04, 0.34)  # narrowest and widest board, in metres
 THIN = 0.045  # thickest line between two boards, in metres
 BOARDS = 9  # evenly spaced lines that make a floor
+EDGE = 4  # most lines that a window and a wall add beside a floor
 LETTER = 0.45  # largest letter, in metres
 SOLID = 0.07  # a drawing with a square metre of wall this thick has solid walls
 HEAVY = 1.4  # the face of a wall is at least this much thicker than the boards beside it
 
 
 def _lines(ink, ppm):
-    """Thin level lines as rows of ``(y, start, end, thickness, name)``, their names and what crosses."""
+    """Thin level lines, the picture of their names and what crosses them.
+
+    A line is a row of ``(y, start, end, thickness, name)``.
+    """
     marks = (ink > INK).astype(np.uint8)
     # A wall, a letter or a door leaf that crosses the boards is no part of them.
     tall = np.ones((max(4, round(0.09 * ppm)), 1), np.uint8)
@@ -28,7 +32,8 @@ def _lines(ink, ppm):
     joined = cv2.morphologyEx(marks, cv2.MORPH_CLOSE, np.ones((1, round(0.12 * ppm) | 1), np.uint8))
     # A scan leans a little, so a line may leave its row after a metre or two.
     wide = cv2.dilate(joined, np.ones((3, 1), np.uint8))
-    level = joined & cv2.morphologyEx(wide, cv2.MORPH_OPEN, np.ones((1, round(RUN * ppm)), np.uint8))
+    run = np.ones((1, round(RUN * ppm)), np.uint8)
+    level = joined & cv2.morphologyEx(wide, cv2.MORPH_OPEN, run)
     _, names, stats, _ = cv2.connectedComponentsWithStats(level, connectivity=8)
     x, y, w, h, area = stats[1:].T
     # A line that leans a little fills only part of its box.
@@ -56,7 +61,8 @@ def _floors(lines, ppm):
             if y - lines[j, 0] > high:
                 break
             shared = min(end, lines[j, 2]) - max(start, lines[j, 1])
-            if y - lines[j, 0] >= low and shared > 0.6 * min(end - start, lines[j, 2] - lines[j, 1]):
+            shorter = min(end - start, lines[j, 2] - lines[j, 1])
+            if y - lines[j, 0] >= low and shared > 0.6 * shorter:
                 above[i] = j
                 break
     group = np.arange(len(lines))
@@ -77,11 +83,14 @@ def _floors(lines, ppm):
         even = set(below[near]) | set(above[below[near]])
         members = [k for k in members if k in even]
         length = {k: lines[k, 2] - lines[k, 1] for k in members}
-        low, high = np.percentile(list(length.values()), (25, 75))
+        short, long = np.percentile(list(length.values()), (25, 75)) if length else (0, 0)
         # At the edge of the floor lie the panes of a window, shorter, and the wall, longer.
-        for edge in (0, -1):
-            while members and not 0.8 * low <= length[members[edge]] <= 1.25 * high:
-                members.pop(edge)
+        # More such lines are the boards of the next room.
+        fits = [0.8 * short <= length[k] <= 1.25 * long for k in members]
+        if any(fits):
+            first, last = fits.index(True), fits[::-1].index(True)
+            first, last = (n if n <= EDGE else 0 for n in (first, last))
+            members = members[first : len(members) - last]
         if len(members) >= BOARDS:
             yield members
 
