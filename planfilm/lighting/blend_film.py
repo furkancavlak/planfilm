@@ -190,6 +190,7 @@ def _meter(scene, film, target):
 
 def _light(scene, film, setup, light, yaw):
     room = setup.room is not None and not setup.outside
+    side = film.side
     view = scene.view_settings
     view.look = "AgX - Medium High Contrast"
     if hasattr(view, "use_white_balance"):
@@ -201,8 +202,10 @@ def _light(scene, film, setup, light, yaw):
         level = film.plan["floors"][setup.floor or 0]
         bearing = settings.room_sun(level, setup.room, yaw)
     else:
-        bearing = light["bearing"] if film.side > 0 else 360 - light["bearing"]
-    sky(scene, light, film.side)
+        eye, lens = scene.camera.location, scene.camera.data.lens
+        side = settings.sun_side(film.plan["floors"][0], (eye.x, -eye.y), yaw, lens, light, side)
+        bearing = light["bearing"] if side > 0 else 360 - light["bearing"]
+    sky(scene, light, side)
     sun(scene, film, bearing if light["power"] else None, light["elevation"], light["power"], light["color"])
     if setup.subject != "build" and film.lit != light["lamps"]:
         for name, energy in film.lamps.items():

@@ -64,6 +64,11 @@ METER = dict(
 )
 
 
+# An outside setup with less than this share of its walls in the sun counts as shaded. A
+# side wall in shadow has the garden beside it in shadow too: a dark third of the picture.
+SHADED = 0.55
+
+
 def scene_light(plan, inside):
     """The light of a plan's film: the common light, its garden's, then its time of day."""
     time = (plan.get("look") or {}).get("light") or "day"
@@ -169,6 +174,68 @@ def room_sun(level, room, yaw):
             slant = -28 if math.cos(math.radians(bearing + 28 - yaw)) > facing else 28
             best = (score, (bearing + slant) % 360)
     return None if best is None else best[1]
+
+
+def _between(walls, a, b):
+    """Whether a wall stands on the straight line between two plan points."""
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    for x, y, u, v, *_ in walls:
+        c, d = (x, y), (u, v)
+        if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+            return True
+    return False
+
+
+def sunlit(level, eye, yaw, lens, bearing, elevation):
+    """Share of the ground storey's outer walls in the picture that the sun reaches.
+
+    ``eye`` is a plan point outside, ``yaw`` the heading of the camera. 1 when no wall is
+    in the picture."""
+    walls = level["walls"]
+    rooms = [r["rect"] for r in level["rooms"] if r["kind"] not in ("terrace", "balcony")]
+    turn, half = math.radians(bearing), math.atan(18 / lens)
+    sun = math.sin(turn), -math.cos(turn)
+    # A wall shades the middle of another one up to this distance.
+    reach = level["height"] / 2 / math.tan(math.radians(elevation))
+    seen = lit = 0
+    for x, y, u, v, thickness in walls:
+        length = math.hypot(u - x, v - y)
+        for k in range(int(length / 0.5)):
+            t = (k + 0.5) * 0.5 / length
+            px, py = x + (u - x) * t, y + (v - y) * t
+            for sign in (1, -1):
+                nx, ny = sign * (v - y) / length, -sign * (u - x) / length
+                out = thickness / 2 + 0.1
+                point = px + nx * out, py + ny * out
+                dx, dy = eye[0] - point[0], eye[1] - point[1]
+                aside = math.atan2(-dx, dy) - math.radians(yaw)
+                if nx * dx + ny * dy <= 0 or abs(math.remainder(aside, 2 * math.pi)) > half:
+                    continue
+                if any(a <= point[0] <= a + w and b <= point[1] <= b + d for a, b, w, d in rooms):
+                    continue
+                if _between(walls, point, eye):
+                    continue
+                seen += 1
+                far = point[0] + sun[0] * reach, point[1] + sun[1] * reach
+                lit += nx * sun[0] + ny * sun[1] > 0.1 and not _between(walls, point, far)
+    return lit / seen if seen else 1.0
+
+
+def sun_side(level, eye, yaw, lens, light, side):
+    """The side of the front the sun stands on in an outside setup: 1 left, -1 right.
+
+    That is the film's own ``side``, unless the walls in the picture lie in their own
+    shadow there and the sun from the other side reaches them."""
+
+    def share(way):
+        bearing = light["bearing"] if way > 0 else 360 - light["bearing"]
+        return sunlit(level, eye, yaw, lens, bearing, light["elevation"])
+
+    own = share(side)
+    return -side if own < SHADED and share(-side) > own + 0.25 else side
 
 
 def meter(values, exposure, target=METER["target"]):
