@@ -252,11 +252,23 @@ def _blueprint(model, ground, opening, plan=None, timeline=None):
 PLOT_DISSOLVE = 14
 
 
+def _grow_in(trees, start, end):
+    """Grow the trees from their foot, a few at a time; none of them is seen before ``start``.
+
+    A crown cannot be faded: many clear leaves lie behind each other, so it is black or
+    there at once."""
+    for tree in trees:
+        whole, first = tree.scale.copy(), start + tree["tree"] % 5
+        _show(tree, first)
+        for t in range(first, end + 1):
+            _key(tree, "scale", whole * max(0.001, _ease(t, first - 1, end)), t)
+
+
 def _fade_in(objects, start, end):
     """Fade the objects' materials in from transparent; fully opaque, as before, after end."""
     for obj in objects:
-        # A fully clear crown is hundreds of clear leaves deep; past the ray limit the
-        # stack renders black, so the trees are left out until the fade has begun.
+        # Grass is many clear blades deep; past the ray limit the stack renders black,
+        # so it is left out until the fade has begun.
         _show(obj, start + 2)
     mats = {slot.material for obj in objects for slot in obj.material_slots if slot.material}
     for mat in mats:
@@ -312,6 +324,9 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         for t in range(start, end + 1):
             _key(tree, "scale", (max(0.0001, _ease(t, start, end)),) * 3, t)
     laid = [p for p in garden if "when" in p]
+    for lamp in garden:
+        if lamp.type == "LIGHT" and "when" not in lamp:
+            _show(lamp, GARDEN_END - 32)
     if laid:
         blend_yard.animate(laid, ROOF_END + 1, GARDEN_END - 4)
     planting = [
@@ -325,8 +340,10 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         blend_landscape.surround(model, levels, reveal=(PLAN_END, PLAN_END + 1))
         root = scene.objects.get("Forest reveal")
         if root is not None:
-            # They fade in while the paper dissolves, instead of popping up over it.
-            _fade_in(root.children_recursive, PLAN_END + 1, PLAN_END + PLOT_DISSOLVE)
+            # They come while the paper dissolves, instead of popping up over it.
+            woods, end = root.children_recursive, PLAN_END + PLOT_DISSOLVE
+            _fade_in([o for o in woods if "tree" not in o], PLAN_END + 1, end)
+            _grow_in([o for o in woods if "tree" in o], PLAN_END + 1, end)
         _plot(model, levels)
     else:
         blend_landscape.surround(model, levels, reveal=(ROOF_END - 12, GARDEN_END - 44))

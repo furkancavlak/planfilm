@@ -182,7 +182,8 @@ class Builder:
     def put(self, shape, name, when, matrix=None, how="drop", fall=0.6, bevel=0.0):
         return self.note(shape.build(name, self.model.group, matrix, bevel), when, how, fall)
 
-    def lamp(self, x, y, z, energy, size=0.03, colour=(1.0, 0.58, 0.24)):
+    def lamp(self, x, y, z, energy, when, size=0.03, colour=(1.0, 0.58, 0.24)):
+        """A flame or a bulb. It is lit once the piece that carries it stands there."""
         if not self.lit:
             return
         light = bpy.data.lights.new("Garden lamp", "POINT")
@@ -190,6 +191,7 @@ class Builder:
         obj = bpy.data.objects.new(light.name, light)
         obj.location = (x, -y, z)
         self.model.group.objects.link(obj)
+        self.note(obj, min(1, when + 0.1), "show")
 
     # ----------------------------------------------------------------- stone and water
 
@@ -371,7 +373,7 @@ class Builder:
         item = {"model": name, "rect": [x - size[0] / 2, y - size[1] / 2, size[0], size[1]], "yaw": turn, "scale": scale, "z": z}
         obj = self.note(blend_packs.exact(self.model, item), when, fall=0.45)
         if obj and kind == "garden_lantern":
-            self.lamp(x, y, z + 0.19 * scale, 6 * scale, 0.02)
+            self.lamp(x, y, z + 0.19 * scale, 6 * scale, when, 0.02)
         return obj
 
     def pieces(self):
@@ -405,7 +407,7 @@ class Builder:
                     guest = next(other for other in self.yard["items"] if other.get("on") == index)
                     lift[index] = self.surface(obj, *placement_middle(guest)) or z
                 if obj and kind == "garden_lantern":
-                    self.lamp(x, y, z + 0.19, 9, 0.02)
+                    self.lamp(x, y, z + 0.19, 9, when, 0.02)
                 mouth = (self.model.pack or {"assets": {}})["assets"].get(item["model"], {}).get("fire")
                 if obj and mouth and self.lit:
                     self.fire(obj.matrix_world.copy(), Vector(mouth), when)
@@ -431,7 +433,7 @@ class Builder:
             shape.add([(a, back, 0), (b, back, 0), (b, back, high), (a, back, high)], [(0, 1, 2, 3)], self.mats["garden flame"], smooth=False)
         self.put(shape, "Garden fire", min(1, when + 0.1), base @ Matrix.Translation(mouth), "show").visible_shadow = False
         spot = base @ (mouth + Vector((0, -0.06, 0.13)))
-        self.lamp(spot.x, -spot.y, spot.z, 45, 0.09, (1.0, 0.42, 0.12))
+        self.lamp(spot.x, -spot.y, spot.z, 45, when, 0.09, (1.0, 0.42, 0.12))
 
     @staticmethod
     def surface(obj, x, y):
@@ -552,7 +554,7 @@ class Builder:
                 bulbs.lathe([(0.0, 0.0), (0.012, 0.004), (0.026, 0.028), (0.03, 0.047), (0.024, 0.066), (0.0, 0.08)], self.mats["garden bulb"], Matrix.Translation(spot - Vector((0, 0, 0.13))), 14)
                 number += 1
                 if number % 3 == 1:
-                    self.lamp(spot.x, -spot.y, spot.z - 0.1, 5, 0.05)
+                    self.lamp(spot.x, -spot.y, spot.z - 0.1, 5, 0.8, 0.05)
         self.put(cable, "Bulb string", 0.8, fall=0.6)
         self.put(bulbs, "Bulbs", 0.8, fall=0.6)
 
