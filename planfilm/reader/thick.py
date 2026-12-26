@@ -138,9 +138,11 @@ def _held(sheet, lines, piers=()):
 
     def beside(line, wall):
         low, high = (line.end, wall.start) if wall.start > line.end else (wall.end, line.start)
-        return high - low <= WIDEST_BLANK * ppm or (
-            high - low <= WIDEST_WINDOW * ppm and _between(sheet, line, low + 1, high) in ("window", "sill")
-        )
+        if high - low <= WIDEST_BLANK * ppm:
+            return True
+        if high - low > WIDEST_WINDOW * ppm:
+            return False
+        return _between(sheet, line, low + 1, high) in ("window", "sill")
 
     def aligned(line, wall):
         return (
@@ -339,7 +341,8 @@ def _jogs(sheet, bars):
             for tip, other in ((one.end, two.start), (one.start, two.end)):
                 if abs(tip - other) > reach:
                     continue
-                if any(_meets(a, t, b, slack) for a, t in ((one, tip), (two, other)) for b in lines):
+                tips = (one, tip), (two, other)
+                if any(_meets(a, t, b, slack) for a, t in tips for b in lines):
                     continue
                 low, high = sorted((one.axis, two.axis))
                 middle = (tip + other) // 2
