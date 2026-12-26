@@ -487,6 +487,18 @@ def _build_setups(plan, site, number, slices, staged):
     return [s for s in out if s is not None]
 
 
+def _before_door(s, door, posts):
+    """How far posts stand into the picture of a door, 0 when none does; over the whole move."""
+    worst = 0.0
+    for eye in (s.eye0, s.eye1):
+        aim, reach = math.atan2(door[1] - eye[1], door[0] - eye[0]), math.dist(eye[:2], door)
+        for post in posts:
+            if math.dist(eye[:2], post) < reach:
+                turn = math.remainder(math.atan2(post[1] - eye[1], post[0] - eye[0]) - aim, 2 * math.pi)
+                worst = max(worst, 0.42 - abs(turn))
+    return round(worst, 2)
+
+
 def _exterior(site, number, frames, title, variant, scene):
     """A finished exterior: ``street`` pushes up the front walk, ``corner`` pulls back
     off a front corner."""
@@ -506,6 +518,9 @@ def _exterior(site, number, frames, title, variant, scene):
                            _moved(eye, target, "push", AMOUNTS[True]["push"]), 26,
                            outside=True, exposure=EXTERIOR_EXPOSURE, sun=EXTERIOR_SUN, scene=scene)
                 )
+        # A pergola beside the walk may not stand between the lens and the door.
+        posts = ((site.plan.get("yard") or {}).get("pergola") or {}).get("posts", ())
+        options.sort(key=lambda s: _before_door(s, (x, y), posts))
     else:
         for side in (-1, 1):
             for radius, z in ((0.8 * span + 3, 2.6), (0.65 * span + 2.5, 2.2), (span + 4, 3.4)):

@@ -47,7 +47,7 @@ TIMES = {
     "day": {},
     "morning": dict(elevation=13, color=(1.0, 0.84, 0.66), tint=(0.92, 0.99, 1.10), depth=1.1),
     "golden": dict(elevation=9, color=(1.0, 0.56, 0.26), tint=(1.28, 0.95, 0.70), depth=1.3),
-    "dusk": dict(power=0.0, sky=0.95, tint=(0.70, 0.80, 1.12), depth=1.2, exposure=2.6, lamps=1.1, target=0.64),
+    "dusk": dict(power=0.0, sky=0.95, tint=(1.12, 0.90, 0.90), depth=1.2, exposure=2.6, lamps=1.1, target=0.64),
     "night": dict(
         elevation=35, power=0.16, color=(0.55, 0.70, 1.0), sky=0.05, tint=(0.40, 0.60, 1.20),
         depth=1.4, exposure=2.4, lamps=1.2, target=0.50,

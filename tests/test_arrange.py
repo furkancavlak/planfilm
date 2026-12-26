@@ -8,6 +8,8 @@ from pathlib import Path
 
 from planfilm.furniture import arrange, placement
 from tests.full_set import RECORDS
+from planfilm.camera import cinematography
+from planfilm.landscape import yard
 from tests.houses import bitten, cut, house
 
 AVLU = json.loads((Path(__file__).parents[1] / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -288,6 +290,35 @@ class OddRoomTests(unittest.TestCase):
         self.assertEqual(arrange.arms(level), {1: 0})
         level["walls"].append([3, 0, 3, 4, 0.1])
         self.assertEqual(arrange.arms(level), {})
+
+
+class SeenTests(unittest.TestCase):
+    """What the film shows of a laid house."""
+
+    def test_the_kitchen_is_photographed_with_its_range_in_view(self):
+        seen = total = 0
+        for seed in range(6):
+            for level in arrange.furnish(house(seed), RECORDS)["floors"]:
+                for room in (r for r in level["rooms"] if r["kind"] == "kitchen"):
+                    shot = cinematography.still(level, room)
+                    x, y, w, d = room["rect"]
+                    for i in level["items"]:
+                        a, b = i["rect"][0] + i["rect"][2] / 2, i["rect"][1] + i["rect"][3] / 2
+                        if shot and i.get("unit") == "range" and x <= a <= x + w and y <= b <= y + d:
+                            turn = math.atan2(b - shot.eye[1], a - shot.eye[0]) - math.atan2(shot.target[1] - shot.eye[1], shot.target[0] - shot.eye[0])
+                            total += 1
+                            seen += abs(math.remainder(math.degrees(turn), 360)) < math.degrees(math.atan(18 / shot.lens))
+        self.assertGreater(total, 4)
+        self.assertGreaterEqual(seen, total - 1)
+
+    def test_no_bush_stands_before_a_door_or_a_deep_window(self):
+        import random
+
+        level = FoundInHousesTests.small("living", 8, 6, dict(wall=0, offset=4, width=1.8, kind="door"), dict(wall=2, offset=3, width=1.0, kind="window"))
+        bushes = yard.hedge(level, random.Random(1))
+        self.assertGreater(len(bushes), 20)
+        self.assertFalse([p for p in bushes if 2.7 < p[0] < 5.3 and -5 < p[1] < 0])
+        self.assertTrue([p for p in bushes if p[0] < 0 and 2.5 < p[1] < 3.5])  # a window with a sill keeps its hedge
 
 
 if __name__ == "__main__":
