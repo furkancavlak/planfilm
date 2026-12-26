@@ -609,14 +609,15 @@ def _colours(path):
 
 
 def _clearer(new, old):
-    """All floors closed where the other's were not, or the same number of floors with
+    """All floors closed where none of the other's were, or the same number of floors with
     doors to their rooms where the other had none, more known rooms, or more openings."""
     if any(floor.get("approximate") for floor in new["floors"]):
         return False
-    if any(floor.get("approximate") for floor in old["floors"]):
-        return True
+    closed = [not floor.get("approximate") for floor in old["floors"]]
     if len(new["floors"]) != len(old["floors"]):
-        return False
+        return not any(closed)
+    if not all(closed):
+        return True
 
     def score(plan):
         names = {
@@ -716,14 +717,14 @@ def _read(ink, scale, width_m, colours):
 
 def _fill_gaps(plan, ink, scale):
     """Doors and passages where the drawing leaves a wall blank."""
-    for floor in plan["floors"]:
+    for index, floor in enumerate(plan["floors"]):
         drawn = dict(
             floor,
             px_per_m=floor["px_per_m"] * scale,
             source_box=[value * scale for value in floor["source_box"]],
         )
-        cad_openings.bridge(255 - ink, drawn)
-        cad_openings.blanks(255 - ink, drawn)
+        cad_openings.bridge(255 - ink, drawn, ground=index == 0)
+        cad_openings.blanks(255 - ink, drawn, ground=index == 0)
     return plan
 
 

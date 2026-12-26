@@ -16,7 +16,7 @@ def _candidates(ink, rgb, width, diagonal=False):
         traces = list(solid_trace.trace(ink, width))
         # Rooms that only a doorway keeps apart run together: try again with those closed.
         for (bounds, lines), shut in [(t, s) for s in (False, True) for t in traces]:
-            closed = vision._doorways(lines, ppm) if shut else []
+            closed = vision._doorways(lines, (bounds[2] - bounds[0]) / width) if shut else []
             pieces, fallback = vision._rooms(lines + closed, bounds)
             # A missing lobby can expose an interior door as a false entry.
             # Require the closed regions to reach all four extents.

@@ -91,10 +91,10 @@ def drawing(style):
 
 
 class WallGapTests(unittest.TestCase):
-    def read(self, style):
+    def read(self, img):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "plan.png"
-            cv2.imwrite(str(path), drawing(style))
+            cv2.imwrite(str(path), img)
             (floor,) = vision.analyze(path, WIDTH)["floors"]
         return floor
 
@@ -116,13 +116,34 @@ class WallGapTests(unittest.TestCase):
         self.assertEqual(len(found), len(drawn))
 
     def test_solid_walls(self):
-        self.assert_all_found(self.read("solid"))
+        self.assert_all_found(self.read(drawing("solid")))
+
+    def test_gap_against_a_crossing_wall_is_a_passage(self):
+        img = drawing("solid")
+        middle = (3.64, 3.6)
+        box(img, *ends(middle, (1, 0), 1.0), 0.15, 255)
+        floor = self.read(img)
+        near = [
+            o["kind"]
+            for o in floor["openings"]
+            if math.dist(door_center(floor["walls"][o["wall"]], o["offset"]), middle) < 0.3
+        ]
+        self.assertEqual(near, ["passage"])
+
+    def test_two_entrances_without_leaves(self):
+        img = np.full_like(drawing("solid"), 255)
+        for a, b, thick in WALLS:
+            box(img, a, b, thick, 15, grow=thick / 2)
+        for middle, along in (((7.4, 0), (1, 0)), ((2.6, DEPTH), (1, 0))):
+            box(img, *ends(middle, along, 1.0), 0.27, 255)
+        kinds = [o["kind"] for o in self.read(img)["openings"]]
+        self.assertEqual(kinds, ["door", "door"])
 
     def test_grey_walls(self):
-        self.assert_all_found(self.read("grey"))
+        self.assert_all_found(self.read(drawing("grey")))
 
     def test_walls_of_two_lines(self):
-        self.assert_all_found(self.read("lines"))
+        self.assert_all_found(self.read(drawing("lines")))
 
 
 if __name__ == "__main__":

@@ -292,7 +292,7 @@ def doorways(gray, floor, gaps, found=()):
     return sorted(result, key=lambda item: (item["wall"], item["offset"]))
 
 
-def bridge(gray, floor):
+def bridge(gray, floor, ground=True):
     """Carry a wall on across blank doorways, to the next piece in line or to a crossing wall.
 
     Only gaps that ``blanks`` can fill with doors and passages are bridged.
@@ -331,7 +331,7 @@ def bridge(gray, floor):
             along = 1 - flat
             low, high = sorted((wall[along], wall[along + 2]))
             for j, other in enumerate(walls):
-                if other is wall or straight(other) is None:
+                if other is wall or straight(other) is None or j in floor.get("parapets", []):
                     continue
                 if straight(other) == flat and abs(other[flat] - wall[flat]) < 0.05:
                     start, stop = sorted((other[along], other[along + 2]))
@@ -363,7 +363,7 @@ def bridge(gray, floor):
             joined[4] = max(wall[4], walls[j][4])
             gap = high, min(walls[j][along], walls[j][along + 2])
         trial = dict(floor, walls=[*walls[:i], joined, *walls[i + 1 :]], openings=[])
-        blanks(gray, trial, only=i)
+        blanks(gray, trial, only=i, ground=ground and not _entered(floor))
         found = [
             (joined[along] + o["offset"] - o["width"] / 2, o["width"])
             for o in trial["openings"]
@@ -398,11 +398,12 @@ def bridge(gray, floor):
                 floor["parapets"][:] = [k - (k > j) for k in floor["parapets"]]
 
 
-def blanks(gray, floor, only=None):
+def blanks(gray, floor, only=None, ground=True):
     """Doors and passages where the drawing leaves a wall blank between two ends.
 
     A gap with a leaf beside it is a door. Without one it is a passage between
-    two rooms, or the front door of a house that has no other.
+    two rooms. On the ground floor of a house with no door to the outside, one or
+    two such gaps in the outer walls are its entrances.
     """
     ppm, height = floor["px_per_m"], floor.get("height", 2.7)
     ink = _ink(gray)
@@ -442,7 +443,11 @@ def blanks(gray, floor, only=None):
             ]
             if sides[0] is sides[1]:
                 continue
-            leaf = _leaf_beside(plane, start + a, start + b, axis, half)
+            walls = _crossings(floor["walls"], index, ppm, floor["source_box"][:2])[:-2]
+            jambs = [k for k in (a, b) if not any(u - 4 <= k <= v + 4 for u, v in walls)]
+            leaf = _swing(plane, start + a, start + b, axis, half) or _leaf_beside(
+                plane, [start + k for k in jambs], b - a, axis, half, max(3, round(0.04 * ppm))
+            )
             opening = {
                 "wall": index,
                 "kind": "door" if leaf or not all(sides) else "passage",
@@ -455,7 +460,7 @@ def blanks(gray, floor, only=None):
                 floor["openings"].append(opening)
             else:
                 outer.append(opening)
-    if len(outer) == 1 and not any(orient.outward(floor, o) is not None for o in floor["openings"]):
+    if ground and len(outer) <= 2 and not _entered(floor):
         floor["openings"].extend(outer)
     floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
 
@@ -473,16 +478,22 @@ def _blank(ink, wall, floor):
     return ~plane[top:bottom, start:end].any(axis=0)
 
 
-def _leaf_beside(plane, low, high, axis, half):
-    """Whether a door leaf stands open at one end of a gap."""
-    width = high - low
+def _entered(floor):
+    """Whether a door leads outside."""
+    return any(
+        o["kind"] == "door" and orient.outward(floor, o) is not None for o in floor["openings"]
+    )
+
+
+def _leaf_beside(plane, jambs, width, axis, half, reach):
+    """Whether a door leaf stands open at one of the given ends of a gap."""
     for size in (width, width // 2):
         for face, step in ((axis - half - 1, -1), (axis + half + 1, 1)):
             rows = face + step * np.arange(round(0.1 * size), round(0.85 * size))
             if rows.min() < 0 or rows.max() >= plane.shape[0]:
                 continue
-            for jamb in (low, high):
-                near = plane[rows, max(0, jamb - 3) : jamb + 4]
+            for jamb in jambs:
+                near = plane[rows, max(0, jamb - reach) : jamb + reach + 1]
                 if near.size and near.any(axis=1).mean() > 0.9:
                     return True
     return False
