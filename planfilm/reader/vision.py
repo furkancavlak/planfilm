@@ -896,7 +896,8 @@ def _colours(path):
 
 def _clearer(new, old):
     """All floors closed where none of the other's were, or the same number of floors with
-    doors to their rooms where the other had none, more known rooms, or more openings."""
+    doors to their rooms where the other had none, more known rooms, more of the house
+    enclosed, or more openings."""
     if any(floor.get("approximate") for floor in new["floors"]):
         return False
     closed = [not floor.get("approximate") for floor in old["floors"]]
@@ -913,7 +914,14 @@ def _clearer(new, old):
             if room["kind"] != "other"
         }
         doors = sum(_reachable(floor) for floor in plan["floors"])
-        return doors, len(names), sum(len(floor["openings"]) for floor in plan["floors"])
+        # A room left open to the street is missing from the enclosed part of the house.
+        inside = 0
+        for floor in plan["floors"]:
+            across, down = (v / floor["px_per_m"] for v in floor["source_box"][2:])
+            area = sum(room["rect"][2] * room["rect"][3] for room in floor["rooms"])
+            inside += round(20 * area / max(1, across * down))
+        openings = sum(len(floor["openings"]) for floor in plan["floors"])
+        return doors, len(names), inside, openings
 
     return score(new) > score(old)
 

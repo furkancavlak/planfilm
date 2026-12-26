@@ -478,6 +478,7 @@ def _pick(labels):
 
 
 _SIZES = 0.67, 1.5  # a second and a third reading, as a share of the usual enlargement
+CLOSET = 6.0  # largest closet, in square metres
 
 
 def _corridor(room, floor):
@@ -948,6 +949,10 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
         rooms, boxes, unknown, candidates, flagged = _carve(
             rooms, floor, image, left, top, ppm, labels, boxes, unknown, candidates
         )
+    for i in unknown:
+        # The title of a closet whose front was not traced says nothing about its room.
+        if rooms[i]["rect"][2] * rooms[i]["rect"][3] > CLOSET:
+            candidates[i] = [hit for hit in candidates[i] if hit.name != "Dolap"]
     identified = {i: _pick(candidates[i]) for i in unknown}
     zones = {}
     if open_plan:

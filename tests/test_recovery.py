@@ -113,6 +113,46 @@ class RecoveryTest(unittest.TestCase):
         ink[342:351, 150:195] = 240
         self.assertEqual(recovery._blank_door(ink, floor, [found]), [found])
 
+    def test_a_door_past_the_end_of_its_wall_does_not_fit(self):
+        floor = dict(walls=[[0, 0, 0, 7.4, 0.2]])
+        door = dict(wall=0, kind="door", offset=7.1, width=0.6)
+        self.assertTrue(recovery._fits(floor, door))
+        self.assertFalse(recovery._fits(floor, dict(door, offset=7.2)))
+        self.assertFalse(recovery._fits(floor, dict(door, offset=0.2)))
+
+    def test_a_bedroom_in_one_area_with_a_hall_has_run_together(self):
+        areas = [
+            dict(name="Oda 1", rect=[0, 0, 4, 3]),
+            dict(name="Oda 1", rect=[0, 3, 8, 1]),
+            dict(name="Oda 2", rect=[4, 0, 4, 3]),
+        ]
+        rooms = [
+            dict(kind="bedroom", name="Yatak odası", rect=[0, 0, 4, 3]),
+            dict(kind="hall", name="Hol", rect=[0, 3, 8, 1]),
+            dict(kind="kitchen", name="Mutfak", rect=[4, 0, 4, 3]),
+        ]
+        self.assertTrue(recovery._run_together(areas, rooms))
+        areas[1]["name"] = "Oda 3"
+        self.assertFalse(recovery._run_together(areas, rooms))
+        # A kitchen open to a living room is meant to be.
+        areas[1]["name"], rooms[1]["kind"] = "Oda 2", "living"
+        self.assertFalse(recovery._run_together(areas, rooms))
+
+    def test_a_jamb_beyond_a_corner_shows_the_doorway(self):
+        ink = np.zeros((300, 300), np.uint8)
+        ink[20:116, 97:104] = 240  # an upright wall and its jamb beyond the corner
+        ink[97:104, 20:104] = 240
+        ink[157:164, 60:280] = 240
+        lines = [
+            Line(True, 100, 20, 100, 7),
+            Line(False, 100, 20, 100, 7),
+            Line(False, 160, 60, 280, 7),
+        ]
+        self.assertFalse(any(gap.vertical for gap in vision._doorways(lines, 50)))
+        shut = [gap for gap in vision._doorways(recovery._with_jambs(ink, lines, 50), 50)]
+        (gap,) = [gap for gap in shut if gap.vertical]
+        self.assertEqual((gap.axis, gap.start, gap.end), (100, 115, 160))
+
     def test_matching_entries_require_a_party_wall(self):
         floor = dict(
             walls=[[2, 4, 2, 6, 0.16], [18, 4, 18, 6, 0.16]],

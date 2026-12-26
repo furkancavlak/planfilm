@@ -306,6 +306,54 @@ def _drop_furniture(lines, ink, cut, ppm):
     return [line for i, line in enumerate(lines) if i not in drop]
 
 
+def _square_corners(lines, ppm, tol):
+    """Draw a clipped corner of the house square.
+
+    Under a sloping roof the outer walls stop short of the corner and a short
+    wall steps in between them. Joined with the step at the next corner it would
+    be a second outer wall inside the first. A recess with both sides drawn stays.
+    """
+    low, high = tol, ppm
+    near = tol + max((line.thickness for line in lines), default=0) / 2
+    for near_x in (min, max):
+        for near_y in (min, max):
+            long = [line for line in lines if line.length >= ppm]
+            if len({line.vertical for line in long}) < 2:
+                return lines
+            x = near_x(line.axis for line in long if line.vertical)
+            y = near_y(line.axis for line in long if not line.vertical)
+
+            def reach(vertical, axis, corner, pick):
+                """The wall on this axis next to the corner, its end and what is missing."""
+                side = "start" if pick is min else "end"
+                walls = [w for w in lines if w.vertical == vertical and w.axis == axis]
+                wall = pick(walls, key=lambda w: getattr(w, side))
+                missing = getattr(wall, side) - corner
+                return wall, side, missing if pick is min else -missing
+
+            upright, end_y, gap_y = reach(True, x, y, near_y)
+            level, end_x, gap_x = reach(False, y, x, near_x)
+            if not (low < gap_x <= high and low < gap_y <= high):
+                continue
+            steps = [
+                line
+                for line in lines
+                if line.length <= 1.5 * ppm
+                and (
+                    abs(line.axis - getattr(level, end_x)) <= near
+                    and min(abs(line.start - y), abs(line.end - y)) <= near
+                    if line.vertical
+                    else abs(line.axis - getattr(upright, end_y)) <= near
+                    and min(abs(line.start - x), abs(line.end - x)) <= near
+                )
+            ]
+            if len({line.vertical for line in steps}) == 1:
+                setattr(upright, end_y, y)
+                setattr(level, end_x, x)
+                lines = [line for line in lines if line not in steps]
+    return lines
+
+
 def _candidate(ink, cut, ppm):
     tol, d = max(2.0, 0.12 * ppm), max(3.0, 0.3 * ppm)
     lines = _strokes(ink, cut, ppm)
@@ -317,6 +365,7 @@ def _candidate(ink, cut, ppm):
     # Join two short door jambs before snapping. Otherwise the shorter jamb
     # can collapse onto a nearby junction and the porch is bridged instead.
     lines = _merge(_snap_axes(lines, tol), 2)
+    lines = _square_corners(lines, ppm, tol)
     jambs = _merge(lines, 1.8 * ppm)
     lines = _merge(lines, 2, _closer(jambs, ink, ppm, d))
     lines = _snap_ends(lines, d)

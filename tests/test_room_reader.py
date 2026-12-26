@@ -67,6 +67,13 @@ class RoomReaderTests(unittest.TestCase):
         self.assertEqual(reader._tokens("200 M"), reader._tokens("200 m"))
         self.assertNotIn("room", reader._tokens("200 m2"))
 
+    def test_a_closet_does_not_name_the_large_room_around_it(self):
+        closet = reader._Label("closet", "Dolap", 125, 260, 300)
+        (large,) = self.read([room("Oda 1", [0, 0, 3, 4])], [closet])
+        self.assertEqual(large["kind"], "other")
+        (small,) = self.read([room("Oda 1", [0, 0, 2, 1.5])], [closet])
+        self.assertEqual((small["kind"], small["name"]), ("closet", "Dolap"))
+
     def test_windows_reader_looks_again_only_for_unread_rooms(self):
         rooms = [room("Oda 1", [0, 0, 3, 4]), room("Oda 2", [3, 0, 3, 4])]
         self.floor["rooms"] = rooms

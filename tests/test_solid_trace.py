@@ -104,6 +104,25 @@ class SolidTraceTest(unittest.TestCase):
             )
             assert all(isinstance(line.axis, int) and line.end > line.start for line in lines)
 
+    def test_a_clipped_corner_is_drawn_square(self):
+        for flip, recess in [*(((x, y), False) for x in (1, -1) for y in (1, -1)), ((1, 1), True)]:
+            ink = np.zeros((9 * PPM, 12 * PPM), np.uint8)
+            for x0, y0, x1, y1 in [
+                (1.4, 1, 11, 1),
+                (1.4, 1, 1.4, 1.6),  # the step
+                *([(1, 1.6, 1.4, 1.6)] if recess else []),
+                (1, 1.6, 1, 8),
+                (11, 1, 11, 8),
+                (1, 8, 11, 8),
+                (6, 1, 6, 8),
+            ]:
+                _wall(ink, x0, y0, x1, y1)
+            ink = np.ascontiguousarray(ink[:: flip[1], :: flip[0]])
+            bounds, lines = next(solid_trace.trace(ink, 10))
+            uprights = [line for line in lines if line.vertical]
+            self.assertEqual(len(uprights), 4 if recess else 3, flip)
+            self.assertEqual(_closed(bounds, lines, PPM), 2)
+
     def test_rejects_blank_and_tiny(self):
         assert list(solid_trace.trace(np.zeros((300, 300), np.uint8), 8)) == []
         assert list(solid_trace.trace(np.zeros((8, 8), np.uint8), 8)) == []
