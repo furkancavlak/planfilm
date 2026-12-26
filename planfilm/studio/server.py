@@ -539,7 +539,10 @@ class Workspace:
             )
         record = reuse.approved(self.root, key, width) if try_reuse else None
         if record is None:
-            traces = naming.named(earlier.bare, answers) if token else [self._trace_upload(raw, width)]
+            if token:
+                traces = naming.named(earlier.bare, answers)
+            else:
+                traces = [self._trace_upload(raw, width)]
             for bare in traces:
                 plan = suggest_layout(bare)
                 if "tour" in plan:

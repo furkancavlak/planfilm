@@ -444,7 +444,8 @@ def _infer(level, floor, groups):
         ):
             continue
         words = _words(cell["name"])
-        if "garaj" in words or "garage" in words:
+        # "Diğer alan" is the user's own answer in the Studio: none of the roles known here.
+        if {"garaj", "garage", "diger"}.intersection(words):
             continue
         kind = next(
             (kind for kind, keys in _ROOM_WORDS.items() if any(key in words for key in keys)),

@@ -1,12 +1,14 @@
 """The user's own answers about a drawing: what each room is and where the front door stands."""
 
+import re
 from copy import deepcopy
 
 from planfilm.agents.autolayout import _entrances, _room_groups
 from planfilm.agents.contract import require, validate
 from planfilm.shared import orient
 
-# What the Studio offers for a room, and the name the room then gets.
+# What the Studio offers for a room, and the name the room then gets. A garage is a room of
+# kind "other", like everything without a kind of its own.
 CHOICES = {
     "living": "Salon",
     "dining": "Yemek odası",
@@ -19,14 +21,26 @@ CHOICES = {
     "play": "Oyun odası",
     "closet": "Dolap / kiler",
     "terrace": "Teras",
-    "other": "Diğer",
+    "garage": "Garaj",
+    "other": "Diğer alan",
 }
+UNREAD = re.compile(r"Oda \d+")
 DOOR, JAMB = 1.0, 0.2  # metres of a front door, and of wall it keeps on both sides
 
 
 def _groups(level):
     """Rooms of a level as lists of their pieces' indexes, largest piece first."""
     return sorted(_room_groups(level), key=min)
+
+
+def _answer(cell):
+    """The choice that stands for a room as it is."""
+    garage = cell["kind"] == "other" and cell["name"].startswith(CHOICES["garage"])
+    return "garage" if garage else cell["kind"]
+
+
+def _known(cell):
+    return cell["kind"] != "other" or UNREAD.fullmatch(cell["name"]) is None
 
 
 def _bays(level, group):
@@ -68,13 +82,14 @@ def listing(bare, plan):
         rooms = []
         for group in _groups(level):
             first = group[0]
+            sizes = [level["rooms"][i]["rect"][2:] for i in group]
             rooms.append(
                 dict(
                     room=min(group),
                     name=laid["rooms"][first]["name"],
-                    kind=laid["rooms"][first]["kind"],
-                    area=round(sum(w * d for i in group for _, _, w, d in [level["rooms"][i]["rect"]]), 1),
-                    known=level["rooms"][first]["kind"] != "other",
+                    kind=_answer(laid["rooms"][first]),
+                    area=round(sum(w * d for w, d in sizes), 1),
+                    known=_known(level["rooms"][first]),
                 )
             )
         floors.append(dict(name=level["name"], rooms=rooms))
@@ -103,34 +118,35 @@ def named(bare, answers):
         require(isinstance(answer, list) and len(answer) == 3, "Oda seçimleri okunamadı.")
         floor, room, kind = answer
         require(
-            type(floor) is int and 0 <= floor < len(groups) and type(room) is int
+            type(floor) is int
+            and 0 <= floor < len(groups)
+            and type(room) is int
             and room in groups[floor],
             "Seçilen oda bu planda yok.",
         )
         require(isinstance(kind, str) and kind in CHOICES, "Oda türü geçersiz.")
-        cells = [result["floors"][floor]["rooms"][i] for i in groups[floor][room]]
-        if kind == cells[0]["kind"]:
-            continue
-        others = {c["name"] for c in result["floors"][floor]["rooms"] if not any(c is d for d in cells)}
-        plain = "Oda" if kind == "other" else CHOICES[kind]
-        name, count = plain if kind != "other" else "Oda 1", 1
+        level, group = result["floors"][floor]["rooms"], groups[floor][room]
+        if _known(level[group[0]]) and kind == _answer(level[group[0]]):
+            continue  # read from the drawing: it keeps the name it has there
+        others = {cell["name"] for i, cell in enumerate(level) if i not in group}
+        name, count = CHOICES[kind], 1
         while name in others:
             count += 1
-            name = f"{plain} {count}"
-        for cell in cells:
-            cell.update(name=name, kind=kind)
+            name = f"{CHOICES[kind]} {count}"
+        for i in group:
+            level[i].update(name=name, kind="other" if kind == "garage" else kind)
     if entrance is None:
         validate(result)
         return [result]
-    require(type(entrance) is int and entrance in groups[0], "Giriş için seçilen oda bu planda yok.")
+    there = type(entrance) is int and entrance in groups[0]
+    require(there, "Giriş için seçilen oda bu planda yok.")
     require(not _entrances(bare), "Bu planda giriş kapısı zaten var.")
     ground = result["floors"][0]
     plans = []
     for _, wall, offset in _bays(ground, groups[0][entrance])[:4]:
         plan = deepcopy(result)
-        plan["floors"][0]["openings"].append(
-            dict(wall=wall, kind="door", offset=offset, width=DOOR, sill=0, height=2.18, origin="concept")
-        )
+        door = dict(wall=wall, kind="door", offset=offset, width=DOOR, sill=0, height=2.18)
+        plan["floors"][0]["openings"].append(dict(door, origin="concept"))
         validate(plan)
         if _entrances(plan):
             plans.append(plan)
