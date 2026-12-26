@@ -21,6 +21,7 @@ from .placement import Floor, middle
 FIXED = ("paint", "tiles")  # part of the wall: shown with its piece, but it does not move
 CURTAIN = 0.3  # kept free beside a window
 LONG = 1.2  # metres to spare beside a picture on a wall that still looks empty
+CLOSE = 0.6  # an armchair this near to a wall belongs to it
 SHADES = {"master": "9fa88f", "children": "b8c7c4", "guest": "5c7584", "living": "d6bfa6", "laundry": "aab39c"}
 
 
@@ -190,6 +191,7 @@ def dress(level, records, roles):
             if spot and (len(have) < count or spot[0] > LONG):
                 _, side, c = spot
                 have.append(walls.hang("art", r, side, c, 1.05 if wide else 0.62, 0.72 if wide else 0.86, 1.25, image=image))
+    _corners(walls, kinds, singles)
     out = _paint(walls, roles, kinds) + walls.out
     for spec in out:
         if spec["host"] is None:  # a wall's own picture comes with the nearest piece of the room
@@ -197,6 +199,34 @@ def dress(level, records, roles):
             near = [(math.dist((x, y), middle(it)), i) for i, it in enumerate(items) if placement.room_at(level, *middle(it)) == spec["room"]]
             spec["host"] = min(near)[1] if near else None
     return [s for s in out if s["host"] is not None]
+
+
+def _corners(walls, kinds, images):
+    """A picture on the empty wall beside an armchair: the corner someone sits in is looked at."""
+    for i, item in enumerate(walls.items):
+        room = placement.room_at(walls.level, *middle(item)) if "armchair" in kinds[i] else None
+        if room is None:
+            continue
+        x0, y0, x1, y1 = placement.box(placement.corners(item))
+        found = []
+        for name, gap in (("W", x0), ("E", x1), ("N", y0), ("S", y1)):
+            side = walls.side(room, name)
+            seat = _along(side, item)
+            if not side.wall or abs(gap - side.face) > CLOSE:
+                continue
+            if any(s["type"] in ("art", "mirror", "screen") and s["room"] == room and s["turn"] == side.turn
+                   and abs(s["at"][0 if side.flat else 1] - seat) < 1.5 for s in walls.out):
+                found = []  # this corner has something to look at
+                break
+            spots = [seat + s * 0.1 * k for k in range(8) for s in (1, -1)]
+            found += [(abs(c - seat), n, side, c) for n, c in enumerate(spots) if walls.free(room, side, c, 0.78, 1.25, 2.11)]
+        if found:
+            times = [s["image"] for s in walls.out if s["type"] == "art"]
+            here = {s["image"] for s in walls.out if s["type"] == "art" and s["room"] == room}
+            image = min((v for v in images if v != "t3" and v not in here), key=times.count, default=None)
+            if image:
+                _, _, side, c = min(found, key=lambda f: f[:2])
+                walls.hang("art", room, side, c, 0.62, 0.86, 1.25, image=image)
 
 
 def _bare(walls, room, width, height):

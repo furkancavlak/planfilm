@@ -7,7 +7,7 @@ import math
 import unittest
 from pathlib import Path
 
-from planfilm.furniture import arrange, placement
+from planfilm.furniture import arrange, placement, trim
 from tests.full_set import RECORDS
 from planfilm.camera import cinematography
 from planfilm.landscape import yard
@@ -247,6 +247,30 @@ class FoundInHousesTests(unittest.TestCase):
         self.assertTrue(desk.roomy(piece))
         self.assertFalse(desk.roomy({**piece, "rect": [1.2, 0.112, 0.6, 0.62]}))
         self.assertEqual(list(desk.floor.ways(desk.floor.blocks({**piece, "rect": [1.2, 0.112, 0.6, 0.62]}))), [])
+
+    def test_one_can_stand_between_the_units_and_the_table(self):
+        seen = 0
+        for seed in range(12):
+            for level in laid_house(seed)["floors"]:
+                hot = [i for i in level["items"] if i.get("unit") or i.get("model") == "stove"]
+                for near in (i for i in level["items"] if i["kind"] in ("chair", "table")):
+                    room = placement.room_at(level, *placement.middle(near))
+                    for unit in (u for u in hot if placement.room_at(level, *placement.middle(u)) == room):
+                        seen += 1
+                        a, b = placement.box(placement.corners(unit)), placement.box(placement.corners(near))
+                        wide = max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])
+                        self.assertGreater(wide, arrange.STAND - 0.12, (seed, unit["model"], near["model"]))
+        self.assertGreater(seen, 20)
+
+    def test_an_armchair_in_a_bare_corner_gets_a_picture(self):
+        level = self.small("study", 3.0, 4.0, dict(wall=1, offset=0.7, width=0.9, kind="door"))
+        level["items"] = [piece("armchair", 2.4, 0.6)]
+        walls = trim.Walls(level, RECORDS)
+        for _ in range(2):  # the second time the corner has its picture
+            trim._corners(walls, {0: {"armchair"}}, ["t9", "t10"])
+            self.assertEqual([s["type"] for s in walls.out], ["art"])
+        x, y = walls.out[0]["at"]
+        self.assertLess(math.dist((x, y), (2.4, 0.6)), 1.5)
 
     def test_the_report_names_what_was_left_out_and_why(self):
         level = self.small("living", 3.2, 2.6, dict(wall=1, offset=0.7, width=0.9, kind="door"))

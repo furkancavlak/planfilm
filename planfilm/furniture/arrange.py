@@ -24,6 +24,7 @@ TURNS = {"N": 0, "S": 180, "W": 270, "E": 90}
 ELBOW = (0.3, 0.38)
 TIE = 0.12  # places whose scores differ by less are equally good; the one with the wider way wins
 ELBOWS = 0.25  # between a seat and a seat, table or bed that belongs to something else
+STAND = 0.65  # floor left to stand on between a kitchen unit or stove and a chair or table
 SMALL = 0.82  # a piece may shrink to this share of its real size, no further
 
 
@@ -156,6 +157,11 @@ class Arranger:
         x, y, w, d = self.room["rect"]
         return all(x <= u <= x + w and y <= v <= y + d for u, v in (middle(a), middle(b)))
 
+    def _serves(self, a, b):
+        """Whether one of two pieces is a kitchen unit or a stove and the other a chair or a table."""
+        return any((p.get("unit") or "stove" in self.floor.record(p).get("types", ())) and q["kind"] in ("chair", "table")
+                   for p, q in ((a, b), (b, a)))
+
     def fits(self, item, gap=0.02, ways=True, inside=True):
         """Whether the rules allow a piece here, with ``gap`` to its neighbours."""
         if inside and self.room is not None and item["kind"] != "rug":
@@ -171,6 +177,8 @@ class Arranger:
                 near = 0
             elif near and self._seats(item, other):
                 near = max(near, ELBOWS)
+            elif near and self._serves(item, other):
+                near = max(near, STAND)
             if self.floor.clash(item, other, near):
                 return False
         if not self.floor.carried(item, self.items):
@@ -667,9 +675,9 @@ class Arranger:
         if dining:
             self.dining(room)
         else:
-            self.against(room, "stove", "cabinet", self._quiet(room), out=0.2, gap=0.3, small=1.0)
             if room["rect"][2] * room["rect"][3] > 11:
                 self.breakfast(room)
+            self.against(room, "stove", "cabinet", self._quiet(room), out=0.2, gap=0.3, small=1.0)
         self.corner(room, "tree", "plant", small=SMALL)
         return True
 

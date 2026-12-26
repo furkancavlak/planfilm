@@ -30,6 +30,7 @@ COPING = 0.36
 CANOPY = 1.46  # radius of the open parasol
 FACE = 0.3  # from the edge of a room to the outside of its stone wall, and a little air
 TERRACE, DINING = 2.8, 4.2  # depth of the two paved places
+BESIDE, JOINT = 0.12, 0.02  # from the front path to what stands beside it, and to its paving
 STEPS = 0.78
 POOL = (2.8, 6.4)
 PERGOLA = 6.5
@@ -161,8 +162,8 @@ def _near(middle, low, high, step=0.15):
 
 def _sides(yard, parts):
     """((x0, x1) of the pool's place, (x0, x1) of the table's place); None without room."""
-    left = (yard.left - REACH, yard.path[0] - 0.12)
-    right = (yard.path[0] + yard.path[2] + 0.12, yard.right + REACH)
+    left = (yard.left - REACH, yard.path[0] - BESIDE)
+    right = (yard.path[0] + yard.path[2] + BESIDE, yard.right + REACH)
     big, small = sorted((left, right), key=lambda s: s[0] - s[1])
     least, table = POOL[0] + 2 * COPING, TABLES[-1][0] + 1.6
     if big[1] - big[0] < least:
@@ -188,7 +189,23 @@ def _pave(yard, x0, x1, end, name):
         start = yard.wall(a, b)
         start = base if start is None else max(start, base - 3.0)
         if b - a > 0.02 and end - start > 0.05:
-            yard.paving.append({"rect": [round(v, 4) for v in (a, start, b - a, end - start)], "name": name})
+            last = yard.paving[-1] if yard.paving else None
+            if last and last["name"] == name and abs(last["rect"][1] - start) < 0.001 and abs(sum(last["rect"][::2]) - a) < 0.001:
+                last["rect"][2] = round(b - last["rect"][0], 4)  # one field of stones, no seam
+            else:
+                yard.paving.append({"rect": [round(v, 4) for v in (a, start, b - a, end - start)], "name": name})
+
+
+def _join(yard):
+    """Lay the paving beside the front path up to the path, so no strip of earth shows between."""
+    x, _, w, _ = yard.path
+    for area in yard.paving:
+        a, _, b, _ = area["rect"]
+        if 0 < x - (a + b) < BESIDE + 0.01:
+            area["rect"][2] = round(x - JOINT - a, 4)
+        elif 0 < a - (x + w) < BESIDE + 0.01:
+            area["rect"][0] = round(x + w + JOINT, 4)
+            area["rect"][2] = round(a + b - area["rect"][0], 4)
 
 
 def _water(yard, parts, place):
@@ -481,6 +498,7 @@ def lay(plan, records):
     roof, pergola = _table(yard, parts, table) if table else (None, None)
     _small(yard, parts, ends, wall, edge, roof)
     beds, palms, boxes = _plants(yard, parts, roof)
+    _join(yard)
     return {
         "pool": [round(v, 4) for v in yard.pool] if yard.pool else None,
         "path": [round(v, 4) for v in yard.path], "steps": [round(v, 4) for v in yard.steps],

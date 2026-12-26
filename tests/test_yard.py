@@ -50,6 +50,15 @@ class Yard(unittest.TestCase):
                     self.assertIn(kind, kinds(garden))
                 self.assertEqual(kinds(garden).count("garden_lounger"), 2)
 
+    def test_the_paving_meets_the_front_path(self):
+        for seed in range(20):
+            garden = yard.lay(street(seed), RECORDS)
+            x, _, w, _ = garden["path"]
+            for a, _, b, _ in (p["rect"] for p in garden["paving"]):
+                gap = max(x - a - b, a - x - w)
+                self.assertGreaterEqual(gap, yard.JOINT - 0.001)
+                self.assertFalse(yard.JOINT + 0.001 < gap < 0.3, (seed, gap))
+
     def test_the_open_parasol_stays_out_of_the_wall(self):
         for seed in range(20):
             plan = street(seed)
