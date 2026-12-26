@@ -51,6 +51,10 @@ def main():
     if not exe:
         sys.exit("Blender not found.")
     models = json.loads(args.list.read_text(encoding="utf-8"))
+    for m in models:
+        target = args.out / f"{m['id']}.glb"
+        if target.exists() and any(target.samefile(n["in"]) for n in models if Path(n["in"]).exists()):
+            sys.exit(f"{target} is one of the heavy files. Choose another output folder.")
     args.out.mkdir(parents=True, exist_ok=True)
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
