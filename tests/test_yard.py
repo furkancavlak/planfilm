@@ -1,6 +1,7 @@
 """The garden that fits itself to the house: tried on many plans, never rendered."""
 
 import json
+import math
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -179,6 +180,9 @@ class Yard(unittest.TestCase):
                 self.assertEqual([s.title for s in shots], ["Havuz başı", "Bahçe sofrası"])
                 eyes = [edit.pose(s, i).eye[:2] for s in shots for i in range(0, s.frames, 12)]
                 self.assertNotIn("camera", [k for k, _ in yard.faults(plan, plan["yard"], eyes)])
+                # The climber on the pergola's corner post, up to the height of the lens, hangs not right before it.
+                corner = [p[:2] for p in plan["yard"]["vines"][-3][0]]
+                self.assertGreater(min(math.dist(e, p) for e in eyes[8:] for p in corner), 1.2)
         self.assertGreater(seen, 12)
 
 
