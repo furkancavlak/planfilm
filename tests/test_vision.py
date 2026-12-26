@@ -120,8 +120,8 @@ class TraceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PNG"):
             analyze(self.path)
         with patch("planfilm.shared.image.Image.open") as source:
-            source.return_value.__enter__.return_value.size = (10000, 10000)
-            source.return_value.__enter__.return_value.width = 10000
+            source.return_value.__enter__.return_value.size = (20000, 10000)
+            source.return_value.__enter__.return_value.width = 20000
             source.return_value.__enter__.return_value.height = 10000
-            with self.assertRaisesRegex(ValueError, "40 milyon"):
+            with self.assertRaisesRegex(ValueError, "160 milyon"):
                 analyze(self.path)

@@ -29,12 +29,13 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from planfilm.shared.image import PIXELS
+
 __all__ = ["assess", "review_frames"]
 
 CELL = 0.1  # metres per analysis cell
 MAX_GRID = 1600  # cells per side
 MAX_BYTES = 48_000_000
-SOURCE_PIXELS = 40_000_000
 SOURCE_SIDE = 2000
 FRAME_PIXELS = 16_000_000
 FRAME_SIDE = 256
@@ -1922,7 +1923,7 @@ def assess(raw: bytes | None, plan: dict) -> dict:
     image = None
     has_source = any(isinstance(f, dict) and "source_box" in f for f in floors)
     if raw is not None:
-        image = _decode(raw, SOURCE_SIDE, SOURCE_PIXELS)
+        image = _decode(raw, SOURCE_SIDE, PIXELS)
         if image is None:
             ledger.add(
                 "source",
