@@ -208,7 +208,7 @@ export function draw(svg,f,ui){
   <g text-anchor="middle" pointer-events="none">${marks}${labels}</g>`
 }
 
-export const STRAIGHTENED='Çizim eğik ya da gölgeliydi. Düzeltilmiş hâli kullanılıyor.'
+export const STRAIGHTENED='Çizim fotoğraf gibi görünüyor. Düzeltilip temizlenmiş hâli kullanılıyor.'
 // The picture the server straightened, as a file that takes the place of the chosen one.
 export function straightened(answer,file){
   if(!answer?.image)return file
