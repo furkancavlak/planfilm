@@ -121,6 +121,24 @@ class Sun(unittest.TestCase):
         ]
         self.assertIsNone(lighting.room_sun(level, 0, 0))
 
+    def test_the_front_in_an_inner_corner_gets_the_sun(self):
+        # A wing comes forward on the right; the camera looks into the corner it makes.
+        def level(wing):
+            back, deep = [0, 0, 9, 5], 5 + wing
+            walls = [[0, 0, 9, 0], [9, 0, 9, deep], [0, 0, 0, 5], [0, 5, 3, 5], [3, 5, 3, deep], [3, deep, 9, deep]]
+            rooms = [{"rect": r, "kind": "living"} for r in (back, [3, 5, 6, wing])]
+            return {"height": 3, "walls": [[*w, 0.2] for w in walls], "rooms": rooms}
+
+        light = lighting.scene_light({}, False)
+        corner = level(4), (-1, 12), 16, 26, light
+        self.assertEqual(lighting.sun_side(*corner, -1), 1)
+        self.assertEqual(lighting.sun_side(*corner, 1), 1)
+        # The front of the wing itself is sunny from both sides, so the film's side stays.
+        for side in (1, -1):
+            self.assertEqual(lighting.sun_side(level(4), (6, 20), 0, 26, light, side), side)
+        # No wall in the picture: nothing to light.
+        self.assertEqual(lighting.sun_side(level(4), (6, 20), 180, 26, light, -1), -1)
+
 
 class Meter(unittest.TestCase):
     def settle(self, stops_of_room):
