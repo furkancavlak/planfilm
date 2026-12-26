@@ -84,6 +84,44 @@ def box(level):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+CURTAINED = ("living", "bedroom", "dining", "study", "play")
+# Windows with less wall than this between them, in metres, share one pair of curtains.
+ROW_GAP = 0.6
+
+
+def curtain_rows(level, wall):
+    """Where the curtains of a wall hang: (middle, width) along it for each row of windows.
+
+    Windows that stand close together in one room are one row. The keys are the indexes, in
+    ``level["openings"]``, of the first window of each row."""
+    x, y, u, v, thickness = level["walls"][wall]
+    length = math.hypot(u - x, v - y)
+    rows, last = {}, None
+    if length < 1e-6:
+        return rows
+    along, across = ((u - x) / length, (v - y) / length), thickness / 2 + 0.25
+    openings = [(o["offset"], i) for i, o in enumerate(level.get("openings", []))
+                if o["wall"] == wall and o["kind"] == "window"]
+    for offset, i in sorted(openings):
+        room = None
+        for side in (-across, across):
+            px = x + along[0] * offset + along[1] * side
+            py = y + along[1] * offset - along[0] * side
+            room = room or next(
+                ((r["kind"], r["name"]) for r in level["rooms"] for a, b, w, d in [r["rect"]]
+                 if r["kind"] in CURTAINED and a <= px <= a + w and b <= py <= b + d), None)
+        low, high = (offset + s * level["openings"][i]["width"] / 2 for s in (-1, 1))
+        if room is None:
+            last = None
+            continue
+        if last and last[1] == room and low - last[3] <= ROW_GAP:
+            last = last[0], room, last[2], high
+        else:
+            last = i, room, low, high
+        rows[last[0]] = round((last[2] + last[3]) / 2, 6), round(last[3] - last[2], 6)
+    return rows
+
+
 def outer_windows(level, rects):
     """(width, bearing) of the outside windows of a room given by its rectangles."""
     left, back, right, front = box(level)
