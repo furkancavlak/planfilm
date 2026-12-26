@@ -8,7 +8,7 @@ from pathlib import Path
 
 from planfilm.furniture import arrange, placement
 from tests.full_set import RECORDS
-from tests.houses import house
+from tests.houses import bitten, cut, house
 
 AVLU = json.loads((Path(__file__).parents[1] / "examples/avlu.json").read_text(encoding="utf-8"))
 NEEDED = {
@@ -245,6 +245,49 @@ class FoundInHousesTests(unittest.TestCase):
         for records, why in ((RECORDS, "yer yok"), (few, "modeli yok")):
             with self.subTest(why=why):
                 self.assertIn(f"konmadı: Oda, sofa, {why}", arrange.furnish({"floors": [level]}, records)["floors"][0]["laid"])
+
+
+class OddRoomTests(unittest.TestCase):
+    """Rooms that are not one rectangle between four straight walls."""
+
+    def test_houses_with_cut_corners_are_laid_without_a_fault(self):
+        slanted = 0
+        for seed in range(10):
+            plan = cut(house(seed), seed)
+            slanted += any(placement.askew(w) for level in plan["floors"] for w in level["walls"])
+            with self.subTest(seed=seed):
+                out = arrange.furnish(plan, RECORDS)
+                self.assertEqual([f for level in out["floors"] for f in placement.faults(level, records=RECORDS)], [])
+        self.assertGreater(slanted, 4)
+
+    def test_a_piece_in_or_behind_a_slanted_wall_is_a_fault(self):
+        level = FoundInHousesTests.small("study", 4, 4)
+        level["walls"].append([0, 2, 2, 0, 0.2])
+        for at, kind in (((1.15, 1.15), "wall"), ((0.3, 0.3), "outside")):
+            item = dict(kind="cabinet", rotation=0, rect=[at[0] - 0.15, at[1] - 0.15, 0.3, 0.3], placed=True)
+            with self.subTest(at=at):
+                self.assertIn(kind, {f.kind for f in placement.faults({**level, "items": [item]}, records=RECORDS)})
+
+    def test_the_arm_of_an_l_shaped_room_is_no_second_room(self):
+        arms = 0
+        for seed in range(6):
+            plan = arrange.furnish(bitten(house(seed), seed), RECORDS)
+            for level in plan["floors"]:
+                self.assertEqual(placement.faults(level, records=RECORDS), [])
+                for arm in arrange.arms(level):
+                    arms += 1
+                    x, y, w, d = level["rooms"][arm]["rect"]
+                    here = {i["kind"] for i in level["items"]
+                            if x <= i["rect"][0] + i["rect"][2] / 2 <= x + w and y <= i["rect"][1] + i["rect"][3] / 2 <= y + d}
+                    self.assertFalse(here & {"bed", "single", "sofa", "tv"}, (seed, here))
+        self.assertGreater(arms, 5)
+
+    def test_two_rooms_with_a_wall_between_stay_two(self):
+        level = FoundInHousesTests.small("bedroom", 6, 4)
+        level["rooms"] = [{"name": "Oda", "kind": "bedroom", "rect": [0, 0, 3, 4]}, {"name": "Oda", "kind": "bedroom", "rect": [3, 0, 3, 4]}]
+        self.assertEqual(arrange.arms(level), {1: 0})
+        level["walls"].append([3, 0, 3, 4, 0.1])
+        self.assertEqual(arrange.arms(level), {})
 
 
 if __name__ == "__main__":

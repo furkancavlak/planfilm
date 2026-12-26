@@ -174,7 +174,7 @@ def dress(level, records, roles):
         elif have & {"sideboard"}:
             walls.hang("art", room, side, c, 0.62, 0.86, 1.32, i, image="t10")
     for r, role in sorted(roles.items()):  # one picture on a wall that is still bare
-        count = {"living": 2, "dining": 2, "hall": 1, "study": 2, "guest": 1, "master": 1, "kitchen": 1, "children": 1}.get(role, 0)
+        count = {"living": 2, "dining": 2, "hall": 1, "study": 2, "guest": 1, "master": 1, "arm": 1, "kitchen": 1, "children": 1}.get(role, 0)
         have = [s for s in walls.out if s["type"] == "art" and s["room"] == r]
         # A picture hangs again only when every other one already does.
         times = [s["image"] for s in walls.out if s["type"] == "art"]

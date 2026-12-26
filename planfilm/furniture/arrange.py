@@ -39,6 +39,8 @@ class Side:
         self.across = d if self.flat else w
         faces, solid = [], []
         for wall in floor.walls:
+            if not placement.straight(wall):
+                continue
             x0, y0, x1, y1 = placement.box(wall)
             a, b, near, far = (x0, x1, y0, y1) if self.flat else (y0, y1, x0, x1)
             if b - a < far - near - 1e-6 and b - a < 0.3:
@@ -54,6 +56,11 @@ class Side:
         for wall in floor.walls:
             x0, y0, x1, y1 = placement.box(wall)
             a, b, near, far = (x0, x1, y0, y1) if self.flat else (y0, y1, x0, x1)
+            if not placement.straight(wall):
+                hit = placement.reach(*((0, inner, 1, 0) if self.flat else (inner, 0, 0, 1)), wall)
+                if hit and hit[1] > low and hit[0] < high:
+                    cuts.append(hit)
+                continue
             if near < inner < far and b > low and a < high:
                 cuts.append((a, b))
         self.spans = []
@@ -68,11 +75,11 @@ class Side:
                     self.spans.append(p)
         self.windows = [
             (o.low, o.high, o.sill, o.top) for o in floor.windows
-            if o.flat == self.flat and abs(o.line - self.face) < o.thick and o.high > low and o.low < high
+            if not o.slant and o.flat == self.flat and abs(o.line - self.face) < o.thick and o.high > low and o.low < high
         ]
         self.doors = [
             (o.low, o.high) for _, o in floor.zones
-            if o.flat == self.flat and abs(o.line - self.face) < o.thick and o.high > low and o.low < high
+            if not o.slant and o.flat == self.flat and abs(o.line - self.face) < o.thick and o.high > low and o.low < high
         ]
 
     def point(self, along, out):
@@ -903,6 +910,22 @@ class Arranger:
         self.corner(room, "tree", "plant", small=SMALL)
         return desk
 
+    def arm(self, room):
+        """The rest of an L-shaped room: never a second sofa group, bed or kitchen."""
+        x, y, w, d = room["rect"]
+        if any(i["kind"] == "table" and x <= middle(i)[0] <= x + w and y <= middle(i)[1] <= y + d for i in self.items):
+            return None
+        kind = room["kind"]
+        if kind == "bath":
+            return None
+        if kind == "kitchen":
+            seat = self.breakfast(room)
+        else:
+            seat = self.nook(room)
+            self.against(room, *(("chest", "counter") if kind == "bedroom" else ("bookcase", "cabinet")), self._quiet(room))
+        self.corner(room, "tree", "plant", small=SMALL)
+        return seat
+
     def play(self, room):
         x, y, w, d = room["rect"]
         centre = x + w / 2, y + d / 2
@@ -1061,13 +1084,56 @@ def _named(room, *words):
     return any(w in name for w in words)
 
 
+def arms(level):
+    """{room: the larger room it is part of}. A plan draws an L-shaped room as two or more
+    rectangles of one kind and name with no wall between them; only the largest is the room."""
+    rooms = level["rooms"]
+    walls = placement.walls({**level, "openings": []})
+    whole = list(range(len(rooms)))
+    for a, one in enumerate(rooms):
+        for b, two in enumerate(rooms[:a]):
+            if one["kind"] != two["kind"] or one["kind"] in KEEP_ROOMS or one["kind"] in ("hall", "other"):
+                continue
+            if one.get("name") != two.get("name") and one["kind"] not in ("bedroom", "bath"):
+                continue
+            if _open_between(one["rect"], two["rect"], walls) > 0.6:
+                old, new = whole[a], whole[b]
+                whole = [new if w == old else w for w in whole]
+    out = {}
+    for w in {*whole}:
+        parts = sorted((r for r in range(len(rooms)) if whole[r] == w), key=lambda r: (-round(rooms[r]["rect"][2] * rooms[r]["rect"][3], 2), r))
+        out.update({r: parts[0] for r in parts[1:]})
+    return out
+
+
+def _open_between(one, two, walls):
+    """Length of the edge two rectangles share where no wall stands."""
+    best = 0.0
+    for a, b in ((one, two), (two, one)):
+        for along, out in ((0, 1), (1, 0)):
+            if abs(a[out] + a[out + 2] - b[out]) > 0.05:
+                continue
+            low, high = max(a[along], b[along]), min(a[along] + a[along + 2], b[along] + b[along + 2])
+            free = 0
+            for i in range(max(0, int((high - low) / 0.1))):
+                p = [0.0, 0.0]
+                p[along], p[out] = low + 0.05 + 0.1 * i, b[out]
+                free += all(placement.distance(*p, wall) > 0.02 for wall in walls)
+            best = max(best, free * 0.1)
+    return best
+
+
 def roles(floors):
     """{(floor, room): what the room is laid as}, over the whole house."""
     out, beds = {}, []
     for f, level in enumerate(floors):
+        parts = arms(level)
         for r, room in enumerate(level["rooms"]):
             kind, area = room["kind"], room["rect"][2] * room["rect"][3]
             if kind in KEEP_ROOMS:
+                continue
+            if r in parts:
+                out[f, r] = "arm"
                 continue
             if _named(room, "çamaş", "servis", "kiler", "utility", "laundry", "depo") and kind in ("hall", "other", "closet", "bath"):
                 out[f, r] = "laundry" if area > 2.6 else "hall"
@@ -1111,7 +1177,7 @@ def report(level, desk, records):
     return lines
 
 
-ORDER = ("kitchen", "living", "dining", "master", "children", "guest", "study", "play", "bath", "laundry", "closet", "hall")
+ORDER = ("kitchen", "living", "arm", "dining", "master", "children", "guest", "study", "play", "bath", "laundry", "closet", "hall")
 
 
 def furnish(plan, records):
@@ -1137,7 +1203,13 @@ def furnish(plan, records):
             if role == "kitchen":
                 desk.kitchen(room, dining="dining" not in kinds and area > 12 and "living" not in kinds)
             elif role == "living":
-                desk.living(room, dining="dining" not in kinds)
+                table = "dining" not in kinds
+                for arm, owner in arms(level).items():  # the arm of an L is the place for the table
+                    if table and owner == r:
+                        desk.room = level["rooms"][arm]
+                        table = not desk.dining(desk.room)
+                desk.room = room
+                desk.living(room, dining=table)
             elif role == "bath":
                 desk.bath(room, laundry="laundry" not in kinds and area > 4)
             elif role == "hall":

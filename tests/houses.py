@@ -76,6 +76,76 @@ def _floor(rng, w, d, f, floors):
     return {"name": f"Kat {f}", "height": 2.8, "walls": walls, "openings": openings, "rooms": rooms, "items": items}
 
 
+def cut(plan, seed):
+    """The house with one or two outer corners cut off by a slanted wall, sometimes with a window in it."""
+    rng = random.Random(seed)
+    for level in plan["floors"]:
+        walls = level["walls"]
+        w = max(max(a, x) for a, _, x, _, _ in walls)
+        d = max(max(b, y) for _, b, _, y, _ in walls)
+        for right, low in rng.sample([(0, 0), (1, 0), (0, 1), (1, 1)], rng.choice((1, 2))):
+            side = next(i for i, (a, b, x, y, _) in enumerate(walls) if a == x == right * w and abs(y - b) > 0.3 * d)
+            across = next(i for i, (a, b, x, y, _) in enumerate(walls) if b == y == low * d and abs(x - a) > 0.3 * w)
+            k = round(rng.uniform(0.7, 1.5), 2)
+            stairs = [r["rect"] for r in level["rooms"] if r["kind"] == "stairs"]
+            corner = (right * w, low * d)
+            if any(x - 0.1 <= corner[0] <= x + p + 0.1 and y - 0.1 <= corner[1] <= y + q + 0.1 for x, y, p, q in stairs):
+                continue
+            near = [abs(walls[i][axis] + o["offset"] - end) - o["width"] / 2
+                    for i, axis, end in ((side, 1, d * low), (across, 0, w * right)) for o in level["openings"] if o["wall"] == i]
+            if near and min(near) < k + 0.15:
+                continue
+            for i, axis, end in ((side, 1, low * d), (across, 0, right * w)):
+                at = axis if walls[i][axis] == end else axis + 2
+                shift = k if end == 0 else -k
+                walls[i][at] = round(end + shift, 3)
+                if at == axis:  # offsets are measured from the wall's start
+                    for o in level["openings"]:
+                        if o["wall"] == i:
+                            o["offset"] = round(o["offset"] - k, 3)
+            a, b = (right * w, low * d + (-k if low else k)), (right * w + (-k if right else k), low * d)
+            walls.append([round(a[0], 3), round(a[1], 3), round(b[0], 3), round(b[1], 3), OUT])
+            level["oblique"] = True
+            if k > 1.0 and rng.random() < 0.6:
+                level["openings"].append(dict(wall=len(walls) - 1, offset=round(k * 0.707, 2), width=0.7, kind="window"))
+    return plan
+
+
+def bitten(plan, seed):
+    """The house with L-shaped rooms: a store cut out of a corner of its large rooms.
+
+    A plan knows rectangles only, so such a room is two of them with the same name and no wall between."""
+    rng = random.Random(seed)
+    for level in plan["floors"]:
+        for room in [r for r in level["rooms"] if r["kind"] in ("living", "bedroom", "kitchen")]:
+            x, y, w, d = room["rect"]
+            a, b = round(rng.uniform(1.3, 1.9), 2), round(rng.uniform(1.2, 1.7), 2)
+            if w - a < 1.6 or d - b < 1.6 or w * d < 14:
+                continue
+            corners = [(0, 0), (1, 0), (0, 1), (1, 1)]
+            rng.shuffle(corners)
+            for right, low in corners:
+                u, v = round(x + right * (w - a), 3), round(y + low * (d - b), 3)
+                if not any(_near(level, o, (u - 0.2, v - 0.2, u + a + 0.2, v + b + 0.2)) for o in level["openings"]):
+                    break
+            else:
+                continue
+            inner, across = round(u + a * (1 - right), 3), round(v + b * (1 - low), 3)
+            level["walls"] += [[inner, v, inner, round(v + b, 3), IN], [u, across, round(u + a, 3), across, IN]]
+            level["openings"].append(dict(wall=len(level["walls"]) - 1, offset=round(a / 2, 2), width=0.75, kind="door"))
+            level["rooms"].append({"name": "Kiler", "kind": "other", "rect": [u, v, a, b]})
+            room["rect"] = [x, y if low else across, w, round(d - b, 3)]
+            level["rooms"].append({**room, "rect": [x if right else inner, v, round(w - a, 3), b]})
+    return plan
+
+
+def _near(level, o, box):
+    x1, y1, x2, y2, _ = level["walls"][o["wall"]]
+    long = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+    points = [(x1 + (x2 - x1) * t / long, y1 + (y2 - y1) * t / long) for t in (o["offset"] + o["width"] * k / 8 for k in range(-4, 5))]
+    return any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in points)
+
+
 def _mirrored(plan, w, d):
     """The same house on its side: x and y change places."""
     for level in plan["floors"]:
