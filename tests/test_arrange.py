@@ -403,10 +403,50 @@ class SeenTests(unittest.TestCase):
 
     def test_the_plaster_is_filmed_on_the_side_the_sun_reaches(self):
         from planfilm.camera import edit
+        from planfilm.agents import route
         from planfilm.lighting import settings
 
         self.assertEqual(edit.SUN, settings.OUTSIDE["bearing"])
         self.assertEqual([edit._sunny(n) for n in ((0, 1), (-1, 0), (1, 0), (0, -1))], [True, True, False, False])
+        # A film that looks from the other corner has its sun on the other side.
+        self.assertEqual([edit._sunny(n, -1) for n in ((0, 1), (-1, 0), (1, 0), (0, -1))], [True, False, True, False])
+        level = {
+            "name": "Zemin", "height": 2.7, "stairs": [], "items": [],
+            "rooms": [{"name": "Salon", "kind": "living", "rect": [0, 0, 8, 6]}],
+            "walls": [[0, 0, 8, 0, 0.2], [8, 0, 8, 6, 0.2], [8, 6, 0, 6, 0.2], [0, 6, 0, 0, 0.2]],
+            "openings": [
+                {"wall": 1, "kind": "window", "offset": 3, "width": 1.5, "sill": 0.8, "height": 1.3},
+                {"wall": 2, "kind": "door", "offset": 4, "width": 1, "sill": 0, "height": 2.1},
+                {"wall": 3, "kind": "window", "offset": 3, "width": 1.5, "sill": 0.8, "height": 1.3},
+            ],
+        }
+        plan = {"version": 1, "name": "Ev", "floors": [level], "opening": "staged",
+                "tour": route._entrance(level, 1)}
+        site, slices = edit.Site(plan), [(96, (62, 122)), (72, (122, 146)), (84, (146, 190)), (96, (190, 289))]
+        for sunward, left in ((1, True), (-1, False)):
+            shots = edit._build_setups(plan, site, 2, slices, True, sunward)
+            plaster = next(s for s in shots if s.title == "Sıva ve boya")
+            self.assertEqual(plaster.eye0[0] < 0, left)
+
+    def test_the_close_view_looks_at_the_front_of_the_sofa(self):
+        from planfilm.camera import film_shots
+
+        def shot(sofa_y, turn):
+            level = {
+                "name": "Zemin", "height": 2.7, "openings": [], "stairs": [],
+                "rooms": [{"name": "Salon", "kind": "living", "rect": [0, 0, 6, 7]}],
+                "walls": [[0, 0, 6, 0, 0.2], [6, 0, 6, 7, 0.2], [6, 7, 0, 7, 0.2], [0, 7, 0, 0, 0.2]],
+                "items": [
+                    {"kind": "sofa", "rect": [1.9, sofa_y, 2.2, 0.9], "rotation": turn},
+                    {"kind": "coffee", "rect": [2.5, 3.0, 1.0, 1.0], "rotation": 0},
+                    {"kind": "coffee", "rect": [0.6, 6.0, 0.45, 0.45], "rotation": 0},  # a side table
+                ],
+            }
+            return film_shots.close_up({"floors": [level]}, 72, (0, 72), [])
+
+        # The sofa stands behind the table as the camera sees it, on whichever side it is.
+        self.assertGreater(shot(1.6, 0).eye0[1], 4)
+        self.assertLess(shot(4.5, 180).eye0[1], 3)
 
     def test_no_bush_stands_before_a_door_or_a_deep_window(self):
         import random

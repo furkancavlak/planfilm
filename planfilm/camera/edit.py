@@ -419,8 +419,10 @@ def _first_clear(site, candidates, frames_of):
     return None
 
 
-def _build_setups(plan, site, number, slices, staged):
-    """Four build setups: brickwork wide, plaster close, roof from above, garden wide."""
+def _build_setups(plan, site, number, slices, staged, sunward=1):
+    """Four build setups: brickwork wide, plaster close, roof from above, garden wide.
+
+    The sun stands to the left of the front, or to its right when ``sunward`` is -1."""
     house = site.house
     h = site.height
     cx, cy = house.cx, house.cy
@@ -456,7 +458,7 @@ def _build_setups(plan, site, number, slices, staged):
         (w for w in house.windows if w["n"][1] > 0.5),
         key=lambda w: (-w["width"], abs(w["centre"][0] - cx)),
     ) or sorted(  # none in front: a side the evening sun reaches, else the wall is black
-        house.windows, key=lambda w: (not _sunny(w["n"]), -w["width"])
+        house.windows, key=lambda w: (not _sunny(w["n"], sunward), -w["width"])
     )
     for w in windows[:4]:
         (wx, wy), (nx, ny) = w["centre"], w["n"]
@@ -506,10 +508,10 @@ def _before_door(s, door, posts):
 SUN = 247  # bearing of the film's sun, as in lighting/settings.py
 
 
-def _sunny(normal):
-    """Whether the film's sun shines on a wall that faces this way."""
+def _sunny(normal, side=1):
+    """Whether the film's sun shines on a wall that faces this way; -1 has it on the other side."""
     a = math.radians(SUN)
-    return normal[0] * math.sin(a) - normal[1] * math.cos(a) > 0.25
+    return side * normal[0] * math.sin(a) - normal[1] * math.cos(a) > 0.25
 
 
 def _exterior(site, number, frames, title, variant, scene):
