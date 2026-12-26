@@ -14,10 +14,11 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from . import packs, upholstery
+from . import packs, placement, upholstery
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()
+_STOOD = {}  # measured piece -> how it differs from the plan, None when it does not
 
 
 def say(line):
@@ -289,7 +290,31 @@ def exact(model, item):
     k = item.get("scale", 1.0)
     size = [k * v for v in item.get("stretch") or (1, 1, 1)]
     matrix = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0))) @ Matrix.Rotation(-math.radians(turn), 4, "Z")
-    return _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+    obj = _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+    if "tall" in item:
+        points = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        _STOOD[_place(item)] = placement.astray(item, [(p.x, -p.y, p.z) for p in points])
+    return obj
+
+
+def _place(item):
+    return item["model"], *item["rect"]
+
+
+def audit(items, room=lambda item: ""):
+    """Stop before the first frame when a measured piece is not in the scene as planned."""
+    wrong = []
+    for item in items:
+        if item.get("model") and "tall" in item:
+            text = _STOOD.get(_place(item), "sahnede yok")
+            if text:
+                wrong.append(f"{room(item)} {item['model']} {text}".strip())
+    _STOOD.clear()
+    if wrong:
+        more = f" (ve {len(wrong) - 3} parça daha)" if len(wrong) > 3 else ""
+        line = "; ".join(wrong[:3]) + more
+        print(packs.MISMATCH, line, flush=True)
+        raise RuntimeError("The scene differs from the plan: " + line)
 
 
 def _screen(model, slot_w, w, h):

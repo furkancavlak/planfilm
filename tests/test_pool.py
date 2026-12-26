@@ -48,7 +48,8 @@ class PoolOptionTests(unittest.TestCase):
         kept = brief.prepare(plan, "", {"kind": "walk"})
         self.assertEqual(kept["plan"]["site"], {"pool": True})
         removed = brief.prepare(plan, "", {"kind": "walk", "pool": False})
-        self.assertNotIn("site", removed["plan"])
+        self.assertEqual(removed["plan"]["site"], {"pool": False})
+        self.assertFalse(explore_site.wants_pool(removed["plan"]))
         self.assertIs(removed["settings"]["pool"], False)
 
     def test_invalid_pool_values_are_rejected(self):
@@ -96,7 +97,7 @@ class WizardPoolQuestionTests(unittest.TestCase):
         self.assertIn("pool=plan?.site?.pool===true", scene)
         flow = (WEB / "flow.js").read_text(encoding="utf-8")
         self.assertIn("[5,'Havuz',pool?'Havuz ekle':'Havuz olmasın']", flow)
-        self.assertIn("['look','opening','pack','pool','film']", flow)
+        self.assertIn("['look','opening','pack','pool','film','garden','without']", flow)
 
 
 if __name__ == "__main__":

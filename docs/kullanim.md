@@ -37,7 +37,9 @@ python tools/fetch_materials.py --check
 
 Studio’nun kendiliğinden seçtiği filmdir. Çekimleri, güneşi, oda pozlamasını, film rengini, müziği, açılış ve kapanış yazılarını program plandan hesaplar. Hangi cepheyi, çevreyi, mobilyayı ve saati seçerseniz seçin film aynı işçilikle hazırlanır; tek ve iki katlı, eğik duvarlı evler de buna dahildir.
 
-Örnek plan **Taş ev** hazır seçimiyle açılır: taş duvar, kiremit çatı, havuzlu bahçe ve Akdeniz mobilyaları. **Kendim seçeyim** bütün seçenekleri tek tek sorar. Bunların eklenmediği eski görünüm için komuta `--film sade` ekleyin.
+Studio şu an tek görünüm sunar: **Taş ev**. Taş duvar, kiremit çatı, bahçe ve Akdeniz mobilyaları birlikte seçilir. Daha önce başka cephe, mobilya grubu ya da bahçeyle kaydettiğiniz plan açılır ve seçimlerini korur; ekranda hangileri olduğu yazar. İsterseniz o planı da taş eve çevirebilirsiniz. Ek yazı, ışık ve müzik olmayan eski film için komuta `--film sade` ekleyin.
+
+**Bahçe** adımında evin önünü seçersiniz. Bütün odaları döşeyen bir mobilya takımı bu bilgisayardaysa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Bu takım yoksa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
 
 Doku ve mobilya paketi ücretsizdir (CC0). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla hazırlanır.
 
@@ -46,20 +48,18 @@ python install.py --film-pack
 python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
-**Taslak** hızlı bakmak içindir (540p), **Yüksek** son hâlidir (1080p). Ekrandaki süre önce RTX 4060 Ti ölçümünden gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Müzik `planfilm/editing/music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.
+Filmin dört boyutu vardır: **360p taslak**, **720p**, **1080p** ve **4K**. Her birinin yaklaşık süresi, siz başlatmadan önce yanında yazar. Süre önce RTX 4060 Ti ekran kartında ölçülen hızdan gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Hangisinin kullanıldığı ekranda yazar. 4K film hazırlanırken diskte geçici olarak yaklaşık 15 GB boş yer ister; film bitince kareler silinir. Komutta `--quality 360p` gibi yazılır; `draft` (540p) ve `final` (1080p) da çalışır. Müzik `planfilm/editing/music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.
 
 ## Sahne kartları
 
-**Mobilya** ve **Doku** aynı on tarzı iki mesafeden gösterir. Yakın plandaki kumaş ve ayak detayı, seçilen mobilya takımına aittir. Dokuyu seçmek o tarzı uygular. Bir odaya ayrıca takım yerleştirmek için ayrıntılı editörü açın.
-
-**Çevre** on bahçe seçeneğini gösterir. Bahçenin kadraja ne kadar gireceği pencereye ve kameraya bağlıdır. **Işık** sekmesinde gün ışığı ve sinematik ışık, aynı mobilya ve Ege bahçesiyle karşılaştırılır. Sinematik kalite iç mekân görseli ve klibinde seçilebilir. Turların kendi kamera ve ışık ayarları vardır.
+Mobilya, doku, çevre ve ışık kartları şimdilik ekranda gösterilmez; Studio yalnız taş evi sunar. Kartların görselleri ve seçenekleri programda durur, komut satırından ve plan dosyasından kullanılabilir.
 
 Kartlar örnek Avlu planındaki Blender modellerinden üretilir. Kendi projenizin sahnesi **Önizleme** aşamasında hesaplanır. Model ve ışık kartlarını yeniden üretmek için taranmış malzeme paketi, Blender ve FFmpeg kurulu bir bilgisayarda `python tools/render_scene_cards.py` çalıştırın. Bahçe ve editör kartları için `python tools/render_catalog.py` kullanın.
 
 ## Dört adımda çıktı
 
 1. **Plan** · JPG veya PNG yükleyin ve teraslar dahil en geniş katın toplam enini metre olarak yazın. PlanFilm JSON dosyasını, kayıtlı projeyi veya Avlu örneğini de açabilirsiniz.
-2. **İstek** · “Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.” gibi bir cümle yazın veya örneklerden birini seçin. Çevrimdışı yorumlayıcı Türkçe anahtar sözcükleri mevcut çekimlere, oda kameralarına, mobilya ve çevre seçeneklerine eşler. Mobilya, Doku, Çevre ve iç çekimlerde Işık sekmelerinden seçim yapabilirsiniz. Kartlarla ilerlemek için yazı yazmanız gerekmez. Elle seçimler önceliklidir. **Metinden seç** ile bunları sıfırlayın. **Kat ve yerleşim** altında pencere ve geçiş önerilerini ayrı ayrı açabilirsiniz.
+2. **İstek** · Plandaki yerleşimi onaylayın, bahçede ne olacağını seçin, sonra filmin boyutunu belirleyin. Dört boyutun yaklaşık süresi yanında yazar. Film yerine tek görsel, yürüyüş ya da kısa klip isterseniz **Çekim** listesinden seçin; bu çekimlerde “Salonu pencereye doğru göster” gibi bir cümle de yazabilirsiniz.
 3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekim için üç taslak kare hazırlanır. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
 4. **Çıktı** · **Filmi oluştur** veya **Görseli oluştur** onayınızla plan kaydedilir ve yerel üretim başlar. Çıktı ekranından MP4 veya PNG indirin. Görsellerle birlikte GLB ve BLEND dosyaları da gelir. Üretim sırasında Studio sunucusunu açık tutun.
 
@@ -130,10 +130,10 @@ python -m planfilm tour examples/avlu.json --walk --quality draft --out local/ou
 
 ## Mobilya ve çevre
 
-**Mobilya ve çevre** bölümünde üç ayrı seçim yapabilirsiniz. Önizlemeler örnek Avlu projesinin Blender kareleridir. Doku paketi ve ışık, kendi projenizdeki sonucu etkiler.
+**Mobilya ve çevre** bölümünde üç ayrı seçim yapabilirsiniz.
 
-- **Mobilya stili** ile 10 seçenek arasından döşeme, ahşap, koltuk ve masa biçimini belirleyin. Plan ölçüleri korunur.
-- **Çevre** ile 10 farklı üç boyutlu bahçeden birini seçin. Turlar ve bahçe klibi bu seçimi kullanır. Tek kare ve kısa iç mekân kliplerinde pencerelerden seçilen arazi ve ağaçlar görünür. Havuz ve yakın peyzaj tur sahnesinde kalır. Seçim yapmadığınızda bağımsız iç mekân çekimleri eski ışık ayarlarınızı korur.
+- **Görünüm** şu an yalnız **Taş ev**dir. Başka bir görünümle kaydedilmiş plan onu korur; ekranda hangileri olduğu yazar. Hiç görünüm seçilmemiş planda render başlatınca taş ev plana yazılır, **Geri al** ile kaldırılır.
+- **Bahçe** ile evin önünü seçin: bahçenin tamamı ve parçaları açılıp kapanır. Seçim kurgu filminde görünür. Havuz yakın peyzajla birlikte turlarda da kurulur.
 - **Oda takımı** ile seçili kattaki boş bir odaya hazır eşya grubu ekleyin. 10 seçenek bulunur. Öneriyi planda kontrol edip **Seçimi uygula** ile kaydedin. Başka bir oda için işlemi tekrarlayın. Sığmayan veya kapıyı kapatan bir grup reddedilebilir.
 
 Değişiklikler planın yeni bir sürümünü oluşturur. Eski çıktılar listeden kalkar. Yeniden render almadan önce gereken dosyaları indirin.

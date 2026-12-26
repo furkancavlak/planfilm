@@ -64,6 +64,7 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
                 obj = source.copy()
                 model.group.objects.link(obj)
             obj.parent = root
+            obj["tree"] = number
             obj.location = x, -y, z
             obj.rotation_euler.z = yaw
             obj.scale = (width / 10, width / 10, h / 10)

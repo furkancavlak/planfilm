@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import cad_openings, double_lines, ink_rescue, wing
+from . import cad_openings, double_lines, hatched_walls, ink_rescue, wing
 from planfilm.shared.image import read_image as _read_image
 
 from planfilm.agents.contract import number, require, validate
@@ -504,6 +504,72 @@ def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
+    plan = error = None
+    try:
+        plan = _read(ink, scale, width_m, lambda: _colours(path))
+    except ValueError as exc:
+        error = exc
+    painted = hatched_walls.solid(ink, width_m)
+    if painted:
+        solid, factor, stages = painted
+        try:
+            filled = _read(
+                solid, scale * factor, width_m, lambda: cv2.cvtColor(255 - solid, cv2.COLOR_GRAY2RGB)
+            )
+        except ValueError:
+            filled = None
+        if filled:
+            for stage in stages:
+                _add_windows(filled, 255 - stage, scale * factor)
+            if plan is None or _clearer(filled, plan):
+                return filled
+    if plan is None:
+        raise error
+    return plan
+
+
+def _colours(path):
+    return np.asarray(_read_image(path, 3200)[0].convert("RGB"))
+
+
+def _clearer(new, old):
+    """The same floors, all closed, with more known rooms or as many and more openings."""
+    if len(new["floors"]) != len(old["floors"]):
+        return False
+    if any(floor.get("approximate") for floor in new["floors"]):
+        return False
+
+    def score(plan):
+        names = {
+            (index, room["name"])
+            for index, floor in enumerate(plan["floors"])
+            for room in floor["rooms"]
+            if room["kind"] != "other"
+        }
+        return len(names), sum(len(floor["openings"]) for floor in plan["floors"])
+
+    return score(new) > score(old)
+
+
+def _add_windows(plan, gray, scale):
+    """Panes that the solid walls swallow still show in the drawing as it is."""
+    for floor in plan["floors"]:
+        drawn = dict(
+            floor,
+            px_per_m=floor["px_per_m"] * scale,
+            source_box=[value * scale for value in floor["source_box"]],
+        )
+        for found in detect_openings(gray, drawn):
+            if found["kind"] == "window" and not any(
+                other["wall"] == found["wall"]
+                and abs(other["offset"] - found["offset"]) < (other["width"] + found["width"]) / 2
+                for other in floor["openings"]
+            ):
+                floor["openings"].append(found)
+        floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
+
+
+def _read(ink, scale, width_m, colours):
     diagonal = _mostly_diagonal(ink)
     result = None
     error = ValueError("Duvarlar eğik görünüyor. Planı yatay ve dikey eksenlere hizalayın.")
@@ -520,12 +586,11 @@ def _analyze(path, width_m):
     # Only retry a missing or unsupported footprint, never a working trace.
     from . import recovery
 
-    rgb = np.asarray(_read_image(path, 3200)[0].convert("RGB"))
     if result:
         retraced = _retry_thin_sills(ink, scale, width_m, result["floors"][0])
         if retraced:
             return retraced
-    recovered = recovery.recover(ink, rgb, scale, width_m, diagonal=diagonal)
+    recovered = recovery.recover(ink, colours(), scale, width_m, diagonal=diagonal)
     if recovered or result:
         return recovered or result
     raise error

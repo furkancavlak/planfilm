@@ -107,6 +107,25 @@ def _swing_score(level, index, seg, lines, own_thick, inward=0):
     return (walls_ok, -hit, min(clear, 0.45), inward)
 
 
+def standing(plan):
+    """[[x1, y1, x2, y2], ...] of the open inner door leaves of every floor, as ``hang`` leaves them."""
+    entry = ((plan or {}).get("tour") or {}).get("entry")
+    out = []
+    for f, level in enumerate(plan["floors"]):
+        found = []
+        for k, op in enumerate(level.get("openings", [])):
+            layout = None if f == 0 and k == entry else hang(level, op["wall"], op, plan, ground=f == 0)
+            if not layout:
+                continue
+            (ox, oy), u, n, _, _ = _frame(level["walls"][op["wall"]])
+            for leaf in layout["leaves"]:
+                x, y = ox + u[0] * leaf["hinge"], oy + u[1] * leaf["hinge"]
+                reach = leaf["swing"] * leaf["width"]
+                found.append([round(v, 4) for v in (x, y, x + n[0] * reach, y + n[1] * reach)])
+        out.append(found)
+    return out
+
+
 def hang(level, index, op, plan=None, ground=False):
     """Leaf layout of the door ``op`` on wall ``index`` of ``level``, or None.
 

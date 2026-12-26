@@ -344,7 +344,7 @@ class FlowPage(unittest.TestCase):
         self.assertIn("return openingCamera==='auto'||!cameraFilm(matched?.kind??$('kind').value)?'staged':{build:'staged',camera:openingCamera}", scene)
         self.assertIn("if(chosen!=null)values.opening=chosen", scene)
         # Reset only with a new plan; kept across steps otherwise.
-        begin = scene[scene.index("async begin(plan,uploaded,style='')"):scene.index("close(){")]
+        begin = scene[scene.index("async begin(plan,uploaded,style='',about=null)"):scene.index("close(){")]
         self.assertIn("opening=''", begin)
         self.assertEqual(scene.count("opening=''"), 2)  # declaration and begin()
         self.assertIn(".facade{", self.css)
@@ -358,7 +358,7 @@ class FlowPage(unittest.TestCase):
         self.assertIn("add('Cephe',name('facade',look.facade))", facts)
         self.assertIn("add('Açılış',openingText(r.opening))", facts)
         self.assertIn("opening:res.opening", self.js)
-        self.assertIn("!['look','opening','pack','pool','film'].includes(k)", self.js)
+        self.assertIn("!['look','opening','pack','pool','film','garden','without'].includes(k)", self.js)
 
     def test_pack_row_overrides_the_style_card(self):
         ids = set(self.markup.ids)
@@ -456,7 +456,7 @@ class FlowPage(unittest.TestCase):
         scene = read("scene.js")
         self.assertIn("const name='env-'+(look.facade||'base')+'-'+id+(pool?'-pool':'')", scene)
         # "Havuz ekle" swaps in the same garden with the pool, and step 03 says whether it is built.
-        self.assertIn("'Havuz',s.pool?'Var · giriş yolunun yanında':'Yok'", block(self.js, "function review("))
+        self.assertIn("s.pool?'Var · giriş yolunun yanında':'Yok')", block(self.js, "function review("))
         self.assertIn("catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null", scene)
         self.assertIn("tab==='environment'&&gardenPhoto(id)||", scene)
         self.assertIn("if(key==='environment')hero.querySelector('img')?.setAttribute('src',src(id))", scene)

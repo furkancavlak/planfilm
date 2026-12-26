@@ -296,6 +296,8 @@ class RenderAndJoinTests(unittest.TestCase):
             patch("planfilm.engine.find_blender", return_value=Path("C:/blender/blender.exe")),
             patch("planfilm.engine._blender_run", side_effect=self.fake_blender(seen)),
             patch("planfilm.engine.check_motion", return_value=[960, 540]) as verify,
+            # A film nobody rendered says nothing about this computer.
+            patch("planfilm.film_style.SPEED_FILE", Path(tmp) / "film-speed.json"),
         ):
             result = render_edit(self.plan, tmp, "draft")
             self.assertEqual([script for script, _ in seen], ["blend_tour.py", "blend_join.py"])

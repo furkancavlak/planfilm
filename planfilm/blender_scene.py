@@ -16,7 +16,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from planfilm import render_device
-from planfilm.furniture import packs
+from planfilm.furniture import packs, placement
 from planfilm.furniture.blend import blend_decor, blend_furniture, blend_packs, blend_trim
 from planfilm.building import doors
 from planfilm.building.blend import blend_doors, blend_stairs
@@ -597,6 +597,11 @@ def furnish(model, level):
         blend_furniture.build(model, it["kind"], w, d, level["height"], room)
     if hasattr(model, "item_id"):
         del model.item_id
+
+    def named(item):
+        index = placement.room_at(level, *placement.middle(item))
+        return "" if index is None else level["rooms"][index].get("name", "") + ":"
+    blend_packs.audit(level.get("items", []), named)
     if "dressing" in level:
         blend_trim.dress(model, level)
     else:

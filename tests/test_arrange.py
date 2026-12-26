@@ -8,7 +8,9 @@ from pathlib import Path
 
 from planfilm.furniture import arrange, placement
 from tests.full_set import RECORDS
-from tests.houses import house
+from planfilm.camera import cinematography
+from planfilm.landscape import yard
+from tests.houses import bitten, cut, house
 
 AVLU = json.loads((Path(__file__).parents[1] / "examples/avlu.json").read_text(encoding="utf-8"))
 NEEDED = {
@@ -175,6 +177,32 @@ class ArrangeTests(unittest.TestCase):
         self.assertTrue(any(i["kind"] in ("chair", "sofa") for i in out["items"]))
 
 
+class BuiltTests(unittest.TestCase):
+    """A piece in the scene against its place in the plan."""
+
+    @staticmethod
+    def corners(item, w, d, h, dx=0.0, dz=0.0):
+        """The box of a w x d x h model that stands where the item says, turned like it."""
+        turn = math.radians(item.get("yaw", item["rotation"]))
+        cx, cy = placement.middle(item)
+        return [(cx + dx + a * math.cos(turn) - b * math.sin(turn), cy + a * math.sin(turn) + b * math.cos(turn), c + dz)
+                for a in (-w / 2, w / 2) for b in (-d / 2, d / 2) for c in (0, h)]
+
+    def test_a_piece_as_planned(self):
+        for lean in (0, 25):
+            for turn in (0, 90, 180, 270):
+                with self.subTest(turn=turn, lean=lean):
+                    item = piece("sofa", 2, 2, turn, yaw=turn + lean)
+                    self.assertIsNone(placement.astray(item, self.corners(item, *RECORDS["sofa"]["size_m"])))
+
+    def test_a_piece_moved_lifted_or_of_another_size(self):
+        item = piece("sofa", 2, 2, 90)
+        w, d, h = RECORDS["sofa"]["size_m"]
+        for corners in (self.corners(item, w, d, h, dx=0.03), self.corners(item, w, d, h, dz=0.03),
+                        self.corners(item, w + 0.1, d, h), self.corners(item, d, w, h)):
+            self.assertIn("cm farklı", placement.astray(item, corners))
+
+
 class FoundInHousesTests(unittest.TestCase):
     """Faults that once came out of a whole house, each in the smallest room that shows it."""
 
@@ -219,6 +247,134 @@ class FoundInHousesTests(unittest.TestCase):
         for records, why in ((RECORDS, "yer yok"), (few, "modeli yok")):
             with self.subTest(why=why):
                 self.assertIn(f"konmadı: Oda, sofa, {why}", arrange.furnish({"floors": [level]}, records)["floors"][0]["laid"])
+
+
+class OddRoomTests(unittest.TestCase):
+    """Rooms that are not one rectangle between four straight walls."""
+
+    def test_houses_with_cut_corners_are_laid_without_a_fault(self):
+        slanted = 0
+        for seed in range(10):
+            plan = cut(house(seed), seed)
+            slanted += any(placement.askew(w) for level in plan["floors"] for w in level["walls"])
+            with self.subTest(seed=seed):
+                out = arrange.furnish(plan, RECORDS)
+                self.assertEqual([f for level in out["floors"] for f in placement.faults(level, records=RECORDS)], [])
+        self.assertGreater(slanted, 4)
+
+    def test_a_piece_in_or_behind_a_slanted_wall_is_a_fault(self):
+        level = FoundInHousesTests.small("study", 4, 4)
+        level["walls"].append([0, 2, 2, 0, 0.2])
+        for at, kind in (((1.15, 1.15), "wall"), ((0.3, 0.3), "outside")):
+            item = dict(kind="cabinet", rotation=0, rect=[at[0] - 0.15, at[1] - 0.15, 0.3, 0.3], placed=True)
+            with self.subTest(at=at):
+                self.assertIn(kind, {f.kind for f in placement.faults({**level, "items": [item]}, records=RECORDS)})
+
+    def test_the_arm_of_an_l_shaped_room_is_no_second_room(self):
+        arms = 0
+        for seed in range(6):
+            plan = arrange.furnish(bitten(house(seed), seed), RECORDS)
+            for level in plan["floors"]:
+                self.assertEqual(placement.faults(level, records=RECORDS), [])
+                for arm in arrange.arms(level):
+                    arms += 1
+                    x, y, w, d = level["rooms"][arm]["rect"]
+                    here = {i["kind"] for i in level["items"]
+                            if x <= i["rect"][0] + i["rect"][2] / 2 <= x + w and y <= i["rect"][1] + i["rect"][3] / 2 <= y + d}
+                    self.assertFalse(here & {"bed", "single", "sofa", "tv"}, (seed, here))
+        self.assertGreater(arms, 5)
+
+    def test_two_rooms_with_a_wall_between_stay_two(self):
+        level = FoundInHousesTests.small("bedroom", 6, 4)
+        level["rooms"] = [{"name": "Oda", "kind": "bedroom", "rect": [0, 0, 3, 4]}, {"name": "Oda", "kind": "bedroom", "rect": [3, 0, 3, 4]}]
+        self.assertEqual(arrange.arms(level), {1: 0})
+        level["walls"].append([3, 0, 3, 4, 0.1])
+        self.assertEqual(arrange.arms(level), {})
+
+
+class SeenTests(unittest.TestCase):
+    """What the film shows of a laid house."""
+
+    def test_the_worktops_of_one_run_are_level_and_meet(self):
+        pairs = turns = 0
+        for seed in range(20):
+            for level in arrange.dress(house(seed), RECORDS)["floors"]:
+                units = [i for i in level["items"] if RECORDS.get(i.get("model"), {}).get("counter")]
+                ends = []
+                for i in units:
+                    high, left, right = RECORDS[i["model"]]["counter"]
+                    self.assertAlmostEqual(high * i.get("stretch", [1, 1, 1])[2], 0.912, delta=0.001)
+                    x, y, w, d = i["rect"]
+                    low, wide = (x, w) if i["rotation"] % 180 == 0 else (y, d)
+                    if i["rotation"] in (180, 270):
+                        left, right = right, left
+                    ends.append((i["rotation"], low + left, low + wide - right))
+                for turn, _, high in ends:
+                    for other, low, _ in ends:
+                        if turn == other and abs(low - high) < 0.06:
+                            pairs, turns = pairs + 1, turns | 1 << turn // 90
+                            self.assertLess(abs(low - high), 0.008)
+        self.assertGreater(pairs, 8)
+        self.assertEqual(turns, 15)  # along each of the four walls
+
+    def test_a_seat_keeps_elbow_room_from_another_group(self):
+        desk = arrange.Arranger(room(), RECORDS)
+        desk.room = desk.level["rooms"][0]
+        desk.put(piece("armchair", 2.5, 2.0, group=1))
+        half = sum(RECORDS[n]["size_m"][0] for n in ("armchair", "dining_chair")) / 2
+        chair = {"kind": "chair", **{k: v for k, v in piece("dining_chair", 2.5 + half + 0.1, 2.0, group=2).items() if k != "kind"}}
+        self.assertFalse(desk.fits(chair))
+        self.assertTrue(desk.fits({**chair, "group": 1}))
+        chair["rect"][0] += 0.2
+        self.assertTrue(desk.fits(chair))
+
+    def test_the_kitchen_is_photographed_with_its_range_in_view(self):
+        seen = total = 0
+        for seed in range(6):
+            for level in arrange.furnish(house(seed), RECORDS)["floors"]:
+                for room in (r for r in level["rooms"] if r["kind"] == "kitchen"):
+                    shot = cinematography.still(level, room)
+                    x, y, w, d = room["rect"]
+                    for i in level["items"]:
+                        a, b = i["rect"][0] + i["rect"][2] / 2, i["rect"][1] + i["rect"][3] / 2
+                        if shot and i.get("unit") == "range" and x <= a <= x + w and y <= b <= y + d:
+                            turn = math.atan2(b - shot.eye[1], a - shot.eye[0]) - math.atan2(shot.target[1] - shot.eye[1], shot.target[0] - shot.eye[0])
+                            total += 1
+                            seen += abs(math.remainder(math.degrees(turn), 360)) < math.degrees(math.atan(18 / shot.lens))
+        self.assertGreater(total, 4)
+        self.assertGreaterEqual(seen, total - 1)
+
+    def test_no_camera_looks_through_an_open_door_leaf(self):
+        from planfilm.building import doors
+
+        level = FoundInHousesTests.small("living", 5, 4, dict(wall=0, offset=2.5, width=1.8, kind="door"))
+        plan = arrange.dress({"floors": [level]}, RECORDS)
+        level = plan["floors"][0]
+        [level["leaves"]] = doors.standing(plan)
+        self.assertEqual(len(level["leaves"]), 2)
+        shot = cinematography.still(level, level["rooms"][0])
+        yaw = math.atan2(shot.target[1] - shot.eye[1], shot.target[0] - shot.eye[0])
+        for x1, y1, x2, y2 in level["leaves"]:
+            self.assertGreater(cinematography.off(*shot.eye[:2], x1, y1, x2, y2), 0.34)
+            ahead = [math.dist(shot.eye[:2], p) for p in ((x1, y1), (x2, y2))
+                     if abs(math.remainder(math.atan2(p[1] - shot.eye[1], p[0] - shot.eye[0]) - yaw, 2 * math.pi)) < 0.5]
+            self.assertFalse([a for a in ahead if a < 0.9])
+
+    def test_the_plaster_is_filmed_on_the_side_the_sun_reaches(self):
+        from planfilm.camera import edit
+        from planfilm.lighting import settings
+
+        self.assertEqual(edit.SUN, settings.OUTSIDE["bearing"])
+        self.assertEqual([edit._sunny(n) for n in ((0, 1), (-1, 0), (1, 0), (0, -1))], [True, True, False, False])
+
+    def test_no_bush_stands_before_a_door_or_a_deep_window(self):
+        import random
+
+        level = FoundInHousesTests.small("living", 8, 6, dict(wall=0, offset=4, width=1.8, kind="door"), dict(wall=2, offset=3, width=1.0, kind="window"))
+        bushes = yard.hedge(level, random.Random(1))
+        self.assertGreater(len(bushes), 20)
+        self.assertFalse([p for p in bushes if 2.7 < p[0] < 5.3 and -5 < p[1] < 0])
+        self.assertTrue([p for p in bushes if p[0] < 0 and 2.5 < p[1] < 3.5])  # a window with a sill keeps its hedge
 
 
 if __name__ == "__main__":

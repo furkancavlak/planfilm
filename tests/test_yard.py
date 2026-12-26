@@ -50,6 +50,33 @@ class Yard(unittest.TestCase):
                     self.assertIn(kind, kinds(garden))
                 self.assertEqual(kinds(garden).count("garden_lounger"), 2)
 
+    def test_the_open_parasol_stays_out_of_the_wall(self):
+        for seed in range(20):
+            plan = street(seed)
+            garden = yard.lay(plan, RECORDS)
+            for item in (i for i in garden["items"] if i["kind"] == "garden_parasol"):
+                x, y = item["rect"][0] + item["rect"][2] / 2, item["rect"][1] + item["rect"][3] / 2
+                for u, v, w, d in (r["rect"] for r in plan["floors"][0]["rooms"]):
+                    away = max(u - x, 0, x - u - w) ** 2 + max(v - y, 0, y - v - d) ** 2
+                    self.assertGreater(away ** 0.5, yard.CANOPY + 0.2)
+        item["rect"][1] -= 0.8
+        self.assertIn("house", [kind for kind, _ in yard.faults(plan, garden)])
+
+    def test_no_pergola_post_hides_the_front_door(self):
+        seen = 0
+        for seed in range(12):
+            plan = street(seed)
+            plan["tour"] = route._entrance(plan["floors"][0], plan["tour"]["entry"])
+            plan["yard"] = yard.lay(plan, RECORDS)
+            try:
+                site = edit.Site(plan)
+            except ValueError:  # this door leads against an inner wall
+                continue
+            shot = edit._exterior(site, 0, 60, "Ön cephe", "street", (400, 460))
+            seen += 1
+            self.assertLess(edit._before_door(shot, site.entry[:2], plan["yard"]["pergola"]["posts"]), 0.1)
+        self.assertGreater(seen, 8)
+
     def test_the_same_house_gets_the_same_garden(self):
         self.assertEqual(yard.lay(self.plan, RECORDS), yard.lay(self.plan, RECORDS))
 

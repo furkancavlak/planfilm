@@ -297,6 +297,9 @@ def samples(settings, plan=None):
 def render(exe, root, result):
     settings = result["settings"]
     kind = settings["kind"]
+    if kind == "edit":
+        # The frames of the film itself: a set that lays whole rooms does it here too.
+        result = dict(result, plan=film_style.dress(result["plan"]))
     frames = samples(settings, result["plan"])
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         folder = Path(tmp)

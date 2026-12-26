@@ -111,6 +111,59 @@ class Opening(NamedTuple):
     high: float
     sill: float
     top: float
+    slant: tuple | None = None  # (x, y, ux, uy) of its middle and direction in a wall that runs askew
+
+    def strip(self, deep, inset=0.0):
+        """Footprint of the opening reaching ``deep`` to both sides of the wall's middle line."""
+        half = (self.high - self.low) / 2 - inset
+        if self.slant:
+            return quad(*self.slant, half, deep)
+        a, b = self.low + inset, self.high - inset
+        return rect(a, self.line - deep, b, self.line + deep) if self.flat else rect(self.line - deep, a, self.line + deep, b)
+
+    def off(self, out):
+        """Point ``out`` metres off the middle of the opening, square to the wall."""
+        if self.slant:
+            x, y, ux, uy = self.slant
+            return x - uy * out, y + ux * out
+        middle = (self.low + self.high) / 2
+        return (middle, self.line + out) if self.flat else (self.line + out, middle)
+
+
+def askew(wall):
+    """True for a wall that runs neither along x nor along y."""
+    x1, y1, x2, y2 = wall[:4]
+    return min(abs(x2 - x1), abs(y2 - y1)) > 0.03
+
+
+def quad(x, y, ux, uy, half, deep):
+    """Footprint about (x, y), ``half`` to each side along (ux, uy) and ``deep`` across it."""
+    return [(x + ux * a - uy * b, y + uy * a + ux * b) for a, b in ((-half, -deep), (half, -deep), (half, deep), (-half, deep))]
+
+
+def straight(shape):
+    (x0, y0), (x1, y1) = shape[:2]
+    return min(abs(x1 - x0), abs(y1 - y0)) < 1e-6
+
+
+def reach(px, py, fx, fy, shape):
+    """(near, far) of a ray through a convex footprint, or None when it misses."""
+    near, far = -9e9, 9e9
+    cx, cy = sum(p[0] for p in shape) / len(shape), sum(p[1] for p in shape) / len(shape)
+    for i, (x, y) in enumerate(shape):
+        u, v = shape[(i + 1) % len(shape)]
+        nx, ny = v - y, x - u
+        if nx * (cx - x) + ny * (cy - y) > 0:
+            nx, ny = -nx, -ny
+        gap, speed = nx * (px - x) + ny * (py - y), nx * fx + ny * fy
+        if abs(speed) < 1e-12:
+            if gap > 1e-6:
+                return None
+        elif speed < 0:
+            near = max(near, -gap / speed)
+        else:
+            far = min(far, -gap / speed)
+    return (near, far) if near <= far else None
 
 
 def openings(level):
@@ -122,6 +175,14 @@ def openings(level):
         middle = start + o["offset"] * (1 if end >= start else -1)
         window = o["kind"] == "window"
         sill = o.get("sill", 0.86 if window else 0.0)
+        if askew((x1, y1, x2, y2)):
+            long = math.hypot(x2 - x1, y2 - y1)
+            ux, uy = (x2 - x1) / long, (y2 - y1) / long
+            x, y = x1 + ux * o["offset"], y1 + uy * o["offset"]
+            half = o["width"] / 2
+            out.append(Opening(o["kind"], o["wall"], flat, y if flat else x, t, (x if flat else y) - half, (x if flat else y) + half,
+                               sill, sill + o.get("height", 1.38 if window else 2.18), (x, y, ux, uy)))
+            continue
         out.append(Opening(o["kind"], o["wall"], flat, (y1 + y2) / 2 if flat else (x1 + x2) / 2, t,
                            middle - o["width"] / 2, middle + o["width"] / 2,
                            sill, sill + o.get("height", 1.38 if window else 2.18)))
@@ -133,9 +194,22 @@ def walls(level):
     holes = {}
     for o in openings(level):
         if o.kind != "window":
-            holes.setdefault(o.wall, []).append((o.low, o.high))
+            if o.slant:
+                at = math.dist(o.slant[:2], level["walls"][o.wall][:2])
+                holes.setdefault(o.wall, []).append((at - (o.high - o.low) / 2, at + (o.high - o.low) / 2))
+            else:
+                holes.setdefault(o.wall, []).append((o.low, o.high))
     out = []
     for index, (x1, y1, x2, y2, t) in enumerate(level["walls"]):
+        if askew((x1, y1, x2, y2)):
+            long, cursor = math.hypot(x2 - x1, y2 - y1), 0.0
+            ux, uy = (x2 - x1) / long, (y2 - y1) / long
+            for a, b in sorted(holes.get(index, [])) + [(long, long)]:
+                if a - cursor > 0.01:
+                    m = (a + cursor) / 2
+                    out.append(quad(x1 + ux * m, y1 + uy * m, ux, uy, (a - cursor) / 2, t / 2))
+                cursor = max(cursor, b)
+            continue
         flat = abs(y2 - y1) < abs(x2 - x1)
         low, high = sorted((x1, x2) if flat else (y1, y2))
         line, cursor = (y1 + y2) / 2 if flat else (x1 + x2) / 2, low
@@ -149,9 +223,7 @@ def walls(level):
 
 def outer(level, o):
     """True when an opening leads outside: no room on one of its sides."""
-    middle = (o.low + o.high) / 2
-    sides = [(middle, o.line + s * 0.35) if o.flat else (o.line + s * 0.35, middle) for s in (-1, 1)]
-    return any(room_at(level, *p) is None for p in sides)
+    return any(room_at(level, *o.off(s * 0.35)) is None for s in (-1, 1))
 
 
 def zones(level):
@@ -160,9 +232,7 @@ def zones(level):
         if o.kind == "window":
             continue
         deep = (ENTRY if outer(level, o) else DOOR) + o.thick / 2
-        inset = 0.02
-        yield (rect(o.low + inset, o.line - deep, o.high - inset, o.line + deep) if o.flat
-               else rect(o.line - deep, o.low + inset, o.line + deep, o.high - inset)), o
+        yield o.strip(deep, 0.02), o
 
 
 def room_at(level, x, y):
@@ -194,6 +264,7 @@ class Floor:
         self.level, self.records, self.walk = level, records, walk
         self.walls = walls(level)
         self.lines = walls({**level, "openings": []})
+        self.slants = [shape for shape in self.lines if not straight(shape)]
         self.zones = list(zones(level))
         self.windows = [o for o in openings(level) if o.kind == "window"]
         self.grid = None
@@ -224,6 +295,16 @@ class Floor:
         if room is None:
             yield "outside", "evin dışında"
             return
+        if self.slants:  # behind a slanted wall a room's rectangle still counts as the room
+            x, y, w, d = self.level["rooms"][room]["rect"]
+            away = math.hypot(cx - x - w / 2, cy - y - d / 2)
+            if away > 0.01:
+                step = (cx - x - w / 2) / away, (cy - y - d / 2) / away
+                for wall in self.slants:
+                    hit = reach(x + w / 2, y + d / 2, *step, wall)
+                    if hit and hit[1] > 0 and hit[0] < away:
+                        yield "outside", "evin dışında"
+                        return
         if low < HEAD:
             for wall in self.walls:
                 if depth(shape, wall) > TOUCH:
@@ -236,6 +317,11 @@ class Floor:
         solid = low + (item.get("body") or record.get("body") or high - low)
         for o in self.windows:
             if solid <= o.sill + WINDOW or low >= o.top:
+                continue
+            if o.slant:
+                if depth(shape, o.strip(o.thick / 2 + 0.3)) > 0.04:
+                    yield "window", "pencerenin önünde"
+                    break
                 continue
             along = (x0, x1) if o.flat else (y0, y1)
             across = (y0, y1) if o.flat else (x0, x1)
@@ -271,7 +357,12 @@ class Floor:
             hit = 9.0
             for wall in self.walls:
                 x0, y0, x1, y1 = box(wall)
-                if fx and y0 - 1e-6 <= py <= y1 + 1e-6:
+                if not straight(wall):
+                    crossing = reach(px, py, fx, fy, wall)
+                    if not crossing:
+                        continue
+                    near, far = crossing
+                elif fx and y0 - 1e-6 <= py <= y1 + 1e-6:
                     near = (x0 - px) if fx > 0 else (px - x1)
                     far = (x1 - px) if fx > 0 else (px - x0)
                 elif fy and x0 - 1e-6 <= px <= x1 + 1e-6:
@@ -295,7 +386,12 @@ class Floor:
             return False
         if a["kind"] not in FLAT and gap <= 0 and self._tucked(a, b):
             return False
-        return depth(corners(a), corners(b)) > (TOUCH if gap <= 0 else -gap)
+        limit = TOUCH if gap <= 0 else -gap
+        if a.get("group") is not None and a.get("group") == b.get("group"):
+            rims = [self.record(p).get("counter") for p in (a, b)]
+            if all(rims):  # units under one worktop: their feet may stand in each other
+                limit = TOUCH + max(map(sum, (r[1:] for r in rims)))
+        return depth(corners(a), corners(b)) > limit
 
     def _tucked(self, a, b):
         """A chair pushed under its own table."""
@@ -340,11 +436,7 @@ class Floor:
             for wall in self.walls:
                 free -= self._near(wall, self.walk / 2 - 0.03, x0, y0)
             for zone, o in self.zones:
-                a, b = (o.low + o.high) / 2, o.line
-                p = (a, b) if o.flat else (b, a)
-                reach = o.thick / 2 + self.walk / 2 + STEP
-                line = rect(p[0] - 0.01, p[1] - reach, p[0] + 0.01, p[1] + reach) if o.flat else rect(
-                    p[0] - reach, p[1] - 0.01, p[0] + reach, p[1] + 0.01)
+                line = o.strip(o.thick / 2 + self.walk / 2 + STEP, (o.high - o.low) / 2 - 0.01)
                 free |= {c for c in self._near(line, STEP * 0.75, x0, y0)
                          if room_at(self.level, x0 + c[0] * STEP, y0 + c[1] * STEP) is not None}
             self.grid = free, x0, y0
@@ -389,12 +481,9 @@ class Floor:
         self.parts = parts
         found = set()
         for zone, o in self.zones:
-            a = (o.low + o.high) / 2
-            p = (a, o.line) if o.flat else (o.line, a)
             here = set()
             for s in (-1, 1):
-                reach = s * (o.thick / 2 + self.walk / 2)
-                q = (p[0], p[1] + reach) if o.flat else (p[0] + reach, p[1])
+                q = o.off(s * (o.thick / 2 + self.walk / 2))
                 if room_at(self.level, *q) is None:
                     continue
                 cells = [parts[c] for c in self._around(q, x0, y0) if c in parts]
@@ -424,6 +513,23 @@ class Floor:
                 for q in (-0.3, 0, 0.3):
                     spots.append((cx + fy * s * (w / 2 + ahead) + fx * q * w, cy + fx * s * (d / 2 + ahead) + fy * q * d))
         return any(self.parts.get(c) in self.ways_found for p in spots for c in self._around(p, x0, y0))
+
+
+def astray(item, points, slack=0.02):
+    """How a built piece differs from its place in the plan, or None.
+
+    ``points`` are the corners of its box in the scene as (x, y, z) in plan metres."""
+    turn = math.radians(item.get("yaw", item.get("rotation", 0)))
+    cx, cy = middle(item)
+    c, s = math.cos(turn), math.sin(turn)
+    own = [((x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s, z) for x, y, z in points]
+    w, d = item["rect"][2:]
+    if item.get("rotation", 0) % 180:
+        w, d = d, w
+    z = item.get("z", 0.0)
+    want = (-w / 2, w / 2), (-d / 2, d / 2), (z, z + item["tall"])
+    off = max(max(abs(min(p[k] for p in own) - low), abs(max(p[k] for p in own) - high)) for k, (low, high) in enumerate(want))
+    return f"plandaki yerinden ya da ölçüsünden {round(off * 100)} cm farklı" if off > slack else None
 
 
 def faults(level, items=None, records=None):
