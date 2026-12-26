@@ -202,7 +202,7 @@ def _light(scene, film, setup, light, yaw):
         level = film.plan["floors"][setup.floor or 0]
         bearing = settings.room_sun(level, setup.room, yaw)
     else:
-        eye, lens = scene.camera.matrix_world.translation, scene.camera.data.lens
+        eye, lens = scene.camera.location, scene.camera.data.lens
         side = settings.sun_side(film.plan["floors"][0], (eye.x, -eye.y), yaw, lens, light, side)
         bearing = light["bearing"] if side > 0 else 360 - light["bearing"]
     sky(scene, light, side)
