@@ -50,6 +50,7 @@ STATIC = {
     "/index.html": "flow.html",
     "/flow.js": "flow.js",
     "/scene.js": "scene.js",
+    "/garden.js": "garden.js",
     "/flow.css": "flow.css",
     "/overlay.js": "overlay.js",
     "/editor": "index.html",
@@ -1004,6 +1005,7 @@ class Handler(BaseHTTPRequestHandler):
                         opening=brief.opening_catalog(),
                         pack=brief.pack_catalog(),
                         film=brief.film_catalog(),
+                        garden=brief.garden_catalog(),
                         previews=wizard_previews(),
                     ),
                 )

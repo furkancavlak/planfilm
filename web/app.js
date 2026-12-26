@@ -1,7 +1,7 @@
 import {px,groundRoute,paintRoute,importBounds} from './overlay.js'
 import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed} from './plan.js'
 import {openRoute} from './route.js'
-import {openDesign} from './design.js'
+import {openDesign,dressed,plain} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
 const paths={
   split:'M12 3v18M8 8l-4 4 4 4m8-8 4 4-4 4',
@@ -625,7 +625,7 @@ function preview(){
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
     const movie=movieLabels[selected.id]
     const quality=out[selected.id+'Quality']||out.quality
-    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]||(/^\d{3,4}p$/.test(quality)?quality:'')
+    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]||(/^(\d{3,4}p|4k)$/.test(quality)?quality:'')
     $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
     const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
     const media=movie?`<video src="${esc(selected.url)}" aria-label="${movie}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
@@ -1485,13 +1485,20 @@ async function produce(media){
   if(!plan||busy()||(motion&&ui.view==='top')||(media==='assembly'&&ui.view!=='iso'))return
   if(tour&&(!canTour(media)||ui.quality==='cinema'))return
   locked=true;status()
-  const data={plan,floor:ui.floor,view:ui.view,quality:ui.quality}
+  const data={floor:ui.floor,view:ui.view,quality:ui.quality}
   if(media==='assembly')data.assembly=true
   if(tour)data.tour=true
   if(tour&&media!=='tour')data[media]=true
   try{
     await flushSave()
+    // A plan nobody has chosen a look for is made as the stone house, like on the first page.
+    data.plan=plan
+    if(plain(plan)){
+      const {choices:{film,...choices},usual}=await api('flow/film',{plan})
+      data.plan=dressed(plan,{choices:{...choices,pack:usual}})
+    }
     state=await api(motion?'motion':'render',data)
+    if(data.plan!==plan){remember(snapshot());plan=data.plan}
     activeRender={floor:data.floor,view:data.view,media}
     ui.media=media
     dirty=false
@@ -1571,8 +1578,8 @@ $('design').onclick=async()=>{
   locked=true;status()
   try{
     await flushSave()
-    const catalog=await api('catalog')
-    openDesign({catalog,api,plan,revision:state.revision,floor:ui.floor,
+    const catalog=await api('catalog'),offer=await api('flow/film',{plan})
+    openDesign({catalog,offer,api,plan,revision:state.revision,floor:ui.floor,
       room:ui.selected?.type==='rooms'?ui.selected.index:0,
       apply:async(candidate,parent)=>{
         checkPlan(candidate)

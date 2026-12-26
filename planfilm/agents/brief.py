@@ -7,7 +7,7 @@ import unicodedata
 
 from planfilm.building import showcase, staging
 from planfilm.camera import cinematography, edit, explore, walk
-from planfilm.landscape import explore_site
+from planfilm.landscape import explore_site, yard
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
@@ -324,7 +324,8 @@ def _match(plan, prompt, options):
         )
     film = _film(plan, options)
     kind = "edit" if film else options.get("kind") or output_kind(text)
-    if kind == "edit" and mentions(text, r"muzik") and warnings:
+    # The edited film has music and sizes up to 4K of its own.
+    if kind == "edit" and mentions(text, r"muzik|4k\b") and warnings:
         warnings = [w for w in warnings if not w.startswith("Özel ışık")]
     if not kind and (mentions(text, "sinema") or options or not prompt.strip()):
         kind = "interior"
@@ -337,14 +338,20 @@ def _match(plan, prompt, options):
     cinematic = mentions(text, "sinema")
     if cinematic and not options.get("quality") and kind not in {"interior", "clip"}:
         warnings.append("Sinematik kalite yalnızca iç mekân görseli ve klibinde kullanılabilir.")
+    size = re.search(r"\b(360p|720p|1080p|4k)\b", text) if kind == "edit" else None
     quality = options.get("quality") or (
-        "cinema"
+        size[1]
+        if size
+        else "cinema"
         if cinematic and kind in {"interior", "clip"}
         else "final"
         if cinematic or mentions(text, "yuksek|final|kaliteli|hd\\b")
         else "draft"
     )
-    require(quality in ("draft", "final", "cinema"), "Kaliteyi kontrol et.")
+    require(
+        quality in ("draft", "final", "cinema", *(film_style.SIZES if kind == "edit" else ())),
+        "Kaliteyi kontrol et.",
+    )
     if film and quality == "cinema":
         quality = "final"
     settings = dict(kind=kind, quality=quality, film=film)
@@ -370,15 +377,38 @@ def _match(plan, prompt, options):
     # The user's furniture pack; otherwise the one the plan carries (None without).
     settings["pack"] = _pack(options) or plan.get("pack")
     if preset and settings["pack"] is None:
-        settings["pack"] = preset["pack"]
-    # Pool: off unless the user opts in (options.pool) or the plan already carries site.pool.
-    pool = options.get("pool")
-    require(pool is None or isinstance(pool, bool), "Havuz seçimini kontrol et.")
-    if pool is None:
-        own = (plan.get("site") or {}).get("pool")
-        pool = own if preset and own is not None else bool(preset) or explore_site.wants_pool(plan)
-    settings["pool"] = pool
+        settings["pack"] = film_style.pack(film)
+    settings["site"] = _site(plan, options, bool(preset))
     return settings, text, warnings
+
+
+def _site(plan, options, ready):
+    """The plan's ``site`` after the garden switches: options.garden, .pool and .without.
+
+    What the user leaves alone stays as the plan has it. A ready-made film has every part,
+    other plans get a pool only when the user or the plan says so."""
+    own = plan.get("site") or {}
+    garden, pool, without = (options.get(k) for k in ("garden", "pool", "without"))
+    require(garden is None or isinstance(garden, bool), "Bahçe seçimini kontrol et.")
+    require(pool is None or isinstance(pool, bool), "Havuz seçimini kontrol et.")
+    require(
+        without is None or isinstance(without, list) and all(isinstance(v, str) and v in yard.PARTS for v in without),
+        "Bahçe seçimini kontrol et.",
+    )
+    garden = own.get("garden", True) if garden is None else garden
+    without = own.get("without", []) if without is None else without
+    if pool is None:
+        pool = own.get("pool", True if ready else None)
+    if not garden:
+        pool = False
+    out = {}
+    if pool is not None:
+        out["pool"] = pool
+    if not garden:
+        out["garden"] = False
+    if without:
+        out["without"] = [part for part in yard.PARTS if part in without]
+    return out
 
 
 def _film(plan, options):
@@ -399,12 +429,63 @@ def film_catalog():
     return {k: dict(label=v[0], detail=v[1]) for k, v in film_style.CHOICES.items() if k in film_style.PRESETS}
 
 
+def garden_catalog():
+    """The garden switches of the Studio: {id: {label, parts}}."""
+    return {k: dict(label=label, parts=list(parts)) for k, (label, parts) in film_style.GARDEN.items()}
+
+
+def kept(plan, style="tasev"):
+    """What a saved plan carries that is not part of the ready-made style: [{key, name, value}].
+
+    The Studio offers only the ready-made style, so it says here what it leaves as it is."""
+    preset, out = film_style.PRESETS[style], []
+
+    def add(key, name, value):
+        out.append(dict(key=key, name=name, value=value))
+
+    if plan.get(film_style.KEY) == film_style.PLAIN:
+        add("film", "Film", film_style.CHOICES[film_style.PLAIN][0])
+    catalog, look = looks.catalog(), plan.get("look") or {}
+    for key, name in (("facade", "Cephe"), ("floor", "Zemin"), ("walls", "Duvar"), ("light", "Işık")):
+        value = look.get(key)
+        if value and value != preset["look"][key]:
+            row = catalog[key][value]
+            add(key, name, row["label"] if isinstance(row, dict) else row)
+    if plan.get("pack"):
+        if plan["pack"] not in (preset["pack"], preset.get("full")):
+            add("pack", "Mobilya grubu", pack_label(plan["pack"]))
+    elif plan.get("furnishing", "avlu") != "avlu":
+        add("furnishing", "Mobilya tarzı", FURNISHINGS[plan["furnishing"]]["name"])
+    if plan.get("environment", "avlu") != "avlu":
+        add("environment", "Çevre", ENVIRONMENTS[plan["environment"]]["name"])
+    return out
+
+
 def film_offer(plan):
-    """What the Studio shows beside the ready-made card: how long a film of the plan takes."""
+    """What the Studio shows before a film: the ready-made choice, what the plan keeps
+    instead, whether the garden is laid out for the house, and how long each size takes."""
     validate(plan)
-    frames = edit.frames(film_style.dress(plan))
-    time = film_style.estimate(frames, film_style.speeds())
-    return dict(style="tasev", frames=frames, time=time)
+    style = "tasev"
+
+    def film(of):
+        try:
+            dressed = film_style.dress(of)
+            frames = edit.frames(dressed)
+        except ValueError:
+            # No film of this plan yet (no entrance, say): the preview names the reason.
+            return dict(frames=None, time=None, garden=False)
+        open_garden = {**of, "site": {k: v for k, v in (of.get("site") or {}).items() if k == "pool"}}
+        planned = bool(dressed.get("yard") or film_style.dress(open_garden).get("yard"))
+        return dict(frames=frames, time=film_style.estimate(frames, film_style.speeds()), garden=planned)
+
+    own = kept(plan, style)
+    ready = film_style.apply({k: v for k, v in plan.items() if k not in ("pack", "environment", "furnishing")}, style)
+    choices = {k: ready[k] for k in (film_style.KEY, "look", "opening", "pack")}
+    if plan.get(film_style.KEY) == style:
+        # Already the ready-made film; a set or garden of its own stays with it.
+        ready = plan
+    # Single pictures and tours take the usual set: a set for whole rooms works only in the film.
+    return dict(film(ready), style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], kept=own, own=film(plan) if own and ready is not plan else None)
 
 
 def _film_opening(kind, value):
@@ -452,7 +533,7 @@ def suggest(body):
     settings.pop("look")
     settings.pop("opening")
     settings.pop("pack")
-    settings.pop("pool")
+    settings.pop("site")
     return settings
 
 
@@ -484,14 +565,12 @@ def prepare(base, prompt, options):
         plan["opening"] = copy.deepcopy(matched["opening"])
     if matched["pack"] is not None:
         plan["pack"] = matched["pack"]
-    site = {k: v for k, v in plan.get("site", {}).items() if k != "pool"}
-    if matched["pool"]:
-        site["pool"] = True
     plan.pop("site", None)
-    if site:
-        plan["site"] = site
+    if matched["site"]:
+        plan["site"] = matched["site"]
+    scene = plan
     if kind == "edit":
-        plan = film_style.dress(plan)
+        plan, scene = film_style.settled(plan), film_style.dress(plan)
     preferred = options.get("floor")
     if preferred is None and mentions(text, "ust kat|birinci kat|1 kat"):
         preferred = max(1, len(plan["floors"]) - 1) if mentions(text, "ust kat") else 1
@@ -525,7 +604,7 @@ def prepare(base, prompt, options):
                 edit=kind == "edit",
             )
             if kind in ("walk", "explore", "showcase", "edit"):
-                frames = film_length(plan, kind)
+                frames = film_length(scene, kind)
         else:
             width, _ = render_options(plan, floor, view, quality, movie=kind in CLIPS)
     except ValueError as exc:
@@ -554,9 +633,17 @@ def prepare(base, prompt, options):
             film_style.estimate(frames, film_style.speeds())
             if frames and kind == "edit" and film_style.enabled(plan) else None
         ),
-        pool=explore_site.wants_pool(plan),
+        pool=bool(scene["yard"]["pool"]) if scene.get("yard") else explore_site.wants_pool(plan),
+        # A garden laid out for the house, and the switches that are off in it.
+        garden=dict(planned=bool(scene.get("yard")), off=_garden_off(plan)) if kind == "edit" else None,
     )
     return dict(plan=plan, settings=settings, warnings=warnings, issue=issue)
+
+
+def _garden_off(plan):
+    """Names of the garden switches that are off in the plan."""
+    left = yard.wanted(plan)
+    return [label for label, parts in film_style.GARDEN.values() if not left & set(parts)]
 
 
 def request(result):

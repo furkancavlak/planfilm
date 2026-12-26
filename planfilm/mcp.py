@@ -146,11 +146,12 @@ def create_server(port=8848):
         ],
         floor: StrictInt = 0,
         view: Literal["interior", "iso", "top"] | None = None,
-        quality: Literal["draft", "final", "cinema"] = "draft",
+        quality: Literal["draft", "final", "cinema", "360p", "720p", "1080p", "4k"] = "draft",
     ) -> dict[str, Any]:
         """Studio'da onaylanan revision için tek bir render başlatın. İzni tüketir.
 
-        Turlarda floor=0, view=interior ve kalite draft veya final olmalı. Kurulum için
+        Turlarda floor=0, view=interior ve kalite draft veya final olmalı. 360p, 720p, 1080p
+        ve 4k yalnız kurgu filminin (edit) boyutlarıdır. Kurulum için
         assembly ve iso seçin. İşin sonucunu planfilm_status ile kontrol edin.
         """
         if view is None:
