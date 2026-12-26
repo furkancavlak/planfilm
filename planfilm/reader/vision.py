@@ -540,16 +540,51 @@ def number_twins(plan):
     return plan
 
 
+MARGIN = 0.03  # empty paper kept round a drawing, as a share of its longer side
 _UNREAD = re.compile(r"Oda \d+")
+
+
+def _drawn(ink):
+    """(left, top, right, bottom) of the drawing with a narrow margin.
+
+    Many steps measure in shares of the picture, so wide empty paper round a
+    small drawing would make its thin lines look like nothing.
+    """
+    paper = np.percentile(ink[::4, ::4], 20)
+    dark = ink > paper + 40
+    if np.mean(np.abs(ink[::4, ::4] - paper) < 3) > 0.7:
+        # Clean paper, no photo: pale walls, only a little darker but broad, stand out from it.
+        pale = (ink > paper + 14) & (cv2.blur(ink, (7, 7)) > paper + 10)
+        names = cv2.connectedComponents(pale.astype(np.uint8))[1]
+        edges = np.concatenate([names[0], names[-1], names[:, 0], names[:, -1]])
+        dark |= pale & ~np.isin(names, edges)  # what runs off the picture is no wall
+    columns, rows = np.flatnonzero(dark.sum(0) > 2), np.flatnonzero(dark.sum(1) > 2)
+    h, w = ink.shape
+    if not len(columns) or not len(rows):
+        return 0, 0, w, h
+    left, top, right, bottom = columns[0], rows[0], columns[-1] + 1, rows[-1] + 1
+    edge = round(MARGIN * max(right - left, bottom - top))
+    return max(0, left - edge), max(0, top - edge), min(w, right + edge), min(h, bottom + edge)
 
 
 def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
+    left, top, right, bottom = map(int, _drawn(ink))
+    plan = _analyze_ink(
+        ink[top:bottom, left:right], scale, width_m, lambda: _colours(path)[top:bottom, left:right]
+    )
+    for floor in plan["floors"]:
+        x, y, w, h = floor["source_box"]
+        floor["source_box"] = [round(x + left / scale, 3), round(y + top / scale, 3), w, h]
+    return plan
+
+
+def _analyze_ink(ink, scale, width_m, colours):
     plan = error = None
     try:
-        plan = _trace(ink, scale, width_m, lambda: _colours(path))
+        plan = _trace(ink, scale, width_m, colours)
     except ValueError as exc:
         error = exc
     squared = None if plan and _slants(plan) else cut_corners.square(ink, width_m)

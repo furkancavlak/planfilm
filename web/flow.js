@@ -1,5 +1,5 @@
 import {scenePicker} from './scene.js'
-import {draw,mediaURL,pngData,decimal,typed} from './plan.js'
+import {draw,mediaURL,pngData,decimal,typed,straightened,STRAIGHTENED} from './plan.js'
 import {groundRoute, paintRoute, importBounds} from './overlay.js'
 
 const $=id=>document.getElementById(id)
@@ -770,11 +770,20 @@ function choose(f){
     if(!f||!/\.(jpe?g|png|json)$/i.test(f.name))throw Error('JPG, PNG veya PlanFilm JSON dosyası seç.')
     const json=/\.json$/i.test(f.name)
     if(!f.size||f.size>(json?2900000:24*1024*1024))throw Error('Görseller en fazla 24 MB, projeler en fazla 2,9 MB olabilir.')
+    let fixed=false
     // A new file always stops the previous run; its late results are ignored.
     aiDrop()
     ai.checked=null
     // Consent given before choosing covers this new drawing: one automatic start, no more.
     ai.pending=!json&&ai.provider in AI&&ai.consent?{file:f,provider:ai.provider}:null
+    if(!json){
+      const better=straightened(await api('straight',f),f)
+      if(better!==f){
+        if(ai.pending)ai.pending.file=better
+        f=better
+        fixed=true
+      }
+    }
     if(url)URL.revokeObjectURL(url)
     file=f
     matchingWidth=null
@@ -785,7 +794,7 @@ function choose(f){
     $('filename').textContent=f.name
     $('format').textContent='Başka dosya seç'
     $('width').value=''
-    note('match')
+    note('match',fixed?STRAIGHTENED:'')
     home()
     if(!json){
       const current=f
@@ -796,7 +805,7 @@ function choose(f){
         matchingWidth=hit.width
         $('width').value=typed(hit.width)
         // Approved records are reused as they are; models start only if the width changes.
-        note('match','Bu çizim için onaylı plan bulundu. Aynı genişlikte kayıtlı sürüm kullanılır.'+
+        note('match',(fixed?STRAIGHTENED+' ':'')+'Bu çizim için onaylı plan bulundu. Aynı genişlikte kayıtlı sürüm kullanılır.'+
           (ai.pending?' Öneri ajanları onaylı kayıtta başlamaz; farklı genişlik yazarsan Devam’da başlar.':''))
       }else aiAuto()
       aiRender()

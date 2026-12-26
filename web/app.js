@@ -1,5 +1,5 @@
 import {px,groundRoute,paintRoute,importBounds} from './overlay.js'
-import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed} from './plan.js'
+import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed,straightened,STRAIGHTENED} from './plan.js'
 import {openRoute} from './route.js'
 import {openDesign,dressed,plain} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
@@ -921,7 +921,12 @@ $('save').onclick=()=>{
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-const importFile=()=>$('file').files[0]
+// A crooked photo is read, shown and saved as the straightened picture the server made of it.
+let straightImport=null
+const importFile=()=>{
+  const picked=$('file').files[0]
+  return picked&&straightImport?.from===picked?straightImport.file:picked
+}
 const importJSON=file=>!!file&&/\.json$/i.test(file.name)
 let matchingImport=null, readingImport=null, savedImport=null, importReview=null, writingImport=false
 // Light table state: highlighted unresolved room group, plan whose chips are shown, last drawing camera.
@@ -985,6 +990,19 @@ function clearImportReview(){
   importText('importFeedback')
 }
 
+// Puts the straightened picture in the place of the chosen one; answers what to tell the user.
+async function straightenImport(picked,request){
+  straightImport=null
+  try{
+    const file=straightened(await api('straight',picked,request.signal),picked)
+    if(file===picked||matchingImport!==request)return ''
+    straightImport={from:picked,file}
+    return STRAIGHTENED
+  }catch{
+    return 'Çizimin eğikliği kontrol edilemedi. Olduğu gibi okunur.'
+  }
+}
+
 async function fileChanged(){
   matchingImport?.abort()
   matchingImport=null
@@ -992,14 +1010,18 @@ async function fileChanged(){
   savedImport=null
   $('importReuse').checked=false
   $('width').value=''
-  const file=importFile()
-  if(!file||importJSON(file)){syncImporter();return}
+  straightImport=null
+  const picked=importFile()
+  if(!picked||importJSON(picked)){syncImporter();return}
   const request=new AbortController()
   matchingImport=request
   importText('importFeedback','Yerel kayıt aranıyor…')
   syncImporter()
+  let told=''
   try{
-    const match=await api('match',file,request.signal)
+    told=await straightenImport(picked,request)
+    if(matchingImport!==request)return
+    const match=await api('match',importFile(),request.signal)
     if(matchingImport!==request)return
     if(match.found){
       savedImport=match
@@ -1007,10 +1029,10 @@ async function fileChanged(){
       $('importReuse').checked=true
       $('importMatchNote').textContent=`“${match.name}” bu bilgisayarda kayıtlı. Seçiliyse kayıtlı plan aynen geri açılır. Çizimi yeniden okumak için işareti kaldır.`
     }
-    importText('importFeedback')
+    importText('importFeedback',told)
   }catch(e){
     if(matchingImport!==request)return
-    importText('importFeedback','Yerel kayıt kontrol edilemedi. Çizimi yeniden okuyabilirsin.')
+    importText('importFeedback',(told+' Yerel kayıt kontrol edilemedi. Çizimi yeniden okuyabilirsin.').trim())
   }finally{
     if(matchingImport===request){matchingImport=null;syncImporter()}
   }
@@ -1533,6 +1555,8 @@ async function previewCurrentDrawing(){
     files.items.add(new File([blob],blob.type==='image/png'?'plan.png':'plan.jpg',{type:blob.type}))
     $('file').files=files.files
     $('width').value=typed(width)
+    await straightenImport(importFile(),request)
+    if(matchingImport!==request)return
     matchingImport=null
     syncImporter()
     await readImport()

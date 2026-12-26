@@ -197,11 +197,15 @@ class StudioReuseTests(unittest.TestCase):
         output.write_bytes(self.raw)
         revision = digest(self.furnished)
         self.assertEqual(self.request("/api/match", self.raw), (200, {"found": False}))
+        self.assertEqual(self.request("/api/straight", self.raw), (200, {"image": None}))
         self.assertEqual(
             self.request("/api/remember", "{}", revision),
             (200, {"found": True, "width": 12, "name": "Plan taslağı"}),
         )
         self.assertEqual(self.request("/api/match", self.raw)[1]["name"], self.furnished["name"])
+        # A drawing with an approved plan is never straightened: the plan belongs to it as it is.
+        with patch("planfilm.studio.server.straight.photo", side_effect=AssertionError):
+            self.assertEqual(self.request("/api/straight", self.raw), (200, {"image": None}))
         self.assertEqual(self.request("/api/match?width=13", self.raw), (200, {"found": False}))
         self.assertFalse(self.preview(try_reuse=0)["reused"])
         preview = self.preview(try_reuse=1)

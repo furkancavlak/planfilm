@@ -8,6 +8,7 @@ import webbrowser
 from pathlib import Path
 
 from planfilm.agents.contract import ROOT, VIEWS, digest, inspect, read_plan, require
+from planfilm.reader import straight
 from planfilm.reader.vision import trace
 from .engine import EDIT_QUALITIES, QUALITIES, find_blender, render, render_tour, write
 from .film_style import CHOICES as FILM_STYLES
@@ -129,9 +130,17 @@ def cli():
             a.out.suffix.lower() == ".json" and a.image.resolve() != a.out.resolve(),
             "Çıktı için ayrı bir JSON dosyası seçin.",
         )
-        plan = trace(a.image, a.width)
+        raw = a.image.read_bytes() if a.image.is_file() else b""
+        better = straight.photo(raw)
+        source = a.image
+        if better is not raw:  # the plan's places belong to the straightened picture
+            source = a.out.with_name(a.out.stem + "-duz.png")
+            require(source.resolve() != a.image.resolve(), "Çıktı için başka bir ad seçin.")
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(better)
+        plan = trace(source, a.width)
         write(a.out, plan)
-        return inspect(plan)
+        return inspect(plan) if source is a.image else dict(inspect(plan), straightened=str(source))
     plan = read_plan(a.plan)
     if a.command == "inspect":
         return inspect(plan)

@@ -211,6 +211,8 @@ python -m planfilm trace local/example.jpg --width 12 --out local/draft.json
 python -m planfilm advise local/draft.json --image local/example.jpg --model qwen3.5:2b --rounds 2 --out local/proposal.json
 ```
 
+Çizim eğik ya da gölgeliyse PlanFilm onu okumadan önce düzeltir. `trace` düzeltilmiş resmi çıktının yanına `draft-duz.png` adıyla yazar; `advise` komutunda `--image` için onu kullanın.
+
 [Plan biçimi](contract.txt) metre kullanır. Yerel çalışma dosyalarını `local/` altında tutun. Testleri `python -m unittest discover -s tests -v` ile çalıştırın.
 
 ## Lisans
