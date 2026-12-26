@@ -174,12 +174,12 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 - [x] Your agent in three separate roles: architect, interior designer and critic
 - [x] A seven-question wizard; the scene changes with every click
 - [x] One click puts a ready furniture set into an empty room
+- [x] Five kinds of light, from morning to night
 
 **Planned**
 
 - [ ] The surroundings modelled from the home's real plot ([#8](https://github.com/furkancavlak/planfilm/issues/8))
 - [ ] A virtual tour you can walk through on the web ([#9](https://github.com/furkancavlak/planfilm/issues/9))
-- [ ] Better lighting and camera work ([#10](https://github.com/furkancavlak/planfilm/issues/10))
 - [ ] Clients decorate the interior on the web with one click ([#11](https://github.com/furkancavlak/planfilm/issues/11))
 - [ ] A photorealistic film look ([#12](https://github.com/furkancavlak/planfilm/issues/12))
 - [ ] And many more ideas: [see everything on the roadmap](https://github.com/furkancavlak/planfilm/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)
