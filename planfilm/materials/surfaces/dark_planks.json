@@ -1,0 +1,42 @@
+{
+ "id": "dark_planks",
+ "name": "Dark Planks",
+ "kind": "wall",
+ "facades": [
+  "iskandinav",
+  "modern"
+ ],
+ "size_m": [
+  2.0,
+  2.0
+ ],
+ "maps": {
+  "color": "polyhaven/dark_planks/dark_planks_diff_1k.jpg",
+  "roughness": "polyhaven/dark_planks/dark_planks_rough_1k.jpg",
+  "displacement": "polyhaven/dark_planks/dark_planks_disp_1k.jpg"
+ },
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/dark_planks",
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/dark_planks.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/dark_planks/dark_planks_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_planks/dark_planks_diff_1k.jpg",
+   "size": 379047,
+   "sha256": "df66caef5af1bbd98d2efa553053e8c5700f2ebd4824832d3fa8aac3ebb85290"
+  },
+  {
+   "path": "polyhaven/dark_planks/dark_planks_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_planks/dark_planks_rough_1k.jpg",
+   "size": 122596,
+   "sha256": "99ebd9b9f4c3331dab45c2259d0f4fc29d52e74109dd13648138edd96b9f2aa1"
+  },
+  {
+   "path": "polyhaven/dark_planks/dark_planks_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_planks/dark_planks_disp_1k.jpg",
+   "size": 109173,
+   "sha256": "65f0b7e1de96a030ad504e93facc98957821accc65b26324554295b48980bfec"
+  }
+ ]
+}

@@ -18,8 +18,8 @@ from . import cinematography, edit
 
 LAWN = -0.43
 ASPECT = 9 / 16
-# Frames of the plan, the four building beats, the front, the closing and a detail.
-PLAN, BEATS, FRONT, CLOSING, DETAIL = 96, (96, 72, 84, 96), 96, 144, 72
+# Frames of the plan, the four building beats, the front, the closing, a detail and the stair.
+PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (96, 72, 84, 96), 96, 144, 72, 72
 ROOMS = 5
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
@@ -165,13 +165,26 @@ def _around(elevations, lens, fill, turn, first=1):
     ]
 
 
-def kitchen(plan, frames, scene, avoid=()):
-    """A shot of the kitchen run from anywhere in the open space around it, or None."""
+def poor(plan, shot):
+    """Whether bare wall or a wardrobe takes a good part of an inside shot."""
+    level = plan["floors"][shot.floor]
+    base = sum(f["height"] for f in plan["floors"][:shot.floor])
+    pose = edit.pose(shot, shot.frames // 2)
+    eye = edit._shift(pose.eye, 0, 0, -base)
+    room = level["rooms"][shot.room]
+    blank = cinematography.assess(level, eye, pose.yaw, shot.lens, room)["blank"]
+    return blank > 0.1 or cinematography.blocked(level, eye, pose.yaw, shot.lens) > 0.12
+
+
+def kitchen(plan, frames, scene, avoid=(), only=None):
+    """A shot of the kitchen run from anywhere in the open space around it, or None.
+
+    A run that no place shows without much bare wall is left out of the film."""
     for floor, level in enumerate(plan["floors"]):
         base = sum(f["height"] for f in plan["floors"][:floor])
         space = [r["rect"] for r in level["rooms"] if r["kind"] not in ("terrace", "balcony")]
         for index, room in enumerate(level["rooms"]):
-            if room["kind"] != "kitchen" or (floor, index) in avoid:
+            if room["kind"] != "kitchen" or (floor, index) in avoid or only not in (None, (floor, index)):
                 continue
             x, y, w, d = room["rect"]
             run = [
@@ -214,11 +227,85 @@ def kitchen(plan, frames, scene, avoid=()):
                         if all(
                             edit._interior_free(level, space, edit._shift(edit.pose(shot, i).eye, 0, 0, -base))
                             for i in range(0, frames, 4)
-                        ) and not edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05):
+                        ) and not edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05) and not poor(plan, shot):
                             best = (score, shot)
                             break
             if best:
                 return best[1]
+    return None
+
+
+def _open_between(level, a, b):
+    """True when no wall stands between two plan points; a door or a passage lets through."""
+    for index, (x0, y0, x1, y1, thickness) in enumerate(level["walls"]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length < 1e-6:
+            continue
+        u, v = (x1 - x0) / length, (y1 - y0) / length
+        (s0, t0), (s1, t1) = (((x - x0) * u + (y - y0) * v, (y - y0) * u - (x - x0) * v) for x, y in (a, b))
+        if t0 * t1 > 0:
+            continue
+        at = s0 if abs(t1 - t0) < 1e-9 else s0 - t0 * (s1 - s0) / (t1 - t0)
+        if not -thickness / 2 <= at <= length + thickness / 2:
+            continue
+        if not any(
+            o["wall"] == index and o["kind"] != "window" and abs(at - o["offset"]) < o["width"] / 2 - 0.08
+            for o in level.get("openings", [])
+        ):
+            return False
+    return True
+
+
+def stair(plan, frames, scene):
+    """A short look up the stair from beside its foot, or None when the house has none."""
+    for floor, level in enumerate(plan["floors"][:-1]):
+        base = sum(f["height"] for f in plan["floors"][:floor])
+        best = None
+        for item in level.get("items", []):
+            if item["kind"] != "stairs":
+                continue
+            x, y, w, d = item["rect"]
+            # A flight climbs from its front to its back.
+            nx, ny = cinematography.FRONTS.get(item.get("rotation", 0), (0.0, 1.0))
+            run, wide = (w, d) if nx else (d, w)
+            foot = x + w / 2 + nx * run / 2, y + d / 2 + ny * run / 2
+            steps = [
+                (foot[0] - nx * s - ny * side, foot[1] - ny * s + nx * side)
+                for s in (0.1, 0.8, 1.5, 2.2) if s < run
+                for side in (-0.35 * wide, 0.35 * wide)
+            ]
+            for angle in range(-50, 51, 10):
+                c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+                dx, dy = nx * c - ny * s, nx * s + ny * c
+                for reach in (1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0):
+                    eye = foot[0] + dx * reach, foot[1] + dy * reach
+                    index = cinematography._room_at(level, *eye)
+                    if index is None or level["rooms"][index]["kind"] in ("stairs", "terrace", "balcony", "bath"):
+                        continue
+                    seen = sum(_open_between(level, eye, p) for p in steps) / len(steps)
+                    if seen < 0.6:
+                        continue
+                    target = foot[0] - nx * min(1.5, run / 2), foot[1] - ny * min(1.5, run / 2)
+                    shot = edit._build(
+                        0, "Merdiven", "room", "push", frames,
+                        edit._moved((*eye, base + 1.5), (*target, base + 1.25), "push", 0.3), 20,
+                        outside=False, exposure=1.1, sun=0.0, scene=scene, floor=floor, room=index,
+                    )
+                    local = [edit._shift(edit.pose(shot, i).eye, 0, 0, -base) for i in range(0, frames, 4)]
+                    rects = edit._room_rects(level, level["rooms"][index])
+                    if edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05) or not all(
+                        edit._interior_free(level, rects, p) for p in local
+                    ):
+                        continue
+                    end = edit.pose(shot, frames - 1)
+                    blank = cinematography.assess(level, local[-1], end.yaw, shot.lens, level["rooms"][index])["blank"]
+                    if blank > 0.5:
+                        continue
+                    score = 3 * (1 - seen) + abs(abs(angle) - 30) / 30 + abs(reach - 2.25) + blank
+                    if best is None or score < best[0]:
+                        best = score, shot
+        if best:
+            return best[1]
     return None
 
 
@@ -409,12 +496,16 @@ def generated(plan):
     avoid, rooms = None, []
     for floor, index in chosen_rooms(plan):
         s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
+        if s is not None and plan["floors"][floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
+            # Seen from the open space beside it, or not at all.
+            s = kitchen(plan, 96, slot(96), only=(floor, index))
         if s is not None:
             rooms.append(s)
             avoid = s.move
     seen = {(s.floor, s.room) for s in rooms}
     detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
-    fixed = sum(c.frames for c in cuts) + FRONT + CLOSING + (DETAIL if detail else 0)
+    climb = stair(plan, STAIR, slot(STAIR))
+    fixed = sum(c.frames for c in cuts) + FRONT + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
     if rooms:
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
         rooms = [s._replace(frames=frames) for s in rooms]
@@ -427,6 +518,9 @@ def generated(plan):
         if at and edit._crossed(rooms[at - 1], detail) and at in here:
             at += 1
         rooms.insert(at, detail)
+    if climb is not None:
+        # Between the storeys it joins.
+        rooms.insert(sum(s.floor <= climb.floor for s in rooms), climb)
     finished += rooms
     closing = near and _outside(
         site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),

@@ -72,8 +72,8 @@ def furnish(scene, model, plan, staged=False):
     model.collection("14 | Living room")
     from planfilm.building import staging
 
-    reveal = staging.reveal(plan)
     early = staged and len(plan["floors"]) == 1
+    reveal = staging.furnished(len(plan["floors"])) if staged and not early else staging.reveal(plan)
     for i, meshes in sorted(parts.items()):
         if early:
             # Living-room pieces too: the room is furnished before the roof closes.

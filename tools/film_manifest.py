@@ -1,12 +1,11 @@
-"""Write planfilm/furniture/film_files.json: the textures and sky every finished film uses.
+"""Write planfilm/furniture/film_files.json: the room textures and the sky every finished film uses.
 
-Models and fabrics are not in it: they stand in their own records (tools/furniture_record.py).
+Models, fabrics and outside walls are not in it: they stand in their own records
+(tools/furniture_record.py, tools/surface_record.py).
 
-For maintainers. Reads the fetch.json records that tools/asset_fetch.py leaves in an
-asset folder (default local/assets), so every entry carries the size and SHA-256 of a
-file that was downloaded and looked at. Nothing is contacted.
+For maintainers. The sizes and SHA-256 are those of tools/fetch_materials.py. Nothing is contacted.
 
-    python tools/film_manifest.py [asset folder]
+    python tools/film_manifest.py
 """
 
 import json
@@ -18,9 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import fetch_materials  # noqa: E402
 
-TEXTURES = ["polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
 MATERIALS = ["linen", "oak", "plaster", "rug", "stone", "veneer"]
-ROLES = {"color", "roughness", "displacement"}
 SKY = dict(
     path="materials/daylight/afternoon.hdr",
     url="https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloppenheim_06_puresky_2k.hdr",
@@ -29,27 +26,7 @@ SKY = dict(
 
 
 def main():
-    assets = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "local/assets"
-    files, sets = {}, []
-
-    def add(key, only=None):
-        record = json.loads((assets / key / "fetch.json").read_text(encoding="utf-8"))
-        assert record["licence"] == "CC0-1.0", key
-        for name, row in record["files"].items():
-            if only is None or name in only:
-                files[f"assets/{key}/{name}"] = dict(
-                    path=f"assets/{key}/{name}", url=row["url"], size=row["size"],
-                    sha256=row["sha256"], page=record["page"],
-                )
-        return record
-
-    for key in TEXTURES:
-        record = json.loads((assets / key / "fetch.json").read_text(encoding="utf-8"))
-        maps = {r: n for r, n in record["maps"].items() if r in ROLES}
-        add(key, set(maps.values()))
-        sets.append(dict(id=record["id"], source=record["source"], licence=record["licence"],
-                         page=record["page"], tile_size_m=record["tile_size_m"],
-                         maps={r: f"{key}/{n}" for r, n in maps.items()}))
+    files = {}
     meta = {}
     for key in MATERIALS:
         for name, page, url, size, digest in fetch_materials.entries(key):
@@ -58,7 +35,7 @@ def main():
         page, _, width, _ = fetch_materials.TEXTURES[key]
         meta[f"materials/{key}/meta.json"] = dict(size_m=width, source=page, license="CC0-1.0")
     files[SKY["path"]] = SKY
-    out = dict(licence="CC0-1.0", files=list(files.values()), textures=sets, meta=meta)
+    out = dict(licence="CC0-1.0", files=list(files.values()), meta=meta)
     (ROOT / "planfilm/furniture/film_files.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(len(files), "files", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")
 

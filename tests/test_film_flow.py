@@ -1,5 +1,6 @@
 """The finished film from the Studio side: shots, titles, music, request and pack."""
 
+import ast
 import hashlib
 import json
 import math
@@ -17,7 +18,8 @@ from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
-from planfilm.materials import looks
+from planfilm.building import facades
+from planfilm.materials import looks, surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
 AVLU = json.loads((ROOT / "examples/avlu.json").read_text(encoding="utf-8"))
@@ -112,6 +114,83 @@ class Shots(unittest.TestCase):
                 for i in (0, s.frames - 1):
                     p = edit.pose(s, i)
                     self.assertLess(blocked(level, p.eye, p.yaw, s.lens), 0.31)
+
+    def test_an_upper_space_without_a_name_stays_part_of_the_house(self):
+        from planfilm.building import facades, footprint
+
+        two = scene_plans.two_storeys(AVLU)
+        upper = two["floors"][1]
+        self.assertEqual(footprint.unnamed(upper), [])
+        gone = next(r for r in upper["rooms"] if r["kind"] == "bath")
+        upper["rooms"].remove(gone)
+        self.assertEqual(len(footprint.unnamed(upper)), 1)
+        for got, want in zip(footprint.unnamed(upper)[0], gone["rect"]):
+            self.assertAlmostEqual(got, want, delta=0.2)
+        self.assertTrue(facades.lower_rooms(two["floors"][0], upper))
+        dressed = film_style.dress(two)
+        self.assertEqual(facades.lower_rooms(dressed["floors"][0], dressed["floors"][1]), [])
+        self.assertEqual(len(upper["rooms"]), len(dressed["floors"][1]["rooms"]) - 1)
+        self.assertEqual(film_style.dress(dressed), dressed)
+        self.assertTrue(any("oda adı yok" in note for note in agents.inspect(two)["review"]))
+
+    def test_a_real_setback_and_a_court_stay_open(self):
+        from planfilm.building import facades, footprint
+
+        walls = [[0, 0, 9, 0, 0.2], [9, 0, 9, 9, 0.2], [9, 9, 0, 9, 0.2], [0, 9, 0, 0, 0.2],
+                 [3, 3, 6, 3, 0.2], [6, 3, 6, 6, 0.2], [6, 6, 3, 6, 0.2], [3, 6, 3, 3, 0.2]]
+        rects = [[0, 0, 9, 3], [0, 6, 9, 3], [0, 3, 3, 3], [6, 3, 3, 3]]
+        court = dict(walls=walls, openings=[], rooms=[dict(kind="living", name="A", rect=r) for r in rects])
+        self.assertEqual(footprint.unnamed(court), [])
+        # The upper storey ends at x = 7: beyond it there is neither room nor wall.
+        upper = dict(scene_plans.two_storeys(AVLU)["floors"][1])
+        upper["rooms"] = [r for r in upper["rooms"] if r["rect"][0] < 7]
+        upper["walls"] = [[0, 0, 7, 0, 0.22], [7, 0, 7, 8, 0.22], [7, 8, 0, 8, 0.22], [0, 8, 0, 0, 0.22]]
+        upper["openings"] = []
+        self.assertEqual(footprint.unnamed(upper), [])
+        self.assertTrue(facades.lower_rooms(AVLU["floors"][0], upper))
+
+    def test_furniture_of_a_house_with_storeys_waits_for_the_roof(self):
+        from planfilm.building import staging
+
+        for count in (2, 3):
+            clock = staging.timeline(count)
+            self.assertGreater(staging.furnished(count), max(clock["roof"][1], clock["paint"][1]))
+
+    def test_a_short_kitchen_run_between_bare_walls_is_left_out(self):
+        plan = json.loads(json.dumps(AVLU))
+        level = plan["floors"][0]
+        for shot in edit.setups(film_style.dress(plan)):
+            if shot.subject in ("room", "detail"):
+                self.assertFalse(film_shots.poor(plan, shot), shot.title)
+        x, y, w, d = next(r["rect"] for r in level["rooms"] if r["kind"] == "kitchen")
+        level["items"] = [dict(kind="cabinet", rect=[x + 0.2, y + 0.2, 0.6, 0.6], rotation=0)]
+        shot = film_shots.kitchen(plan, 72, (500, 572))
+        self.assertTrue(shot is None or not film_shots.poor(plan, shot))
+
+    def test_a_house_with_a_stair_shows_it_once_between_its_storeys(self):
+        rooms = [
+            dict(name="Merdiven", kind="stairs", rect=[0, 0, 2.4, 4]),
+            dict(name="Hol", kind="hall", rect=[0, 4, 5, 4]),
+        ]
+        walls = [[0, 0, 2.4, 0, 0.2], [2.4, 0, 2.4, 4, 0.1], [0, 4, 5, 4, 0.1], [5, 4, 5, 8, 0.2],
+                 [5, 8, 0, 8, 0.2], [0, 8, 0, 0, 0.2]]
+        gap = [dict(wall=2, kind="passage", offset=0.9, width=1.4)]
+        for turn, front in ((0, True), (180, False)):
+            item = dict(kind="stairs", rect=[0.3, 0.4, 0.92, 3.16], rotation=turn)
+            level = dict(name="Kat", height=3, walls=walls, openings=gap, rooms=rooms, items=[item])
+            plan = dict(floors=[level, dict(level)])
+            shot = film_shots.stair(plan, 72, (500, 572))
+            # A flight whose foot is at the far wall cannot be entered from the hall.
+            self.assertEqual(shot is not None, front)
+        level["items"] = [dict(item, rotation=0)]
+        shot = film_shots.stair(plan, 72, (500, 572))
+        self.assertEqual((shot.floor, plan["floors"][0]["rooms"][shot.room]["name"]), (0, "Hol"))
+        self.assertGreater(shot.eye0[1], 4)
+        level["openings"] = []
+        self.assertIsNone(film_shots.stair(dict(floors=[level, level]), 72, (500, 572)))
+        self.assertIsNone(film_shots.stair(dict(floors=[dict(level, openings=gap)]), 72, (500, 572)))
+        two = film_style.dress(scene_plans.two_storeys(AVLU))
+        self.assertNotIn("Merdiven", [s.title for s in edit.setups(two)])
 
     def test_twin_storeys_are_not_shown_twice(self):
         two = scene_plans.two_storeys(AVLU)
@@ -211,6 +290,47 @@ class Speed(unittest.TestCase):
 
 
 class Pack(unittest.TestCase):
+    def test_every_facade_surface_comes_with_the_pack(self):
+        # A texture that lies only on the maintainer's disk makes a film nobody else gets.
+        source = (ROOT / "planfilm/materials/blend_cladding.py").read_text(encoding="utf-8")
+        scans = next(
+            ast.literal_eval(node.value) for node in ast.parse(source).body
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "SCANS"
+        )
+        used = {}
+        for facade, choices in facades.CHARACTERS.items():
+            for value in choices.values():
+                if value in scans:
+                    used.setdefault(scans[value][0], set()).add(facade)
+        records = surfaces.defaults()
+        self.assertEqual({name: set(record["facades"]) for name, record in records.items()}, used)
+        listed = {f["path"] for f in film_pack.listing()["files"]}
+        for name, record in records.items():
+            self.assertEqual(set(record["maps"]), set(surfaces.MAPS), name)
+            self.assertEqual({f["path"] for f in record["files"]}, set(record["maps"].values()), name)
+            self.assertLessEqual({"assets/" + f["path"] for f in record["files"]}, listed)
+
+    def test_a_new_surface_is_only_a_new_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = dict(surfaces.records()["dark_planks"], id="tahta", kind="floor", facades=[], files=[])
+            record["maps"] = {"color": "tahta/renk.jpg"}
+            path = Path(tmp) / "tahta.json"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            with patch.dict(os.environ, PLANFILM_SURFACES=tmp):
+                self.assertIn("tahta", surfaces.records())
+                self.assertNotIn("tahta", surfaces.defaults())
+                self.assertEqual(film_pack.listing(surface="tahta")["files"], [])
+                self.assertIsNone(surfaces.maps("tahta"))
+                (Path(tmp) / "tahta").mkdir()
+                (Path(tmp) / "tahta/renk.jpg").write_bytes(b"x")
+                self.assertEqual(surfaces.maps("tahta"), ({"color": (Path(tmp) / "tahta/renk.jpg").resolve()}, 2.0))
+                for key, bad in (("maps", {"color": "../x.jpg"}), ("kind", "ceiling"), ("size_m", [2])):
+                    path.write_text(json.dumps({**record, key: bad}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "tahta"):
+                        surfaces.records()
+        with self.assertRaises(ValueError):
+            film_pack.listing(surface="../x")
+
     def test_list_is_free_pinned_and_stays_in_its_folders(self):
         data = film_pack.listing()
         self.assertEqual(data["licence"], "CC0-1.0")
@@ -242,7 +362,7 @@ class Pack(unittest.TestCase):
         data = dict(
             files=[dict(path="assets/polyhaven/x/x.jpg", url="https://dl.polyhaven.org/x.jpg",
                         size=4, sha256=digest or hashlib.sha256(b"good").hexdigest(), page="p")],
-            textures=[dict(id="x")], meta={},
+            meta={},
         )
 
         class Reply:
@@ -267,8 +387,6 @@ class Pack(unittest.TestCase):
             with a, b, c:
                 self.assertFalse(film_pack.status()["ready"])
                 self.assertTrue(film_pack.install()["ready"])
-                index = json.loads((Path(tmp) / "a" / film_pack.INDEX).read_text(encoding="utf-8"))
-                self.assertEqual(index["sets"], [{"id": "x"}])
                 own = film_pack.target("assets/polyhaven/x/x.jpg")
                 own.write_bytes(b"mine, longer")
                 with self.assertRaises(ValueError):

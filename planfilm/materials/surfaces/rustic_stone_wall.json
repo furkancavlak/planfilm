@@ -1,0 +1,41 @@
+{
+ "id": "rustic_stone_wall",
+ "name": "Rustic Stone Wall",
+ "kind": "wall",
+ "facades": [
+  "ege"
+ ],
+ "size_m": [
+  1.52,
+  1.52
+ ],
+ "maps": {
+  "color": "polyhaven/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
+  "roughness": "polyhaven/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
+  "displacement": "polyhaven/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg"
+ },
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/rustic_stone_wall",
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/rustic_stone_wall.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
+   "size": 3525377,
+   "sha256": "7f562fdf6b685e15a736f18b34b8f435f04a1065d2734a85ea1b9d9847f860dc"
+  },
+  {
+   "path": "polyhaven/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
+   "size": 2649266,
+   "sha256": "517a3d1bc589313b849e8ddf46c0256f17edde11f81d553bbd46f8bbd345b3c7"
+  },
+  {
+   "path": "polyhaven/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg",
+   "size": 815975,
+   "sha256": "c56ad3b423f849f776acf32620d8646fad4983a6fd3bc05e5ae76034b4c1314e"
+  }
+ ]
+}

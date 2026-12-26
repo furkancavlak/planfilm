@@ -2,48 +2,6 @@
  "licence": "CC0-1.0",
  "files": [
   {
-   "path": "assets/polyhaven/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
-   "size": 3525377,
-   "sha256": "7f562fdf6b685e15a736f18b34b8f435f04a1065d2734a85ea1b9d9847f860dc",
-   "page": "https://polyhaven.com/a/rustic_stone_wall"
-  },
-  {
-   "path": "assets/polyhaven/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
-   "size": 2649266,
-   "sha256": "517a3d1bc589313b849e8ddf46c0256f17edde11f81d553bbd46f8bbd345b3c7",
-   "page": "https://polyhaven.com/a/rustic_stone_wall"
-  },
-  {
-   "path": "assets/polyhaven/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg",
-   "size": 815975,
-   "sha256": "c56ad3b423f849f776acf32620d8646fad4983a6fd3bc05e5ae76034b4c1314e",
-   "page": "https://polyhaven.com/a/rustic_stone_wall"
-  },
-  {
-   "path": "assets/polyhaven/clay_plaster/clay_plaster_diff_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
-   "size": 354209,
-   "sha256": "82e43c68bddebb55a18577ae3cb0d01c02c23f086d342a854ff8a174d9f4fd73",
-   "page": "https://polyhaven.com/a/clay_plaster"
-  },
-  {
-   "path": "assets/polyhaven/clay_plaster/clay_plaster_rough_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_rough_1k.jpg",
-   "size": 345709,
-   "sha256": "e91a6238456b54a82dbf2c025e0b046851c90e7e772fe2affd26a46b243ce7b7",
-   "page": "https://polyhaven.com/a/clay_plaster"
-  },
-  {
-   "path": "assets/polyhaven/clay_plaster/clay_plaster_disp_1k.jpg",
-   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_disp_1k.jpg",
-   "size": 392452,
-   "sha256": "63ef77917491199b7e9a2895c29a665e192c6a8b8a10e9bcd800f9b34a91734d",
-   "page": "https://polyhaven.com/a/clay_plaster"
-  },
-  {
    "path": "materials/linen/color.jpg",
    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
    "size": 835801,
@@ -217,38 +175,6 @@
    "size": 4434394,
    "sha256": "99451201586489ef3288c97bfac2a2ac232a5491c51a1faf0ec8ea39f3ccd533",
    "page": "https://polyhaven.com/a/kloppenheim_06_puresky"
-  }
- ],
- "textures": [
-  {
-   "id": "rustic_stone_wall",
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/rustic_stone_wall",
-   "tile_size_m": [
-    1.52,
-    1.52
-   ],
-   "maps": {
-    "color": "polyhaven/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
-    "roughness": "polyhaven/rustic_stone_wall/rustic_stone_wall_rough_2k.jpg",
-    "displacement": "polyhaven/rustic_stone_wall/rustic_stone_wall_disp_2k.jpg"
-   }
-  },
-  {
-   "id": "clay_plaster",
-   "source": "polyhaven",
-   "licence": "CC0-1.0",
-   "page": "https://polyhaven.com/a/clay_plaster",
-   "tile_size_m": [
-    2.0,
-    2.0
-   ],
-   "maps": {
-    "color": "polyhaven/clay_plaster/clay_plaster_diff_1k.jpg",
-    "roughness": "polyhaven/clay_plaster/clay_plaster_rough_1k.jpg",
-    "displacement": "polyhaven/clay_plaster/clay_plaster_disp_1k.jpg"
-   }
   }
  ],
  "meta": {

@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 
 from planfilm.reader import symbols
-from planfilm.agents.contract import validate
+from planfilm.agents.contract import inspect, stair_warnings, validate
 from planfilm.agents.autolayout import suggest_layout
 from planfilm.camera.tour import validate_tour
 from planfilm.camera.walk import validate_walk
@@ -186,6 +186,35 @@ class AutomaticLayoutTests(unittest.TestCase):
         self.assertEqual(stairs, [item for item in upper["items"] if item["kind"] == "stairs"])
         self.assertEqual({item["rotation"] for item in stairs}, {0, 180})
         validate(result)
+        self.assertEqual(stair_warnings(result), [])
+
+        # What keeps a stair out is said by name, size or entrance; no room is made up.
+        def warned(change, furnish=True):
+            other = deepcopy(plan)
+            change(other["floors"])
+            laid = suggest_layout(other) if furnish else other
+            self.assertFalse(any(i["kind"] == "stairs" for f in laid["floors"] for i in f["items"]))
+            self.assertEqual([len(f["rooms"]) for f in laid["floors"]], [len(f["rooms"]) for f in other["floors"]])
+            return inspect(laid)["review"]
+
+        def drop(floors):
+            floors[1]["rooms"][0]["kind"] = "hall"
+
+        def shrink(floors):
+            floors[0]["rooms"][0]["rect"] = [0, 0, 2.4, 3.1]
+
+        def part(floors):
+            floors[1]["rooms"][0]["rect"] = [6, 0, 2.4, 4]
+
+        def close(floors):
+            for floor in floors:
+                floor["rooms"][1]["rect"] = [6, 0, 2.4, 2]
+
+        self.assertTrue(any("merdiven odası yok" in n for n in warned(drop)))
+        self.assertTrue(any("2,40 x 3,10 m, en az 2,07 x 3,52 m" in n for n in warned(shrink)))
+        self.assertTrue(any("üst üste gelmiyor" in n for n in warned(part)))
+        self.assertFalse(any("merdiven" in n for n in warned(lambda floors: None, furnish=False)))
+        self.assertFalse(any("merdiven" in n for n in warned(close, furnish=False)))
         plan["floors"].pop()
         self.assertNotIn(
             "stairs", {item["kind"] for item in suggest_layout(plan)["floors"][0]["items"]}
