@@ -1,6 +1,7 @@
 """The arranger fills any house without a fault, and the checker sees a fault when there is one."""
 
 import copy
+import functools
 import json
 import math
 import unittest
@@ -18,6 +19,12 @@ NEEDED = {
     "master": ("double_bed", "wardrobe"), "children": ("child_bed",), "guest": ("single_bed",),
     "bath": ("vanity", "toilet"), "study": ("desk",), "play": ("toy_shelf",), "laundry": ("washer",),
 }
+
+
+@functools.cache
+def laid_house(seed):
+    """A random house with its rooms laid; several tests look at the same ones."""
+    return arrange.dress(house(seed), RECORDS)
 
 
 def room():
@@ -124,8 +131,8 @@ class CheckerTests(unittest.TestCase):
 
 
 class ArrangeTests(unittest.TestCase):
-    def check(self, plan):
-        laid = arrange.dress(plan, RECORDS)
+    def check(self, plan, laid=None):
+        laid = laid or arrange.dress(plan, RECORDS)
         what = arrange.roles(plan["floors"])
         for f, level in enumerate(laid["floors"]):
             self.assertEqual(placement.faults(level, records=RECORDS), [], (plan["name"], f))
@@ -144,7 +151,7 @@ class ArrangeTests(unittest.TestCase):
     def test_random_houses_are_full_and_without_a_fault(self):
         for seed in range(12):
             with self.subTest(seed=seed):
-                self.check(house(seed))
+                self.check(house(seed), laid_house(seed))
 
     def test_the_example(self):
         self.check(AVLU)
@@ -298,7 +305,7 @@ class SeenTests(unittest.TestCase):
     def test_the_worktops_of_one_run_are_level_and_meet(self):
         pairs = turns = 0
         for seed in range(20):
-            for level in arrange.dress(house(seed), RECORDS)["floors"]:
+            for level in laid_house(seed)["floors"]:
                 units = [i for i in level["items"] if RECORDS.get(i.get("model"), {}).get("counter")]
                 ends = []
                 for i in units:
