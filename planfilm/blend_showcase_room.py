@@ -6,6 +6,7 @@ import bpy
 
 from planfilm import blender_scene as studio
 from planfilm.building.showcase import SETTLE_END, placements
+from planfilm.furniture import trim
 
 
 def _cushions(meshes, start, end):
@@ -34,17 +35,21 @@ def _arrive(model, plan, index, meshes):
     from planfilm.building import staging
     from planfilm.blend_showcase_build import _Sweep
 
-    x, y, w, d = plan["floors"][0]["items"][index]["rect"]
+    items = plan["floors"][0]["items"]
+    # What lies on a piece follows it down.
+    under = items[index].get("on")
+    index, late = (index, 0) if under is None else (under, 4)
+    x, y, w, d = items[index]["rect"]
     roof = _Sweep(plan["floors"], 0)
     first, last = staging.timeline(1)["furniture"]
-    start = max(first, min(last - 10, roof.arrival(y + d / 2) - 14) + index % 3)
+    start = min(last - 10, max(first, min(last - 10, roof.arrival(y + d / 2) - 14) + index % 3) + late)
     root = bpy.data.objects.new(f"Arrival | {index}", None)
     model.group.objects.link(root)
     root.location = (x + w / 2, -y - d / 2, 0)
     from mathutils import Matrix
 
     for obj in meshes:
-        if obj.parent is None:
+        if obj.parent is None and obj.get("decor") not in trim.FIXED:
             obj.parent = root
             obj.matrix_parent_inverse = Matrix.Translation(root.location).inverted()
         obj.hide_render = True
@@ -90,7 +95,8 @@ def furnish(scene, model, plan, staged=False):
         root = bpy.data.objects.new(f"Placement | {i}", None)
         model.group.objects.link(root)
         for obj in meshes:
-            obj.parent = root
+            if obj.get("decor") not in trim.FIXED:
+                obj.parent = root
         for frame in range(start, end + 1):
             t = (frame - start) / (end - start)
             offset = 1 - t**3 * (10 - 15 * t + 6 * t**2)
