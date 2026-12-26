@@ -27,6 +27,8 @@ from threading import Event
 
 from PIL import Image, ImageOps
 
+from planfilm.shared.image import PIXELS, TOO_LARGE
+
 from . import art_direction, brief, creative_layout, drafts
 from .art_direction import BASELINE
 from .providers import MODELS as _MODELS
@@ -37,7 +39,6 @@ PROVIDERS = dict(
     fable=("Claude Code", _MODELS["fable"]),
 )
 SIDE = 1600  # longest side of any image a model receives
-PIXELS = 40_000_000
 AI_ID = "yz-1"
 FOCUS = dict(
     living="salon",
@@ -128,7 +129,7 @@ def clean_image(raw, side=SIDE):
     ) as exc:
         raise ValueError("Geçerli bir PNG veya JPEG seçin.") from exc
     if flat is None:
-        raise ValueError("Görsel en fazla 40 milyon piksel olabilir.")
+        raise ValueError(TOO_LARGE)
     stream = io.BytesIO()
     flat.save(stream, format="PNG")
     return stream.getvalue(), flat.width, flat.height
