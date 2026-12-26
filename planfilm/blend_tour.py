@@ -395,6 +395,10 @@ def main():
     scene.world = bpy.data.worlds.new("Spring daylight")
     model = studio.Model(plan)
     model.film = args.edit and film_style.enabled(plan)
+    if model.film:
+        from planfilm.camera import film_shots
+
+        model.front_tree = film_shots.tree_place(plan, cuts)
     model.tour = True
     preset = model.look.get("light")
     if preset and args.dusk:

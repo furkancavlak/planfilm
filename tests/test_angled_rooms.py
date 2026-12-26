@@ -9,8 +9,8 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from planfilm import angled_rooms as angled
-from planfilm import room_reader as reader
+from planfilm.reader import angled_rooms as angled
+from planfilm.reader import room_reader as reader
 
 PPM = 40
 SIZE = 480

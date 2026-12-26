@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from planfilm import drafts
+from planfilm.agents import drafts
 from planfilm.camera import cinematography, walk
 from planfilm.camera.walk import JOIN, Pose
 

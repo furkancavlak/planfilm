@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from planfilm.adviser import propose
-from planfilm.agents import validate
+from planfilm.agents.adviser import propose
+from planfilm.agents.contract import validate
 
 
 def answer(*ops):
@@ -40,14 +40,14 @@ class AdviserTests(unittest.TestCase):
         }
         self.original = copy.deepcopy(self.plan)
         # All tests remain offline even if an unexpected code path reaches HTTP.
-        mock = patch("planfilm.adviser.HTTPConnection")
+        mock = patch("planfilm.agents.adviser.HTTPConnection")
         self.client = mock.start()
         self.addCleanup(mock.stop)
 
     def tearDown(self):
         self.assertEqual(self.plan, self.original)
 
-    @patch("planfilm.adviser._chat")
+    @patch("planfilm.agents.adviser._chat")
     def test_feedback_applies_only_the_corrected_proposal(self, chat):
         chat.side_effect = [
             answer(ITEM, {**ITEM, "rect": [5, 1, 2, 1]}),
@@ -68,7 +68,7 @@ class AdviserTests(unittest.TestCase):
             x, y, z = floor["camera"][key]
             self.assertTrue(0 < x < 6 and 0 < y < 4 and 0 < z < 3)
 
-    @patch("planfilm.adviser._chat")
+    @patch("planfilm.agents.adviser._chat")
     def test_reject_illegal_changes(self, chat):
         bad = [
             "garbage",
@@ -152,7 +152,7 @@ class AdviserTests(unittest.TestCase):
             propose(self.plan, model="local")
         self.assertEqual(connection.close.call_count, 2)
 
-    @patch("planfilm.adviser._chat")
+    @patch("planfilm.agents.adviser._chat")
     def test_schema_feedback(self, chat):
         self.plan["floors"][0]["rooms"][0]["rect"] = [0, 0, 50, 4]
         self.original = copy.deepcopy(self.plan)

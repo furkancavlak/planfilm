@@ -14,8 +14,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from planfilm import compact_rooms
-from planfilm.compact_rooms import refine
+from planfilm.reader import compact_rooms
+from planfilm.reader.compact_rooms import refine
 
 MARGIN = 0.5
 WIDTH, DEPTH = 7.6, 6.2

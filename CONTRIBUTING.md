@@ -48,10 +48,10 @@ For a quick render once Blender is installed: `.venv/bin/python -m planfilm rend
 
 All of these live in [`planfilm/`](planfilm/), except the web pages in [`web/`](web/).
 
-- `vision.py` reads a drawing and makes a first draft of the plan.
-- `agents.py` checks that a plan is valid.
-- `adviser.py` only suggests limited changes; a suggestion is never applied to the source plan without the user's approval.
-- `studio.py` and `web/` run the Studio, where the user edits and reviews.
+- `planfilm/reader/` reads a drawing and makes a first draft of the plan.
+- `planfilm/agents/contract.py` checks that a plan is valid.
+- `planfilm/agents/adviser.py` only suggests limited changes; a suggestion is never applied to the source plan without the user's approval.
+- `planfilm/studio/` and `web/` run the Studio, where the user edits and reviews.
 - `engine.py` sends the checked plan to Blender and checks the outputs; the `blend_*.py` files build the scene, the lights, the furniture and the motion.
 
 The plan format is described in [docs/contract.txt](docs/contract.txt).

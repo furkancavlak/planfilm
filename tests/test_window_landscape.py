@@ -10,7 +10,7 @@ class WindowLandscapeTests(unittest.TestCase):
     def setUp(self):
         scene_stubs.isolate(
             self,
-            "blend_furniture",
+            "furniture.blend",
             "lighting.blend",
             "materials.blend",
             "building.blend",

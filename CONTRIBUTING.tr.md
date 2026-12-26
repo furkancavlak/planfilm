@@ -48,10 +48,10 @@ Blender kuruluysa hızlı bir render için: `.venv/bin/python -m planfilm render
 
 Hepsi [`planfilm/`](planfilm/) içinde, yalnız web sayfaları [`web/`](web/) içinde.
 
-- `vision.py` çizimi okur ve planın ilk taslağını çıkarır.
-- `agents.py` planın geçerli olduğunu denetler.
-- `adviser.py` yalnızca sınırlı değişiklik önerir; öneri kullanıcı onayı olmadan kaynak plana uygulanmaz.
-- `studio.py` ve `web/` Studio'yu yürütür; kullanıcı orada düzenler ve inceler.
+- `planfilm/reader/` çizimi okur ve planın ilk taslağını çıkarır.
+- `planfilm/agents/contract.py` planın geçerli olduğunu denetler.
+- `planfilm/agents/adviser.py` yalnızca sınırlı değişiklik önerir; öneri kullanıcı onayı olmadan kaynak plana uygulanmaz.
+- `planfilm/studio/` ve `web/` Studio'yu yürütür; kullanıcı orada düzenler ve inceler.
 - `engine.py` denetlenen planı Blender'a gönderir ve çıktıları denetler; `blend_*.py` dosyaları sahneyi, ışığı, eşyayı ve hareketi kurar.
 
 Plan biçimi [docs/contract.txt](docs/contract.txt) içinde anlatılıyor (İngilizce).

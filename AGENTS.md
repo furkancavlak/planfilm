@@ -17,8 +17,8 @@ Blender yoksa kullanıcıya sor; evet derse `python install.py --blender` onu pr
 
 ## Katkı ve ajan iş akışı
 
-- `vision.py` çizimden taslak çıkarır. `agents.py` planı doğrular. `adviser.py` yalnızca sınırlı değişiklik önerir. Kullanıcı onayı olmadan öneriyi kaynak plana uygulamayın.
-- `studio.py` ve `web/` düzenleme ve incelemeyi yönetir. `engine.py` doğrulanan sürümü Blender'a aktarır ve çıktıları denetler. `blend_*.py` sahne, aydınlatma, eşya ve hareketi üretir.
+- `planfilm/reader/` çizimden taslak çıkarır. `planfilm/agents/contract.py` planı doğrular. `planfilm/agents/adviser.py` yalnızca sınırlı değişiklik önerir. Kullanıcı onayı olmadan öneriyi kaynak plana uygulamayın.
+- `planfilm/studio/` ve `web/` düzenleme ve incelemeyi yönetir. `engine.py` doğrulanan sürümü Blender'a aktarır ve çıktıları denetler. `blend_*.py` sahne, aydınlatma, eşya ve hareketi üretir.
 - Kod bölümlere ayrılır; ışık, renk gibi bir işe başlamadan `docs/bolumler.md` dosyasını okuyun.
 - Birden fazla ajan aynı anda çalışırken dosya sahipliğini ayırın. Ortak veri biçimi değiştiğinde `docs/contract.txt`, üretici, tüketici ve testleri birlikte güncelleyin.
 - Kişisel çizimleri, model çıktılarını, mutlak cihaz yollarını ve anahtarları commit etmeyin. Görsel test için `examples/avlu.json` kullanın. Görsel sonuçları doğrudan Blender çıktısı ve ayrıca işlenmiş örnek olarak ayırın.

@@ -3,7 +3,7 @@
 import unittest
 from copy import deepcopy
 
-from planfilm import autolayout
+from planfilm.agents import autolayout
 
 
 def infer(level, floor=0):

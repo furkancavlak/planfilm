@@ -1,0 +1,56 @@
+{
+ "id": "modern_wooden_cabinet",
+ "name": "Modern Wooden Cabinet",
+ "types": [
+  "tv_unit"
+ ],
+ "packs": [
+  "iskandinav"
+ ],
+ "file": "polyhaven/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+ "size_m": [
+  2.44,
+  0.52,
+  0.68
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/modern_wooden_cabinet",
+ "triangles": 24976,
+ "authors": [
+  "Patrik Pangerl"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/modern_wooden_cabinet.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+   "size": 10960,
+   "sha256": "9c0765063297018e854d11bc27da3cbab3c33904a3be2f5c15f46635df7e857f"
+  },
+  {
+   "path": "polyhaven/modern_wooden_cabinet/modern_wooden_cabinet.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_wooden_cabinet/modern_wooden_cabinet.bin",
+   "size": 1170136,
+   "sha256": "04e664a95f52c48d0caa8c3148ab7e4ad4a0554b37a2a5c0e39dc6ed6c46cafe"
+  },
+  {
+   "path": "polyhaven/modern_wooden_cabinet/textures/modern_wooden_cabinet_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_nor_gl_1k.jpg",
+   "size": 430053,
+   "sha256": "f08b3d0619a60e2eac19c9d9c0d7dc0e3eb75af2692d84b32ddfd12d857c15ab"
+  },
+  {
+   "path": "polyhaven/modern_wooden_cabinet/textures/modern_wooden_cabinet_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_arm_1k.jpg",
+   "size": 574020,
+   "sha256": "fad6df227ec6d431387b10bd244a0d087e89e6dce0b1c732df5c87f0a1def3f5"
+  },
+  {
+   "path": "polyhaven/modern_wooden_cabinet/textures/modern_wooden_cabinet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_diff_1k.jpg",
+   "size": 670353,
+   "sha256": "e494b67439da73775413d6aaea369ae05a8ebd7705be8df08dbcd2ee4fd545e4"
+  }
+ ]
+}

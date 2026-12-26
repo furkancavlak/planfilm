@@ -1,0 +1,56 @@
+{
+ "id": "Sofa_01",
+ "name": "Sofa 01",
+ "types": [
+  "sofa"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/Sofa_01/Sofa_01_1k.gltf",
+ "size_m": [
+  1.571,
+  0.658,
+  0.796
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/Sofa_01",
+ "triangles": 4101,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/Sofa_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/Sofa_01/Sofa_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Sofa_01/Sofa_01_1k.gltf",
+   "size": 2636,
+   "sha256": "dc9d331a24fc8994606ae5a283826cb28feb3166782f59d006d0f10cc92cc830"
+  },
+  {
+   "path": "polyhaven/Sofa_01/textures/Sofa_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Sofa_01/Sofa_01_diff_1k.jpg",
+   "size": 134925,
+   "sha256": "1772047e7887a9ec44878e0720eda0829abfa744dec6ca03b492a31c4dc51cab"
+  },
+  {
+   "path": "polyhaven/Sofa_01/textures/Sofa_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Sofa_01/Sofa_01_nor_gl_1k.jpg",
+   "size": 154517,
+   "sha256": "1d89009f9fba3b6967d63cb718606b3049d2423bc031da12ee228718a0571e84"
+  },
+  {
+   "path": "polyhaven/Sofa_01/Sofa_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/Sofa_01/Sofa_01.bin",
+   "size": 111264,
+   "sha256": "c8af86de6db09a6d49703e0e51cf8acafa23fb2ee945e66a48225dced3a154e1"
+  },
+  {
+   "path": "polyhaven/Sofa_01/textures/Sofa_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Sofa_01/Sofa_01_arm_1k.jpg",
+   "size": 114593,
+   "sha256": "fc5db69e4cf5cf9f881b2d134fae69c4e3b1a96378f131752ef48060bf0c5e39"
+  }
+ ]
+}

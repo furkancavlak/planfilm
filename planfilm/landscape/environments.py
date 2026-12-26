@@ -204,6 +204,23 @@ ENVIRONMENTS = {
 }
 
 
+# Crown radius and lower edge of the tree shapes, in shares of the height.
+CROWNS = {"broadleaf": (0.42, 0.30), "palm": (0.40, 0.35), "cypress": (0.13, 0.08), "spruce": (0.32, 0.08)}
+
+
+def outside(place, box, reach):
+    """``place`` moved away from ``box`` until ``reach`` metres lie between them.
+
+    ``box`` is (left, rear, right, front) of the house: a crown never grows through a wall."""
+    x, y = place
+    left, rear, right, front = box
+    dx, dy = x - min(max(x, left), right), y - min(max(y, rear), front)
+    away = math.hypot(dx, dy)
+    if away >= reach or not away:
+        return place
+    return x + dx * (reach / away - 1), y + dy * (reach / away - 1)
+
+
 def environment(model):
     key = getattr(model, "environment", "avlu")
     return key if key in GARDENS else "avlu"

@@ -2,12 +2,12 @@ import math
 import unittest
 from copy import deepcopy
 
-from planfilm import rooms
-from planfilm.agents import validate
-from planfilm.autolayout import suggest_layout
+from planfilm.agents import rooms
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import suggest_layout
 from planfilm.camera.tour import validate_tour
 from planfilm.camera.walk import validate_walk
-from planfilm.interior_agent import proposals
+from planfilm.agents.interior_agent import proposals
 
 FACING = {0: (0, 1), 90: (-1, 0), 180: (0, -1), 270: (1, 0)}
 

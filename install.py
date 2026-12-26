@@ -415,7 +415,7 @@ def film_step(py, args, warnings):
     """State of the film pack: ready or missing. Downloads it on --film-pack or a yes to --ask."""
     def state():
         try:
-            result = run([py, "-m", "planfilm.film_pack"], timeout=60)
+            result = run([py, "-m", "planfilm.furniture.film_pack"], timeout=60)
             return json.loads(result.stdout.strip().splitlines()[-1])
         except (IndexError, ValueError, OSError, subprocess.SubprocessError):
             return {}
@@ -428,7 +428,7 @@ def film_step(py, args, warnings):
         return "missing"
     say("Film paketi indiriliyor (~%d MB)..." % size)
     try:
-        result = run([py, "-m", "planfilm.film_pack", "--install"], timeout=3600)
+        result = run([py, "-m", "planfilm.furniture.film_pack", "--install"], timeout=3600)
         failure = tail(result.stderr or result.stdout, 3) if result.returncode else None
     except (OSError, subprocess.SubprocessError) as e:
         failure = "%s: %s" % (type(e).__name__, e)

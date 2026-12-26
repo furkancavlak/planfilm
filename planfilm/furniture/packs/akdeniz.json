@@ -1,0 +1,140 @@
+{
+ "format": 1,
+ "id": "akdeniz",
+ "name": "Akdeniz / Ege yazlık",
+ "code_style": "akdeniz",
+ "palette": {
+  "walnut": "e9e3d7",
+  "oak": "b98d62",
+  "ash": "d8c4a6",
+  "linen": "ede5d4",
+  "seat": "e4dac8",
+  "velvet": "3f6e8c",
+  "blanket": "4c7d98",
+  "rust": "c47a52",
+  "rug": "cdb38c",
+  "stripe": "3f6e8c",
+  "brass": "8d7552",
+  "marble": "eadfcb",
+  "wall": "f8f6f1",
+  "ocean": "5b88a4",
+  "sage": "e8e2d7"
+ },
+ "finishes": {
+  "linen": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "seat": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "velvet": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "rug": {
+   "scan": "hessian",
+   "tile_m": 0.4
+  },
+  "drapery": {
+   "scan": "linen",
+   "tile_m": 0.27
+  }
+ },
+ "scans": {
+  "linen": {
+   "color": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "tile_m": 0.2707,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "height": "polyhaven/rough_linen/rough_linen_disp_1k.jpg"
+  },
+  "hessian": {
+   "color": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
+   "tile_m": 0.2688,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
+   "height": "polyhaven/hessian_230/hessian_230_disp_1k.jpg"
+  }
+ },
+ "slots": {
+  "dining_chair": [
+   "painted_wooden_chair_01"
+  ],
+  "bar_stool": [
+   "painted_wooden_stool"
+  ],
+  "coffee_table": [
+   "small_wooden_table_01"
+  ],
+  "dining_table": [
+   "painted_wooden_table",
+   "wooden_table_02"
+  ],
+  "kitchen_table": [
+   "wooden_table_02"
+  ],
+  "tv_unit": [
+   "painted_wooden_cabinet"
+  ],
+  "sideboard": [
+   "painted_wooden_cabinet"
+  ],
+  "nightstand": [
+   "painted_wooden_nightstand"
+  ],
+  "bookcase": [
+   "painted_wooden_cabinet_02"
+  ],
+  "plant": [
+   "potted_plant_02"
+  ]
+ },
+ "files": [
+  {
+   "path": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+   "size": 835801,
+   "sha256": "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg",
+   "size": 1083725,
+   "sha256": "734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_disp_1k.jpg",
+   "size": 882066,
+   "sha256": "38b1cd43b45e5ef0c09df779787ef18a6bcf3c7665f78c7d698d755f5305ac65",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_diff_1k.jpg",
+   "size": 1062404,
+   "sha256": "ef9ac1a0129b6d0f44b6d5beb68db7be7a0adf11e09fe52fd2cdc9370b27d4ba",
+   "page": "https://polyhaven.com/a/hessian_230"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_rough_1k.jpg",
+   "size": 923890,
+   "sha256": "469ea3c219147ba83d7a650d7769cc43f25b5e3d8ea8ae4e5e89e7226a32658a",
+   "page": "https://polyhaven.com/a/hessian_230"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_disp_1k.jpg",
+   "size": 720828,
+   "sha256": "11036badefd81c129f111ef49d3b393c0f0a297bd62053f850cbcf3706006a17",
+   "page": "https://polyhaven.com/a/hessian_230"
+  }
+ ]
+}

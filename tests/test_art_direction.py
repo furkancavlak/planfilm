@@ -10,9 +10,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from planfilm import art_direction as ad
-from planfilm.agents import digest, read_plan
-from planfilm.studio import EXAMPLE, Workspace
+from planfilm.agents import art_direction as ad
+from planfilm.agents.contract import digest, read_plan
+from planfilm.studio.server import EXAMPLE, Workspace
 
 
 def simple(items=()):
@@ -62,7 +62,7 @@ def partners(**fns):
         ("art_critic", "review_frames"): fns.get("review_frames"),
         ("interior_agent", "proposals"): fns.get("proposals"),
     }
-    return patch("planfilm.art_direction.partner", side_effect=lambda m, n: table.get((m, n)))
+    return patch("planfilm.agents.art_direction.partner", side_effect=lambda m, n: table.get((m, n)))
 
 
 class Pipeline(unittest.TestCase):
@@ -277,8 +277,8 @@ class Revisions(unittest.TestCase):
         self.assertNotIn("plan", first)
 
     def test_real_interior_agent_envelopes_are_wired(self):
-        from planfilm import interior_agent
-        from planfilm.autolayout import suggest_layout
+        from planfilm.agents import interior_agent
+        from planfilm.agents.autolayout import suggest_layout
 
         baseline = suggest_layout(self.bare)
         report, plans = ad.direct(None, self.bare, baseline, assess=assess)
@@ -416,7 +416,7 @@ class Revisions(unittest.TestCase):
 class StudioFlow(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
-        with patch("planfilm.studio.local_models", return_value=[]):
+        with patch("planfilm.studio.server.local_models", return_value=[]):
             self.ws = Workspace(folder)
         self.ws.exe = "blender"
         self.rev = digest(self.ws.data["plan"])
@@ -427,8 +427,8 @@ class StudioFlow(unittest.TestCase):
         fns.setdefault("assess", assess)
         fns.setdefault("proposals", lambda b, s: [self.proposal])
         with (
-            patch("planfilm.studio.trace", return_value=self.bare),
-            patch("planfilm.autolayout.suggest_layout", return_value=self.baseline),
+            patch("planfilm.studio.server.trace", return_value=self.bare),
+            patch("planfilm.agents.autolayout.suggest_layout", return_value=self.baseline),
             partners(**fns),
         ):
             return self.ws.preview_upload(self.raw, 6, try_reuse=False, expected=self.rev)
@@ -455,7 +455,7 @@ class StudioFlow(unittest.TestCase):
 
     def test_pipeline_failure_keeps_upload_usable(self):
         with (
-            patch("planfilm.art_direction.direct", side_effect=RuntimeError("bozuk")),
+            patch("planfilm.agents.art_direction.direct", side_effect=RuntimeError("bozuk")),
             patch("traceback.print_exc"),
         ):
             result = self.upload()
@@ -473,7 +473,7 @@ class StudioFlow(unittest.TestCase):
             }
 
         with (
-            patch("planfilm.drafts.render", side_effect=render),
+            patch("planfilm.agents.drafts.render", side_effect=render),
             partners(review_frames=review or frames_review),
         ):
             return self.ws.flow.frames(ticket, self.rev)

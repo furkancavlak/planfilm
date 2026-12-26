@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from planfilm.engine import write
-from planfilm.reuse import approved, register, source_key
+from planfilm.studio.reuse import approved, register, source_key
 from tests.test_reuse import raster, traced_plan
 
 TICK = 1_700_000_000_000_000_000
@@ -44,7 +44,7 @@ class ReuseOrderTests(unittest.TestCase):
         self.assertEqual(approved(self.root, self.key, 14)["plan"]["name"], "Eski")
 
     def test_order_increases_even_with_frozen_clock(self):
-        with patch("planfilm.reuse.time.time_ns", return_value=5):
+        with patch("planfilm.studio.reuse.time.time_ns", return_value=5):
             self.add(14, "Eski")
             self.add(12, "Yeni")
             self.add(14, "En yeni")

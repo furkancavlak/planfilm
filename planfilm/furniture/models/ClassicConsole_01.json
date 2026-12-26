@@ -1,0 +1,56 @@
+{
+ "id": "ClassicConsole_01",
+ "name": "Classic Console 01",
+ "types": [
+  "sideboard"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/ClassicConsole_01/ClassicConsole_01_1k.gltf",
+ "size_m": [
+  1.543,
+  0.589,
+  0.949
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/ClassicConsole_01",
+ "triangles": 7566,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/ClassicConsole_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/ClassicConsole_01/ClassicConsole_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ClassicConsole_01/ClassicConsole_01_1k.gltf",
+   "size": 2729,
+   "sha256": "6c7f79026ad7c388c5d40c56a0988f2a28dc0fc6e489e110332d06792ecd5833"
+  },
+  {
+   "path": "polyhaven/ClassicConsole_01/textures/ClassicConsole_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicConsole_01/ClassicConsole_01_nor_gl_1k.jpg",
+   "size": 212243,
+   "sha256": "b8619f83d22c8b050f66fe696e0422bd7e6d8b868295b2dd9708a60352539391"
+  },
+  {
+   "path": "polyhaven/ClassicConsole_01/textures/ClassicConsole_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicConsole_01/ClassicConsole_01_arm_1k.jpg",
+   "size": 157280,
+   "sha256": "39cd3bd935a13a09a694e5877f528f6d026395da7a4509fd4514d88c1d8dfd36"
+  },
+  {
+   "path": "polyhaven/ClassicConsole_01/ClassicConsole_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/ClassicConsole_01/ClassicConsole_01.bin",
+   "size": 221588,
+   "sha256": "f1781fbd65be7ea34a653ed1eaf06a47a4ee3e98dcc5a5627f5479019d87b025"
+  },
+  {
+   "path": "polyhaven/ClassicConsole_01/textures/ClassicConsole_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicConsole_01/ClassicConsole_01_diff_1k.jpg",
+   "size": 146853,
+   "sha256": "cf288157e8d8cfe70eef2d355a5d13076b9a1664ff1f5e6cb07f1970de6a2125"
+  }
+ ]
+}

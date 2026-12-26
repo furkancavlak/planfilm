@@ -1,4 +1,6 @@
-"""Write planfilm/film_files.json: the exact files the "Taş ev filmi" pack downloads.
+"""Write planfilm/furniture/film_files.json: the textures and sky every finished film uses.
+
+Models and fabrics are not in it: they stand in their own records (tools/furniture_record.py).
 
 For maintainers. Reads the fetch.json records that tools/asset_fetch.py leaves in an
 asset folder (default local/assets), so every entry carries the size and SHA-256 of a
@@ -16,9 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import fetch_materials  # noqa: E402
 
-PACK = "akdeniz"
-TEXTURES = ["polyhaven/clay_roof_tiles_02", "polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
-MODELS = []
+TEXTURES = ["polyhaven/rustic_stone_wall", "polyhaven/clay_plaster"]
 MATERIALS = ["linen", "oak", "plaster", "rug", "stone", "veneer"]
 ROLES = {"color", "roughness", "displacement"}
 SKY = dict(
@@ -30,7 +30,6 @@ SKY = dict(
 
 def main():
     assets = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "local/assets"
-    pack = json.loads((ROOT / f"planfilm/packs/{PACK}.json").read_text(encoding="utf-8"))
     files, sets = {}, []
 
     def add(key, only=None):
@@ -51,15 +50,6 @@ def main():
         sets.append(dict(id=record["id"], source=record["source"], licence=record["licence"],
                          page=record["page"], tile_size_m=record["tile_size_m"],
                          maps={r: f"{key}/{n}" for r, n in maps.items()}))
-    for spec in pack["assets"].values():
-        add("/".join(spec["file"].split("/")[:2]))
-    for scan in pack["scans"].values():
-        for role in ("color", "roughness", "height"):
-            if role in scan:
-                key, name = scan[role].rsplit("/", 1)
-                add(key, {name})
-    for key in MODELS:
-        add(key)
     meta = {}
     for key in MATERIALS:
         for name, page, url, size, digest in fetch_materials.entries(key):
@@ -69,7 +59,7 @@ def main():
         meta[f"materials/{key}/meta.json"] = dict(size_m=width, source=page, license="CC0-1.0")
     files[SKY["path"]] = SKY
     out = dict(licence="CC0-1.0", files=list(files.values()), textures=sets, meta=meta)
-    (ROOT / "planfilm/film_files.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+    (ROOT / "planfilm/furniture/film_files.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(len(files), "files", round(sum(f["size"] for f in files.values()) / 1e6, 1), "MB")
 
 

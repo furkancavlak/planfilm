@@ -5,6 +5,7 @@ from . import (
     blend_doors,
     blend_exterior,
     blend_facade,
+    blend_laying,
     blend_masonry,
     blend_stairs,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "blend_doors",
     "blend_exterior",
     "blend_facade",
+    "blend_laying",
     "blend_masonry",
     "blend_stairs",
 ]

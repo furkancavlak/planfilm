@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from planfilm.__main__ import cli
-from planfilm.agents import ROOT, digest, read_plan
+from planfilm.agents.contract import ROOT, digest, read_plan
 from planfilm.camera.explore import _clear, events, shots
 from planfilm.camera.tour import validate_tour
 from planfilm.engine import render_tour

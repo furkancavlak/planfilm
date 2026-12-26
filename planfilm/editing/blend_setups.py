@@ -19,7 +19,7 @@ import bpy
 from planfilm import film_style
 from planfilm.building import showcase
 from planfilm.camera import blend as camera
-from planfilm.camera import edit
+from planfilm.camera import edit, film_shots
 from planfilm.shared.blend import curves
 
 FILM = None  # set by configure() unless the plan asks for the plain film
@@ -110,7 +110,7 @@ def configure(scene, args, plan=None, cuts=()):
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
-        FILM = lighting.Film(scene, plan, camera.place_upright)
+        FILM = lighting.Film(scene, plan, camera.place_upright, film_shots.side_of(plan, cuts))
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

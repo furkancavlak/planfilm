@@ -3,7 +3,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from planfilm.agents import validate
+from planfilm.agents.contract import validate
 from planfilm.materials import looks
 
 

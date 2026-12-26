@@ -21,7 +21,7 @@ from planfilm.camera.walk import events as walk_events
 from planfilm.camera.walk import validate_walk
 
 from . import film_style
-from .agents import ROOT, VIEWS, digest, require, validate
+from planfilm.agents.contract import ROOT, VIEWS, digest, require, validate
 
 
 MISSING_BLENDER = (

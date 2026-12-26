@@ -18,11 +18,11 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from planfilm import agent_jobs
-from planfilm.agents import digest
-from planfilm.flow import Flow
-from planfilm.reuse import register
-from planfilm.studio import make_server
+from planfilm.studio import agent_jobs
+from planfilm.agents.contract import digest
+from planfilm.studio.flow import Flow
+from planfilm.studio.reuse import register
+from planfilm.studio.server import make_server
 
 PNG_PREVIEW = "data:image/png;base64,iVBORw0KGgo="
 
@@ -62,7 +62,7 @@ class FakeCreative:
     """Records calls; tests steer it with events and overridable answers."""
 
     def __init__(self):
-        self.module = types.ModuleType("planfilm.creative")
+        self.module = types.ModuleType("planfilm.agents.creative")
         self.module.analyze = self.analyze
         self.module.direct = self.direct
         self.analyzed = []
@@ -124,7 +124,7 @@ class AgentJobTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.creative = FakeCreative()
-        self.providers = types.ModuleType("planfilm.providers")
+        self.providers = types.ModuleType("planfilm.agents.providers")
         self.providers.status = lambda: {
             "claude": dict(installed=True, connected=True, model="claude-opus-5-5", message="Hazır"),
             "codex": dict(installed=False, connected=False, model="gpt-6.3-astra", message="Yok"),
@@ -141,11 +141,11 @@ class AgentJobTests(unittest.TestCase):
         self.enterContext(
             patch.dict(
                 sys.modules,
-                {"planfilm.creative": self.creative.module, "planfilm.providers": self.providers},
+                {"planfilm.agents.creative": self.creative.module, "planfilm.agents.providers": self.providers},
             )
         )
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=None))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=None))
         self.server = self.enterContext(make_server(directory, 0))
         self.ws = self.server.workspace
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
@@ -191,9 +191,9 @@ class AgentJobTests(unittest.TestCase):
 
     def preview(self, raw=None, try_reuse=0):
         with (
-            patch("planfilm.studio.trace", return_value=self.base),
-            patch("planfilm.autolayout.suggest_layout", return_value=self.furnished),
-            patch("planfilm.studio.direct_upload", return_value=local_direction()),
+            patch("planfilm.studio.server.trace", return_value=self.base),
+            patch("planfilm.agents.autolayout.suggest_layout", return_value=self.furnished),
+            patch("planfilm.studio.server.direct_upload", return_value=local_direction()),
         ):
             status, body = self.request(
                 f"/api/preview?width=12&reuse={try_reuse}", raw or self.raw

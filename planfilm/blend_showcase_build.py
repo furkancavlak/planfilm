@@ -5,7 +5,13 @@ from mathutils import Matrix
 
 from planfilm import blender_scene as studio
 from planfilm.building import staging
-from planfilm.building.blend import blend_blueprint, blend_facade
+from planfilm.building.blend import (
+    blend_blueprint,
+    blend_exterior,
+    blend_facade,
+    blend_laying,
+    blend_masonry,
+)
 from planfilm.building.showcase import (
     DOOR_OPEN,
     FLOORS_END,
@@ -371,8 +377,6 @@ def build(scene, model, plan, entry, staged=False):
         if staged:
             # The bare slab reads as light screed until the boards cover it.
             if "base screed" not in bpy.data.materials:
-                from planfilm.building.blend import blend_masonry
-
                 blend_masonry.screed(model.materials["base"])
             for obj in slab:
                 if obj.active_material and obj.active_material.name == "base":
@@ -409,8 +413,6 @@ def build(scene, model, plan, entry, staged=False):
             }
             trim = {p for p in shell if p.active_material.name == "trim"}
             joinery = shell - masonry - trim
-            from planfilm.building.blend import blend_masonry
-
             blend_masonry.mark_outside(
                 [p for p in masonry if p.active_material.name == "wall"], level["rooms"]
             )
@@ -418,12 +420,21 @@ def build(scene, model, plan, entry, staged=False):
             structure = _rise(
                 scene, masonry, f"Level {i + 1}", start, bricks, base, courses=level["height"]
             )
+            faces = blend_exterior.outside(level)
+            if faces:
+                model.collection("02 | Structure & joinery")
+                wall = blend_laying.brickwork(
+                    model, faces, 0.0 if i else -0.1, level["height"], f"Bricks {i + 1}",
+                    (start, bricks, timeline["plaster"], sum(floor["height"] for floor in levels)), base,
+                )
+                wall.location.z += base
             a, b = timeline["joinery"]
             frames = _rise(scene, joinery, f"Windows {i + 1}", a, b, base, -0.12)
             # Skirting goes on after the boards, never on bare masonry.
             for obj in trim:
                 y = -obj.matrix_world.translation.y
                 laid = staging.board_frame(y, timeline["boards"], *_depth([level]))
+                obj.location.z += base
                 _show(obj, max(laid + 3, timeline["plaster"][1]))
             if not i and opening["kind"] == "door":
                 before = set(scene.objects)
@@ -451,8 +462,6 @@ def build(scene, model, plan, entry, staged=False):
             obj.location.z += base
             if obj.get("planfilm_roof"):
                 # look.facade roofs unfold with the front that closed the flat slab.
-                from planfilm.building.blend import blend_exterior
-
                 blend_exterior.stretch(obj, sweep if obj.name.startswith("Roof slab") else eaves)
             elif obj.active_material.name in {"slate", "marble"}:
                 sweep.panel(obj)
@@ -464,6 +473,13 @@ def build(scene, model, plan, entry, staged=False):
             blend_facade.hall(model, level, entry)
         blend_facade.portal(model, level, entry, top)
         dressed = set(scene.objects) - before
+        facing = {o for o in dressed if o.get("planfilm_laid")}
+        dressed -= facing
+        for obj in facing:
+            # Natural stone goes on last, over the plaster, while the garden comes in.
+            obj.location.z += base
+            a, b = timeline["facade_paint"] if staged else (walls_end, end)
+            blend_laying.lay(obj, a, b + 4, (0.5, 0.0, 0.25))
         if staged:
             a, b = timeline["facade"]
             # Pieces that stand above the wall top or free of it (accent field up to
@@ -487,8 +503,6 @@ def build(scene, model, plan, entry, staged=False):
         base += level["height"]
 
     if staged:
-        from planfilm.building.blend import blend_masonry
-
         blend_masonry.stage(
             model.materials["wall"],
             timeline["plaster"],

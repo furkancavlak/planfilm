@@ -1,0 +1,177 @@
+{
+ "format": 1,
+ "id": "iskandinav",
+ "name": "Sıcak modern / İskandinav",
+ "code_style": "iskandinav",
+ "palette": {
+  "walnut": "b08a62",
+  "oak": "c9a57c",
+  "ash": "d9bd96",
+  "linen": "e8e3d8",
+  "seat": "d6d0c3",
+  "velvet": "8a978c",
+  "blanket": "b9b4a6",
+  "rust": "c7a684",
+  "rug": "c8beae",
+  "stripe": "9b9285",
+  "brass": "2e2e2c",
+  "marble": "efebe4",
+  "wall": "f4f2ec",
+  "ocean": "e9e5dd",
+  "sage": "dcd6ca",
+  "plank0": "d9c4a3",
+  "plank1": "e0cdae",
+  "plank2": "e4d3b8",
+  "plank3": "dcc8a8"
+ },
+ "finishes": {
+  "linen": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "seat": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "rug": {
+   "scan": "hessian",
+   "tile_m": 0.5
+  },
+  "drapery": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "walnut": {
+   "scan": "oak",
+   "tile_m": 0.9
+  },
+  "ash": {
+   "scan": "oak",
+   "tile_m": 0.9
+  },
+  "oak": {
+   "scan": "oak",
+   "tile_m": 0.9
+  }
+ },
+ "scans": {
+  "linen": {
+   "color": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "tile_m": 0.2707,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "height": "polyhaven/rough_linen/rough_linen_disp_1k.jpg"
+  },
+  "oak": {
+   "color": "polyhaven/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "tile_m": 0.5,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "height": "polyhaven/white_oak_veneer/white_oak_veneer_disp_1k.jpg"
+  },
+  "hessian": {
+   "color": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
+   "tile_m": 0.2688,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
+   "height": "polyhaven/hessian_230/hessian_230_disp_1k.jpg"
+  }
+ },
+ "slots": {
+  "armchair": [
+   "modern_arm_chair_01"
+  ],
+  "coffee_table": [
+   "modern_coffee_table_01"
+  ],
+  "tv_unit": [
+   "modern_wooden_cabinet"
+  ],
+  "nightstand": [
+   "side_table_01"
+  ],
+  "bookcase": [
+   "wooden_display_shelves_01"
+  ],
+  "plant": [
+   "potted_plant_01"
+  ],
+  "pendant": [
+   "modern_ceiling_lamp_01"
+  ],
+  "island_pendant": [
+   "modern_ceiling_lamp_01"
+  ],
+  "living_ceiling": [
+   "modern_ceiling_lamp_01"
+  ]
+ },
+ "files": [
+  {
+   "path": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+   "size": 835801,
+   "sha256": "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg",
+   "size": 1083725,
+   "sha256": "734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_disp_1k.jpg",
+   "size": 882066,
+   "sha256": "38b1cd43b45e5ef0c09df779787ef18a6bcf3c7665f78c7d698d755f5305ac65",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "size": 595257,
+   "sha256": "8fdec14fd3c06de907693c9c3241037dc93327ad907296371a2f74a0becd8187",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "size": 520649,
+   "sha256": "a8670e80f203bd031ac3c80f0f606383be51a0ee108e016fa19cad6b9bd373e7",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_disp_1k.jpg",
+   "size": 193120,
+   "sha256": "c6c22a442c4d99b69800915aa3b540fd0a9f06c00a469e00002bab2d7b55535a",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_diff_1k.jpg",
+   "size": 1062404,
+   "sha256": "ef9ac1a0129b6d0f44b6d5beb68db7be7a0adf11e09fe52fd2cdc9370b27d4ba",
+   "page": "https://polyhaven.com/a/hessian_230"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_rough_1k.jpg",
+   "size": 923890,
+   "sha256": "469ea3c219147ba83d7a650d7769cc43f25b5e3d8ea8ae4e5e89e7226a32658a",
+   "page": "https://polyhaven.com/a/hessian_230"
+  },
+  {
+   "path": "polyhaven/hessian_230/hessian_230_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_230/hessian_230_disp_1k.jpg",
+   "size": 720828,
+   "sha256": "11036badefd81c129f111ef49d3b393c0f0a297bd62053f850cbcf3706006a17",
+   "page": "https://polyhaven.com/a/hessian_230"
+  }
+ ]
+}

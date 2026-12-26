@@ -5,9 +5,9 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import autolayout, oblique_layout, rooms
-from planfilm.agents import validate
-from planfilm.autolayout import suggest_layout
+from planfilm.agents import autolayout, oblique_layout, rooms
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import suggest_layout
 from planfilm.camera.tour import validate_tour
 from planfilm.camera.walk import validate_walk
 

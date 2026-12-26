@@ -1,0 +1,56 @@
+{
+ "id": "WoodenTable_03",
+ "name": "Wooden Table 03",
+ "types": [
+  "tv_unit"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/WoodenTable_03/WoodenTable_03_1k.gltf",
+ "size_m": [
+  1.327,
+  0.575,
+  0.83
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/WoodenTable_03",
+ "triangles": 2298,
+ "authors": [
+  "Gabriel Radić"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/WoodenTable_03.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/WoodenTable_03/WoodenTable_03_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/WoodenTable_03/WoodenTable_03_1k.gltf",
+   "size": 9950,
+   "sha256": "d7e7fc5f8941a45c5135cdad7b449ef47447dafe093a1fa6ad4f0d1c5d5046b1"
+  },
+  {
+   "path": "polyhaven/WoodenTable_03/textures/WoodenTable_03_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_03/WoodenTable_03_diff_1k.jpg",
+   "size": 154264,
+   "sha256": "88647e80098da0c70e395e105bf9652602c8688999e0b4c23ff2886854f59e46"
+  },
+  {
+   "path": "polyhaven/WoodenTable_03/WoodenTable_03.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/WoodenTable_03/WoodenTable_03.bin",
+   "size": 118172,
+   "sha256": "16464ee143ae686f3a53c30b810ba9a5c3715964b597bbed40bad2b1df52d66d"
+  },
+  {
+   "path": "polyhaven/WoodenTable_03/textures/WoodenTable_03_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_03/WoodenTable_03_nor_gl_1k.jpg",
+   "size": 127455,
+   "sha256": "354496d5b0f5f41d6b658944b5ac3b759fb11c27231eee1a68f4e6e7d82f2eb3"
+  },
+  {
+   "path": "polyhaven/WoodenTable_03/textures/WoodenTable_03_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/WoodenTable_03/WoodenTable_03_arm_1k.jpg",
+   "size": 228450,
+   "sha256": "ef53d9a12a08e09aaff3cb2e5c0d68274c5565e2a332d54e406030da042a28fe"
+  }
+ ]
+}

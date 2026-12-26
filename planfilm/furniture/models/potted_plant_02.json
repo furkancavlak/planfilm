@@ -1,0 +1,75 @@
+{
+ "id": "potted_plant_02",
+ "name": "Potted Plant 02",
+ "types": [
+  "plant"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/potted_plant_02/potted_plant_02_1k.gltf",
+ "size_m": [
+  0.701,
+  0.657,
+  0.841
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/potted_plant_02",
+ "triangles": 69806,
+ "decimate": 35000,
+ "authors": [
+  "Rico Cilliers"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/potted_plant_02.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/potted_plant_02/potted_plant_02_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/potted_plant_02/potted_plant_02_1k.gltf",
+   "size": 6653,
+   "sha256": "c533dcce0d1aa4379eb7db04601a04983f8df2422b28578de922655a416e64a9"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_leaves_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_diff_1k.jpg",
+   "size": 167700,
+   "sha256": "3643dce6e6c0a9f40129bd837ec1a11802e8f43ea43cb29e58219d82e0ac632b"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/potted_plant_02.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/potted_plant_02/potted_plant_02.bin",
+   "size": 1852244,
+   "sha256": "9c9812482c78a59789ed32fa842b4cbd9365e09c900c31ebb998e5efe627fe97"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_pot_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_rough_1k.jpg",
+   "size": 114886,
+   "sha256": "4e92ad8ee0f098050785d9a025e2c5a7d55bc7a7f7e1916cc7627fc7824a938f"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_leaves_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_rough_1k.jpg",
+   "size": 102396,
+   "sha256": "ac8959f70c0e91e77f3cd6fd3f73578b8aed64ac6c33fc34ac027a4e88276960"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_pot_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_diff_1k.jpg",
+   "size": 155244,
+   "sha256": "684949bf24821d7e951d46915366b5a388d2e4ccaaa9d5284e718c83604705e9"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_leaves_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_nor_gl_1k.jpg",
+   "size": 127232,
+   "sha256": "e0fe090ff7a511729c9bbe59df7288b400430fdab178529443dec75e0f06007d"
+  },
+  {
+   "path": "polyhaven/potted_plant_02/textures/potted_plant_02_pot_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_nor_gl_1k.jpg",
+   "size": 108343,
+   "sha256": "981a68721c8b7b9ac26b96d0210334599d5e8f529362f505082c071a0a58e86c"
+  }
+ ]
+}

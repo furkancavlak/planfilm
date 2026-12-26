@@ -1,0 +1,56 @@
+{
+ "id": "steel_frame_shelves_02",
+ "name": "Steel Frame Shelves 02",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/steel_frame_shelves_02/steel_frame_shelves_02_1k.gltf",
+ "size_m": [
+  0.593,
+  0.502,
+  2.142
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/steel_frame_shelves_02",
+ "triangles": 4348,
+ "authors": [
+  "James Ray Cock"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/steel_frame_shelves_02.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/steel_frame_shelves_02/steel_frame_shelves_02_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/steel_frame_shelves_02/steel_frame_shelves_02_1k.gltf",
+   "size": 2775,
+   "sha256": "df103b9fbb08a60e262cc1d8af5cb37f3c1231a8764eeacec23d363be24feca6"
+  },
+  {
+   "path": "polyhaven/steel_frame_shelves_02/textures/steel_frame_shelves_02_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_nor_gl_1k.jpg",
+   "size": 51446,
+   "sha256": "c0033947364a267d17307943df975bc9d81268b51532c73340dd0bf45d204990"
+  },
+  {
+   "path": "polyhaven/steel_frame_shelves_02/steel_frame_shelves_02.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/steel_frame_shelves_02/steel_frame_shelves_02.bin",
+   "size": 142344,
+   "sha256": "bcfe8e37632961b13f7ac845f7f2505181c394e7bd356c123a0ef7706aabd70d"
+  },
+  {
+   "path": "polyhaven/steel_frame_shelves_02/textures/steel_frame_shelves_02_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_diff_1k.jpg",
+   "size": 144386,
+   "sha256": "2b41f59f3fbc6464e10ce11ee17c80f35173de8321865e4c4a966c55f5898f15"
+  },
+  {
+   "path": "polyhaven/steel_frame_shelves_02/textures/steel_frame_shelves_02_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_arm_1k.jpg",
+   "size": 199312,
+   "sha256": "7fbcad4858018270eec05cbcdfec886adf4de39a057a8fc15a3c1d1d009f0307"
+  }
+ ]
+}

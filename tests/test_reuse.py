@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from planfilm.agents import digest
+from planfilm.agents.contract import digest
 from planfilm.engine import write
-from planfilm.reuse import approved, register, source_key
-from planfilm.studio import make_server
+from planfilm.studio.reuse import approved, register, source_key
+from planfilm.studio.server import make_server
 
 
 def raster(color="black"):
@@ -76,8 +76,8 @@ class ReuseLibraryTests(unittest.TestCase):
 class StudioReuseTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=None))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=None))
         self.server = self.enterContext(make_server(directory, 0))
         self.ws = self.server.workspace
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -99,8 +99,8 @@ class StudioReuseTests(unittest.TestCase):
 
     def preview(self, *, try_reuse=0):
         with (
-            patch("planfilm.studio.trace", return_value=self.base) as traced,
-            patch("planfilm.autolayout.suggest_layout", return_value=self.furnished) as suggested,
+            patch("planfilm.studio.server.trace", return_value=self.base) as traced,
+            patch("planfilm.agents.autolayout.suggest_layout", return_value=self.furnished) as suggested,
         ):
             status, body = self.request(f"/api/preview?width=12&reuse={try_reuse}", self.raw)
         self.assertEqual(status, 200, body)

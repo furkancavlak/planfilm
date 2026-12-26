@@ -3,9 +3,10 @@
 import copy
 import unittest
 
-from planfilm import autolayout, brief, vision
-from planfilm.agents import approximate_warning, approximate_warnings, inspect, validate
-from planfilm.structure import Line
+from planfilm.agents import autolayout, brief
+from planfilm.reader import vision
+from planfilm.agents.contract import approximate_warning, approximate_warnings, inspect, validate
+from planfilm.reader.structure import Line
 
 
 def _box(width, depth, thickness=0.2):

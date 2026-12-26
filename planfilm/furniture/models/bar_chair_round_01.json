@@ -1,0 +1,56 @@
+{
+ "id": "bar_chair_round_01",
+ "name": "Bar Chair Round 01",
+ "types": [
+  "bar_stool"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/bar_chair_round_01/bar_chair_round_01_1k.gltf",
+ "size_m": [
+  0.483,
+  0.486,
+  0.75
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/bar_chair_round_01",
+ "triangles": 14373,
+ "authors": [
+  "Dairon Sanchez"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/bar_chair_round_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/bar_chair_round_01/bar_chair_round_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bar_chair_round_01/bar_chair_round_01_1k.gltf",
+   "size": 2833,
+   "sha256": "6a8f92123245268cbb69fc96f305ee710b32a7a06761b143d3049eaabfcbdd32"
+  },
+  {
+   "path": "polyhaven/bar_chair_round_01/textures/bar_chair_round_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bar_chair_round_01/bar_chair_round_01_arm_1k.jpg",
+   "size": 751149,
+   "sha256": "9f34b279bdd1527ec19fc3a3bb0ce374f0c0ba2dc05dfbd58f561bc317bd36c7"
+  },
+  {
+   "path": "polyhaven/bar_chair_round_01/bar_chair_round_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/bar_chair_round_01/bar_chair_round_01.bin",
+   "size": 1017152,
+   "sha256": "2bda85d89beb91097998b25293f10e72686b972aecffd2c14d1b5412cc1da276"
+  },
+  {
+   "path": "polyhaven/bar_chair_round_01/textures/bar_chair_round_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bar_chair_round_01/bar_chair_round_01_diff_1k.jpg",
+   "size": 599006,
+   "sha256": "1b3912fe1102b4082d7421aeb2e2717d3ebe914d261700f8710c0fdb7d7463bb"
+  },
+  {
+   "path": "polyhaven/bar_chair_round_01/textures/bar_chair_round_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bar_chair_round_01/bar_chair_round_01_nor_gl_1k.jpg",
+   "size": 442193,
+   "sha256": "91e4310863002228003d100be83e0524832e532d05f27ef8ed62675b116f0bd1"
+  }
+ ]
+}

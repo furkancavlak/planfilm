@@ -1,0 +1,56 @@
+{
+ "id": "ClassicNightstand_01",
+ "name": "Classic Nightstand 01",
+ "types": [
+  "nightstand"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/ClassicNightstand_01/ClassicNightstand_01_1k.gltf",
+ "size_m": [
+  0.568,
+  0.424,
+  0.7
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/ClassicNightstand_01",
+ "triangles": 2002,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/ClassicNightstand_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/ClassicNightstand_01/ClassicNightstand_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ClassicNightstand_01/ClassicNightstand_01_1k.gltf",
+   "size": 2754,
+   "sha256": "e8218ceead6c07d2641a0bd54974a67b13dd7ebc110e07e9738e17c206c7b892"
+  },
+  {
+   "path": "polyhaven/ClassicNightstand_01/textures/ClassicNightstand_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicNightstand_01/ClassicNightstand_01_arm_1k.jpg",
+   "size": 111670,
+   "sha256": "2a2ba3094e6baedebdddc1660684f42aa8556e405ef8e540f08ffa5a083adbf3"
+  },
+  {
+   "path": "polyhaven/ClassicNightstand_01/ClassicNightstand_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/ClassicNightstand_01/ClassicNightstand_01.bin",
+   "size": 68684,
+   "sha256": "1ac0f3065df040e5a85c3807fa07947de7185ad40ed064f3399fa9fc93387a7f"
+  },
+  {
+   "path": "polyhaven/ClassicNightstand_01/textures/ClassicNightstand_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicNightstand_01/ClassicNightstand_01_nor_gl_1k.jpg",
+   "size": 154306,
+   "sha256": "42692b8c2645559db4803135c9e3b1e1f11bd8b2022bbe0b750f4c3e5d65c225"
+  },
+  {
+   "path": "polyhaven/ClassicNightstand_01/textures/ClassicNightstand_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ClassicNightstand_01/ClassicNightstand_01_diff_1k.jpg",
+   "size": 107526,
+   "sha256": "aa841a5dcea9154bb1a26eb1be37d6b69fc8b2777f3dfcc3f7c7880c7048a5c6"
+  }
+ ]
+}

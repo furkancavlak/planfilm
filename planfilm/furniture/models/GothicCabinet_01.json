@@ -1,0 +1,56 @@
+{
+ "id": "GothicCabinet_01",
+ "name": "Gothic Cabinet 01",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/GothicCabinet_01/GothicCabinet_01_1k.gltf",
+ "size_m": [
+  1.719,
+  1.129,
+  2.361
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/GothicCabinet_01",
+ "triangles": 12170,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/GothicCabinet_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/GothicCabinet_01/GothicCabinet_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/GothicCabinet_01/GothicCabinet_01_1k.gltf",
+   "size": 8968,
+   "sha256": "1b3506f78e263c66e90d4a84b9efa883fe0bb02a13ff8ead2b3a265024e045ce"
+  },
+  {
+   "path": "polyhaven/GothicCabinet_01/GothicCabinet_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/GothicCabinet_01/GothicCabinet_01.bin",
+   "size": 486532,
+   "sha256": "f1019b130872cad82d5bf5e27528a980fabbd69a9128340e5eb7530ea2d7c17b"
+  },
+  {
+   "path": "polyhaven/GothicCabinet_01/textures/GothicCabinet_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCabinet_01/GothicCabinet_01_nor_gl_1k.jpg",
+   "size": 169970,
+   "sha256": "8c413ff4acbc3b4c7b58cb08e9a921f1781817a24533e0e9af6880ef40bfd68c"
+  },
+  {
+   "path": "polyhaven/GothicCabinet_01/textures/GothicCabinet_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCabinet_01/GothicCabinet_01_diff_1k.jpg",
+   "size": 136344,
+   "sha256": "9b9586d9a840045d3f27ea4237ec56d713212fb877aceb2d0fc1cb75c7d59b98"
+  },
+  {
+   "path": "polyhaven/GothicCabinet_01/textures/GothicCabinet_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/GothicCabinet_01/GothicCabinet_01_arm_1k.jpg",
+   "size": 213632,
+   "sha256": "46b4a66b23836d37d5771ec024abfdc935c7b2bb17d73e2d802abca37edb6994"
+  }
+ ]
+}

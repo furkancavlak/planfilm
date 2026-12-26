@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from planfilm.agents import validate
-from planfilm.art_critic import assess, review_frames
+from planfilm.agents.contract import validate
+from planfilm.agents.art_critic import assess, review_frames
 
 REFERENCE = Path(__file__).resolve().parents[1] / "reference"
 PPM = 40

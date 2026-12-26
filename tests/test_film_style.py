@@ -7,7 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-from planfilm import agents, film_style, grading, lighting, packs, render_device
+from planfilm.agents import contract as agents
+from planfilm import film_style, grading, lighting, render_device
+from planfilm.furniture import packs
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
@@ -50,7 +52,7 @@ class Style(unittest.TestCase):
         self.assertEqual(film_style.dress(dressed), dressed)
         self.assertEqual(film_style.dress({**AVLU, "look": {"facade": "ege"}})["pack"], "akdeniz")
         own = {**AVLU, "opening": "classic", "furnishing": "japandi"}
-        self.assertEqual(film_style.dress(own), own)
+        self.assertEqual(film_style.dress(own), {**own, "look": {"facade": film_style.FACADE}})
         plain = {**AVLU, "film": "sade"}
         self.assertIs(film_style.dress(plain), plain)
         for pack in film_style.PACKS.values():

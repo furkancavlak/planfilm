@@ -1,0 +1,57 @@
+{
+ "id": "wooden_table_02",
+ "name": "Wooden Table 02",
+ "types": [
+  "dining_table",
+  "kitchen_table"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/wooden_table_02/wooden_table_02_1k.gltf",
+ "size_m": [
+  1.134,
+  0.706,
+  0.799
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/wooden_table_02",
+ "triangles": 196,
+ "authors": [
+  "Serhii Khromov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/wooden_table_02.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/wooden_table_02/wooden_table_02_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_table_02/wooden_table_02_1k.gltf",
+   "size": 2687,
+   "sha256": "bb38e301840cb629d72c43c83fdb7fb308518efe2d0bc01e1ed0e9a9e43ed9d3"
+  },
+  {
+   "path": "polyhaven/wooden_table_02/textures/wooden_table_02_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_diff_1k.jpg",
+   "size": 178379,
+   "sha256": "2334ac3e23d69222322515d9bad066b4e90d7d81989fe231b8fb12f39179ad9e"
+  },
+  {
+   "path": "polyhaven/wooden_table_02/textures/wooden_table_02_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_nor_gl_1k.jpg",
+   "size": 122129,
+   "sha256": "9470e08e5dab4ab6a7cafab2a488a50fb54fa8f38890e9032c39dcbf7f5846d2"
+  },
+  {
+   "path": "polyhaven/wooden_table_02/wooden_table_02.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/wooden_table_02/wooden_table_02.bin",
+   "size": 7576,
+   "sha256": "52ed7cc67b3aa403375cf9bd18050e8cc21bcced6532a0183c1a733f0965df6d"
+  },
+  {
+   "path": "polyhaven/wooden_table_02/textures/wooden_table_02_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_arm_1k.jpg",
+   "size": 174545,
+   "sha256": "b970a81e4b03f3b8a341c9eb639f112fff1782d681c846255ebc9073cd803ced"
+  }
+ ]
+}

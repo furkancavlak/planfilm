@@ -3,8 +3,8 @@ import unittest
 import cv2
 import numpy as np
 
-from planfilm.cad_openings import close_returns, detect
-from planfilm.structure import Line
+from planfilm.reader.cad_openings import close_returns, detect
+from planfilm.reader.structure import Line
 
 PPM = 50
 ORIGIN = (40, 100)

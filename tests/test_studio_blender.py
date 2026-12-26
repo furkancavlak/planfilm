@@ -5,14 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.studio import Workspace
+from planfilm.studio.server import Workspace
 
 
 class LateBlenderTests(unittest.TestCase):
     def setUp(self):
         root = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.find = self.enterContext(patch("planfilm.studio.find_blender", return_value=None))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.find = self.enterContext(patch("planfilm.studio.server.find_blender", return_value=None))
         self.ws = Workspace(root)
 
     def test_state_looks_again_until_blender_is_found(self):

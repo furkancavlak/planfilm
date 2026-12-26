@@ -6,9 +6,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from planfilm import brief, drafts, reuse
-from planfilm.agents import digest, read_plan
-from planfilm.studio import EXAMPLE, RevisionConflict, UploadPreview, Workspace
+from planfilm.agents import brief, drafts
+from planfilm.studio import reuse
+from planfilm.agents.contract import digest, read_plan
+from planfilm.studio.server import EXAMPLE, RevisionConflict, UploadPreview, Workspace
 
 
 class Brief(unittest.TestCase):
@@ -233,7 +234,7 @@ class Brief(unittest.TestCase):
             brief.suggest(dict(prompt="", options={"pack": "x"}))
 
     def test_pack_catalog_marks_missing_models(self):
-        from planfilm import packs
+        from planfilm.furniture import packs
 
         cat = brief.pack_catalog()
         self.assertEqual(set(cat), set(packs.available()))
@@ -320,7 +321,7 @@ class Brief(unittest.TestCase):
 class Approval(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
-        with patch("planfilm.studio.local_models", return_value=[]):
+        with patch("planfilm.studio.server.local_models", return_value=[]):
             self.ws = Workspace(folder)
         self.ws.exe = "blender"
         self.flow = self.ws.flow
@@ -334,7 +335,7 @@ class Approval(unittest.TestCase):
         preview = self.flow.preview(self.body, self.rev)
         ticket = preview["ticket"]
         preview["plan"]["name"] = "Don't trust browser"
-        with patch("planfilm.drafts.render", side_effect=RuntimeError("failed")):
+        with patch("planfilm.agents.drafts.render", side_effect=RuntimeError("failed")):
             with self.assertRaises(RuntimeError):
                 self.flow.frames(ticket, self.rev)
         self.assertFalse(self.ws.busy)

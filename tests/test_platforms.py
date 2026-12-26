@@ -10,8 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from planfilm import engine, providers, render_device
-from planfilm import room_reader as reader
+from planfilm import engine, render_device
+from planfilm.agents import providers
+from planfilm.reader import room_reader as reader
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -405,7 +406,7 @@ class PortableSourceTests(unittest.TestCase):
 
         web = ROOT / "web"
         on_disk = {p.relative_to(web).as_posix() for p in web.rglob("*") if p.is_file()}
-        sources = [ROOT / "planfilm" / "studio.py", *web.glob("*.html"), *web.glob("*.css")]
+        sources = [ROOT / "planfilm" / "studio" / "server.py", *web.glob("*.html"), *web.glob("*.css")]
         pattern = re.compile(r"""["'(/]([A-Za-z0-9_./-]+\.(?:js|css|png|webp|svg|html))\b""")
         missing = []
         for source in sources:

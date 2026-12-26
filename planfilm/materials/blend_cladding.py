@@ -19,7 +19,6 @@ offset blended by a large noise so big walls do not show the repeat.
 """
 
 import json
-import math
 import os
 from pathlib import Path
 
@@ -249,26 +248,37 @@ def limestone(n):
     return color, 0.86, height, 0.25, 0.004
 
 
-def clay_tile(n):
-    u, v = roof_coords(n)
-    W, L = 0.215, 0.33
-    cu, cv = n.math("DIVIDE", u, W), n.math("DIVIDE", v, L)
-    iu, iv = n.floor(cu), n.floor(cv)
-    fu, fv = n.fract(cu), n.fract(cv)
-    profile = n.math("POWER", n.math("SINE", n.math("MULTIPLY", fu, math.pi)), 0.55)
-    lap = n.math("POWER", fv, 1.4)
-    height = n.math("ADD", n.math("MULTIPLY", profile, 0.75), n.math("MULTIPLY", lap, 0.45))
-    pick = n.white(n.comb(iu, iv, 0.0))
-    tone = n.ramp(pick, [(0.0, "a85a3e"), (0.25, "b86c4b"), (0.5, "94503a"),
-                         (0.75, "c27c58"), (1.0, "a2614a")])
-    weather = n.noise(n.comb(u, v), 1.3, 3)
-    tone = n.scale_color(tone, n.remap(weather, 0.35, 0.7, 0.66, 1.04))
-    lichen = n.smooth(0.62, 0.72, n.noise(n.comb(u, v), 4.5, 4))
-    tone = n.mix(n.math("MULTIPLY", lichen, 0.35), tone, "8d8a72")
-    gaps = n.remap(profile, 0.0, 0.35, 0.45, 1.0)
-    shadow = n.remap(fv, 0.0, 0.08, 0.6, 1.0)
-    color = n.scale_color(tone, n.math("MULTIPLY", gaps, shadow))
-    return color, 0.68, height, 1.0, 0.04
+def _piece(tones, spots, grit, bump):
+    """A finish for pieces that are laid one by one: each has its own tone and its own marks."""
+
+    def recipe(n):
+        pick = n.new("ObjectInfo").outputs["Random"]
+        tone = n.ramp(pick, [(k / len(tones), c) for k, c in enumerate(tones)], constant=True)
+        place = n.vec("ADD", n.new("NewGeometry").outputs["Position"],
+                      n.vec("MULTIPLY", n.comb(pick, pick, pick), (31.0, 17.0, 47.0)))
+        large, small = n.noise(place, spots, 6, 0.67), n.noise(place, grit, 6, 0.7)
+        tone = n.scale_color(tone, n.remap(large, 0.28, 0.76, 0.64, 1.18))
+        tone = n.scale_color(tone, n.remap(small, 0.3, 0.7, 0.88, 1.09))
+        if bump.get("aged"):
+            fac, colour = bump["aged"]
+            tone = n.mix(n.math("MULTIPLY", n.smooth(0.6, 0.75, n.noise(place, spots * 0.7, 5, 0.65)), fac), tone, colour)
+        height = n.math("ADD", n.math("MULTIPLY", large, 0.8), n.math("MULTIPLY", small, 0.5))
+        return tone, bump.get("rough", 0.87), height, bump["strength"], bump["depth"]
+
+    return recipe
+
+
+# Burnt clay, eight firings from pale to dark, with a little lichen.
+clay_tile = _piece(("a5623f", "b57850", "945236", "bd8a65", "a96a47", "88492f", "b5805b", "73432d"),
+                   9, 48, dict(strength=0.5, depth=0.004, aged=(0.35, "8f8a72")))
+laid_stone = _piece(("cdb991", "dccdaa", "bba27a", "d2c19c", "ab9570", "e2d6b8", "c6ae83", "9d8866", "d6c49e"),
+                    5.5, 30, dict(strength=0.75, depth=0.008, aged=(0.4, "a9713f")))
+corner_stone = _piece(("e4dac2", "dccfb2", "e9e0cc", "d5c6a6", "e2d6bb", "ddd0b4", "eae2d0", "d8caac"),
+                      5.5, 30, dict(strength=0.6, depth=0.006))
+# Coated steel: matt, so that it stays grey under a blue sky.
+sheet_metal = _piece(("3a3a39", "3f3f3d", "353534", "3c3b3a"), 1.4, 30, dict(strength=0.12, depth=0.01, rough=0.62))
+laid_brick = _piece(("98543a", "844632", "a8674c", "8d4d37", "b27558", "743c2b"),
+                    9, 60, dict(strength=0.6, depth=0.004))
 
 
 def clay_cap(n):
@@ -284,10 +294,10 @@ def seam_metal(n):
     dist = n.math("MULTIPLY", n.math("MINIMUM", fu, n.math("SUBTRACT", 1.0, fu)), S)
     seam = n.math("SUBTRACT", 1.0, n.smooth(0.004, 0.02, dist))
     canning = n.noise(n.comb(n.math("MULTIPLY", u, 0.7), n.math("MULTIPLY", v, 0.25)), 2.0, 2)
-    tone = n.scale_color(rgb("33373b"), n.remap(canning, 0.3, 0.7, 0.88, 1.12))
-    color = n.mix(n.math("MULTIPLY", seam, 0.7), tone, "5a6066")
+    tone = n.scale_color(rgb("3a3a39"), n.remap(canning, 0.3, 0.7, 0.88, 1.12))
+    color = n.mix(n.math("MULTIPLY", seam, 0.7), tone, "5f5f5d")
     height = n.math("ADD", seam, n.math("MULTIPLY", canning, 0.06))
-    return color, 0.38, height, 1.0, 0.03
+    return color, 0.6, height, 1.0, 0.03
 
 
 def _boards(n, width, base, spread, batten, grain_scale, groove):
@@ -391,8 +401,13 @@ RECIPES = {
     "fx_stone": (stone, 0.0),
     "fx_limestone": (limestone, 0.0),
     "fx_clay_tile": (clay_tile, 0.0),
+    "fx_laid_stone": (laid_stone, 0.0),
+    "fx_corner_stone": (corner_stone, 0.0),
+    "fx_laid_brick": (laid_brick, 0.0),
+    "fx_sheet_metal": (sheet_metal, 0.0),
+    "fx_underlay": (_paint("2b2622", 0.95), 0.0),
     "fx_clay_cap": (clay_cap, 0.0),
-    "fx_seam_metal": (seam_metal, 0.65),
+    "fx_seam_metal": (seam_metal, 0.0),
     "fx_dark_cladding": (dark_cladding, 0.0),
     "fx_cedar": (cedar, 0.0),
     "fx_concrete": (concrete, 0.0),
@@ -401,13 +416,13 @@ RECIPES = {
     "fx_terracotta_deck": (terracotta_deck, 0.0),
     "fx_anthracite": (_paint("2b2d2f", 0.42), 0.35),
     "fx_metal": (_paint("3a3d40", 0.34), 0.6),
-    "fx_dark_metal": (_paint("2a2d30", 0.4), 0.55),
+    "fx_dark_metal": (_paint("2d2d2c", 0.55), 0.1),
     "fx_white_frame": (_paint("f1f0eb", 0.42), 0.0),
     "fx_shutter_green": (_paint("4f6f5c", 0.55, 0.5), 0.0),
     "fx_bodrum_blue": (_paint("1d4f9a", 0.45, 0.25), 0.0),
     "fx_oak_frame": (_wood("7e5d3d", 0.5), 0.0),
     "fx_old_oak": (_wood("5e4430", 0.6, 0.18), 0.0),
-    "fx_timber_soffit": (_wood("8f6a47", 0.6), 0.0),
+    "fx_timber_soffit": (_wood("6a4a31", 0.6), 0.0),
     "fx_pale_timber": (_wood("d2b48a", 0.5, 0.08), 0.0),
 }
 
@@ -415,7 +430,6 @@ RECIPES = {
 # recipe, the colour the scan is tinted to, how much of the scan's own contrast is kept,
 # the coordinates and whether the scan is turned a quarter (planks running vertically).
 SCANS = {
-    "fx_clay_tile": (("clay_roof_tiles_02",), "b26a49", 0.92, "roof", False),
     "fx_stone": (("rustic_stone_wall", "stacked_stone_wall"), "bcaa8e", 0.9, "facade", False),
     "fx_whitewash": (("Plaster001", "clay_plaster"), "f4f2ec", 0.35, "facade", False),
     "fx_render": (("Plaster001",), "eeebe3", 0.25, "facade", False),
@@ -560,6 +574,28 @@ def _scanned(n, name, paths, size):
     return color, rough, height, 0.8, 0.02 * size / 2
 
 
+# Plastered by hand: how deep the wall waves, and how much weather it shows.
+PLASTER = {"fx_whitewash": (0.022, 0.16), "fx_render": (0.010, 0.10)}
+
+
+def _worked(n, name, color):
+    """Weathered colour and the soft waves of a hand-plastered wall in raking light."""
+    depth, weather = PLASTER[name]
+    u, v = facade_coords(n)
+    p = n.comb(u, v)
+    # Rain leaves faint runs down the wall, the ground splashes its foot.
+    runs = n.noise(n.comb(n.math("MULTIPLY", u, 5.0), n.math("MULTIPLY", v, 0.35)), 1.0, 4, 0.6)
+    patches = n.noise(p, 0.9, 4, 0.6)
+    foot = n.math("MULTIPLY", n.remap(v, 0.0, 0.7, 1.0, 0.0), n.remap(n.noise(p, 3.5, 5, 0.65), 0.3, 0.7, 0.2, 1.0))
+    aged = n.math("ADD", n.math("MULTIPLY", n.smooth(0.5, 0.78, runs), 0.5), n.math("MULTIPLY", n.smooth(0.45, 0.8, patches), 0.5))
+    aged = n.math("MULTIPLY", n.math("ADD", aged, n.math("MULTIPLY", foot, 1.6)), weather, clamp=True)
+    color = n.mix(aged, color, "a3937a")
+    waves = n.math("ADD", n.noise(p, 2.6, 3, 0.5), n.math("MULTIPLY", n.noise(p, 13, 4, 0.6, 0.6), 0.16))
+    bump = n.new("Bump", Strength=0.85, Distance=depth)
+    n.set(bump.inputs["Height"], waves)
+    return color, bump.outputs["Normal"]
+
+
 def build(name):
     """A new material ``name`` with a Principled BSDF fed by its recipe."""
     mat = bpy.data.materials.new(name)
@@ -575,15 +611,22 @@ def build(name):
         print("PlanFilm: exterior texture", key, "for", name)
     else:
         color, rough, height, strength, distance = recipe(n)
+    normal = None
+    if name in PLASTER:
+        color, normal = _worked(n, name, color)
     n.set(n.bsdf.inputs["Base Color"], color)
     n.set(n.bsdf.inputs["Roughness"], rough)
     n.bsdf.inputs["Metallic"].default_value = metallic
     if height is not None:
         bump = n.new("Bump", Strength=strength, Distance=distance)
         n.set(bump.inputs["Height"], height)
-        n.set(n.bsdf.inputs["Normal"], bump.outputs["Normal"])
+        if normal:
+            n.set(bump.inputs["Normal"], normal)
+        normal = bump.outputs["Normal"]
+    if normal:
+        n.set(n.bsdf.inputs["Normal"], normal)
     # A flat viewport/export colour close to the shaded average.
-    sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "33373b",
+    sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "3a3a39",
               "fx_dark_cladding": "2f2925", "fx_cedar": "9c6a45", "fx_whitewash": "f5f4ef",
               "fx_render": "eeebe3", "fx_gravel": "99958d", "fx_terracotta_deck": "c38660"}.get(name)
     if sample:
@@ -592,7 +635,7 @@ def build(name):
 
 
 # Dark finishes that would read as a black shape against a dusk or night sky.
-DARK = ("fx_dark_cladding", "fx_seam_metal", "fx_dark_metal", "fx_anthracite")
+DARK = ("fx_dark_cladding", "fx_sheet_metal", "fx_seam_metal", "fx_dark_metal", "fx_anthracite")
 # How much their albedo is lifted under the look.light presets of the evening.
 EVENING = {"dusk": 1.45, "night": 2.2}
 

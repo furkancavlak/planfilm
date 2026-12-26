@@ -1,0 +1,56 @@
+{
+ "id": "mid_century_lounge_chair",
+ "name": "Mid Century Lounge Chair",
+ "types": [
+  "armchair"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+ "size_m": [
+  1.009,
+  1.19,
+  1.169
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/mid_century_lounge_chair",
+ "triangles": 6148,
+ "authors": [
+  "Kuutti Siitonen"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/mid_century_lounge_chair.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+   "size": 2884,
+   "sha256": "47c5769ee4dfa350e2506a6a76d8ef58a1e1060344acda35c503ddff46645d26"
+  },
+  {
+   "path": "polyhaven/mid_century_lounge_chair/textures/mid_century_lounge_chair_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mid_century_lounge_chair/mid_century_lounge_chair_nor_gl_1k.jpg",
+   "size": 648960,
+   "sha256": "4bb4b325e4478f5d9063e4e061cf34bc6ccc3067abda608c1548c4a367f50397"
+  },
+  {
+   "path": "polyhaven/mid_century_lounge_chair/textures/mid_century_lounge_chair_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mid_century_lounge_chair/mid_century_lounge_chair_diff_1k.jpg",
+   "size": 627298,
+   "sha256": "ae1f80e964426b49f70b402403c444a655bdaa363d8d43fee5b57fcb3b492c54"
+  },
+  {
+   "path": "polyhaven/mid_century_lounge_chair/textures/mid_century_lounge_chair_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/mid_century_lounge_chair/mid_century_lounge_chair_arm_1k.jpg",
+   "size": 636493,
+   "sha256": "9fa5fa4af5306576a3a27886767feec5431f41d94df9119f2ccced8f0b024f1a"
+  },
+  {
+   "path": "polyhaven/mid_century_lounge_chair/mid_century_lounge_chair.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/mid_century_lounge_chair/mid_century_lounge_chair.bin",
+   "size": 171384,
+   "sha256": "26346cdc548ad74b1b6db5734c8c231c3c740656b012de2cc3bbc2b3b975200c"
+  }
+ ]
+}

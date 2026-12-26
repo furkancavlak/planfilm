@@ -1,0 +1,56 @@
+{
+ "id": "metal_stool_01",
+ "name": "Metal Stool 01",
+ "types": [
+  "bar_stool"
+ ],
+ "packs": [
+  "endustriyel"
+ ],
+ "file": "polyhaven/metal_stool_01/metal_stool_01_1k.gltf",
+ "size_m": [
+  0.352,
+  0.355,
+  0.883
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/metal_stool_01",
+ "triangles": 8334,
+ "authors": [
+  "Ulan Cabanilla"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/metal_stool_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/metal_stool_01/metal_stool_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_stool_01/metal_stool_01_1k.gltf",
+   "size": 2790,
+   "sha256": "e69a99778cacbbf0a2447971d8917a2463b411cdd2a50ff2c53c2230b4c43881"
+  },
+  {
+   "path": "polyhaven/metal_stool_01/textures/metal_stool_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_nor_gl_1k.jpg",
+   "size": 667394,
+   "sha256": "55d71cb01dd9afba245d4513728ce0cde8b112d5a7e1695a68578445c7b02b82"
+  },
+  {
+   "path": "polyhaven/metal_stool_01/textures/metal_stool_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_diff_1k.jpg",
+   "size": 617390,
+   "sha256": "d11949df1f0c59b5a85145395703a2aa7617e76b80759a5ef80b09e1798acb3d"
+  },
+  {
+   "path": "polyhaven/metal_stool_01/textures/metal_stool_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_stool_01/metal_stool_01_arm_1k.jpg",
+   "size": 783046,
+   "sha256": "eb13e80e9fe232d022b4136e817d4590a7279d8da327d35e525e1aa4cf30e334"
+  },
+  {
+   "path": "polyhaven/metal_stool_01/metal_stool_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_stool_01/metal_stool_01.bin",
+   "size": 216340,
+   "sha256": "a57dae498990e7b56cba33b64721d1d0b940ca6352248de149740cd4678d451d"
+  }
+ ]
+}

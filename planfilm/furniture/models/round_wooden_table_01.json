@@ -1,0 +1,56 @@
+{
+ "id": "round_wooden_table_01",
+ "name": "Round Wooden Table 01",
+ "types": [
+  "dining_table"
+ ],
+ "packs": [
+  "klasik"
+ ],
+ "file": "polyhaven/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+ "size_m": [
+  1.399,
+  1.399,
+  1.005
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/round_wooden_table_01",
+ "triangles": 8640,
+ "authors": [
+  "Ulan Cabanilla"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/round_wooden_table_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+   "size": 4089,
+   "sha256": "dd09c1663b10d15a1fda12ba4f53743e8b8379b17254a78be22100d584738b48"
+  },
+  {
+   "path": "polyhaven/round_wooden_table_01/textures/round_wooden_table_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_nor_gl_1k.jpg",
+   "size": 50832,
+   "sha256": "5f80ed76e2eccaea8ab7c0cc9c85d29cc9b164aabfa2403304e1ec79dc47150c"
+  },
+  {
+   "path": "polyhaven/round_wooden_table_01/textures/round_wooden_table_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_arm_1k.jpg",
+   "size": 134854,
+   "sha256": "32b5056dc36e3081987c20cd03f15e73298266c1aff3e573b832e9dd0f8145b9"
+  },
+  {
+   "path": "polyhaven/round_wooden_table_01/textures/round_wooden_table_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/round_wooden_table_01/round_wooden_table_01_diff_1k.jpg",
+   "size": 117911,
+   "sha256": "d83659d8d584bbadf160760b825f990c6264901e33051643d19fcd389b0d19ae"
+  },
+  {
+   "path": "polyhaven/round_wooden_table_01/round_wooden_table_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/round_wooden_table_01/round_wooden_table_01.bin",
+   "size": 242688,
+   "sha256": "c2635368bc86239a73fafdd8bce20b4261155ce7241e95e809a753ed4693f157"
+  }
+ ]
+}

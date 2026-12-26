@@ -6,10 +6,10 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from planfilm import vision
-from planfilm.double_lines import trace, trace_outline
-from planfilm.structure import Line
-from planfilm.vision import _rescue, _rooms
+from planfilm.reader import vision
+from planfilm.reader.double_lines import trace, trace_outline
+from planfilm.reader.structure import Line
+from planfilm.reader.vision import _rescue, _rooms
 
 WIDTH_M = 16.0  # 800 px at 50 px per metre
 

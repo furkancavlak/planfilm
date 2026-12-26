@@ -12,10 +12,10 @@ from unittest.mock import patch
 
 from PIL import Image, PngImagePlugin
 
-from planfilm import art_direction as ad
-from planfilm import creative
-from planfilm import creative_layout as cl
-from planfilm.flow import Flow
+from planfilm.agents import art_direction as ad
+from planfilm.agents import creative
+from planfilm.agents import creative_layout as cl
+from planfilm.studio.flow import Flow
 
 SECRET = "GIZLI-C:/Users/ayse/plan-final.png"
 SOFA = {"kind": "sofa", "rect": [1, 1, 2, 0.9]}
@@ -106,7 +106,7 @@ class Drafts:
 
 def partners(assess=score_by_items, frames=None):
     table = {("art_critic", "assess"): assess, ("art_critic", "review_frames"): frames}
-    return patch("planfilm.art_direction.partner", side_effect=lambda m, n: table.get((m, n)))
+    return patch("planfilm.agents.art_direction.partner", side_effect=lambda m, n: table.get((m, n)))
 
 
 def is_clean_png(test, data):
@@ -252,7 +252,7 @@ class Base(unittest.TestCase):
         render = render or Drafts()
         with (
             patch.object(creative, "_ask", model),
-            patch("planfilm.drafts.render", render),
+            patch("planfilm.agents.drafts.render", render),
             partners(assess=assess or score_by_items, frames=frames),
         ):
             out = creative.direct(

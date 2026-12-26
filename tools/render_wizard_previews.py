@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 from planfilm.materials import looks
-from planfilm.agents import read_plan  # noqa: E402
+from planfilm.agents.contract import read_plan
 from planfilm.engine import find_blender, write  # noqa: E402
 from planfilm.landscape.environments import ENVIRONMENTS
 from render_scene_cards import CAMERAS  # noqa: E402

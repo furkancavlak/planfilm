@@ -12,14 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class CoplanarTopTests(unittest.TestCase):
     def setUp(self):
-        scene_stubs.isolate(self, "blend_soft", "lighting.blend", "materials.blend")
+        scene_stubs.isolate(self, "furniture.blend_soft", "lighting.blend", "materials.blend")
         self.parts = []
 
     def box(self, x, y, z, w, d, h, mat, *rest):
         self.parts.append((mat, z, z + h))
 
     def test_sink_top_is_just_above_the_counter_or_island_it_stands_in(self):
-        build = scene_stubs.load("blend_furniture").build
+        build = scene_stubs.load("furniture.blend_furniture").build
         model = SimpleNamespace(box=self.box, round=lambda *args, **kwargs: None)
         tops = {}
         for kind, w, d in (("counter", 0.9, 0.62), ("island", 2.2, 0.9), ("sink", 0.9, 0.57)):

@@ -1,0 +1,56 @@
+{
+ "id": "painted_wooden_chair_01",
+ "name": "Painted Wooden Chair 01",
+ "types": [
+  "dining_chair"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+ "size_m": [
+  0.432,
+  0.54,
+  0.957
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_chair_01",
+ "triangles": 724,
+ "authors": [
+  "Kuutti Siitonen"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_chair_01.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+   "size": 2785,
+   "sha256": "34f55ebe1851b89c045dc62d4461c848de3b93c0668e752a2b5f6cbed2d91a5e"
+  },
+  {
+   "path": "polyhaven/painted_wooden_chair_01/textures/painted_wooden_chair_01_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_diff_1k.jpg",
+   "size": 168040,
+   "sha256": "de67d1f8a0318616a7ee769cbe5c513301c2b25056542d011bb4359498f9e25d"
+  },
+  {
+   "path": "polyhaven/painted_wooden_chair_01/textures/painted_wooden_chair_01_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_nor_gl_1k.jpg",
+   "size": 140110,
+   "sha256": "27301c3ac6a7daf9e0ba418ec85feaa44cc898e61d048211bca57133f22e1807"
+  },
+  {
+   "path": "polyhaven/painted_wooden_chair_01/painted_wooden_chair_01.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/painted_wooden_chair_01/painted_wooden_chair_01.bin",
+   "size": 37112,
+   "sha256": "eaf952048db1e770c45898049b8abe28deb83d3dbbaad81d5e7e43e22a322295"
+  },
+  {
+   "path": "polyhaven/painted_wooden_chair_01/textures/painted_wooden_chair_01_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_chair_01/painted_wooden_chair_01_arm_1k.jpg",
+   "size": 144503,
+   "sha256": "9d2de0ea0d630e8e5af05424b1f41b1ae4a80465d27a78eb471cd7f8556db84e"
+  }
+ ]
+}

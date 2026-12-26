@@ -1,0 +1,56 @@
+{
+ "id": "painted_wooden_nightstand",
+ "name": "Painted Wooden Nightstand",
+ "types": [
+  "nightstand"
+ ],
+ "packs": [
+  "akdeniz"
+ ],
+ "file": "polyhaven/painted_wooden_nightstand/painted_wooden_nightstand_1k.gltf",
+ "size_m": [
+  0.505,
+  0.509,
+  0.616
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/painted_wooden_nightstand",
+ "triangles": 470,
+ "authors": [
+  "Kirill Sannikov"
+ ],
+ "preview": "https://cdn.polyhaven.com/asset_img/thumbs/painted_wooden_nightstand.png?width=256&height=256",
+ "files": [
+  {
+   "path": "polyhaven/painted_wooden_nightstand/painted_wooden_nightstand_1k.gltf",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_nightstand/painted_wooden_nightstand_1k.gltf",
+   "size": 4427,
+   "sha256": "fbdc51ee41f2ee2dc7c455cd6f8321ff14e80c7a7d1e7736b194ca0b3e48b304"
+  },
+  {
+   "path": "polyhaven/painted_wooden_nightstand/textures/painted_wooden_nightstand_nor_gl_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_nightstand/painted_wooden_nightstand_nor_gl_1k.jpg",
+   "size": 751707,
+   "sha256": "2d7574ce96c1202bc37ad49fd219a2f918028e102a6d1743714bc90032295c15"
+  },
+  {
+   "path": "polyhaven/painted_wooden_nightstand/painted_wooden_nightstand.bin",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/painted_wooden_nightstand/painted_wooden_nightstand.bin",
+   "size": 18916,
+   "sha256": "67b0834c6d0337bd144a1f72045bfe4de029618766b344fa9ffc4c3fc3ee8865"
+  },
+  {
+   "path": "polyhaven/painted_wooden_nightstand/textures/painted_wooden_nightstand_arm_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_nightstand/painted_wooden_nightstand_arm_1k.jpg",
+   "size": 773123,
+   "sha256": "c3724c444d74f5b0e65904de0633bfe99db76f8c9b9211703aeeab62b02031ef"
+  },
+  {
+   "path": "polyhaven/painted_wooden_nightstand/textures/painted_wooden_nightstand_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/painted_wooden_nightstand/painted_wooden_nightstand_diff_1k.jpg",
+   "size": 603334,
+   "sha256": "bf7447441b2f78c847d7c4cda8b80e604853e2b559ffe03b41c0e4b3bff8ed9f"
+  }
+ ]
+}

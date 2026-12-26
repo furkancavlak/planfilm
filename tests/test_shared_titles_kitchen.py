@@ -3,10 +3,10 @@
 import unittest
 from copy import deepcopy
 
-from planfilm import rooms
-from planfilm.agents import validate
-from planfilm.autolayout import _backed, suggest_layout
-from planfilm.vision import number_twins
+from planfilm.agents import rooms
+from planfilm.agents.contract import validate
+from planfilm.agents.autolayout import _backed, suggest_layout
+from planfilm.reader.vision import number_twins
 
 
 def _row_house():

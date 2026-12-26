@@ -106,7 +106,7 @@ def dress_window(model, level, m, w, t, sill, head):
 
 def pendant(model, x, y, start, height, size):
     if getattr(model, "pack", None):
-        from planfilm import blend_packs
+        from planfilm.furniture.blend import blend_packs
 
         if blend_packs.pendant(model, x, y, start, height, size):
             return
@@ -328,7 +328,7 @@ def apply_light_preset(model, level, scene, key, preset_id, cinema=False, *, lan
 
     fixture_glow(model.materials["light"], model.materials["opal"], bool(preset.spot_power))
     if getattr(model, "pack", None):
-        from planfilm import blend_packs
+        from planfilm.furniture.blend import blend_packs
 
         blend_packs.light(model, preset)
 

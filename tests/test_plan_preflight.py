@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import scene_stubs
 
-from planfilm.adviser import _apply
-from planfilm.agents import ROOT, inspect, read_plan
+from planfilm.agents.adviser import _apply
+from planfilm.agents.contract import ROOT, inspect, read_plan
 from planfilm.camera.tour import _cabinet_parts, validate_tour
 from planfilm.engine import tour_options
-from planfilm.vision import _Line, _rooms
+from planfilm.reader.vision import _Line, _rooms
 
 
 class RoomInferenceTests(unittest.TestCase):
@@ -90,8 +90,8 @@ def cabinet_scene(*, rect=None, rotation=0, room="hall", z=1.56, height=3):
 class CabinetTests(unittest.TestCase):
     def test_part_bounds_stay_in_sync_with_the_renderer(self):
         # Record the geometry arguments of the Blender builder without loading Blender.
-        scene_stubs.isolate(self, "blend_soft")
-        build = scene_stubs.load("blend_furniture").build
+        scene_stubs.isolate(self, "furniture.blend_soft")
+        build = scene_stubs.load("furniture.blend_furniture").build
         parts = []
 
         def record(*args, **kwargs):

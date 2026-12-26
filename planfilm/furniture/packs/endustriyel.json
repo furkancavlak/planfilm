@@ -1,0 +1,147 @@
+{
+ "format": 1,
+ "id": "endustriyel",
+ "name": "Endüstriyel loft",
+ "code_style": "endustriyel",
+ "palette": {
+  "walnut": "3a2a20",
+  "oak": "6e5440",
+  "ash": "7d5f47",
+  "linen": "8a5433",
+  "seat": "4c4844",
+  "velvet": "34393b",
+  "blanket": "5d5246",
+  "rust": "9a5e36",
+  "rug": "77706a",
+  "stripe": "3b3935",
+  "brass": "343434",
+  "marble": "a19e98",
+  "wall": "dcd8d1",
+  "ocean": "3a3d3e",
+  "sage": "4a4d4e",
+  "plank0": "6e6257",
+  "plank1": "75685c",
+  "plank2": "685c52",
+  "plank3": "7b6d60"
+ },
+ "finishes": {
+  "linen": {
+   "scan": "leather",
+   "tile_m": 0.45
+  },
+  "velvet": {
+   "scan": "herringbone",
+   "tile_m": 0.3
+  },
+  "seat": {
+   "scan": "herringbone",
+   "tile_m": 0.3
+  },
+  "rug": {
+   "scan": "herringbone",
+   "tile_m": 0.6
+  }
+ },
+ "scans": {
+  "leather": {
+   "color": "polyhaven/brown_leather/brown_leather_albedo_1k.jpg",
+   "tile_m": 0.4,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/brown_leather/brown_leather_rough_1k.jpg",
+   "height": "polyhaven/brown_leather/brown_leather_disp_1k.jpg"
+  },
+  "herringbone": {
+   "color": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "tile_m": 0.2701,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "height": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg"
+  }
+ },
+ "slots": {
+  "sofa": [
+   "sofa_02"
+  ],
+  "armchair": [
+   "mid_century_lounge_chair"
+  ],
+  "bar_stool": [
+   "metal_stool_01"
+  ],
+  "coffee_table": [
+   "industrial_coffee_table"
+  ],
+  "tv_unit": [
+   "WoodenTable_03"
+  ],
+  "nightstand": [
+   "metal_stool_02"
+  ],
+  "dresser": [
+   "drawer_cabinet"
+  ],
+  "sideboard": [
+   "vintage_wooden_drawer_01"
+  ],
+  "bookcase": [
+   "steel_frame_shelves_03",
+   "steel_frame_shelves_01",
+   "steel_frame_shelves_02"
+  ],
+  "pendant": [
+   "hanging_industrial_lamp"
+  ],
+  "island_pendant": [
+   "hanging_industrial_lamp"
+  ],
+  "living_ceiling": [
+   "hanging_industrial_lamp"
+  ]
+ },
+ "files": [
+  {
+   "path": "polyhaven/brown_leather/brown_leather_albedo_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg",
+   "size": 503348,
+   "sha256": "7e9e1d6566d1fd91d4ceb4966c4820361e85d53a7a828b6bab3b2a093a876cd1",
+   "page": "https://polyhaven.com/a/brown_leather"
+  },
+  {
+   "path": "polyhaven/brown_leather/brown_leather_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_rough_1k.jpg",
+   "size": 686142,
+   "sha256": "f9739ef2da2e3d17b9ec253f5042f61b10dc10f3ae28f6cf6491650d3d1b0ca3",
+   "page": "https://polyhaven.com/a/brown_leather"
+  },
+  {
+   "path": "polyhaven/brown_leather/brown_leather_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_disp_1k.jpg",
+   "size": 359644,
+   "sha256": "61851ee80242aecfafba907d7bc0ed954f6a9bd8e5ba9a870afa11490418d0dd",
+   "page": "https://polyhaven.com/a/brown_leather"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "size": 942966,
+   "sha256": "fd889a46f617efd331e522e36b8ad2548e16e1cb018c001872f17537d7666af5",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "size": 857426,
+   "sha256": "028b4fb92c322a31b5374171f62f43af2cfd6a012748be175fd44dbf1109903c",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg",
+   "size": 955851,
+   "sha256": "25b1d66d55f917c9100cb19a097c0d57931f95f902ab79ffc5e5ebb5bb03b80d",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  }
+ ]
+}

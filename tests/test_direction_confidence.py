@@ -5,7 +5,7 @@ import json
 import pathlib
 import unittest
 
-from planfilm import art_direction as ad
+from planfilm.agents import art_direction as ad
 
 REFERENCE = pathlib.Path(__file__).resolve().parent.parent / "reference"
 

@@ -24,7 +24,7 @@ from unittest.mock import patch
 
 import install
 
-from planfilm.agents import ROOT
+from planfilm.agents.contract import ROOT
 
 NAME = "örnek klasör şıİğ中"
 LEGACY = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
@@ -142,7 +142,7 @@ class QuietLogTests(unittest.TestCase):
 
 class ExploreEventTests(unittest.TestCase):
     def test_events_json_survives_a_legacy_code_page(self):
-        from planfilm.agents import read_plan
+        from planfilm.agents.contract import read_plan
         from planfilm.camera.explore import events
 
         source = ROOT / "examples" / "avlu.json"
@@ -165,11 +165,11 @@ class StudioMimeTests(unittest.TestCase):
     """Studio's types do not come from the Windows registry (nosniff would refuse them)."""
 
     def test_types_are_fixed_even_when_the_system_table_is_wrong(self):
-        from planfilm.studio import make_server
+        from planfilm.studio.server import make_server
 
         folder = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch("planfilm.studio.local_models", return_value=[]))
-        self.enterContext(patch("planfilm.studio.find_blender", return_value=Path("blender")))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=Path("blender")))
         self.enterContext(patch.object(mimetypes, "guess_type", return_value=("text/plain", None)))
         server = self.enterContext(make_server(folder, 0))
         threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()

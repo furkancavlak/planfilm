@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import tempfile
 import unittest
@@ -11,7 +12,9 @@ from unittest.mock import patch
 import numpy as np
 import scene_plans
 
-from planfilm import agents, brief, film_pack, film_style, grading
+from planfilm.agents import contract as agents, brief
+from planfilm import film_style, grading
+from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
 from planfilm.materials import looks
@@ -61,6 +64,64 @@ class Shots(unittest.TestCase):
             with self.subTest(garden=garden):
                 self.assertTrue(near)
                 self.assertLess(max(-seen[0], seen[1], -seen[2], seen[3]), 1.0)
+
+    def test_the_front_tree_leaves_the_house_open_in_every_view(self):
+        for garden in ("lavanta", "vaha", "sonbahar", "koru", "avlu"):
+            plan = film_style.dress({**AVLU, "environment": garden, "site": {"pool": True}})
+            cuts, house = edit.setups(plan), edit.Site(plan).house
+            spot = film_shots.tree_place(plan, cuts)
+            shape = film_shots.environments.GARDENS[garden].trees[0]
+            walls = [(house.left + (house.right - house.left) * i / 12, house.front, z)
+                     for i in range(13) for z in (0.5, 1.5, 2.5)]
+            for s in (s for s in cuts if s.subject == "exterior"):
+                with self.subTest(garden=garden, shot=s.title):
+                    share = film_shots.covered(s.eye0, (*spot, 4.6, shape), walls)
+                    self.assertLessEqual(share, 0.10)
+
+    def test_crowns_stay_outside_the_walls(self):
+        outside, box = film_shots.environments.outside, (0, 0, 12, 8)
+        self.assertEqual(outside((20, 4), box, 2.5), (20, 4))
+        x, y = outside((13.5, -1.0), box, 2.5)
+        self.assertAlmostEqual(math.hypot(x - 12, y), 2.5)
+        self.assertGreater(x, 13.5)
+        self.assertLess(y, -1.0)
+        for garden, g in film_shots.environments.GARDENS.items():
+            self.assertLessEqual(set(g.trees), set(film_shots.environments.CROWNS), garden)
+
+    def test_a_tree_before_the_door_counts_as_covering(self):
+        walls = [(x, 8.0, 1.5) for x in range(13)]
+        self.assertGreater(film_shots.covered((6, 20, 1.6), (6, 14, 4.6, "broadleaf"), walls), 0.4)
+        self.assertEqual(film_shots.covered((6, 20, 1.6), (30, 14, 4.6, "broadleaf"), walls), 0)
+
+    def test_a_wardrobe_never_stands_before_the_room(self):
+        plan = json.loads(json.dumps(AVLU))
+        level = plan["floors"][0]
+        room = next(i for i, r in enumerate(level["rooms"]) if r["kind"] == "bedroom")
+        u, v, w, d = level["rooms"][room]["rect"]
+        shot = next(s for s in edit.setups(film_style.dress(plan)) if s.subject == "room" and s.room == room)
+        x, y, z = shot.eye0
+        # A wardrobe halfway between the camera and the bed moves the camera.
+        tx, ty = shot.target0[0], shot.target0[1]
+        far = math.dist((x, y), (tx, ty))
+        at = (x + (tx - x) * 1.1 / far, y + (ty - y) * 1.1 / far)
+        level["items"].append(dict(kind="cabinet", rect=[at[0] - 0.3, at[1] - 0.3, 0.6, 0.6], rotation=0))
+        blocked = film_shots.cinematography.blocked
+        self.assertGreater(blocked(level, (x, y, z), edit.pose(shot, 0).yaw, shot.lens), 0.3)
+        for s in edit.setups(film_style.dress(plan)):
+            if s.subject == "room" and s.room == room:
+                for i in (0, s.frames - 1):
+                    p = edit.pose(s, i)
+                    self.assertLess(blocked(level, p.eye, p.yaw, s.lens), 0.31)
+
+    def test_twin_storeys_are_not_shown_twice(self):
+        two = scene_plans.two_storeys(AVLU)
+        rooms = film_shots.chosen_rooms(two)
+        kinds = [two["floors"][f]["rooms"][r]["kind"] for f, r in rooms]
+        self.assertEqual(len(kinds), len(set(kinds)))
+        self.assertEqual({f for f, _ in rooms}, {0, 1})
+        floors = [s.floor for s in edit.setups(film_style.dress(two)) if s.floor is not None]
+        self.assertEqual(floors, sorted(floors), "the film climbs the stairs once")
+        self.assertNotIn("Pencereden bahçe", [s.title for s in edit.generated(styled())])
 
 
 class Titles(unittest.TestCase):
@@ -160,6 +221,15 @@ class Pack(unittest.TestCase):
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
             self.assertTrue(row["page"].startswith("https://polyhaven.com/a/"), row["page"])
 
+    def test_one_download_serves_every_choice_and_one_model_is_its_own(self):
+        every = {f["path"] for f in film_pack.listing()["files"]}
+        for name in packs.shipped():
+            self.assertLess({f["path"] for f in film_pack.listing(pack=name)["files"]}, every)
+        sofa = film_pack.listing(model="Sofa_01")["files"]
+        self.assertTrue(sofa and all("/Sofa_01/" in f["path"] for f in sofa))
+        with self.assertRaises(ValueError):
+            film_pack.listing(model="../x")
+
     def test_paths_and_addresses_outside_the_list_are_refused(self):
         for path in ("assets/../x", "other/x", "assets/", "assets//x", "x"):
             with self.subTest(path=path), self.assertRaises(ValueError):
@@ -221,12 +291,11 @@ class Board(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import quality_board
         from planfilm.building import facades
-        from planfilm import packs
 
         rows = quality_board.cases()
         self.assertEqual(len({r[0] for r in rows}), 12)
         self.assertEqual({r[2] for r in rows}, set(facades.CHARACTERS))
-        self.assertEqual({r[3] for r in rows}, set(packs.available()))
+        self.assertEqual({r[3] for r in rows}, set(packs.shipped()))
         for _, _, facade, pack, garden, subject in rows:
             plan = quality_board.dressed(AVLU, facade, pack, garden)
             agents.validate(plan)

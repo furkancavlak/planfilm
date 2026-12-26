@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import brief, director, studio
-from planfilm.agents import read_plan, validate
+from planfilm.agents import brief, director
+from planfilm.studio import server as studio
+from planfilm.agents.contract import read_plan, validate
 from planfilm.building import facades, roofs
 from planfilm.materials import looks
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from planfilm.vision import analyze
+from planfilm.reader.vision import analyze
 
 
 class TraceTests(unittest.TestCase):
@@ -117,7 +117,7 @@ class TraceTests(unittest.TestCase):
         self.path.write_bytes(self.path.read_bytes()[:100])
         with self.assertRaisesRegex(ValueError, "PNG"):
             analyze(self.path)
-        with patch("planfilm.vision.Image.open") as source:
+        with patch("planfilm.shared.image.Image.open") as source:
             source.return_value.__enter__.return_value.size = (10000, 10000)
             source.return_value.__enter__.return_value.width = 10000
             source.return_value.__enter__.return_value.height = 10000

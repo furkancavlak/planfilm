@@ -9,9 +9,9 @@ from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm.agents import digest, inspect, read_plan, validate
+from planfilm.agents.contract import digest, inspect, read_plan, validate
 from planfilm.engine import check_motion, render_options
-from planfilm.studio import EXAMPLE, make_server, preserve_comparison
+from planfilm.studio.server import EXAMPLE, make_server, preserve_comparison
 
 
 class PlanTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class PlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             src, dest = Path(td) / "old.png", Path(td) / "new-before.png"
             src.write_bytes(b"first")
-            with patch("planfilm.studio.os.link", side_effect=OSError):
+            with patch("planfilm.studio.server.os.link", side_effect=OSError):
                 preserve_comparison(src, dest)
                 self.assertEqual(dest.read_bytes(), b"first")
                 src.write_bytes(b"another")
@@ -96,7 +96,7 @@ class LocalHost(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
-        with patch("planfilm.studio.local_models", return_value=[]):
+        with patch("planfilm.studio.server.local_models", return_value=[]):
             self.server = make_server(td.name, 0)
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
@@ -170,7 +170,7 @@ class LocalHost(unittest.TestCase):
                 file=name,
             )
 
-        with patch("planfilm.studio.render", side_effect=simulate):
+        with patch("planfilm.studio.server.render", side_effect=simulate):
             for job, build in (("render", False), ("motion", False), ("motion", True)):
                 params = {
                     "plan": p,
@@ -207,7 +207,7 @@ class LocalHost(unittest.TestCase):
         (ws.root / "motion-before.png").write_bytes(b"unrelated")
         (ws.root / "first-photo.png").write_bytes(b"unrelated")
         result = dict(old, file="second", quality="cinema")
-        with patch("planfilm.studio.render", return_value=result):
+        with patch("planfilm.studio.server.render", return_value=result):
             ws._work(plan, (0, "interior", "cinema"), False, False)
         self.assertIsNone(ws.error)
         (row,) = ws.state()["outputs"]

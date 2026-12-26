@@ -24,6 +24,10 @@ ROOMS = 5
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
 TOTAL = 52  # seconds the rooms are stretched towards
+# The tree by the house may hide this share of the walls at most, in any view of it.
+COVER = 0.05
+# What a close look is worth taking of, best first.
+CLOSE = {"table": "Yemek masası", "coffee": "Sehpa", "desk": "Çalışma masası", "island": "Mutfak adası", "bed": "Yatak"}
 KITCHEN = ("island", "counter", "stove", "sink", "fridge", "cabinet")
 
 
@@ -218,9 +222,162 @@ def kitchen(plan, frames, scene, avoid=()):
     return None
 
 
+def close_up(plan, frames, scene, rooms):
+    """A near look at a table, a desk or a bed, from another side than its room's shot."""
+    best = None
+    for floor, level in enumerate(plan["floors"]):
+        base = sum(f["height"] for f in plan["floors"][:floor])
+        space = [r["rect"] for r in level["rooms"] if r["kind"] not in ("terrace", "balcony")]
+        for item in level.get("items", []):
+            if item["kind"] not in CLOSE:
+                continue
+            x, y, w, d = item["rect"]
+            aim = (x + w / 2, y + d / 2)
+            index = cinematography._room_at(level, *aim)
+            if index is None:
+                continue
+            taken = [s for s in rooms if (s.floor, s.room) == (floor, index)]
+            for angle in range(0, 360, 15):
+                a = math.radians(angle)
+                out = (math.sin(a), -math.cos(a))
+                yaw = (angle + 180) % 360
+                if any(abs(math.remainder(yaw - edit.pose(s, 0).yaw, 360)) < 40 for s in taken):
+                    continue
+                edge = abs(out[0]) * w / 2 + abs(out[1]) * d / 2
+                for reach in (1.5, 1.9):
+                    eye = tuple(c + o * (edge + reach) for c, o in zip(aim, out)) + (base + 1.3,)
+                    if edit._crosses_wall(level, eye, (*aim, 0), 0.05):
+                        continue
+                    shot = edit._build(
+                        0, CLOSE[item["kind"]], "detail", "slide", frames,
+                        edit._moved(eye, (*aim, base + 0.55), "slide", 0.4), 30, outside=False,
+                        exposure=1.0, sun=0.0, scene=scene, fstop=4.0, floor=floor, room=index,
+                    )
+                    local = [edit._shift(edit.pose(shot, i).eye, 0, 0, -base) for i in range(0, frames, 4)]
+                    if edit._crosses_wall(level, shot.eye0, shot.eye1, 0.05) or not all(
+                        edit._interior_free(level, space, p) for p in local
+                    ):
+                        continue
+                    seen = cinematography.assess(level, local[len(local) // 2], yaw, 30, level["rooms"][index])
+                    score = (list(CLOSE).index(item["kind"]) * 0.15 + floor * 0.1 + seen["blank"], angle, reach)
+                    if best is None or score < best[0]:
+                        best = score, shot
+    return best and best[1]
+
+
+def chosen_rooms(plan):
+    """The rooms of the film. Two alike on two floors are shown once: the day rooms
+    downstairs, the others upstairs."""
+    found, out = edit._rooms(plan, 99), []
+
+    def look(floor, index):
+        level = plan["floors"][floor]
+        x, y, w, d = level["rooms"][index]["rect"]
+        inside = [
+            (i["kind"], round(i["rect"][0] - x), round(i["rect"][1] - y))
+            for i in level.get("items", [])
+            if x <= i["rect"][0] + i["rect"][2] / 2 <= x + w and y <= i["rect"][1] + i["rect"][3] / 2 <= y + d
+        ]
+        return level["rooms"][index]["kind"], round(w), round(d), tuple(sorted(inside))
+
+    for floor, index in found:
+        same = [r for r in found if look(*r) == look(floor, index)]
+        day = plan["floors"][floor]["rooms"][index]["kind"] in ("living", "dining", "kitchen")
+        if (floor, index) == (same[0] if day else same[-1]):
+            out.append((floor, index))
+    if len(out) <= ROOMS:
+        return out
+    keep = set(edit._rooms(plan, ROOMS)) & set(out)
+    keep |= set([r for r in out if r not in keep][: ROOMS - len(keep)])
+    return [r for r in out if r in keep]
+
+
+def covered(eye, tree, walls):
+    """Share of the wall points a tree ``(x, y, height, shape)`` hides from the lens."""
+    x, y, height, shape = tree
+    radius, low = (height * v for v in environments.CROWNS[shape])
+    hidden = 0
+    for px, py, pz in walls:
+        dx, dy = px - eye[0], py - eye[1]
+        u = ((x - eye[0]) * dx + (y - eye[1]) * dy) / (dx * dx + dy * dy)
+        if 0 < u < 1 and math.hypot(eye[0] + dx * u - x, eye[1] + dy * u - y) < radius:
+            z = eye[2] + (pz - eye[2]) * u - LAWN
+            hidden += low < z < height
+    return hidden / len(walls)
+
+
+def tree_share(plan, cuts, shot):
+    """Share of the front that the garden's front tree hides in the middle of ``shot``."""
+    site = edit.Site(plan)
+    house, garden = site.house, environments.GARDENS[plan.get("environment") or "avlu"]
+    shape = garden.trees[0]
+    height = 4.6 * (1.12 if shape != "broadleaf" else min(1, garden.height))
+    front = [
+        (house.left + (house.right - house.left) * i / 16, house.front, 0.4 + (site.height - 0.8) * k / 4)
+        for i in range(17) for k in range(5)
+    ]
+    eye = edit.pose(shot, shot.frames // 2).eye
+    return covered(eye, (*tree_place(plan, cuts), height, shape), front)
+
+
+def tree_place(plan, cuts, usual=None):
+    """(x, y) of the garden's front tree: beside the house, never before its front.
+
+    ``usual`` is where it stands when no camera minds; the nearest free place to it wins."""
+    site = edit.Site(plan)
+    house, garden = site.house, environments.GARDENS[plan.get("environment") or "avlu"]
+    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan))
+    shape = garden.trees[0]
+    height = 4.6 * (1.12 if shape != "broadleaf" else min(1, garden.height))
+    usual = usual or (house.right + 1.9, house.front + 2.3)
+    views = [
+        edit.pose(s, i).eye for s in cuts if s.subject == "exterior" or s.title == "Bahçe"
+        for i in (0, s.frames // 2, s.frames - 1)
+    ]
+    heights = [0.4 + (site.height - 0.8) * k / 4 for k in range(5)]
+    front = [(house.left + (house.right - house.left) * i / 16, house.front, z) for i in range(17) for z in heights]
+    side = {
+        x: [(x, house.rear + (house.front - house.rear) * i / 8, z) for i in range(9) for z in heights]
+        for x in (house.left, house.right)
+    }
+    places = sorted(
+        ((x, house.rear + step * 0.8) for away in (1.9, 2.7, 3.5, 4.5, 6.0, 8.0)
+         for x in (house.right + away, house.left - away)
+         for step in range(int((house.front - house.rear + 6) / 0.8))),
+        key=lambda p: math.dist(p, usual),
+    )
+    box = (house.left, house.rear, house.right, house.front)
+    best = None
+    for place in [usual, *places]:
+        if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
+            continue  # its branches would come through the wall
+        if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:
+            continue
+        if yard and yard.pool and place[1] > house.front:
+            if yard.pool.right - yard.pool.width - 1.5 < place[0] < yard.pool.right + 1.5:
+                continue
+        worst = 0.0
+        for eye in views:
+            walls = front + (side[house.left] if eye[0] < house.left else side[house.right] if eye[0] > house.right else [])
+            near = math.dist(eye[:2], place) < environments.CROWNS[shape][0] * height + 1.2
+            worst = max(worst, 1.0 if near else covered(eye, (*place, height, shape), walls))
+        if best is None or worst < best[0] - 1e-9:
+            best = worst, place
+        if worst <= COVER:
+            break
+    return best[1] if best else usual
+
+
+def side_of(plan, cuts):
+    """1 when the film's last view stands left of the house, -1 when it stands right."""
+    return -1 if cuts and cuts[-1].outside and cuts[-1].eye0[0] > edit.Site(plan).house.cx else 1
+
+
 def generated(plan):
     """The film's list: plan, four building beats, front, rooms, kitchen, closing."""
     site = edit.Site(plan)
+    # The whole film looks at the corner from which the garden shows best.
+    near, side = signature(plan, site)
     span = edit.WINDOW
     edges = [1, edit.PLAN_SETTLE, 122, 146, 190, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *BEATS), edges, edges[1:])]
@@ -229,12 +386,12 @@ def generated(plan):
     slide, pull = edit.AMOUNTS[True]["slide"], edit.AMOUNTS[True]["pull"]
     beats = [
         _outside(site, 2, "Duvarlar yükseliyor", "build", *slices[1],
-                 _around((15, 20), 26, 0.80, 36), "slide", slide),
+                 _around((15, 20), 26, 0.80, 36, side), "slide", slide),
         old.get("Sıva ve boya"),
         _outside(site, 4, "Çatı kapanıyor", "build", *slices[3],
-                 _around((30, 36), 26, 0.80, 24), "rise", 1.0),
+                 _around((30, 36), 26, 0.80, 24, side), "rise", 1.0),
         _outside(site, 5, "Bahçe", "build", *slices[4],
-                 _around((9, 13), 26, 0.80, 14), "pull", pull),
+                 _around((9, 13), 26, 0.80, 14, side), "pull", pull),
     ]
     if None in beats:
         names = ("Duvarlar yükseliyor", "Sıva ve boya", "Çatı kapanıyor", "Bahçe")
@@ -250,26 +407,27 @@ def generated(plan):
 
     finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", slot(FRONT))]
     avoid, rooms = None, []
-    for floor, index in edit._rooms(plan, ROOMS):
+    for floor, index in chosen_rooms(plan):
         s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
         if s is not None:
             rooms.append(s)
             avoid = s.move
     seen = {(s.floor, s.room) for s in rooms}
-    detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or edit._detail(plan, 0, DETAIL, slot(DETAIL), rooms)
+    detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
     fixed = sum(c.frames for c in cuts) + FRONT + CLOSING + (DETAIL if detail else 0)
     if rooms:
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
         rooms = [s._replace(frames=frames) for s in rooms]
     if detail is not None:
+        # After the day rooms of its own storey, so the film climbs the stairs once.
         day = ("living", "dining", "kitchen")
-        last = [i for i, s in enumerate(rooms) if plan["floors"][s.floor or 0]["rooms"][s.room]["kind"] in day]
+        here = [i for i, s in enumerate(rooms) if s.floor == detail.floor]
+        last = [i for i in here if plan["floors"][detail.floor]["rooms"][rooms[i].room]["kind"] in day] or here
         at = last[-1] + 1 if last else 0
-        if at and edit._crossed(rooms[at - 1], detail) and at < len(rooms):
+        if at and edit._crossed(rooms[at - 1], detail) and at in here:
             at += 1
         rooms.insert(at, detail)
     finished += rooms
-    near, side = signature(plan, site)
     closing = near and _outside(
         site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
         _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
@@ -277,7 +435,7 @@ def generated(plan):
     finished.append(
         closing or
         _outside(site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
-                 _around((5, 8, 11), 28, 0.72, 34), "pull", pull, 0.24)
+                 _around((5, 8, 11), 28, 0.72, 34, side), "pull", pull, 0.24)
         or edit._exterior(site, 0, CLOSING, "Bahçeden genel görünüm", "corner", slot(CLOSING))
     )
     cuts += [s for s in finished if s is not None]

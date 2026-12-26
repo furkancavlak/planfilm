@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from planfilm import providers
+from planfilm.agents import providers
 
 ROOT = Path(providers.__file__).resolve().parents[1]
 PNG = providers.PNG + b"\x00\x00\x00\rIHDR-test-pixels"
