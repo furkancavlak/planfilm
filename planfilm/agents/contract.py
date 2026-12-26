@@ -65,6 +65,8 @@ def approximate_warnings(plan):
 
 
 def validate(plan):
+    if isinstance(plan, dict) and isinstance(plan.get("version"), int) and plan["version"] > 1:
+        require(False, "Bu plan daha yeni bir PlanFilm ile kaydedilmiş. Açmak için PlanFilm'i güncelleyin.")
     require(
         isinstance(plan, dict) and plan.get("version") == 1 and short(plan.get("name")),
         "Geçerli bir PlanFilm v1 projesi ve proje adı gerekli.",

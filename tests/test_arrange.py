@@ -175,6 +175,32 @@ class ArrangeTests(unittest.TestCase):
         self.assertTrue(any(i["kind"] in ("chair", "sofa") for i in out["items"]))
 
 
+class BuiltTests(unittest.TestCase):
+    """A piece in the scene against its place in the plan."""
+
+    @staticmethod
+    def corners(item, w, d, h, dx=0.0, dz=0.0):
+        """The box of a w x d x h model that stands where the item says, turned like it."""
+        turn = math.radians(item.get("yaw", item["rotation"]))
+        cx, cy = placement.middle(item)
+        return [(cx + dx + a * math.cos(turn) - b * math.sin(turn), cy + a * math.sin(turn) + b * math.cos(turn), c + dz)
+                for a in (-w / 2, w / 2) for b in (-d / 2, d / 2) for c in (0, h)]
+
+    def test_a_piece_as_planned(self):
+        for lean in (0, 25):
+            for turn in (0, 90, 180, 270):
+                with self.subTest(turn=turn, lean=lean):
+                    item = piece("sofa", 2, 2, turn, yaw=turn + lean)
+                    self.assertIsNone(placement.astray(item, self.corners(item, *RECORDS["sofa"]["size_m"])))
+
+    def test_a_piece_moved_lifted_or_of_another_size(self):
+        item = piece("sofa", 2, 2, 90)
+        w, d, h = RECORDS["sofa"]["size_m"]
+        for corners in (self.corners(item, w, d, h, dx=0.03), self.corners(item, w, d, h, dz=0.03),
+                        self.corners(item, w + 0.1, d, h), self.corners(item, d, w, h)):
+            self.assertIn("cm farklı", placement.astray(item, corners))
+
+
 class FoundInHousesTests(unittest.TestCase):
     """Faults that once came out of a whole house, each in the smallest room that shows it."""
 
