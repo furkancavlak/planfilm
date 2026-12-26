@@ -494,7 +494,10 @@ def looks_out(level):
     """Ground that stays low before the doors and deep windows of the house, as (x0, y0, x1, y1)."""
     out = []
     for o in placement.openings(level):
-        if o.slant or o.sill > 0.5 or not placement.outer(level, o):
+        if o.sill > 0.5 or not placement.outer(level, o):
+            continue
+        if o.slant:  # the box round the view, on both sides of the wall
+            out.append(placement.box(o.strip(VIEW[0], -VIEW[1])))
             continue
         a, b = o.low - VIEW[1], o.high + VIEW[1]
         middle = (o.low + o.high) / 2
