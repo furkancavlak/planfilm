@@ -20,6 +20,7 @@ from .symbols import cues
 WIDEST_WINDOW = 5.5
 WIDEST_PASSAGE = 2.3
 WIDEST_BLANK = 1.7
+WIDEST_LEAF = 1.3
 UNEXPLAINED = 0.12
 
 
@@ -167,8 +168,11 @@ def _leaves(near, start, end, axis):
     )
 
 
-def _between(sheet, line, low, high):
-    """What is drawn between two places on the axis of a wall."""
+def _between(sheet, line, low, high, sure=False):
+    """What is drawn between two places on the axis of a wall.
+
+    "leaf" is something like a door above a line that could be a pane as well.
+    """
     ppm, level = sheet.ppm, sheet.level
     plane = sheet.ink.T if line.vertical else sheet.ink
     half = max(2, round(0.75 * line.thickness))
@@ -191,15 +195,18 @@ def _between(sheet, line, low, high):
         near &= cv2.morphologyEx(near.astype(np.uint8), cv2.MORPH_OPEN, np.ones((fill, fill))) == 0
         near = cv2.dilate(near.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
         for face in (0, half // 2, half):
-            swing = swing or cad_openings._swing(
-                near, low - left, high - left, line.axis - top, face
-            )
+            leaf = cad_openings._swing(near, low - left, high - left, line.axis - top, face)
+            # Letters pass for a leaf now and then, and no single leaf is as wide as a room.
+            if leaf and (leaf[3] or high - low <= WIDEST_LEAF * ppm):
+                swing = max(swing, leaf) if swing else leaf
         if not swing and _leaves(near, low - left, high - left, line.axis - top):
             return "door"
-    if swing and (panes < 2 or swing[0] >= 1.8):
+    if swing and swing[0] >= (1.9 if sure else 1.8 if panes else 1.2):
         return "door"
     if panes >= 2:
         return "window"
+    if panes and swing and not sure:
+        return "leaf"
     return "sill" if panes else "blank"
 
 
@@ -292,7 +299,32 @@ def _close(sheet, lines):
     for patient in (True, False):
         while step(patient):
             pass
+    bars += _jogs(sheet, bars)
     return bars + _last_openings(sheet, bars)
+
+
+def _jogs(sheet, bars):
+    """The short pieces that join two walls end to end where a wall steps aside."""
+    slack, reach = sheet.slack, 0.45 * sheet.ppm
+    lines = [bar.line for bar in bars]
+    found = []
+    for i, one in enumerate(lines):
+        for two in lines[:i]:
+            aside = abs(one.axis - two.axis)
+            if one.vertical != two.vertical or not slack < aside <= reach:
+                continue
+            for tip, other in ((one.end, two.start), (one.start, two.end)):
+                if abs(tip - other) > reach:
+                    continue
+                if any(_meets(a, t, b, slack) for a, t in ((one, tip), (two, other)) for b in lines):
+                    continue
+                low, high = sorted((one.axis, two.axis))
+                middle = (tip + other) // 2
+                thickness = min(one.thickness, two.thickness)
+                found.append(_Bar(Line(not one.vertical, middle, low, high, thickness)))
+                for line, end in ((one, tip), (two, other)):
+                    setattr(line, "end" if end == line.end else "start", middle)
+    return found
 
 
 def _last_openings(sheet, bars):
@@ -331,10 +363,21 @@ def _last_openings(sheet, bars):
             low, high = _open(sheet, line, low, high)
             if high - low < 0.5 * ppm:
                 continue
-            kind = _between(sheet, line, low, high)
+            # At the edge of the house even a faint leaf counts: a hall is not open to the street.
+            edge = any(
+                not any(
+                    o.line.vertical == line.vertical
+                    and side * (o.line.axis - line.axis) > slack
+                    and o.line.start < high
+                    and o.line.end > low
+                    for o in bars
+                )
+                for side in (-1, 1)
+            )
+            kind = _between(sheet, line, low, high, sure=not edge)
             # Without a leaf, a piece of wall on both sides shows that this is no corridor.
             stubs = min(low - jambs[0], jambs[1] - high) > 0.03 * ppm
-            if kind in ("door", "window") or kind and stubs:
+            if kind in ("door", "leaf", "window") or kind and stubs:
                 a, b = sorted((tip, other.axis))
                 piece = Line(line.vertical, line.axis, a, b, line.thickness)
                 found.append(_Bar(piece, [(kind, low, high)]))
@@ -489,15 +532,15 @@ def _openings(floor, bars, ppm):
             nx, ny = (0.35, 0) if bar.line.vertical else (0, 0.35)
             sides = [orient._room(floor, x + s * nx, y + s * ny) is not None for s in (-1, 1)]
             if all(sides):
-                kind = "door" if kind == "door" else "passage"
-            elif kind != "door":
+                kind = "door" if kind in ("door", "leaf") else "passage"
+            elif kind not in ("door", "leaf"):
                 kind = "window" if kind in ("window", "sill") or width > 1.6 else "blank"
             entry |= kind == "door" and not all(sides)
             found.append([index, kind, offset, width])
     openings = []
     for index, kind, offset, width in found:
-        if kind == "blank":
-            kind = "passage" if entry else "door"
+        if kind in ("blank", "leaf"):
+            kind = ("window" if kind == "leaf" else "passage") if entry else "door"
             entry = True
         window = kind == "window"
         openings.append(
@@ -525,12 +568,15 @@ def read(ink, scale, width_m):
         pieces, fallback = vision._rooms(lines, bounds)
         if fallback:
             return None
-        traced.append((left, top, bars, bounds, vision._compact(pieces)))
+        # Walls that close no room show that one is missing.
+        inside = sum(bar.line.length for bar in _trimmed(bars, pieces, 2))
+        open_ = inside < (1 - UNEXPLAINED) * sum(line.length for line in lines)
+        traced.append((left, top, bars, bounds, vision._compact(pieces), open_))
     if not traced:
         return None
-    ppm = max(bounds[2] - bounds[0] for *_, bounds, _ in traced) / width_m
+    ppm = max(bounds[2] - bounds[0] for *_, bounds, _, _ in traced) / width_m
     stacked = []
-    for index, (left, top, bars, (x, y, a, b), pieces) in enumerate(traced):
+    for index, (left, top, bars, (x, y, a, b), pieces, open_) in enumerate(traced):
         bars = _trimmed(bars, pieces, 2)
         names = {}
 
@@ -559,6 +605,8 @@ def read(ink, scale, width_m):
             px_per_m=ppm,
             source_box=[left + x, top + y, a - x, b - y],
         )
+        if open_:
+            floor["approximate"] = True
         floor["openings"] = _openings(floor, bars, ppm)
         floor["rooms"] = refine(255 - ink, floor, read_rooms(255 - ink, floor, index))
         for cell, hint in cues(ink, floor).items():
