@@ -112,6 +112,22 @@ class RoomReaderTests(unittest.TestCase):
         self.floor["openings"].append(dict(first, offset=3.1))
         self.assertEqual([r["kind"] for r in self.read(rooms)], ["hall", "other"])
 
+    def test_a_hall_does_not_take_the_name_of_the_stairs_beside_it(self):
+        # One open space of two pieces with the title of the stairs only.
+        rooms = [room("Oda 1", [0, 0, 1.8, 2]), room("Oda 1", [0, 2, 6, 1.9])]
+        self.floor["walls"] = [[0, 3.9, 6, 3.9, 0.16]]
+        door = {"kind": "door", "wall": 0, "offset": 1}
+        self.floor["openings"] = [door]
+        title = [reader._Label("stairs", "Merdiven", 120, 130, 270)]
+        self.assertEqual([r["kind"] for r in self.read(rooms, title)], ["stairs", "stairs"])
+        self.floor["openings"].append(dict(door, offset=4))
+        self.assertEqual([r["kind"] for r in self.read(rooms, title)], ["stairs", "hall"])
+        # The same for a living room, but only when the piece is as narrow as a corridor.
+        title = [reader._Label("living", "Salon", 120, 130, 270)]
+        self.assertEqual([r["kind"] for r in self.read(rooms, title)], ["living", "living"])
+        rooms[1]["rect"] = [0, 2.6, 6, 1.3]
+        self.assertEqual([r["kind"] for r in self.read(rooms, title)], ["living", "hall"])
+
     def test_short_ocr_confusion_requires_a_numbered_isolated_tag(self):
         code = reader._Word("08", 0, 0, 12, 8, 83)
         text = reader._Word("we", 16, 0, 12, 8, 95)
