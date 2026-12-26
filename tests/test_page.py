@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from planfilm.reader import page, room_reader
+from planfilm.reader import page, room_reader, vision
 from planfilm.reader.vision import analyze
 
 SCALE = 40  # pixels per metre of the printed plan
@@ -114,6 +114,28 @@ class PageTests(unittest.TestCase):
         np.testing.assert_array_equal(kept[y0:y1, x0:x1], house)
         kept[y0:y1, x0:x1] = 0
         self.assertEqual(int(kept.max()), 0)
+
+    def test_a_storey_drawn_larger_is_as_wide_as_the_one_under_it(self):
+        def floor(wide, deep, left):
+            return {
+                "walls": [[0, 0, wide, 0, 0.2], [0, 0, 0, deep, 0.2], [0, deep, wide, deep, 0.2]],
+                "rooms": [{"name": "Oda 1", "kind": "other", "rect": [0, 0, wide, deep]}],
+                "openings": [{"wall": 0, "kind": "window", "offset": wide / 2, "width": 1}],
+                "px_per_m": 40,
+                "source_box": [left, 10, wide * 40, deep * 40],
+            }
+
+        larger = {"floors": [floor(6, 7, 20), floor(7.2, 8.4, 500)]}
+        vision._same_size(larger)
+        ground = larger["floors"][0]
+        np.testing.assert_allclose(ground["rooms"][0]["rect"], [0, 0, 7.2, 8.4])
+        self.assertAlmostEqual(ground["openings"][0]["offset"], 3.6)
+        self.assertAlmostEqual(ground["px_per_m"] * 7.2, 240, places=3)
+        # A storey that is only wider hangs over, and a smaller one is set back.
+        for upper in (floor(7.2, 7, 500), floor(5, 6, 500)):
+            other = {"floors": [floor(6, 7, 20), upper]}
+            vision._same_size(other)
+            self.assertEqual(other["floors"][0], floor(6, 7, 20))
 
     def test_a_drawing_without_paragraphs_is_left_alone(self):
         ink = np.pad(plan(), 60)
