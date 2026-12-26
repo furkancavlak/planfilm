@@ -334,7 +334,7 @@ def _pergola(yard, roof):
     """Posts and beams over the table; posts at the wall too where a porch is behind it."""
     x, y, w, d = roof
     front = y + d - 0.3
-    count = max(2, math.ceil((w - 0.5) / 3.1) + 1)
+    count = max(2, math.ceil((w - 0.5) / 4.2) + 1)
     xs = [x + 0.12 + (w - 0.24) * i / (count - 1) for i in range(count)]
     behind = [(u - 0.1, u + a + 0.1) for u, v, a, b in (
         r["rect"] for r in yard.level["rooms"] if r["kind"] != "terrace") if abs(v + b - y) < 0.05]
@@ -377,7 +377,8 @@ def _small(yard, parts, ends, wall, edge, roof):
         yard.put("garden_boots", [(px, y + dy, 22) for dy in (0.95, 1.15, 0.5) for px in (x + w + 0.5, x - 0.5)])
     if "barrow" in parts:
         x, y, w, d = yard.path
-        far = [(roof[0] + roof[2] * k, roof[1] + roof[3] + 1.4, -24) for k in (0.6, 0.35, 0.85)] if roof else []
+        # Behind the place from which the film looks at the table, not in it.
+        far = [(roof[0] + roof[2] * k, roof[1] + roof[3] + 2.8, -24) for k in (0.6, 0.35, 0.85)] if roof else []
         far += [(x + w + 1.6, y + 5.2, -24), (x - 1.6, y + 7.6, 24), (x + w + 1.6, y + 3.6, -24)]
         yard.put("garden_barrow", far, z=GROUND + 0.01)
     if "lights" in parts:

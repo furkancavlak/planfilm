@@ -15,7 +15,7 @@ from planfilm.building import staging
 from planfilm.landscape import environments, explore_site, site_layout
 from planfilm.landscape import yard as yards
 
-from . import cinematography, edit
+from . import cinematography, edit, tour
 
 LAWN = -0.43
 ASPECT = 9 / 16
@@ -25,6 +25,7 @@ ROOMS = 5
 GARDEN_SHOT = 96  # each near view of a planned garden
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
+EDGE = 0.86  # radians from the aim at which a post is out of the 20 mm picture, with the slide
 NEAR_BLOOM = 1.6  # metres a climbing plant in the picture keeps from the lens
 TOTAL = 52  # seconds the rooms are stretched towards
 # The tree by the house may hide this share of the walls at most, in any view of it.
@@ -321,6 +322,58 @@ def stair(plan, frames, scene):
     return None
 
 
+def _drawn_up(item, subject):
+    """Whether this is a chair of the table or desk itself."""
+    (x, y, w, d), (a, b, c, e) = item["rect"], subject["rect"]
+    return item["kind"] == "chair" and subject["kind"] in ("table", "desk") and max(a - x - w, x - a - c, b - y - d, y - b - e) < 0.6
+
+
+def _seats(level, subject, eye, yaw, behind, lens=30):
+    """Share of the picture's width that seats and beds take: seen from behind, or from the front.
+
+    The chairs drawn up to the subject belong to it and do not count."""
+    half = math.atan(18 / lens)
+    a, b, c, e = subject["rect"]
+    reach = math.dist(eye[:2], (a + c / 2, b + e / 2))
+    taken = []
+    for item in level.get("items", []):
+        if item is subject or item["kind"] not in ("sofa", "chair", "bed", "single") or item.get("mount") == "ceiling":
+            continue
+        x, y, w, d = item["rect"]
+        if _drawn_up(item, subject):
+            continue
+        front = cinematography._front(item)
+        away = (eye[0] - x - w / 2, eye[1] - y - d / 2)
+        if front is None or (front[0] * away[0] + front[1] * away[1] <= 0) != behind or math.hypot(*away) > reach + 1.5:
+            continue
+        turns = [math.remainder(math.atan2(px - eye[0], -(py - eye[1])) - math.radians(yaw), 2 * math.pi)
+                 for px in (x, x + w) for py in (y, y + d)]
+        if max(turns) - min(turns) < math.pi:
+            taken.append((max(-half, min(turns)), min(half, max(turns))))
+    share, end = 0.0, -half
+    for a, b in sorted(taken):
+        share += max(0.0, b - max(a, end))
+        end = max(end, b)
+    return share / (2 * half)
+
+
+def _hidden(level, subject, eye):
+    """Whether a piece higher than the subject stands between it and the lens."""
+    a, b, c, e = subject["rect"]
+    for item in level.get("items", []):
+        if item is subject or item["kind"] == "rug" or item.get("mount") == "ceiling":
+            continue
+        if (item.get("tall") or cinematography.HEIGHT.get(item["kind"], 0.8)) < 0.75:
+            continue
+        x, y, w, d = item["rect"]
+        if _drawn_up(item, subject) or (a < x + w / 2 < a + c and b < y + d / 2 < b + e):  # or it stands on the subject
+            continue
+        for u, v in ((a + c * i, b + e * k) for i in (0.2, 0.5, 0.8) for k in (0.2, 0.5, 0.8)):
+            if tour._clip_interval(eye[:2], (u, v), (x, y), (x + w, y + d)) is not None:
+                return True
+    return False
+
+
 def close_up(plan, frames, scene, rooms):
     """A near look at a table, a desk or a bed, from another side than its room's shot."""
     best = None
@@ -333,8 +386,8 @@ def close_up(plan, frames, scene, rooms):
             x, y, w, d = item["rect"]
             aim = (x + w / 2, y + d / 2)
             index = cinematography._room_at(level, *aim)
-            if index is None:
-                continue
+            if index is None or (item["kind"] == "coffee" and level["rooms"][index]["kind"] == "bedroom"):
+                continue  # what stands at a bed is a bench
             taken = [s for s in rooms if (s.floor, s.room) == (floor, index)]
             for angle in range(0, 360, 15):
                 a = math.radians(angle)
@@ -343,7 +396,7 @@ def close_up(plan, frames, scene, rooms):
                 if any(abs(math.remainder(yaw - edit.pose(s, 0).yaw, 360)) < 40 for s in taken):
                     continue
                 edge = abs(out[0]) * w / 2 + abs(out[1]) * d / 2
-                for reach in (1.5, 1.9):
+                for reach in (0.9, 1.2, 1.5, 1.9):
                     eye = tuple(c + o * (edge + reach) for c, o in zip(aim, out)) + (base + 1.3,)
                     if edit._crosses_wall(level, eye, (*aim, 0), 0.05):
                         continue
@@ -358,7 +411,12 @@ def close_up(plan, frames, scene, rooms):
                     ):
                         continue
                     seen = cinematography.assess(level, local[len(local) // 2], yaw, 30, level["rooms"][index])
-                    score = (list(CLOSE).index(item["kind"]) * 0.15 + floor * 0.1 + seen["blank"], angle, reach)
+                    small = 1.0 if max(w, d) < 0.7 else 0.0  # a side table is no subject of its own
+                    if any(_hidden(level, item, p) for p in (local[0], local[-1])):
+                        continue
+                    ends = [(edit._shift(edit.pose(shot, i).eye, 0, 0, -base), edit.pose(shot, i).yaw) for i in (0, frames - 1)]
+                    backs, fronts = max(_seats(level, item, *e, True) for e in ends), min(_seats(level, item, *e, False) for e in ends)
+                    score = (list(CLOSE).index(item["kind"]) * 0.15 + floor * 0.1 + seen["blank"] + small + 2 * backs - 0.3 * fronts, angle, reach)
                     if best is None or score < best[0]:
                         best = score, shot
     return best and best[1]
@@ -481,8 +539,8 @@ def garden(plan, scene):
         found = [i["rect"] for i in laid["items"] if i["kind"] == kind]
         return [sum(r[k] + r[k + 2] / 2 for r in found) / len(found) for k in (0, 1)] if found else None
 
-    def shot(title, eye, target, lens):
-        start = edit._moved(eye, target, "slide", 0.5)
+    def shot(title, eye, target, lens, way=0.5):
+        start = edit._moved(eye, target, "slide", way)
         half = [(b - a) / 2 for a, b in zip(start[0], start[1])]
         start = [edit._shift(p, *(-v for v in half)) for p in start]
         return edit._build(0, title, "exterior", "slide", GARDEN_SHOT, start, lens, outside=True,
@@ -503,20 +561,34 @@ def garden(plan, scene):
         eyes = [(centre - inner * w * k / 100, table[1] + back, 1.25 + (back - 2.75) * 0.28)
                 for back in (2.75, 3.1, 3.5, 4.0, 4.5) for k in (28, 20, 36, 10, 44, 0, -10, -20, -30, -40)]
         posts = laid["pergola"]["posts"] if laid["pergola"] else []
+        # From the middle between two posts neither stands in the picture.
+        front = sorted(p[0] for p in posts if p[1] > table[1])
+        views = [(eye, aim) for eye in eyes]
+        views += [((x, table[1] + back, 1.25 + (back - 2.75) * 0.28), (x + (aim[0] - x) * turn, *aim[1:]))
+                  for a, b in zip(front, front[1:]) if b - a > 1.5
+                  for back in (2.75, 2.5, 2.3, 3.1) for turn in (1.0, 0.7, 0.4)
+                  for x in ((a + b) / 2, (a + b) / 2 - 0.3, (a + b) / 2 + 0.3)]
 
         blooms = [(*(a + (b - a) * k / 4 for a, b in zip(p, q)), thick) for path, thick, _ in laid["vines"]
                   for p, q in zip(path, path[1:]) for k in range(5)]
 
-        def aside(eye, point):
+        def aside(eye, point, aim):
             return abs(math.remainder(_heading(eye, point) - _heading(eye, aim), 2 * math.pi))
 
-        def screened(eye):
+        def screened(view):
             """How far posts stand into the middle of the picture and flowers hang before the lens; near places first."""
+            eye, aim = view
             close = max((NEAR_BLOOM + thick - math.dist(eye, (x, y, z)) for x, y, z, thick in blooms
-                         if aside(eye, (x, y)) < 0.85 and abs(z - eye[2]) < 0.6 * math.dist(eye[:2], (x, y)) + thick), default=0)
-            return round(sum(max(0.0, 0.55 - aside(eye, post)) for post in posts) * 4 + max(0, close) * 6 + eye[1] - table[1])
+                         if aside(eye, (x, y), aim) < 0.85 and abs(z - eye[2]) < 0.6 * math.dist(eye[:2], (x, y)) + thick), default=0)
+            reach = math.dist(eye[:2], table)
+            stand = sum(
+                # Before the table a post cuts the picture wherever it stands; behind it, only in the middle.
+                2 + (EDGE - turn) * 12 if near and turn < EDGE else max(0.0, 0.55 - turn) * 4
+                for post in posts for near in [math.dist(eye[:2], post) < reach] for turn in [aside(eye, post, aim)]
+            )
+            return round(stand + max(0, close) * 12 + eye[1] - table[1] + abs(aim[0] - centre), 2)
 
-        options.append([("Bahçe sofrası", eye, aim, 20) for eye in sorted(eyes, key=screened)])
+        options.append([("Bahçe sofrası", *view, 20, 0.36) for view in sorted(views, key=screened)])
     for choices in options:
         # A lens that stands in a pot or a lounger looks for another place.
         for choice in choices:
@@ -544,7 +616,7 @@ def generated(plan):
     edges = [1, edit.PLAN_SETTLE, 122, 146, 190, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *BEATS), edges, edges[1:])]
     cuts = [edit._plan_setup(site, 1, *slices[0])]
-    old = {s.title: s for s in edit._build_setups(plan, site, 2, slices[1:], staging.enabled(plan))}
+    old = {s.title: s for s in edit._build_setups(plan, site, 2, slices[1:], staging.enabled(plan), side)}
     slide, pull = edit.AMOUNTS[True]["slide"], edit.AMOUNTS[True]["pull"]
     beats = [
         _outside(site, 2, "Duvarlar yükseliyor", "build", *slices[1],

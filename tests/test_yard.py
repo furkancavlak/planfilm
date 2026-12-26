@@ -183,6 +183,14 @@ class Yard(unittest.TestCase):
                 # The climber on the pergola's corner post, up to the height of the lens, hangs not right before it.
                 corner = [p[:2] for p in plan["yard"]["vines"][-3][0]]
                 self.assertGreater(min(math.dist(e, p) for e in eyes[8:] for p in corner), 1.2)
+                # No post of the pergola stands between the lens and the table.
+                table = next(i["rect"] for i in plan["yard"]["items"] if i["kind"] == "garden_table")
+                for i in range(0, shots[1].frames, 12):
+                    pose = edit.pose(shots[1], i)
+                    for post in (plan["yard"]["pergola"] or {"posts": []})["posts"]:
+                        way = math.atan2(post[0] - pose.eye[0], pose.eye[1] - post[1]) - math.radians(pose.yaw)
+                        if math.dist(pose.eye[:2], post) < math.dist(pose.eye[:2], (table[0] + table[2] / 2, table[1] + table[3] / 2)):
+                            self.assertGreater(abs(math.remainder(way, 2 * math.pi)), 0.7)
         self.assertGreater(seen, 12)
 
 
