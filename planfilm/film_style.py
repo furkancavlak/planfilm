@@ -10,6 +10,7 @@ Pure standard library.
 """
 
 import json
+import statistics
 from pathlib import Path
 
 from planfilm.building import doors, footprint
@@ -32,7 +33,19 @@ PRESETS = {
         "opening": "staged",
         # Its models come with film_pack; without them the pieces are drawn by code.
         "pack": "akdeniz",
+        # A set that furnishes whole rooms, used when it and all its models are on this computer.
+        "full": "tasev",
     },
+}
+# The garden's parts as the owner switches them; "pool" is site.pool, the others site.without.
+GARDEN = {
+    "pool": ("Havuz", ("pool", "float")),
+    "rest": ("Dinlenme köşesi", ("loungers", "parasol", "swing")),
+    "dining": ("Yemek köşesi", ("dining", "pergola", "oven")),
+    "plants": ("Çiçek ve saksılar", ("pots", "flowers", "palms")),
+    "lights": ("Bahçe ışıkları", ("lights",)),
+    "pets": ("Köpek ve kedi", ("dog", "cat")),
+    "decor": ("Süs eşyaları", ("bicycle", "barrow", "boots")),
 }
 # Gardens that are laid out for the house when the furniture set has garden pieces.
 YARDS = ("avlu", "ege", "lavanta")
@@ -51,15 +64,27 @@ def clean(value):
     return value
 
 
+def pack(style):
+    """Furniture set of a ready-made choice on this computer."""
+    preset = PRESETS[style]
+    name = preset.get("full")
+    try:
+        if name in packs.available():
+            slots = packs.load({"pack": name})["slots"].values()
+            if len(packs.full({"pack": name}) or ()) == len({n for names in slots for n in names}) > 0:
+                return name
+    except (OSError, ValueError):
+        pass  # a broken set of one's own never stops the ready-made film
+    return preset["pack"]
+
+
 def enabled(plan):
     """True when the plan's edited film is the finished one."""
     return clean((plan or {}).get(KEY)) != PLAIN
 
 
-def dress(plan):
-    """The plan as its edited film is made: what the owner left open gets a value.
-
-    A plain film and a plan that already says everything come back unchanged."""
+def complete(plan):
+    """The plan with a value for every film choice its owner left open."""
     if not enabled(plan):
         return plan
     out = dict(plan)
@@ -76,6 +101,23 @@ def dress(plan):
                 {"name": "Adsız alan", "kind": "other", "rect": [round(v, 4) for v in rect]} for rect in spaces
             )]}
             out["floors"] = floors
+    return out
+
+
+def settled(plan):
+    """The plan to check and to save: ``dress`` without the pieces of a set that lays whole
+    rooms. Those exist only in the film; the saved plan keeps the owner's furniture."""
+    out = complete(plan)
+    return out if enabled(plan) and packs.full(out) else dress(plan)
+
+
+def dress(plan):
+    """The plan as its edited film is made: what the owner left open gets a value.
+
+    A plain film and a plan that already says everything come back unchanged."""
+    out = complete(plan)
+    if not enabled(plan):
+        return out
     records = packs.full(out)
     if records:
         out = arrange.dress(out, records)
@@ -99,32 +141,46 @@ def apply(plan, style="tasev"):
         return out
     out["look"] = {**(plan.get("look") or {}), **preset["look"]}
     out["opening"] = preset["opening"]
-    out.setdefault("pack", preset["pack"])
+    if "pack" not in out:
+        out["pack"] = pack(style)
     # The garden has its pool unless the plan says otherwise.
     out["site"] = {"pool": True, **(plan.get("site") or {})}
     return out
 
 
 # ---------------------------------------------------------------------------
-# How long a film takes. Seconds per frame measured with an RTX 4060 Ti; every film made on
-# this computer replaces them with its own (local/film-speed.json).
+# Sizes of the edited film and how long one takes. Seconds per frame of a whole film with an
+# RTX 4060 Ti, calculated from frames of every second shot of the sample house, plus the
+# start, the grading and the joining. The slower of two furniture sets counts. Every film
+# made on this computer replaces the number of its size (local/film-speed.json).
 
-SPEED = {"draft": 1.9, "final": 7.0}
+# Samples per pixel of the final film: adaptive sampling and denoising hide the rest, and
+# the photographed sky costs more per sample than the plain one.
+SAMPLES = 28
+# {size: (width, samples)}. "draft" (540p) and "final" (1080p) are the older names; saved
+# films, the command line and agents keep using them.
+SIZES = {"360p": (640, 12), "720p": (1280, SAMPLES), "1080p": (1920, SAMPLES), "4k": (3840, SAMPLES)}
+SPEED = {"draft": 1.9, "final": 5.4, "360p": 1.8, "720p": 3.2, "1080p": 5.4, "4k": 17.8}
 SPEED_FILE = Path(__file__).resolve().parent.parent / "local" / "film-speed.json"
+# Where a number comes from: a film of this size made here, a film of another size made
+# here, or the card named above.
+HERE, SCALED, CARD = "here", "scaled", "card"
 
 
 def speeds(path=None):
-    """{quality: (seconds per frame, measured on this computer)}"""
+    """{size: (seconds per frame, HERE, SCALED or CARD)}"""
     try:
         own = json.loads(Path(path or SPEED_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         own = {}
-    out = {}
-    for quality, usual in SPEED.items():
-        value = own.get(quality) if isinstance(own, dict) else None
-        good = type(value) in (int, float) and 0.05 < value < 600
-        out[quality] = (value, True) if good else (usual, False)
-    return out
+    own = own if isinstance(own, dict) else {}
+    own = {q: v for q, v in own.items() if q in SPEED and type(v) in (int, float) and 0.05 < v < 600}
+    # A slower or faster computer is so at every size.
+    ratio = statistics.median(v / SPEED[q] for q, v in own.items()) if own else 1
+    return {
+        q: (own[q], HERE) if q in own else (round(usual * ratio, 3), SCALED if own else CARD)
+        for q, usual in SPEED.items()
+    }
 
 
 def note_speed(quality, seconds, frames, path=None):
@@ -133,7 +189,7 @@ def note_speed(quality, seconds, frames, path=None):
     if quality not in SPEED or frames < 48:
         return
     try:
-        own = {k: v for k, (v, mine) in speeds(path).items() if mine}
+        own = {k: v for k, (v, basis) in speeds(path).items() if basis == HERE}
         own[quality] = round(seconds / frames, 3)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(own) + "\n", encoding="utf-8")
@@ -142,10 +198,8 @@ def note_speed(quality, seconds, frames, path=None):
 
 
 def estimate(frames, table):
-    """{quality: {minutes, measured}} of a film."""
-    return {q: dict(minutes=max(1, round(frames * s / 60)), measured=mine) for q, (s, mine) in table.items()}
-
-
-# Samples per pixel of the final film: adaptive sampling and denoising hide the rest, and
-# the photographed sky costs more per sample than the plain one.
-SAMPLES = 28
+    """{size: {minutes, basis, measured}} of a film; ``measured`` is a film of this size made here."""
+    return {
+        q: dict(minutes=max(1, round(frames * s / 60)), basis=basis, measured=basis == HERE)
+        for q, (s, basis) in table.items()
+    }

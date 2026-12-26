@@ -99,6 +99,7 @@
         <p id="outlineNotice" class="warning" role="status" hidden></p>
         <div id="filmStyle" class="film-style" role="group" aria-label="Film seçimi" hidden></div>
         <div id="filmPack" class="film-pack" aria-live="polite" hidden></div>
+        <p id="filmKept" class="film-kept" role="status" hidden></p>
         <!-- One decision per screen: choose, confirm, go on. Every choice still reaches the same request. -->
         <div id="wizard" class="wizard" data-at="1">
           <div class="wiz-head">
@@ -107,6 +108,7 @@
           </div>
           <div class="wiz-step" data-wiz="1" data-title="Mobilya yerleşimi">
             <p class="wiz-lead">Plandaki eşya yerleşimine bak. Uygunsa onayla.</p>
+            <p id="layoutNote" class="wiz-note" hidden>Filmde odalar taş ev takımıyla yeniden döşenir. Duvarlar, kapılar ve pencereler plandaki gibi kalır.</p>
             <div id="direction" class="direction" hidden></div>
             <div id="prefs" class="prefs">
               <label id="floorRow">Kat<select id="floor"></select></label>
@@ -144,15 +146,16 @@
           </div>
           <div class="wiz-step" data-wiz="7" data-title="Çekim ve özet" hidden>
             <label for="prompt" id="promptLabel">İstediğin sahneyi anlat</label>
-            <textarea rows="2" id="prompt" placeholder="Japandi mobilyalar, Ege bahçesi ve sinematik bir salon çekimi…" maxlength="1200"></textarea>
+            <textarea rows="2" id="prompt" placeholder="Salonu pencereye doğru göster…" maxlength="1200"></textarea>
             <div id="suggestions">
               <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
             </div>
             <div class="scene-head" id="filmHead"><strong>Film ayarları</strong><button id="autoScene">Metinden seç</button></div>
             <div class="choices" id="shot">
               <label id="kindRow">Çekim<select id="kind"></select></label>
-              <label>Kalite<select id="quality"></select></label>
+              <label id="qualityRow">Kalite<select id="quality"></select></label>
             </div>
+            <div id="filmSizes" class="film-sizes" role="group" aria-label="Film boyutu" hidden></div>
             <div id="sceneHint" aria-live="polite"></div>
             <p id="filmTime" class="look-detail" hidden></p>
             <div id="lookOpening" class="look-row" role="group" hidden></div>
@@ -163,6 +166,10 @@
             <div id="pack" hidden></div>
             <p id="aiWait" class="ai-wait" hidden></p>
             <p id="directNote" class="direct-note" hidden></p>
+          </div>
+          <div class="wiz-step" data-wiz="8" data-title="Bahçe" hidden>
+            <p class="wiz-lead">Evin önünde ne olsun? Hepsi açık gelir, istemediğini kapat.</p>
+            <div id="garden" class="garden" role="group" aria-label="Bahçe"></div>
           </div>
           <p id="sceneLook" class="wiz-mode" hidden><span id="lookMode"></span></p>
           <div class="wiz-nav">

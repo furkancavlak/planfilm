@@ -9,7 +9,7 @@ from pathlib import Path
 
 from planfilm.agents.contract import ROOT, VIEWS, digest, inspect, read_plan, require
 from planfilm.reader.vision import trace
-from .engine import QUALITIES, TOUR_QUALITIES, find_blender, render, render_tour, write
+from .engine import EDIT_QUALITIES, QUALITIES, find_blender, render, render_tour, write
 from .film_style import CHOICES as FILM_STYLES
 
 
@@ -32,7 +32,8 @@ def cli():
     tour = sub.add_parser("tour", help="Plandan mimari sunum veya keşif turu üret")
     tour.add_argument("plan", type=Path)
     tour.add_argument("--out", type=Path, required=True)
-    tour.add_argument("--quality", choices=TOUR_QUALITIES, default="draft")
+    tour.add_argument("--quality", choices=EDIT_QUALITIES, default="draft",
+                      help="draft veya final; kurgu filminde ayrıca 360p, 720p, 1080p ve 4k")
     tour.add_argument("--revision", help="Yalnızca gözden geçirilen SHA-256 sürümünü üret")
     mode = tour.add_mutually_exclusive_group()
     mode.add_argument("--exterior", action="store_true", help="Bitmiş evin çevresinde 5 sn çekim")
