@@ -15,6 +15,7 @@ from pathlib import Path
 from planfilm.building import footprint
 from planfilm.furniture import arrange, packs, styling
 from planfilm.landscape import yard
+from planfilm.shared import orient
 
 KEY = "film"
 PLAIN = "sade"
@@ -78,7 +79,9 @@ def dress(plan):
             out["floors"] = floors
     records = packs.full(out)
     if records:
-        out = arrange.dress(out, records)
+        # The rooms, their walls and the garden are laid in the frame they are built in:
+        # the front door towards the street, on whichever side the drawing has it.
+        out = arrange.dress(orient.canonical(out)[0], records)
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
     # Seating groups get the rug and the armchair a finished room has.
