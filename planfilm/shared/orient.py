@@ -177,6 +177,11 @@ class Frame:
                 for key in ("eye", "target"):
                     if key in camera:
                         camera[key] = self._list(camera[key])
+        shots = result.get("edit")
+        for shot in (shots.get("setups") or []) if isinstance(shots, dict) else []:
+            for key in ("eye", "target"):
+                if isinstance(shot, dict) and key in shot:
+                    shot[key] = self._list(shot[key])
         tour = result.get("tour")
         if isinstance(tour, dict):
             if isinstance(tour.get("path"), list):

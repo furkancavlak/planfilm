@@ -20,6 +20,7 @@ from .placement import Floor, middle
 
 FIXED = ("paint", "tiles")  # part of the wall: shown with its piece, but it does not move
 CURTAIN = 0.3  # kept free beside a window
+LONG = 1.2  # metres to spare beside a picture on a wall that still looks empty
 SHADES = {"master": "9fa88f", "children": "b8c7c4", "guest": "5c7584", "living": "d6bfa6", "laundry": "aab39c"}
 
 
@@ -179,14 +180,15 @@ def dress(level, records, roles):
         # A picture hangs again only when every other one already does.
         times = [s["image"] for s in walls.out if s["type"] == "art"]
         for image in (["t7", "t8"] if role == "children" else sorted(singles, key=times.count)):
-            if len(have) >= count:
+            if len(have) >= count + 2:
                 break
             if any(s.get("image") == image for s in have):
                 continue
             wide = image == "t3"
             spot = _bare(walls, r, 1.05 if wide else 0.62, 0.72 if wide else 0.86)
-            if spot:
-                side, c = spot
+            # Past the usual number only a long empty wall gets one more.
+            if spot and (len(have) < count or spot[0] > LONG):
+                _, side, c = spot
                 have.append(walls.hang("art", r, side, c, 1.05 if wide else 0.62, 0.72 if wide else 0.86, 1.25, image=image))
     out = _paint(walls, roles, kinds) + walls.out
     for spec in out:
@@ -198,7 +200,7 @@ def dress(level, records, roles):
 
 
 def _bare(walls, room, width, height):
-    """The widest free stretch of a room's walls for one picture, or None."""
+    """(length to spare, side, middle) of the widest free stretch for one picture, or None."""
     best = None
     for name in "NESW":
         side = walls.side(room, name)
@@ -215,7 +217,7 @@ def _bare(walls, room, width, height):
             for r in runs + [run]:
                 if r and (best is None or r[-1] - r[0] > best[0]):
                     best = r[-1] - r[0], side, (r[0] + r[-1]) / 2
-    return best and best[1:]
+    return best
 
 
 def _tiles(walls, room, side, low, high, z0, z1, image, host):

@@ -608,14 +608,9 @@ def _planned(model, planting, rng, site, yard, levels, before):
     blend_yard.lawn(model, site.bounds, yard, LAWN_Z)
     blend_yard.build(model, yard)
     grove(model, site)
-    min_x, min_y, max_x, front = site.bounds
     model.collection("09 | Perennial borders")
-    for i in range(36):
-        x = min_x - 4 + i * (max_x - min_x + 8) / 35
-        planting.shrub(x, min_y - rng.uniform(2.8, 4.6), rng.uniform(0.75, 1.25), "estate_shrub" if i % 3 else "estate_sage")
-    for x in (min_x - 2.1, max_x + 2.1):
-        for j in range(math.ceil((front - 2.4 - min_y + 3.1) / 0.91)):
-            planting.shrub(x + rng.uniform(-0.38, 0.38), min_y - 3.1 + j * 0.91, rng.uniform(0.74, 1.18), "estate_shrub" if j % 2 else "estate_sage")
+    for x, y, radius, light in ground.hedge(levels[0], rng):
+        planting.shrub(x, y, radius, "estate_sage" if light else "estate_shrub")
     planting.build(model)
     _beds(model, rng, planting.roots)
     blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z, [*ground.taken(yard), *yard["beds"]])

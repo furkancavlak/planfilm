@@ -240,14 +240,14 @@ class Request(unittest.TestCase):
         agents.validate(plan)
         settings = brief.prepare(AVLU, "", {"film": "tasev"})["settings"]
         self.assertEqual(settings["kind"], "edit")
-        self.assertEqual(set(settings["time"]), {"draft", "final"})
+        self.assertEqual(set(settings["time"]), set(film_style.SPEED))
 
     def test_own_choices_get_the_same_film(self):
         result = brief.prepare(AVLU, "", {"kind": "edit"})
         self.assertNotIn("film", result["plan"])
         self.assertIsNone(result["settings"]["film"])
         self.assertEqual(result["plan"]["opening"], "staged")
-        self.assertEqual(set(result["settings"]["time"]), {"draft", "final"})
+        self.assertEqual(set(result["settings"]["time"]), set(film_style.SPEED))
         own = {**AVLU, "furnishing": "japandi"}
         self.assertNotIn("pack", brief.prepare(own, "", {"kind": "edit"})["plan"])
         self.assertNotIn("opening", brief.prepare(AVLU, "", {"kind": "walk"})["plan"])
@@ -271,7 +271,7 @@ class Request(unittest.TestCase):
 
     def test_offer(self):
         offer = brief.film_offer(AVLU)
-        self.assertEqual(offer["frames"], edit.frames(film_style.dress(AVLU)))
+        self.assertEqual(offer["frames"], edit.frames(film_style.dress(styled())))
         self.assertGreater(offer["time"]["final"]["minutes"], offer["time"]["draft"]["minutes"])
         self.assertNotIn("sade", brief.film_catalog())
 
@@ -280,13 +280,13 @@ class Speed(unittest.TestCase):
     def test_own_films_replace_the_usual_speed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "local" / "speed.json"
-            self.assertEqual(film_style.speeds(path)["draft"], (film_style.SPEED["draft"], False))
+            self.assertEqual(film_style.speeds(path)["draft"], (film_style.SPEED["draft"], film_style.CARD))
             film_style.note_speed("draft", 480, 240, path)
-            self.assertEqual(film_style.speeds(path)["draft"], (2.0, True))
+            self.assertEqual(film_style.speeds(path)["draft"], (2.0, film_style.HERE))
             film_style.note_speed("draft", 5, 10, path)  # a test clip says nothing about a film
-            self.assertEqual(film_style.speeds(path)["draft"], (2.0, True))
+            self.assertEqual(film_style.speeds(path)["draft"], (2.0, film_style.HERE))
             path.write_text("{broken", encoding="utf-8")
-            self.assertFalse(film_style.speeds(path)["draft"][1])
+            self.assertEqual(film_style.speeds(path)["draft"][1], film_style.CARD)
 
 
 class Pack(unittest.TestCase):

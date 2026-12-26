@@ -386,7 +386,12 @@ class Floor:
             return False
         if a["kind"] not in FLAT and gap <= 0 and self._tucked(a, b):
             return False
-        return depth(corners(a), corners(b)) > (TOUCH if gap <= 0 else -gap)
+        limit = TOUCH if gap <= 0 else -gap
+        if a.get("group") is not None and a.get("group") == b.get("group"):
+            rims = [self.record(p).get("counter") for p in (a, b)]
+            if all(rims):  # units under one worktop: their feet may stand in each other
+                limit = TOUCH + max(map(sum, (r[1:] for r in rims)))
+        return depth(corners(a), corners(b)) > limit
 
     def _tucked(self, a, b):
         """A chair pushed under its own table."""
