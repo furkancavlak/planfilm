@@ -14,10 +14,11 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from . import packs, upholstery
+from . import packs, placement, upholstery
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()
+_STOOD = {}  # measured piece -> how it differs from the plan, None when it does not
 
 
 def say(line):
@@ -98,12 +99,27 @@ def template(pack, name, materials=None):
     high = Vector((max(xs), max(ys), max(zs)))
     mesh.transform(Matrix.Translation(-Vector(((low.x + high.x) / 2, (low.y + high.y) / 2, low.z))))
     mesh.name = "Pack | " + name
+    if spec.get("tone"):
+        _tone(mesh, spec["tone"])
     for mat in mesh.materials:
         if mat and any(part.lower() in mat.name.lower() for part in spec.get("glow", [])):
             _glow(mat, False)
     _remove([o for o in bpy.data.objects if o not in before])
     _TEMPLATES[name] = dict(mesh=mesh, size=tuple(high - low), triangles=triangles)
     return _TEMPLATES[name]
+
+
+def _tone(mesh, tone):
+    """Shift the hue (0.5 keeps it), saturation and brightness of a model's own pictures."""
+    for mat in mesh.materials:
+        bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat and mat.node_tree else None
+        links = bsdf.inputs["Base Color"].links if bsdf else ()
+        if links:
+            source, node = links[0].from_socket, mat.node_tree.nodes.new("ShaderNodeHueSaturation")
+            for key, value in zip(("Hue", "Saturation", "Value"), tone):
+                node.inputs[key].default_value = value
+            mat.node_tree.links.new(source, node.inputs["Color"])
+            mat.node_tree.links.new(node.outputs[0], bsdf.inputs["Base Color"])
 
 
 def _upholster(mesh, spec, materials):
@@ -262,6 +278,45 @@ def place(model, level, index, item, w, d, room):
     return True
 
 
+def exact(model, item):
+    """A piece the arranger chose and measured: it stands as the item says, or not at all."""
+    name = item["model"]
+    info = template(model.pack, name, model.materials) if model.pack and name in model.pack["assets"] else None
+    if info is None:
+        say(f"piece {name} missing, its place stays free")
+        return None
+    x, y, w, d = item["rect"]
+    turn = item.get("yaw", item.get("rotation", 0))
+    k = item.get("scale", 1.0)
+    size = [k * v for v in item.get("stretch") or (1, 1, 1)]
+    matrix = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0))) @ Matrix.Rotation(-math.radians(turn), 4, "Z")
+    obj = _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+    if "tall" in item:
+        points = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        _STOOD[_place(item)] = placement.astray(item, [(p.x, -p.y, p.z) for p in points])
+    return obj
+
+
+def _place(item):
+    return item["model"], *item["rect"]
+
+
+def audit(items, room=lambda item: ""):
+    """Stop before the first frame when a measured piece is not in the scene as planned."""
+    wrong = []
+    for item in items:
+        if item.get("model") and "tall" in item:
+            text = _STOOD.get(_place(item), "sahnede yok")
+            if text:
+                wrong.append(f"{room(item)} {item['model']} {text}".strip())
+    _STOOD.clear()
+    if wrong:
+        more = f" (ve {len(wrong) - 3} parça daha)" if len(wrong) > 3 else ""
+        line = "; ".join(wrong[:3]) + more
+        print(packs.MISMATCH, line, flush=True)
+        raise RuntimeError("The scene differs from the plan: " + line)
+
+
 def _screen(model, slot_w, w, h):
     """The code-built TV on top of a model TV unit (as blend_furniture.build draws it).
 
@@ -305,6 +360,8 @@ def _hang(model, slot, x, y, ceiling, lowest, footprint, index=None):
 
 def pendant(model, x, y, start, ceiling, size):
     """Replace the lighting section's pendant over a table (size 0.49) or an island (0.32)."""
+    if model.pack.get("rooms") == "full":
+        return True  # the arranger has hung the lamps of its tables itself
     slot = "island_pendant" if size < 0.4 else "pendant"
     # The code globe ends 0.21 m under ``start``; a model hangs no lower (walk clearance).
     return _hang(model, slot, x, y, ceiling, start - 0.21, 1.2 if slot == "pendant" else 0.8)

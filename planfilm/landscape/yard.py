@@ -1,0 +1,578 @@
+"""A garden that fits itself to the house. Pure data, no Blender.
+
+``lay(plan, records)`` looks at the outline of the ground floor and at the front door and
+plans what stands before the front: a terrace with loungers, a parasol and a pool on the
+roomier side of the walk, a table under a pergola on the other, then pots, beds and the small
+things that make a garden look lived in. Every piece goes down only where it has room: not
+before a door, not on the walk, not in another piece. What finds no place is left out.
+
+The owner's wishes are in the plan's ``site``: ``pool`` false for no pool, ``garden`` false for
+no garden at all, ``without`` a list of single parts (``PARTS``). Plan metres, x to the
+right, positive y to the street; heights from the ground floor's boards.
+"""
+
+import math
+
+from planfilm.furniture import placement
+
+GROUND = -0.43
+PAVED = GROUND + 0.055  # top of the terraces
+WATER = -0.51
+PARTS = {
+    "pool": "Havuz", "float": "Deniz yatağı", "loungers": "Şezlonglar", "parasol": "Şemsiye", "swing": "Salıncak",
+    "dining": "Bahçe masası", "pergola": "Pergola", "oven": "Taş fırın", "bicycle": "Bisiklet", "dog": "Köpek",
+    "cat": "Kedi", "barrow": "El arabası", "boots": "Çizmeler", "pots": "Saksılar", "flowers": "Çiçekler",
+    "palms": "Palmiyeler", "lights": "Işıklar",
+}
+# The ground is level this far beside the house (site_layout.rise).
+REACH = 2.2
+COPING = 0.36
+CANOPY = 1.46  # radius of the open parasol
+FACE = 0.3  # from the edge of a room to the outside of its stone wall, and a little air
+TERRACE, DINING = 2.8, 4.2  # depth of the two paved places
+STEPS = 0.78
+POOL = (2.8, 6.4)
+PERGOLA = 6.5
+# Length of a table and how many chairs stand on each long side.
+TABLES = ((2.5, 3), (1.8, 2), (1.3, 1))
+TABLE_DEEP, CHAIR = 0.95, 0.72
+WALK = 0.7
+VIEW = 5.0, 0.4  # nothing tall this far out before a door or deep window, and this much wider than it
+
+
+def wanted(plan):
+    """The parts the owner wants."""
+    site = plan.get("site") if isinstance(plan.get("site"), dict) else {}
+    if site.get("garden") is False:
+        return set()
+    out = set(PARTS) - {str(v) for v in site.get("without") or ()}
+    if site.get("pool") is False:
+        out.discard("pool")
+    if "pool" not in out:
+        out.discard("float")
+    if "dining" not in out:
+        out.discard("pergola")
+    return out
+
+
+def entrance(plan):
+    """(x, y, width) of the front door on the ground floor, or None."""
+    index = (plan.get("tour") or {}).get("entry")
+    doors = placement.openings(plan["floors"][0])
+    if type(index) is not int or not 0 <= index < len(doors) or not doors[index].flat or doors[index].slant:
+        return None
+    door = doors[index]
+    return (door.low + door.high) / 2, door.line, door.high - door.low
+
+
+class Yard:
+    """The ground before the house and the rules for putting a piece on it."""
+
+    def __init__(self, plan, records, entry):
+        self.level, self.records = plan["floors"][0], records
+        self.rooms = [r["rect"] for r in self.level["rooms"]]
+        self.left = min(r[0] for r in self.rooms)
+        self.right = max(r[0] + r[2] for r in self.rooms)
+        self.front = max(r[1] + r[3] for r in self.rooms)
+        self.rear = min(r[1] for r in self.rooms)
+        x, y, door = entry
+        porch = next((r["rect"] for r in self.level["rooms"] if r["kind"] == "terrace"
+                      and abs(r["rect"][1] - y) < 0.2 and r["rect"][0] <= x <= r["rect"][0] + r["rect"][2]), None)
+        wide = min(porch[2] if porch else max(1.65, door + 0.28), 2.4)
+        start = (porch[1] + porch[3] if porch else y)
+        self.door = x
+        self.steps = (x - wide / 2 - 0.3, start, wide + 0.6, STEPS)
+        if porch:
+            self.steps = (porch[0] - 0.3, start, porch[2] + 0.6, STEPS)
+        self.path = (x - (wide + 0.18) / 2, start + STEPS, wide + 0.18, max(self.front + 9.5, start + STEPS + 7) - start - STEPS)
+        self.zones = [zone for zone, _ in placement.zones(self.level)]
+        self.pool = None
+        self.paving = []
+        self.items = []
+
+    def wall(self, x0, x1):
+        """How far the house comes forward between two places; so do steps that take much of them."""
+        x, _, w, _ = self.steps
+        rects = [*self.rooms, self.steps] if min(x1, x + w) - max(x0, x) > 0.7 else self.rooms
+        return max((y + d for x, y, w, d in rects if x < x1 - 0.01 and x + w > x0 + 0.01), default=None)
+
+    def shape(self, item):
+        return placement.corners(item)
+
+    def free(self, item, gap=0.04):
+        """Whether a piece may stand there."""
+        shape = self.shape(item)
+        x0, y0, x1, y1 = placement.box(shape)
+        if x0 < self.left - REACH - 0.6 or x1 > self.right + REACH + 0.6 or y1 > self.path[1] + self.path[3]:
+            return False
+        solid = [(r, 0.1) for r in self.rooms] + [(self.steps, 0.02), (self.path, 0.02)]
+        if self.pool and item["kind"] != "garden_float":
+            x, y, w, d = self.pool
+            solid.append(((x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING), -0.12))
+        for (x, y, w, d), room in solid:
+            if placement.depth(shape, placement.rect(x - room, y - room, x + w + room, y + d + room)) > 0:
+                return False
+        if any(placement.depth(shape, zone) > 0 for zone in self.zones):
+            return False
+        if item["kind"] == "garden_parasol" and _pokes(item, self.rooms):
+            return False
+        return all(placement.depth(shape, self.shape(other)) < -gap for other in self.items if not other.get("high"))
+
+    def item(self, kind, x, y, yaw=0.0, size=None, z=PAVED, **more):
+        """A piece of ``kind``; its model is the set's first of that kind."""
+        names = sorted((r["rank"][kind], n) for n, r in self.records.items() if kind in r["types"])
+        if size is None and not names:
+            return None
+        out = {"kind": kind, "rotation": 0, "yaw": yaw, "z": z, **more}
+        if size is None:
+            out["model"] = names[more.get("pick", 0) % len(names)][1]
+            size = self.records[out["model"]]["size_m"]
+        k = out.get("scale", 1.0)
+        w, d = size[0] * k, size[1] * k
+        out["rect"] = [round(x - w / 2, 4), round(y - d / 2, 4), round(w, 4), round(d, 4)]
+        out["tall"] = round(size[2] * k, 4)
+        return out
+
+    def put(self, kind, spots, gap=0.04, **more):
+        """The piece at the first of ``spots`` (x, y, yaw) with room for it, or None."""
+        for x, y, yaw in spots:
+            item = self.item(kind, x, y, yaw, **more)
+            if item is None:
+                return None
+            if self.free(item, gap):
+                self.items.append(item)
+                return item
+        return None
+
+
+def _pokes(item, rooms):
+    """Whether an open parasol reaches into the wall of the house."""
+    x, y = placement.middle(item)
+    return any(math.hypot(max(u - x, 0, x - u - w), max(v - y, 0, y - v - d)) < CANOPY + FACE - 0.05 for u, v, w, d in rooms)
+
+
+def _near(middle, low, high, step=0.15):
+    """Places between two ends, the ones nearest to ``middle`` first."""
+    if high < low:
+        return []
+    count = int((high - low) / step) + 1
+    return sorted((low + (high - low) * i / max(1, count - 1) for i in range(count)), key=lambda v: abs(v - middle))
+
+
+def _sides(yard, parts):
+    """((x0, x1) of the pool's place, (x0, x1) of the table's place); None without room."""
+    left = (yard.left - REACH, yard.path[0] - 0.12)
+    right = (yard.path[0] + yard.path[2] + 0.12, yard.right + REACH)
+    big, small = sorted((left, right), key=lambda s: s[0] - s[1])
+    least, table = POOL[0] + 2 * COPING, TABLES[-1][0] + 1.6
+    if big[1] - big[0] < least:
+        return None, None
+    if "dining" not in parts:
+        return big, None
+    if small[1] - small[0] >= table:
+        return big, small
+    if big[1] - big[0] < least + table + 0.4:
+        return big, None
+    # Both on one side: the table keeps the wall by the door, the pool goes to the outer end.
+    share = max(table, min(4.6, (big[1] - big[0] - 0.4) * 0.45))
+    if big is right:
+        return (big[0] + share + 0.4, big[1]), (big[0], big[0] + share)
+    return (big[0], big[1] - share - 0.4), (big[1] - share, big[1])
+
+
+def _pave(yard, x0, x1, end, name):
+    """Paving from every part of the wall to one straight edge."""
+    cuts = sorted({x0, x1, *(v for x, _, w, _ in [*yard.rooms, yard.steps] for v in (x, x + w) if x0 < v < x1)})
+    base = yard.wall(x0, x1)
+    for a, b in zip(cuts, cuts[1:]):
+        start = yard.wall(a, b)
+        start = base if start is None else max(start, base - 3.0)
+        if b - a > 0.02 and end - start > 0.05:
+            yard.paving.append({"rect": [round(v, 4) for v in (a, start, b - a, end - start)], "name": name})
+
+
+def _water(yard, parts, place):
+    """The terrace before the wall and the pool before the terrace."""
+    a, b = place
+    wide = min(POOL[1], b - a - 2 * COPING - 0.3)
+    deep = 3.3 if wide > 4 else 2.8
+    x = max(a + COPING, min((a + b) / 2, yard.right - 1.0, max(yard.left + 1.0, (a + b) / 2)) - wide / 2)
+    x = min(x, b - COPING - wide)
+    ends = max(a, x - 0.9), b if b - x - wide < 1.6 else x + wide + 0.9
+    wall = yard.wall(*ends)
+    wall = yard.front if wall is None else wall
+    edge = wall + TERRACE
+    if "pool" in parts:
+        yard.pool = (x, edge + COPING, wide, deep)
+    _pave(yard, *ends, edge, "terrace")
+    return ends, wall, edge
+
+
+def _rest(yard, parts, ends, wall, edge):
+    """Loungers under a parasol, a swing, the animals and the float."""
+    a, b = ends
+    middle = yard.pool[0] + yard.pool[2] / 2 if yard.pool else (a + b) / 2
+    y, pair = wall + 1.5, []
+    if "loungers" in parts:
+        for apart in (1.2, 1.0):
+            for x in _near(middle, a + apart + 0.45, b - apart - 0.45):
+                two = [yard.item("garden_lounger", x + s * apart, y, 3 * s) for s in (-1, 1)]
+                if all(two) and all(map(yard.free, two)):
+                    pair = two
+                    break
+            if pair:
+                break
+        yard.items += pair
+        if not pair:
+            one = yard.put("garden_lounger", [(x, y, 3) for x in _near(middle, a + 0.5, b - 0.5)])
+            pair = [one] if one else []
+    if pair:
+        xs = [placement.middle(p)[0] for p in pair]
+        middle = sum(xs) / len(xs)
+    if "parasol" in parts:
+        spots = [(middle + dx, wall + dy, 11) for dx in ((0,) if len(pair) != 1 else (0.75, -0.75)) for dy in (CANOPY + FACE, 1.9, 2.1)]
+        spots += [(x, wall + CANOPY + FACE, 11) for x in _near(middle, a + 0.6, b - 0.6, 0.4)]
+        yard.put("garden_parasol", spots, size=(0.54, 0.54, 2.6))
+    if "swing" in parts:
+        inner = b if abs(b - yard.door) < abs(a - yard.door) else a
+        sign = 1 if inner == b else -1
+        reach = [inner - sign * v for v in (0.75, 1.0, 1.3)] + [a + b - inner + sign * v for v in (0.75, 1.0, 1.3)]
+        yard.put("garden_swing", [(x, wall + dy, 24 * (1 if x > middle else -1)) for x in reach for dy in (1.45, 1.1, 1.9)], 0.1)
+    if "dog" in parts:
+        spots = [(middle + dx, edge - 0.42, 62) for dx in (0, 0.2, -0.2)]
+        spots += [(middle + dx, wall + dy, 75) for dy in (1.0, 0.8) for dx in (0, 0.15, -0.15)]  # in the shade
+        spots += [(x, edge - 0.42, 75) for x in _near(middle, a + 0.6, b - 0.6, 0.3)]
+        yard.put("garden_dog", spots)
+    if pair:
+        x, y = placement.middle(pair[-1])
+        yard.put("basket", [(x + dx, y + dy, 20) for dx in (0.72, -0.72) for dy in (0.5, 0.2, 0.75)], scale=0.75)
+    if pair and "cat" in parts:
+        cat = yard.item("cat", placement.middle(pair[0])[0], placement.middle(pair[0])[1] + 0.42, 70, on=yard.items.index(pair[0]), high=True)
+        if cat:
+            yard.items.append(cat)
+    if yard.pool and "float" in parts:
+        x, y, w, d = yard.pool
+        ring = yard.item("garden_float", x + w * (0.34 if x + w / 2 < yard.door else 0.66), y + max(0.95, d * 0.3), 24, z=WATER - 0.075, high=True)
+        if ring and w > 2.4:
+            yard.items.append(ring)
+
+
+def _table(yard, parts, place):
+    """A set table with chairs under a pergola, the oven and the bicycle at the wall."""
+    a, b = place
+    right = a > yard.door
+    if right:
+        b = min(b, max(yard.right, a + PERGOLA))
+        a = max(a, b - PERGOLA)
+    else:
+        a = max(a, min(yard.left, b - PERGOLA))
+        b = min(b, a + PERGOLA)
+    wall = yard.wall(a, b)
+    wall = yard.front if wall is None else wall
+    edge = wall + DINING
+    _pave(yard, a, b, edge, "dining")
+    roof = (a, wall, b - a, DINING)
+    pergola = _pergola(yard, roof) if "pergola" in parts else None
+    c, d = a, b
+    if "oven" in parts and b - a > 4.4:
+        spots = [((b - v, wall + 0.84, 10) if right else (a + v, wall + 0.84, -10)) for v in (0.8, 0.95, 1.2)]
+        oven = yard.put("garden_oven", spots)
+        if oven:
+            c, d = (a, oven["rect"][0] - 0.1) if right else (oven["rect"][0] + oven["rect"][2] + 0.1, b)
+    chairs = any("garden_chair" in r["types"] for r in yard.records.values())
+    middle = (c + d) / 2
+    for long, count in TABLES:
+        done = False
+        for y in (wall + 2.15, wall + 2.4, wall + 1.9):
+            for x in _near(middle, c + long / 2 + 0.25, d - long / 2 - 0.25, 0.2):
+                table = yard.item("garden_table", x, y, size=(long, TABLE_DEEP, 0.75))
+                seats = []
+                if chairs:
+                    for i in range(count):
+                        u = x + (i - (count - 1) / 2) * long / count * 0.96
+                        for s in (-1, 1):
+                            lean = (4, -7, 5, -3, 8, -5)[(2 * i + (s > 0)) % 6]
+                            seats.append(yard.item("garden_chair", u, y + s * CHAIR, (0 if s < 0 else 180) + lean, seat=True))
+                else:
+                    seats = [yard.item("garden_bench", x, y + s * 0.72, size=(long * 0.9, 0.34, 0.45), seat=True) for s in (-1, 1)]
+                if all(yard.free(p, 0.05) for p in [table, *seats]):
+                    yard.items += [table, *seats]
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+    if "bicycle" in parts:
+        yard.put("garden_bicycle", [(x, wall + 0.46, 3) for x in _near(a + 1.2 if right else b - 1.2, a + 0.9, b - 0.9, 0.2)])
+    return roof, pergola
+
+
+def _pergola(yard, roof):
+    """Posts and beams over the table; posts at the wall too where a porch is behind it."""
+    x, y, w, d = roof
+    front = y + d - 0.3
+    count = max(2, math.ceil((w - 0.5) / 3.1) + 1)
+    xs = [x + 0.12 + (w - 0.24) * i / (count - 1) for i in range(count)]
+    behind = [(u - 0.1, u + a + 0.1) for u, v, a, b in (
+        r["rect"] for r in yard.level["rooms"] if r["kind"] != "terrace") if abs(v + b - y) < 0.05]
+    leaning = all(any(p <= u <= q for p, q in behind) for u in xs)
+    posts = [(u, front) for u in xs] + [(u, y + 0.14) for u in xs if not any(p <= u <= q for p, q in behind)]
+    kept = []
+    for u, v in posts:
+        # A post gives way sideways to a door or the steps; the beams reach over it.
+        post = yard.put("garden_post", [(u + dx, v, 0) for dx in (0, 0.2, -0.2, 0.45, -0.45, 0.7, -0.7)], 0.0, size=(0.15, 0.15, 2.6), z=GROUND)
+        if post:
+            kept.append([round(p, 4) for p in placement.middle(post)])
+    if len(kept) < len(posts):
+        yard.items = [i for i in yard.items if i["kind"] != "garden_post"]
+        return None
+    top = min(2.62, yard.level.get("height", 3.05) - 0.42)
+    return {"rect": [round(v, 4) for v in (x, y, w, d)], "posts": kept, "leaning": leaning, "wall": [[round(max(p, x), 4), round(min(q, x + w), 4)] for p, q in behind if min(q, x + w) - max(p, x) > 0.3], "top": round(top, 3)}
+
+
+def _small(yard, parts, ends, wall, edge, roof):
+    """Pots at the wall and the door, boots, the barrow and lanterns."""
+    windows = [o for o in placement.openings(yard.level) if o.flat and abs(o.line - wall) < 0.4]
+    if "pots" in parts:
+        x, y, w, _ = yard.steps
+        for sx in (x - 0.3, x + w + 0.3):
+            yard.put("garden_urn", [(sx, y + dy, 0) for dy in (0.42, 0.6)], size=(0.5, 0.5, 0.43))
+        spans = [(ends[0], ends[1], wall)] + ([(roof[0], roof[0] + roof[2], roof[1])] if roof else [])
+        pick = 0
+        for a, b, line in spans:
+            for x in (a + 0.45, b - 0.45, a + 1.05, b - 1.05, (a + b) / 2, a + (b - a) * 0.3, a + (b - a) * 0.7):
+                if any(o.low - 0.75 < x < o.high + 0.75 and abs(o.line - line) < 0.4 for o in windows):
+                    continue
+                size = (0.95, 0.72, 0.85, 0.62)[pick % 4]
+                if yard.put("garden_pot", [(x, line + 0.4, 47 * pick % 360)], pick=pick, scale=size):
+                    pick += 1
+                if pick >= 7:
+                    break
+        yard.put("garden_jar", [(x, edge - 0.45, 20) for x in (ends[0] + 0.45, ends[1] - 0.45)], size=(0.6, 0.6, 0.86))
+    if "boots" in parts:
+        x, y, w, _ = yard.steps
+        yard.put("garden_boots", [(px, y + dy, 22) for dy in (0.95, 1.15, 0.5) for px in (x + w + 0.5, x - 0.5)])
+    if "barrow" in parts:
+        x, y, w, d = yard.path
+        far = [(roof[0] + roof[2] * k, roof[1] + roof[3] + 1.4, -24) for k in (0.6, 0.35, 0.85)] if roof else []
+        far += [(x + w + 1.6, y + 5.2, -24), (x - 1.6, y + 7.6, 24), (x + w + 1.6, y + 3.6, -24)]
+        yard.put("garden_barrow", far, z=GROUND + 0.01)
+    if "lights" in parts:
+        x, y, w, d = yard.path
+        spots = [(x - 0.28, y + 0.35), (x + w + 0.28, y + 0.35), (ends[0] + 0.3, edge - 0.3), (ends[1] - 0.3, edge - 0.3)]
+        if roof:
+            spots.append((roof[0] + 0.55, roof[1] + roof[3] - 0.35))
+            spots.append((roof[0] + roof[2] - 0.55, roof[1] + roof[3] - 0.35))
+        for i, (px, py) in enumerate(spots):
+            yard.put("garden_lantern", [(px, py, 15 + 40 * i)], scale=(1.0, 0.8, 1.0, 0.85, 0.9, 0.8)[i])
+
+
+def _paved(yard, x, y):
+    return any(u <= x <= u + w and v <= y <= v + d for u, v, w, d in (p["rect"] for p in yard.paving))
+
+
+def _palm_fits(yard, place):
+    x, y, tall = place
+    return yard.free(yard.item("garden_palm", x, y, size=(0.5, 0.5, tall), z=GROUND), 0.1) and not _paved(yard, x, y)
+
+
+def _plants(yard, parts, roof):
+    """(beds, palms, boxes): flower strips, palm trees and the boxes under the front windows."""
+    beds, palms, boxes = [], [], []
+    x, y, w, d = yard.path
+    if "flowers" in parts:
+        for side in (-1, 1):
+            at = x - 0.62 if side < 0 else x + w + 0.62
+            start = max([p["rect"][1] + p["rect"][3] for p in yard.paving if p["rect"][0] - 0.6 < at < p["rect"][0] + p["rect"][2] + 0.6] or [y])
+            if yard.pool and yard.pool[0] - COPING - 0.5 < at < yard.pool[0] + yard.pool[2] + COPING + 0.5:
+                start = yard.pool[1] + yard.pool[3] + COPING
+            if y + d - 1.2 - start > 0.8:
+                beds.append([at - 0.38, start + 0.35, 0.76, y + d - 1.2 - start])
+        if yard.pool:
+            px, py, pw, pd = yard.pool
+            beds.append([px - COPING, py + pd + COPING + 0.35, pw + 2 * COPING - (0.9 if px + pw > x - 1.6 and px < x else 0), 0.8])
+        if roof:
+            outer = roof[0] + roof[2] + 0.2 if roof[0] > yard.door else roof[0] - 0.95
+            beds.append([outer, roof[1] + 0.4, 0.75, roof[3] - 0.6])
+        beds = [[round(v, 4) for v in b] for b in beds]
+        for o in placement.openings(yard.level):
+            if o.kind == "window" and o.flat and 0.5 < o.sill < 1.4 and yard.wall(o.low, o.high) <= o.line + o.thick / 2 + 0.05:
+                boxes.append([round(v, 4) for v in ((o.low + o.high) / 2, o.line + o.thick / 2, o.high - o.low + 0.1, o.sill)])
+    if "palms" in parts:
+        # Beside the front, far enough out to leave the walls free in the view from the garden.
+        spots = [[(yard.left - u, yard.front + v, 5.2) for u, v in ((2.7, 0.4), (3.3, 0.9), (2.7, -1.2))],
+                 [(yard.right + u, yard.front + v, 4.4) for u, v in ((2.7, 0.4), (3.3, 0.9), (2.7, -1.2))],
+                 [(yard.left - 2.4, yard.front - 2.9, 3.6)]]
+        for px, py, tall in (p for places in spots for p in [next((p for p in places if _palm_fits(yard, p)), None)] if p):
+            trunk = yard.item("garden_palm", px, py, size=(0.5, 0.5, tall), z=GROUND)
+            yard.items.append(trunk)
+            palms.append([round(px, 4), round(py, 4), tall])
+        beds = [b for b in beds if all(math.hypot(max(b[0] - u, 0, u - b[0] - b[2]), max(b[1] - v, 0, v - b[1] - b[3])) > 0.3 for u, v, _ in palms)]
+    return beds, palms, boxes
+
+
+def _strings(yard, parts, ends, wall, roof, pergola):
+    """Strings of bulbs: crossed under the pergola and along the wall over the terrace."""
+    if "lights" not in parts:
+        return []
+    out = []
+    if pergola:
+        x, y, w, d = roof
+        spans = max(1, round(w / 3.1))
+        z = pergola["top"] - 0.26
+        for i in range(spans):
+            u, v = x + 0.3 + (w - 0.6) * i / spans, x + 0.3 + (w - 0.6) * (i + 1) / spans
+            out += [[[u, y + 0.15, z], [v, y + d - 0.35, z - 0.12], 0.16, 8], [[v, y + 0.15, z], [u, y + d - 0.35, z - 0.12], 0.16, 8]]
+    a, b = max(ends[0], yard.left), min(ends[1], yard.right)
+    if b - a > 1.5:
+        count = max(1, round((b - a) / 2.75))
+        z = min(yard.level.get("height", 3.05), 3.05) - 0.33
+        for i in range(count):
+            out.append([[a + (b - a) * i / count, wall + 0.32, z], [a + (b - a) * (i + 1) / count, wall + 0.32, z], 0.17, 7])
+    return [[[round(v, 4) for v in p], [round(v, 4) for v in q], sag, n] for p, q, sag, n in out]
+
+
+def _vines(yard, parts, pergola, wall):
+    """[points, radius, share in flower]: a climber over the door and one on the pergola."""
+    if "flowers" not in parts:
+        return []
+    out, high = [], yard.level.get("height", 3.05)
+    x, y, w, d = yard.path
+    door = next((o for o in placement.openings(yard.level) if o.flat and o.low <= yard.door <= o.high and abs(o.line - yard.steps[1]) < 0.3), None)
+    if door:
+        line = door.line + door.thick / 2 + 0.1
+        over = min(high - 0.3, door.top + 0.42)
+        for side in (1, -1) if pergola and pergola["rect"][0] > yard.door else (-1, 1):
+            foot = (door.high if side > 0 else door.low) + side * 0.42
+            blocked = any(o is not door and o.flat and abs(o.line - door.line) < 0.3 and o.low - 0.25 < foot < o.high + 0.25 for o in placement.openings(yard.level))
+            if blocked or not any(u <= foot <= u + a and abs(v + b - door.line) < 0.3 for u, v, a, b in yard.rooms):
+                continue
+            far = (door.low if side > 0 else door.high) - side * 0.5
+            path = [(foot + side * 0.1, line + 0.05, GROUND), (foot, line, 0.7), (foot - side * 0.03, line, 1.5), (foot - side * 0.12, line, over - 0.45),
+                    (foot - side * 0.45, line, over - 0.08), ((foot + far) / 2, line, over), (far + side * 0.1, line, over - 0.12), (far - side * 0.2, line, over - 0.5)]
+            out.append([path, 0.25, 0.8])
+            break
+    if pergola:
+        u, v, a, b = pergola["rect"]
+        away = 1 if u > yard.door else -1
+        cx, front, top = u + a - 0.12 if away > 0 else u + 0.12, v + b - 0.3, pergola["top"]
+        stem = [(cx + away * 0.14, front + 0.14, GROUND), (cx + away * 0.05, front + 0.08, 0.7), (cx, front + 0.06, 1.5), (cx, front, top - 0.1)]
+        out.append([stem, 0.24, 0.75])
+        out.append([[stem[-1], (cx - away * 0.5, front - 0.3, top + 0.12), (cx - away * 0.27 * a, front - 0.7, top + 0.14), (cx - away * 0.45 * a, front - 0.6, top + 0.14)], 0.42, 0.8])
+        out.append([[(cx, front + 0.02, top - 0.05), (cx - away * 0.35 * a, front + 0.04, top - 0.05), (cx - away * 0.68 * a, front + 0.04, top - 0.05)], 0.23, 0.8])
+    return [[[[round(c, 4) for c in p] for p in path], thick, share] for path, thick, share in out]
+
+
+def lay(plan, records):
+    """Everything that stands before the front, or None for a house without an entrance.
+
+    ``pool`` is the water [x, y, w, d]; ``items`` have the keys of furniture items, their
+    ``z`` is the height of the ground under them and ``on`` the piece they lie on."""
+    parts, entry = wanted(plan), entrance(plan) if plan.get("floors") else None
+    if not parts or entry is None or not plan["floors"][0]["rooms"]:
+        return None
+    yard = Yard(plan, records or {}, entry)
+    water, table = _sides(yard, parts)
+    if water is None:
+        return None
+    ends, wall, edge = _water(yard, parts, water)
+    _rest(yard, parts, ends, wall, edge)
+    roof, pergola = _table(yard, parts, table) if table else (None, None)
+    _small(yard, parts, ends, wall, edge, roof)
+    beds, palms, boxes = _plants(yard, parts, roof)
+    return {
+        "pool": [round(v, 4) for v in yard.pool] if yard.pool else None,
+        "path": [round(v, 4) for v in yard.path], "steps": [round(v, 4) for v in yard.steps],
+        "paving": yard.paving, "pergola": pergola, "items": yard.items, "beds": beds, "palms": palms,
+        "boxes": boxes, "strings": _strings(yard, parts, ends, wall, roof, pergola),
+        "vines": _vines(yard, parts, pergola, wall),
+    }
+
+
+def looks_out(level):
+    """Ground that stays low before the doors and deep windows of the house, as (x0, y0, x1, y1)."""
+    out = []
+    for o in placement.openings(level):
+        if o.sill > 0.5 or not placement.outer(level, o):
+            continue
+        if o.slant:  # the box round the view, on both sides of the wall
+            out.append(placement.box(o.strip(VIEW[0], -VIEW[1])))
+            continue
+        a, b = o.low - VIEW[1], o.high + VIEW[1]
+        middle = (o.low + o.high) / 2
+        for s in (-1, 1):
+            near, far = sorted((o.line, o.line + s * VIEW[0]))
+            if placement.room_at(level, *((middle, o.line + s * 0.35) if o.flat else (o.line + s * 0.35, middle))) is None:
+                out.append((a, near, b, far) if o.flat else (near, a, far, b))
+    return out
+
+
+def hedge(level, rng):
+    """(x, y, radius, light) of the bushes at the sides and behind, none where one looks or walks out."""
+    rooms = [r["rect"] for r in level["rooms"]]
+    x0, y0 = min(r[0] for r in rooms), min(r[1] for r in rooms)
+    x1, y1 = max(r[0] + r[2] for r in rooms), max(r[1] + r[3] for r in rooms)
+    out = [(x0 - 4 + i * (x1 - x0 + 8) / 35, y0 - rng.uniform(2.8, 4.6), rng.uniform(0.75, 1.25), i % 3 == 0) for i in range(36)]
+    for x in (x0 - 2.1, x1 + 2.1):
+        for j in range(math.ceil((y1 - 2.4 - y0 + 3.1) / 0.91)):
+            out.append((x + rng.uniform(-0.38, 0.38), y0 - 3.1 + j * 0.91, rng.uniform(0.74, 1.18), j % 2 == 0))
+    views = looks_out(level)
+    return [p for p in out if not any(a - p[2] < p[0] < c + p[2] and b - p[2] < p[1] < d + p[2] for a, b, c, d in views)]
+
+
+def taken(yard):
+    """[x, y, w, d] of the ground the garden uses: nothing else is planted there."""
+    out = [p["rect"] for p in yard["paving"]] + [yard["path"], yard["steps"]]
+    if yard["pool"]:
+        x, y, w, d = yard["pool"]
+        out.append([x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING])
+    return out
+
+
+def faults(plan, yard, eyes=()):
+    """What is wrong with a planned garden: (kind, text). ``eyes`` are camera places (x, y)."""
+    if not yard:
+        return []
+    out, rooms = [], [r["rect"] for r in plan["floors"][0]["rooms"]]
+    shapes = [(i, placement.corners(i)) for i in yard["items"]]
+    zones = [zone for zone, _ in placement.zones(plan["floors"][0])]
+
+    def hits(shape, r, room=0.0):
+        return placement.depth(shape, placement.rect(r[0] - room, r[1] - room, r[0] + r[2] + room, r[1] + r[3] + room)) > 0.01
+
+    if yard["pool"]:
+        x, y, w, d = yard["pool"]
+        basin = placement.rect(x, y, x + w, y + d)
+        if any(hits(basin, r, 1.0) for r in rooms):
+            out.append(("pool", "havuz eve bir metreden yakın"))
+        if hits(basin, yard["path"]) or hits(basin, yard["steps"]):
+            out.append(("path", "havuz yolun üstünde"))
+    for k, (item, shape) in enumerate(shapes):
+        name = item["kind"]
+        if any(hits(shape, r) for r in rooms):
+            out.append(("house", f"{name} evin içinde"))
+        if name == "garden_parasol" and _pokes(item, rooms):
+            out.append(("house", f"{name} duvarın içinde"))
+        if any(placement.depth(shape, z) > 0.01 for z in zones):
+            out.append(("door", f"{name} kapının önünde"))
+        if hits(shape, yard["path"]) or hits(shape, yard["steps"]):
+            out.append(("path", f"{name} yolun üstünde"))
+        if yard["pool"]:
+            x, y, w, d = yard["pool"]
+            wet = placement.depth(shape, placement.rect(x, y, x + w, y + d)) > 0.01
+            inside = all(x <= u <= x + w and y <= v <= y + d for u, v in shape)
+            if wet and name != "garden_float" or name == "garden_float" and not inside:
+                out.append(("pool", f"{name} suyun kenarında"))
+        elif name == "garden_float":
+            out.append(("pool", "havuz yokken deniz yatağı"))
+        if "on" in item and placement.depth(shape, shapes[item["on"]][1]) <= 0:
+            out.append(("float", f"{name} havada"))
+        for other, there in shapes[k + 1:]:
+            # Chairs are pushed under the edge of their table.
+            tucked = 0.15 if other.get("seat") and name == "garden_table" else 0.01
+            if not item.get("high") and not other.get("high") and placement.depth(shape, there) > tucked:
+                out.append(("overlap", f"{name} ile {other['kind']} iç içe"))
+        if any(placement.distance(*eye, shape) < 0.6 for eye in eyes):
+            out.append(("camera", f"{name} kameranın önünde"))
+    return out

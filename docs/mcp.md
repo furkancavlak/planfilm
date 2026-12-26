@@ -41,7 +41,7 @@ Kopyalanan ayar bu bilgisayardaki Python’u ve `run_mcp.py` dosyasını kullan�
 
 Rota ve render istekleri için son okunan `revision` değerini kullanın. `entry`, zemin katın `openings` dizisinde sıfırdan başlayan giriş sırasıdır. `points`, metre cinsinden 1–99 adet `[x, y]` durağı içerir. İsteğe bağlı `doors` listesindeki her yeni kapıda `wall` duvar numarası, `offset` duvarın başlangıcından itibaren metre cinsinden uzaklıktır. Studio yeni kapıları mevcut açıklıkların sonuna ekleyerek öneriyi hazırlar.
 
-Render türü (`kind`) için tek karede `still`, klipte `clip`, izometrik kurulumda `assembly`, turlarda `walk`, `showcase`, `explore`, `exterior` veya `tour` seçin. Turlar zemin katta (`floor=0`) iç mekân görünümüyle (`view=interior`) başlar ve `draft` ya da `final` kalitesinde çalışır. `cinema` seçeneği iç mekân tek kare ve klipleri içindir.
+Render türü (`kind`) için tek karede `still`, klipte `clip`, izometrik kurulumda `assembly`, turlarda `walk`, `showcase`, `explore`, `edit`, `exterior` veya `tour` seçin. Turlar zemin katta (`floor=0`) iç mekân görünümüyle (`view=interior`) başlar ve `draft` ya da `final` kalitesinde çalışır. Kurgu filmi (`edit`) ayrıca `360p`, `720p`, `1080p` ve `4k` boyutlarını kabul eder. `cinema` seçeneği iç mekân tek kare ve klipleri içindir.
 
 ## Elle kurulum ve sorun giderme
 

@@ -1,6 +1,7 @@
+import {gardenState,gardenOptions,gardenText,paintGarden} from './garden.js'
 // The large catalogue is always a rendered example. Only the approval step
 // displays actual samples from the uploaded geometry.
-export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,ready=()=>false,changed=()=>{}}){
+export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,sizes={},ownStyles=true,ready=()=>false,changed=()=>{}}){
   const tabs={plan:'Plan',model:'Mobilya',detail:'Doku',environment:'Çevre',light:'Işık'}
   const lights={
     draft:{name:'Gün ışığı',description:'Geniş ve yumuşak gün ışığı. Taslak ve yüksek kalitede aynı ışık kullanılır.',image:'day'},
@@ -17,7 +18,34 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     if($('floor').value!=='')values.floor=Number($('floor').value)
     return values
   }
+  // The one style on offer (see flow.js, ownStyles): what the server says about it for this plan,
+  // and the garden switches.
+  let offer=null,garden=gardenState()
+  // The ready-made choice is new to this plan: its set and garden go into the request.
+  const fresh=()=>!!film&&base?.film!==film
+  function styled(){
+    const kind=overrides.kind||'edit',values={kind},own=base||{}
+    if(overrides.quality)values.quality=overrides.quality
+    else if(kind==='edit')values.quality=Object.keys(sizes)[0]
+    if(kind!=='edit'&&$('floor').value!=='')values.floor=Number($('floor').value)
+    if(film){
+      if(kind==='edit')values.film=film
+      else Object.assign(values,{look:{...offer.choices.look},opening:offer.choices.opening,pack:!fresh()&&own.pack||offer.usual,pool:garden.pool})
+      if(fresh()&&kind==='edit')values.pack=offer.choices.pack
+      if(own.environment&&own.environment!=='avlu')values.environment=fresh()?'avlu':own.environment
+    }else{
+      // A saved look stays: sent as the user's own choice, so nothing replaces it.
+      for(const key of ['look','opening','pack','furnishing','environment'])if(own[key])values[key]=own[key]
+    }
+    return Object.assign(values,gardenOptions(garden))
+  }
+  const gardenBox=()=>paintGarden($('garden'),garden,catalog.garden||{},changed,busy)
+  function newGarden(){
+    garden=gardenState(base?.site,{planned:!!(film?offer?.garden:offer?.own?.garden),ready:!!film})
+    gardenBox()
+  }
   function options(){
+    if(!ownStyles)return styled()
     const values=picks()
     // Nothing written and no shot picked: the film of the house.
     if(!values.kind&&!$('prompt').value.trim()&&kinds.edit)values.kind='edit'
@@ -218,6 +246,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     if(id)overrides[key]=id
     else delete overrides[key]
     if(key==='kind'&&id&&!supportsCinema(id)&&overrides.quality==='cinema')delete overrides.quality
+    // The edited film has sizes, every other shot has qualities.
+    if(key==='kind'&&!ownStyles&&(id==='edit')!==Object.hasOwn(sizes,overrides.quality))delete overrides.quality
     refresh()
   }
   // Çevre shows the house with the facade chosen one question earlier, when that photo exists,
@@ -378,11 +408,14 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   return {
     async film(id){
       film=id
+      newGarden()
       await match()
     },
-    async begin(plan,uploaded,style=''){
+    async begin(plan,uploaded,style='',about=null){
       base=plan
       film=style
+      offer=about
+      newGarden()
       overrides={}
       look={}
       opening=''
@@ -392,7 +425,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       paintLooks()
       matched=null
       selectedFloor=0
-      tab=uploaded?'plan':'model'
+      tab=uploaded||!ownStyles?'plan':'model'
       await match()
     },
     close(){
@@ -419,9 +452,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     },
     // Read-only view of the current choices for the wizard summary; options() stays the request.
     picked(){
-      return {matched,film,look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
+      return {matched,film,garden:{...garden,text:gardenText(garden,catalog.garden||{})},look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
     },
     // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
     looks:paintLooks,
+    // Size of the edited film.
+    size(id){choose('quality',id)},
+    // The switches again after the page was locked.
+    gardenSwitches:gardenBox,
   }
 }

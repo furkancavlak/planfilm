@@ -1,0 +1,177 @@
+"""The garden that fits itself to the house: tried on many plans, never rendered."""
+
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import full_set
+import houses
+
+from planfilm import film_style
+from planfilm.agents import contract, route
+from planfilm.camera import edit, film_shots
+from planfilm.furniture import packs, placement
+from planfilm.landscape import yard
+from planfilm.shared import orient
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
+SIZES = {
+    "garden_lounger": [0.72, 2.0, 0.88], "garden_swing": [1.05, 1.1, 1.95], "garden_dog": [0.57, 1.08, 0.55],
+    "garden_bicycle": [1.75, 0.58, 1.08], "garden_float": [1.12, 1.35, 1.1], "garden_oven": [1.2, 1.2, 2.05],
+    "garden_boots": [0.76, 0.36, 0.52], "garden_barrow": [0.64, 1.45, 0.88], "garden_chair": [0.57, 0.66, 0.86],
+    "garden_lantern": [0.22, 0.24, 0.53], "garden_pot": [0.7, 0.66, 0.84], "garden_bottle": [0.08, 0.08, 0.3],
+}
+RECORDS = full_set.RECORDS | {k: {"id": k, "types": [k], "rank": {k: 0}, "size_m": v} for k, v in SIZES.items()}
+
+
+def street(seed):
+    return houses.with_entrance(houses.house(seed), seed)
+
+
+def kinds(garden):
+    return [i["kind"] for i in garden["items"]]
+
+
+class Yard(unittest.TestCase):
+    def setUp(self):
+        self.plan = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+
+    def test_every_house_gets_a_full_garden_without_a_fault(self):
+        for seed in range(60):
+            with self.subTest(seed=seed):
+                plan = street(seed)
+                garden = yard.lay(plan, RECORDS)
+                self.assertEqual(yard.faults(plan, garden), [])
+                self.assertTrue(garden["pool"])
+                self.assertTrue(garden["pergola"])
+                self.assertGreaterEqual(len({*kinds(garden)}), 12)
+                for kind in ("garden_float", "garden_dog", "garden_palm", "garden_table", "garden_chair"):
+                    self.assertIn(kind, kinds(garden))
+                self.assertEqual(kinds(garden).count("garden_lounger"), 2)
+
+    def test_the_open_parasol_stays_out_of_the_wall(self):
+        for seed in range(20):
+            plan = street(seed)
+            garden = yard.lay(plan, RECORDS)
+            for item in (i for i in garden["items"] if i["kind"] == "garden_parasol"):
+                x, y = item["rect"][0] + item["rect"][2] / 2, item["rect"][1] + item["rect"][3] / 2
+                for u, v, w, d in (r["rect"] for r in plan["floors"][0]["rooms"]):
+                    away = max(u - x, 0, x - u - w) ** 2 + max(v - y, 0, y - v - d) ** 2
+                    self.assertGreater(away ** 0.5, yard.CANOPY + 0.2)
+        item["rect"][1] -= 0.8
+        self.assertIn("house", [kind for kind, _ in yard.faults(plan, garden)])
+
+    def test_no_pergola_post_hides_the_front_door(self):
+        seen = 0
+        for seed in range(12):
+            plan = street(seed)
+            plan["tour"] = route._entrance(plan["floors"][0], plan["tour"]["entry"])
+            plan["yard"] = yard.lay(plan, RECORDS)
+            try:
+                site = edit.Site(plan)
+            except ValueError:  # this door leads against an inner wall
+                continue
+            shot = edit._exterior(site, 0, 60, "Ön cephe", "street", (400, 460))
+            seen += 1
+            self.assertLess(edit._before_door(shot, site.entry[:2], plan["yard"]["pergola"]["posts"]), 0.1)
+        self.assertGreater(seen, 8)
+
+    def test_the_same_house_gets_the_same_garden(self):
+        self.assertEqual(yard.lay(self.plan, RECORDS), yard.lay(self.plan, RECORDS))
+
+    def test_owner_switches_parts_or_everything_off(self):
+        def of(**site):
+            return yard.lay({**self.plan, "site": site}, RECORDS)
+
+        self.assertIsNone(of(garden=False))
+        for part, kind in (("dog", "garden_dog"), ("oven", "garden_oven"), ("palms", "garden_palm"), ("dining", "garden_table"), ("loungers", "garden_lounger")):
+            with self.subTest(part=part):
+                self.assertIn(kind, kinds(of()))
+                without = of(without=[part])
+                self.assertNotIn(kind, kinds(without))
+                self.assertEqual(yard.faults(self.plan, without), [])
+        dry = of(pool=False)
+        self.assertIsNone(dry["pool"])
+        self.assertNotIn("garden_float", kinds(dry))
+        self.assertEqual(of(without=["lights"])["strings"], [])
+
+    def test_plan_check_knows_the_switches(self):
+        for site, good in (({"garden": False}, True), ({"without": ["dog", "pool"]}, True), ({"without": ["fil"]}, False), ({"garden": 1}, False), ({"without": "dog"}, False)):
+            with self.subTest(site=site):
+                if good:
+                    contract.validate({**self.plan, "site": site})
+                else:
+                    with self.assertRaises(ValueError):
+                        contract.validate({**self.plan, "site": site})
+
+    def test_a_house_without_a_front_door_keeps_the_usual_garden(self):
+        self.assertIsNone(yard.lay({**self.plan, "tour": {}}, RECORDS))
+
+    def test_the_front_door_may_be_on_any_side_of_the_drawing(self):
+        """The house is built with its door to the street: the garden and what hangs on the
+        walls have to follow it there."""
+        with mock.patch.object(packs, "full", return_value=RECORDS):
+            styled = film_style.apply(street(4))
+            x, y, _ = yard.entrance(styled)
+            styled["tour"]["path"] = [[x, y + 2, 1.5], [x, y - 1, 1.5]]
+            usual = film_style.dress(styled)
+            self.assertTrue(usual["yard"]["boxes"])
+            for quarter in range(1, 4):
+                with self.subTest(quarter=quarter):
+                    drawn = orient.Frame.of(styled, quarter).plan(styled)
+                    self.assertEqual(orient.entry_quarter(drawn), 4 - quarter)
+                    film = film_style.dress(drawn)
+                    self.assertEqual(orient.entry_quarter(film), 0)
+                    self.assertEqual(kinds(film["yard"]), kinds(usual["yard"]))
+                    self.assertEqual(len(film["yard"]["boxes"]), len(usual["yard"]["boxes"]))
+                    panes = [o for o in placement.openings(film["floors"][0]) if o.kind == "window" and o.flat]
+                    for x, y, _, _ in film["yard"]["boxes"]:
+                        self.assertTrue(any(o.low < x < o.high and abs(o.line + o.thick / 2 - y) < 0.01 for o in panes))
+                    for level, same in zip(film["floors"], usual["floors"]):
+                        self.assertEqual([d["type"] for d in level["dressing"]], [d["type"] for d in same["dressing"]])
+
+    def test_own_shots_turn_with_the_house(self):
+        styled = film_style.apply(self.plan)
+        turned = orient.Frame.of(styled, 2)
+        eye, target = [1.0, 14.0, 1.6], [5.0, 4.0, 1.4]
+        plan = {**styled, "edit": {"setups": [{"subject": "exterior", "seconds": 4, "eye": eye, "target": target}]}}
+        shot = turned.plan(plan)["edit"]["setups"][0]
+        self.assertEqual(shot["eye"], [*turned.point(eye), 1.6])
+        self.assertEqual(shot["target"], [*turned.point(target), 1.4])
+        self.assertEqual(plan["edit"]["setups"][0]["eye"], eye)
+
+    def test_check_finds_each_fault(self):
+        garden = yard.lay(self.plan, RECORDS)
+        x, y, w, d = garden["path"]
+        rooms = self.plan["floors"][0]["rooms"][0]["rect"]
+        for kind, spot in (("path", (x + w / 2, y + 2)), ("house", (rooms[0] + 1, rooms[1] + 1)), ("pool", (garden["pool"][0] + 1, garden["pool"][1] + 1))):
+            with self.subTest(kind=kind):
+                moved = {**garden, "items": [{"kind": "garden_dog", "rect": [spot[0] - 0.3, spot[1] - 0.3, 0.6, 0.6], "z": 0}]}
+                self.assertIn(kind, [k for k, _ in yard.faults(self.plan, moved)])
+        dog = next(i for i in garden["items"] if i["kind"] == "garden_dog")
+        self.assertIn("overlap", [k for k, _ in yard.faults(self.plan, {**garden, "items": [dog, dict(dog)]})])
+        eye = (dog["rect"][0], dog["rect"][1])
+        self.assertIn("camera", [k for k, _ in yard.faults(self.plan, garden, [eye])])
+
+    def test_film_shows_the_garden_and_no_lens_stands_in_it(self):
+        seen = 0
+        for seed in range(20):
+            plan = {**street(seed), "opening": "staged"}
+            try:
+                plan["tour"] = route._entrance(plan["floors"][0], plan["tour"]["entry"])
+                edit.Site(plan)
+            except ValueError:
+                continue  # its door opens beside an inner wall: no film with or without a garden
+            seen += 1
+            with self.subTest(seed=seed):
+                plan["yard"] = yard.lay(plan, RECORDS)
+                shots = film_shots.garden(plan, (edit.FINISHED, edit.FINISHED + film_shots.GARDEN_SHOT))
+                self.assertEqual([s.title for s in shots], ["Havuz başı", "Bahçe sofrası"])
+                eyes = [edit.pose(s, i).eye[:2] for s in shots for i in range(0, s.frames, 12)]
+                self.assertNotIn("camera", [k for k, _ in yard.faults(plan, plan["yard"], eyes)])
+        self.assertGreater(seen, 12)
+
+
+if __name__ == "__main__":
+    unittest.main()

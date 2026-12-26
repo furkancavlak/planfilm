@@ -162,8 +162,10 @@
 <dialog id="designDialog" aria-labelledby="designTitle">
   <h2 id="designTitle">Mobilya ve çevre <button id="designClose" aria-label="Kapat"><i data-icon="close"></i></button></h2>
   <div id="designTabs" class="seg" role="group" aria-label="Katalog">
-    <button data-category="furnishing">Mobilya stili</button>
-    <button data-category="environment">Çevre</button>
+    <button data-category="look">Görünüm</button>
+    <button data-category="garden">Bahçe</button>
+    <button data-category="furnishing" hidden>Mobilya stili</button>
+    <button data-category="environment" hidden>Çevre</button>
     <button data-category="groups">Oda takımı</button>
   </div>
   <p id="designHelp"></p>
@@ -172,6 +174,8 @@
     <svg id="roomMap" aria-label="Seçilen katın yerleşim önizlemesi"></svg>
   </div>
   <div id="catalog"></div>
+  <p id="designKept" class="design-kept" hidden></p>
+  <div id="designGarden" class="garden" role="group" aria-label="Bahçe" hidden></div>
   <div class="routeBar routeBottom">
     <div id="designResult" role="status"></div>
     <button id="designCancel" class="plain">Vazgeç</button>

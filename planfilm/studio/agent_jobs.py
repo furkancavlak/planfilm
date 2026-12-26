@@ -776,11 +776,13 @@ class AgentJobs:
                     self._film_kind(job, entry, prompt, options),
                     _quality(entry, options) or "draft",
                 )
+            # The director knows draft, final and cinema; the size of the film is not its matter.
+            sizes = _module("film_style").SIZES
             result = director.run(
                 job.provider,
                 plan,
                 prompt,
-                options,
+                {k: v for k, v in options.items() if k != "quality" or v not in sizes},
                 raw,
                 ws.exe,
                 ws.root,

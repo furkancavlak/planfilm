@@ -198,6 +198,19 @@ def render_options(plan, floor, view, quality, *, movie=False):
     return (1920, 32 if view != "interior" else 48) if quality == "final" else (1000, 8)
 
 
+def failure(log_path):
+    """What to tell the user after Blender stopped with an error."""
+    from planfilm.furniture.packs import MISMATCH
+
+    text = f"Blender işlemi başarısız. Yerel kayıt {log_path.name}"
+    try:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return text
+    found = next((line.split(MISMATCH, 1)[1].strip() for line in reversed(lines) if MISMATCH in line), None)
+    return f"Çekim başlamadan durdu, sahne plana uymuyor. {found}. Yerel kayıt {log_path.name}" if found else text
+
+
 def check_artifacts(base, width):
     from PIL import Image, ImageStat
 
@@ -299,7 +312,7 @@ def render(
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         if result.returncode:
-            raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {uid}.log")
+            raise ValueError(failure(folder / f"{uid}.log"))
         if onstage:
             onstage("qa")
         if movie:
@@ -326,12 +339,19 @@ def render(
 
 
 TOUR_QUALITIES = {"draft": (960, 12), "final": (1920, 48)}
+# The edited film also has the sizes the Studio offers.
+EDIT_QUALITIES = {**TOUR_QUALITIES, **film_style.SIZES}
 
 
 def tour_options(plan, quality="draft", *, presentation=False, walk=False, edit=False):
     """Reject invalid jobs before the studio saves a plan or launches Blender."""
-    render_options(plan, 0, "interior", quality)
-    require(quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
+    scene = plan
+    if edit:
+        plan, scene = film_style.settled(plan), film_style.dress(plan)
+    render_options(plan, 0, "interior", "draft" if edit and quality in film_style.SIZES else quality)
+    if edit:
+        require(quality in EDIT_QUALITIES, "Film boyutu 360p, 720p, 1080p veya 4k olmalı (draft ve final de geçerli).")
+    require(edit or quality in TOUR_QUALITIES, "Tur kalitesi draft veya final olmalı.")
     validate_tour(plan)
     if presentation or walk or edit:
         require(
@@ -348,8 +368,8 @@ def tour_options(plan, quality="draft", *, presentation=False, walk=False, edit=
     if walk:
         validate_walk(plan)
     if edit:
-        edit_film.validate_edit(plan)
-    width, samples = TOUR_QUALITIES[quality]
+        edit_film.validate_edit(scene)
+    width, samples = (EDIT_QUALITIES if edit else TOUR_QUALITIES)[quality]
     if edit and film_style.enabled(plan):
         samples = min(samples, film_style.SAMPLES)
     return width, samples
@@ -458,7 +478,7 @@ def render_tour(
                     f"Blender turu zaman aşımına uğradı. Yerel kayıt {log_path.name}"
                 ) from error
         if result.returncode:
-            raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+            raise ValueError(failure(log_path))
         if onstage:
             onstage("qa")
         size = check_motion(clip, width, frames=frames)
@@ -546,7 +566,7 @@ def _blender_run(cmd, cwd, log_path, timeout):
     if killed:
         raise ValueError(f"Blender zaman aşımına uğradı. Yerel kayıt {log_path.name}")
     if process.returncode:
-        raise ValueError(f"Blender işlemi başarısız. Yerel kayıt {log_path.name}")
+        raise ValueError(failure(log_path))
 
 
 def edit_selection(numbers, cuts):
@@ -570,8 +590,8 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     and every clip is joined again.
     """
     revision = digest(plan)
-    plan = film_style.dress(plan)
     width, samples = tour_options(plan, quality, presentation=True, edit=True)
+    plan = film_style.dress(plan)
     exe = blender or find_blender()
     require(exe, MISSING_BLENDER)
     folder = Path(folder).resolve()
@@ -619,7 +639,9 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     count = frames if chosen is None else sum(cuts[n - 1].frames for n in chosen)
     if onstage:
         onstage("render", log_path, frames, 0)
-    _blender_run(render_cmd, work, log_path, max(21600, count * (30 if quality == "final" else 10)))
+    # Several times the usual or the known speed: only a render that hangs is stopped.
+    patience = max(10, 5 * film_style.SPEED[quality], 5 * film_style.speeds()[quality][0])
+    _blender_run(render_cmd, work, log_path, max(21600, count * patience))
     if film_style.enabled(plan):
         from planfilm import grading
         from planfilm.editing import music

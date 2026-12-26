@@ -51,12 +51,12 @@ class StudioChoicesTests(unittest.TestCase):
             set(catalog),
             {
                 "groups", "environment", "furnishing", "look", "lookSwatches", "opening", "pack",
-                "film", "previews",
+                "film", "garden", "previews",
             },
         )
         for name, options in catalog.items():
             # Covered in test_director_job and test_flow.
-            if name in ("look", "lookSwatches", "opening", "pack", "film", "previews"):
+            if name in ("look", "lookSwatches", "opening", "pack", "film", "garden", "previews"):
                 continue
             self.assertEqual(len(options), 10)
             if name == "groups":
