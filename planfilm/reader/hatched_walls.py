@@ -15,6 +15,7 @@ DENSITY = 140  # pixels per metre that the tracers read well
 STRIP = 0.09  # half the widest strip of paper that can lie inside a wall, in metres
 BODY = 0.6  # nothing this thick is a wall, in metres
 SLIVERS = 12  # strips of paper side by side that make a hatched wall
+WRITING = 0.45  # a separate mark smaller than this is a letter, not a wall, in metres
 RUN = 0.8  # shortest hatched wall that counts, in metres
 
 
@@ -91,6 +92,12 @@ def solid(ink, width_m):
     block = _open(mask | (painted >= PAPER), BODY, ppm)
     narrow[np.unique(labels[block & mask])] = False
     filled = np.where(narrow[labels], np.uint8(255), painted)
+    # The paper inside letters is narrow too. Leave writing as it is: it names the rooms.
+    _, parts, boxes, _ = cv2.connectedComponentsWithStats(
+        (filled >= PAPER).astype(np.uint8), connectivity=8
+    )
+    small = boxes[:, 2:4].max(axis=1) < WRITING * ppm
+    filled = np.where(small[parts], painted, filled)
     # Hairlines of paper left along the strokes would split a wall in two.
     size = 2 * round(0.02 * ppm) + 1
     near = cv2.dilate((filled == 255).astype(np.uint8), np.ones((size, size), np.uint8)) > 0
