@@ -54,6 +54,38 @@ class RoomReaderTests(unittest.TestCase):
         )
         self.assertEqual((child.name, child.x, child.y), ("Çocuk odası", 131.5, 246.5))
 
+    def test_hand_lettered_room_words(self):
+        for read in ("BED QOOM", "BED 200M", "Bed R00M", "BED Q00N"):
+            words = [reader._Word(w, 40 * i, 8, 30, 10, 80) for i, w in enumerate(read.split())]
+            (label, *_) = reader._labels([words], 0, 0, 1)
+            self.assertEqual(label.name, "Yatak odası", read)
+        for read in ("LIVMQ QOOM", "LIVLNQ QOOJI", "LIVINQ ROOIZI"):
+            words = [reader._Word(w, 60 * i, 8, 50, 10, 80) for i, w in enumerate(read.split())]
+            (label, *_) = reader._labels([words], 0, 0, 1)
+            self.assertEqual(label.name, "Salon", read)
+        self.assertIn("roof", reader._tokens("ROOF"))
+        self.assertEqual(reader._tokens("200 M"), reader._tokens("200 m"))
+        self.assertNotIn("room", reader._tokens("200 m2"))
+
+    def test_windows_reader_looks_again_only_for_unread_rooms(self):
+        rooms = [room("Oda 1", [0, 0, 3, 4]), room("Oda 2", [3, 0, 3, 4])]
+        self.floor["rooms"] = rooms
+        first = [reader._Label("living", "Salon", 125, 160, 300)]
+        again = [
+            reader._Label("kitchen", "Mutfak", 125, 160, 300),
+            reader._Label("bedroom", "Yatak odası", 125, 280, 300),
+        ]
+        zooms = []
+
+        def scan(image, left, top, psm=11, zoom=None):
+            zooms.append(zoom)
+            return list(again if zoom else first)
+
+        with patch.object(reader, "_scan", side_effect=scan):
+            result = reader.read_rooms(self.gray, self.floor, 1)
+        self.assertEqual([r["name"] for r in result], ["Salon", "Yatak odası"])
+        self.assertEqual([z for z in zooms if z], [3 * reader._SIZES[0]])
+
     def test_label_updates_are_local_and_do_not_mutate_source(self):
         rooms = [
             room("Oda 1", [0, 0, 2.5, 3]),
@@ -194,6 +226,11 @@ class RoomReaderTests(unittest.TestCase):
         detail = reader._Label("bath", "Ebeveyn banyosu", 116, 98, 122)
         self.assertEqual(reader._pick([generic, detail]), detail)
         self.assertIsNone(reader._pick([generic, reader._Label("hall", "Hol", 119, 98, 122)]))
+        both = [
+            reader._Label("dining", "Yemek odası", 116, 0, 0),
+            reader._Label("living", "Salon", 115, 0, 40),
+        ]
+        self.assertEqual(reader._pick(both).name, "Salon")
 
     def test_strict_short_tags_need_whole_confident_words(self):
         glued = [[reader._Word("WC-ii", 0, 0, 40, 10, 90)]]
