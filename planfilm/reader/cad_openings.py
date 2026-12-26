@@ -290,6 +290,54 @@ def doorways(gray, floor, gaps, found=()):
     return sorted(result, key=lambda item: (item["wall"], item["offset"]))
 
 
+def bridge(gray, floor):
+    """Join two walls in line across a blank doorway and put a door there."""
+    ppm, (x0, y0) = floor["px_per_m"], floor["source_box"][:2]
+
+    def pairs():
+        for i, first in enumerate(floor["walls"]):
+            for j, second in enumerate(floor["walls"]):
+                for flat in (0, 1):
+                    along = 1 - flat
+                    if (
+                        first[flat] == first[flat + 2]
+                        and second[flat] == second[flat + 2]
+                        and abs(first[flat] - second[flat]) < 0.05
+                        and 0.6 <= second[along] - first[along + 2] <= 1.6
+                    ):
+                        yield i, j, flat
+
+    skipped = set()
+    while pair := next((p for p in pairs() if p not in skipped), None):
+        i, j, flat = pair
+        first, second = floor["walls"][i], floor["walls"][j]
+        joined = [*first[:2], *second[2:4], max(first[4], second[4])]
+        joined[flat + 2] = first[flat]
+        trial = dict(floor, walls=[joined if k == i else w for k, w in enumerate(floor["walls"])])
+        origin = (x0, y0)
+        gap = (
+            not flat,
+            origin[flat] + first[flat] * ppm,
+            origin[1 - flat] + first[3 - flat] * ppm,
+            origin[1 - flat] + second[1 - flat] * ppm,
+        )
+        doors = [d for d in doorways(gray, trial, [gap]) if d["wall"] == i]
+        if not doors:
+            skipped.add(pair)
+            continue
+        shift = second[1 - flat] - first[1 - flat]
+        for opening in floor["openings"]:
+            if opening["wall"] == j:
+                opening.update(wall=i, offset=round(opening["offset"] + shift, 6))
+        floor["walls"][i] = joined
+        floor["openings"].extend(doors)
+        del floor["walls"][j]
+        for opening in floor["openings"]:
+            opening["wall"] -= opening["wall"] > j
+        skipped.clear()
+    floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
+
+
 def detect(gray, floor):
     """Return v1 openings (door swings and glazed windows) on CAD double-line walls."""
     walls = floor.get("walls") or []
