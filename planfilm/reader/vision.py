@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, wing
+from . import cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
 from planfilm.shared import orient
 from planfilm.shared.image import read_image as _read_image
 
@@ -19,6 +19,7 @@ from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
 
+PRINTED = 65  # pixels per metre at which small print is read well
 DOORWAY = 2.0  # widest gap in a wall that still parts two rooms, in metres
 CUT_CORNER = (
     "Eğik duvarla kesilen köşe düz köşe olarak okundu. Eğik duvardaki pencere ve kapı alınmadı; "
@@ -567,14 +568,36 @@ def _drawn(ink):
     return max(0, left - edge), max(0, top - edge), min(w, right + edge), min(h, bottom + edge)
 
 
+def _abreast(ink):
+    """How many times wider the drawings are together than the widest of them."""
+    marked = np.pad((ink > 90).any(axis=0), 1)
+    edges = np.flatnonzero(np.diff(marked.astype(np.int8)))
+    widest = (edges[1::2] - edges[::2]).max() if len(edges) else ink.shape[1]
+    return ink.shape[1] / widest
+
+
 def _analyze(path, width_m):
     if type(width_m) not in (int, float) or not 1 <= width_m <= 100:
         raise ValueError("Plan genişliği 1 ile 100 metre arasında olmalı.")
     ink, scale = _load(path)
+    printed = page.plans(ink)
+    if printed is not None:
+        ink = printed
     left, top, right, bottom = map(int, _drawn(ink))
-    plan = _analyze_ink(
-        ink[top:bottom, left:right], scale, width_m, lambda: _colours(path)[top:bottom, left:right]
-    )
+    ink = ink[top:bottom, left:right]
+    grown = 1.0
+    if printed is not None:
+        # A plan is small on its page. Letters and panes are read better in a larger one.
+        grown = min(PRINTED * width_m / max(1, right - left) * _abreast(ink), 3200 / max(ink.shape))
+        grown = float(max(1.0, grown))
+        ink = cv2.resize(ink, None, fx=grown, fy=grown, interpolation=cv2.INTER_CUBIC)
+
+    def colours():
+        if printed is not None:
+            return cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
+        return _colours(path)[top:bottom, left:right]
+
+    plan = _analyze_ink(ink, scale * grown, width_m, colours)
     for floor in plan["floors"]:
         x, y, w, h = floor["source_box"]
         floor["source_box"] = [round(x + left / scale, 3), round(y + top / scale, 3), w, h]
