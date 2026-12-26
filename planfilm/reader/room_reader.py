@@ -474,6 +474,12 @@ def _corridor(room, floor):
     short, long = sorted((w, h))
     if not 0.8 <= short <= 1.7 or long < max(2.5, 2.2 * short):
         return False
+    return _entrances(room, floor) >= 2
+
+
+def _entrances(room, floor):
+    """How many doors and passages lead into a room."""
+    x, y, w, h = room["rect"]
     walls = floor.get("walls", [])
     doors = set()
     for opening in floor.get("openings", []):
@@ -493,7 +499,7 @@ def _corridor(room, floor):
             and min(abs(v - y), abs(v - y - h)) <= tolerance
         ):
             doors.add((round(u, 2), round(v, 2)))
-    return len(doors) >= 2
+    return len(doors)
 
 
 def _crop_bounds(shape, box, left, top, ppm, minimum=20):
@@ -938,6 +944,11 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
             siblings = by_name[room["name"]]
             if len({(hit.kind, hit.name) for hit in siblings}) == 1:
                 label = siblings[0]
+                entrances = _entrances(room, floor)
+                if entrances >= 2 and (label.kind == "stairs" or _corridor(room, floor)):
+                    # A room open to the hall lends it no name: the other rooms open onto it.
+                    room.update(kind="hall", name="Hol")
+                    continue
         if label:
             room.update(kind=label.kind, name=label.name)
         elif not candidates[i] and i not in flagged and _corridor(room, floor):

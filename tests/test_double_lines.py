@@ -99,6 +99,33 @@ class DoubleLineTest(unittest.TestCase):
             floors.append(floor)
         self.assertEqual(*floors)
 
+    def _hall(self, partitions):
+        """Outline with a hall between x = 500 and 560 and more walls: (vertical, axis, a, b)."""
+        img = np.zeros((700, 1100), np.uint8)
+        x0, y0, x1, y1 = 150, 200, 950, 550
+        for vertical, axis, start, end in (
+            (False, y0, x0 - 3, x1 + 3),
+            (False, y1, x0 - 3, x1 + 3),
+            (True, x0, y0 - 3, y1 + 3),
+            (True, x1, y0 - 3, y1 + 3),
+            (True, 560, y0, y1),
+            *partitions,
+        ):
+            _double(img, vertical, axis, start, end)
+        return _check(trace(img, WIDTH_M), (x0, y0, x1, y1))[1]
+
+    def test_partition_beside_a_doorway_stops_at_the_hall(self):
+        # The doorway of the lower room begins right under the partition.
+        lines = self._hall([(True, 500, 200, 386), (True, 500, 456, 550), (False, 400, 150, 500)])
+        ends = [w.end for w in lines if not w.vertical and abs(w.axis - 400) <= 3]
+        self.assertEqual(len(ends), 1)
+        self.assertAlmostEqual(ends[0], 500, delta=4)
+
+    def test_long_wall_between_two_doorways_is_kept(self):
+        # It passes a crossing wall by a stub and ends at a wide passage.
+        lines = self._hall([(True, 300, 200, 400), (False, 400, 270, 384)])
+        self.assertTrue([w for w in lines if not w.vertical and abs(w.axis - 400) <= 3])
+
     def test_large_sheet_keeps_the_same_geometry(self):
         img, bounds = _plan()
         big = cv2.resize(img, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)

@@ -350,12 +350,18 @@ def _trace(ink, width_m, rescue):
         best = None
         for o in others:
             if not (o[1] - near <= wall[0] <= o[2] + near):
+                # The wall a partition ends on may have its doorway right there.
+                beside = max(o[1] - wall[0], wall[0] - o[2])
+                if beside <= door and abs(tip - o[0]) <= near:
+                    return o[0]
                 continue
             d = (tip - o[0]) if end == 0 else (o[0] - tip)
             if -overhang <= d <= door and (best is None or abs(d) < abs(best - tip)):
                 best = o[0]
         return best
 
+    # Trimming a wall to the crossing one does not make it a short stub.
+    drawn = {id(v): v[2] - v[1] for v in (*hall, *vall)}
     for _ in range(8):
         changed = False
         for walls, others in ((hall, vall), (vall, hall)):
@@ -364,7 +370,7 @@ def _trace(ink, width_m, rescue):
                     continue
                 a, b = reach(v, 0, others), reach(v, 1, others)
                 # A long partition may stop short beside a doorway.
-                if v[2] - v[1] >= ppm * 2.0:
+                if drawn[id(v)] >= ppm * 2.0:
                     a = v[1] if a is None and b is not None else a
                     b = v[2] if b is None and a is not None else b
                 if a is None or b is None or b - a < ppm * 1.0:
