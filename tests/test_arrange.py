@@ -259,8 +259,18 @@ class FoundInHousesTests(unittest.TestCase):
                         seen += 1
                         a, b = placement.box(placement.corners(unit)), placement.box(placement.corners(near))
                         wide = max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])
-                        self.assertGreater(wide, arrange.STAND - 0.12, (seed, unit["model"], near["model"]))
+                        self.assertGreater(wide, arrange.STAND - 0.001, (seed, unit["model"], near["model"]))
         self.assertGreater(seen, 20)
+
+    def test_a_range_behind_the_wall_does_not_keep_an_armchair_away(self):
+        level = self.small("kitchen", 6.0, 4.0)
+        level["walls"].append([3, 0, 3, 4, 0.2])
+        level["rooms"] = [{"name": "Mutfak", "kind": "kitchen", "rect": [0, 0, 3, 4]}, {"name": "Oda", "kind": "study", "rect": [3, 0, 3, 4]}]
+        desk = arrange.Arranger(level, RECORDS)
+        desk.items = [{**piece("range", 2.55, 1.5, 90), "unit": "range"}]
+        for room, x, fine in ((1, 3.6, True), (0, 1.5, False)):
+            desk.room = level["rooms"][room]
+            self.assertEqual(desk.fits(piece("armchair", x, 1.5), ways=False), fine)
 
     def test_an_armchair_in_a_bare_corner_gets_a_picture(self):
         level = self.small("study", 3.0, 4.0, dict(wall=1, offset=0.7, width=0.9, kind="door"))

@@ -152,15 +152,19 @@ class Arranger:
     def _seats(self, a, b):
         """Whether one of two pieces in this room is a seat and the other one is used beside it."""
         soft = {a["kind"], b["kind"]}
-        if not soft & {"chair", "sofa"} or not soft <= {"chair", "sofa", "table", "desk", "bed"} or self.room is None:
+        return bool(soft & {"chair", "sofa"}) and soft <= {"chair", "sofa", "table", "desk", "bed"} and self._together(a, b)
+
+    def _together(self, a, b):
+        """Whether both pieces stand in this room."""
+        if self.room is None:
             return False
         x, y, w, d = self.room["rect"]
         return all(x <= u <= x + w and y <= v <= y + d for u, v in (middle(a), middle(b)))
 
     def _serves(self, a, b):
-        """Whether one of two pieces is a kitchen unit or a stove and the other a chair or a table."""
-        return any((p.get("unit") or "stove" in self.floor.record(p).get("types", ())) and q["kind"] in ("chair", "table")
-                   for p, q in ((a, b), (b, a)))
+        """Whether one of two pieces in this room is a kitchen unit or a stove and the other a chair or a table."""
+        return self._together(a, b) and any((p.get("unit") or "stove" in self.floor.record(p).get("types", ())) and q["kind"] in ("chair", "table")
+                                            for p, q in ((a, b), (b, a)))
 
     def fits(self, item, gap=0.02, ways=True, inside=True):
         """Whether the rules allow a piece here, with ``gap`` to its neighbours."""
