@@ -306,6 +306,93 @@ def _drop_furniture(lines, ink, cut, ppm):
     return [line for i, line in enumerate(lines) if i not in drop]
 
 
+def _square_corners(lines, ppm, tol):
+    """Draw a clipped corner of the house square.
+
+    Under a sloping roof the outer walls stop short of the corner and a short
+    wall steps in between them. Joined with the step at the next corner it would
+    be a second outer wall inside the first. A recess with both sides drawn stays.
+    """
+    low, high = tol, 0.6 * ppm
+    near = tol + max((line.thickness for line in lines), default=0) / 2
+    for near_x in (min, max):
+        for near_y in (min, max):
+            long = [line for line in lines if line.length >= ppm]
+            if len({line.vertical for line in long}) < 2:
+                return lines
+            x = near_x(line.axis for line in long if line.vertical)
+            y = near_y(line.axis for line in long if not line.vertical)
+
+            def reach(vertical, axis, corner, pick):
+                """The wall on this axis next to the corner, its end and what is missing."""
+                side = "start" if pick is min else "end"
+                walls = [w for w in lines if w.vertical == vertical and w.axis == axis]
+                wall = pick(walls, key=lambda w: getattr(w, side))
+                missing = getattr(wall, side) - corner
+                return wall, side, missing if pick is min else -missing
+
+            upright, end_y, gap_y = reach(True, x, y, near_y)
+            level, end_x, gap_x = reach(False, y, x, near_x)
+            if not (low < gap_x <= high and low < gap_y <= high):
+                continue
+            steps = [
+                line
+                for line in lines
+                # In a plain corner each wall may stop at the face of the other.
+                if line is not upright
+                and line is not level
+                and line.length <= 1.5 * ppm
+                and (
+                    abs(line.axis - getattr(level, end_x)) <= near
+                    and min(abs(line.start - y), abs(line.end - y)) <= near
+                    if line.vertical
+                    else abs(line.axis - getattr(upright, end_y)) <= near
+                    and min(abs(line.start - x), abs(line.end - x)) <= near
+                )
+            ]
+            if len({line.vertical for line in steps}) == 1:
+                setattr(upright, end_y, y)
+                setattr(level, end_x, x)
+                lines = [line for line in lines if line not in steps]
+    return lines
+
+
+def _corner_windows(lines, ink, ppm, tol):
+    """Walls that are window all the way from one corner to the next, as beside a bay."""
+    found = []
+    for vertical in (False, True):
+        field = ink.T if vertical else ink
+        along = [o for o in lines if o.vertical == vertical]
+        across = sorted((o for o in lines if o.vertical != vertical), key=lambda o: o.axis)
+        for i, a in enumerate(across):
+            for b in across[i + 1 :]:
+                if not 0.5 * ppm <= b.axis - a.axis <= 1.8 * ppm:
+                    continue
+                ends = [(p, q) for p in (a.start, a.end) for q in (b.start, b.end)]
+                p, q = min(ends, key=lambda pair: abs(pair[0] - pair[1]))
+                if abs(p - q) > tol + (a.thickness + b.thickness) / 2:
+                    continue
+                axis = round((p + q) / 2)
+                beside = [
+                    o
+                    for o in along
+                    if min(o.end, b.axis) - max(o.start, a.axis) > 0.5 * (b.axis - a.axis)
+                ]
+                # Only the outside of the house, where no wall lies further out.
+                if any(o.axis <= axis + 2 * tol for o in beside) and any(
+                    o.axis >= axis - 2 * tol for o in beside
+                ):
+                    continue
+                stub = min(along, key=lambda o: abs(o.axis - axis), default=None)
+                if stub and abs(stub.axis - axis) <= 2 * tol:
+                    axis = stub.axis
+                thick = max(2, min(a.thickness, b.thickness))
+                band = field[max(0, axis - thick) : axis + thick + 1, a.axis : b.axis]
+                if band.size and ((band > 90).mean(axis=1) > 0.85).any():
+                    found.append(Line(vertical, axis, a.axis, b.axis, thick))
+    return lines + found
+
+
 def _candidate(ink, cut, ppm):
     tol, d = max(2.0, 0.12 * ppm), max(3.0, 0.3 * ppm)
     lines = _strokes(ink, cut, ppm)
@@ -317,10 +404,12 @@ def _candidate(ink, cut, ppm):
     # Join two short door jambs before snapping. Otherwise the shorter jamb
     # can collapse onto a nearby junction and the porch is bridged instead.
     lines = _merge(_snap_axes(lines, tol), 2)
+    lines = _square_corners(lines, ppm, tol)
     jambs = _merge(lines, 1.8 * ppm)
     lines = _merge(lines, 2, _closer(jambs, ink, ppm, d))
     lines = _snap_ends(lines, d)
     lines = _merge(lines, 2, _closer(lines, ink, ppm, d))
+    lines = _corner_windows(_merge(_snap_ends(lines, d), 2), ink, ppm, tol)
     lines = _merge(_snap_ends(lines, d), 2)
     lines = _prune(lines, ink.shape, ppm, d)
     lines = _drop_furniture(lines, ink, cut, ppm)

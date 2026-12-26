@@ -63,6 +63,12 @@ def _tokens(text):
     # only inside words with real letters so plan codes like 1-06 stay numeric.
     if len(re.findall(r"[a-z]", plain)) >= 2:
         plain = re.sub(r"(?<=[a-z])0|0(?=[a-z])", "o", plain)
+        # Capitals of hand lettering inside a word: KITCt-lEN, CL03Z7, PO2Ch, T22ACZ.
+        plain = re.sub(r"(?<=[a-z]c)(?:t[-—]?[l1]|h[l1])", "h", plain)
+        plain = re.sub(r"(?<=[a-z])3(?=[a-z])", "s", plain)
+        plain = re.sub(r"(?<=[a-z]{4})7\b", "t", plain)
+        plain = re.sub(r"(?<=[a-z])2{1,2}(?=[a-z]{2})", lambda two: "r" * len(two[0]), plain)
+        plain = re.sub(r"(?<=[a-z]{5})z\b", "e", plain)
     return re.findall(r"[a-z]+", plain)
 
 
@@ -478,6 +484,7 @@ def _pick(labels):
 
 
 _SIZES = 0.67, 1.5  # a second and a third reading, as a share of the usual enlargement
+CLOSET = 6.0  # largest closet, in square metres
 
 
 def _corridor(room, floor):
@@ -948,6 +955,10 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
         rooms, boxes, unknown, candidates, flagged = _carve(
             rooms, floor, image, left, top, ppm, labels, boxes, unknown, candidates
         )
+    for i in unknown:
+        # The title of a closet whose front was not traced says nothing about its room.
+        if rooms[i]["rect"][2] * rooms[i]["rect"][3] > CLOSET:
+            candidates[i] = [hit for hit in candidates[i] if hit.name != "Dolap"]
     identified = {i: _pick(candidates[i]) for i in unknown}
     zones = {}
     if open_plan:

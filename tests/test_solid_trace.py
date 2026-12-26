@@ -104,6 +104,58 @@ class SolidTraceTest(unittest.TestCase):
             )
             assert all(isinstance(line.axis, int) and line.end > line.start for line in lines)
 
+    def test_a_clipped_corner_is_drawn_square(self):
+        for flip, recess in [*(((x, y), False) for x in (1, -1) for y in (1, -1)), ((1, 1), True)]:
+            ink = np.zeros((9 * PPM, 12 * PPM), np.uint8)
+            for x0, y0, x1, y1 in [
+                (1.4, 1, 11, 1),
+                (1.4, 1, 1.4, 1.6),  # the step
+                *([(1, 1.6, 1.4, 1.6)] if recess else []),
+                (1, 1.6, 1, 8),
+                (11, 1, 11, 8),
+                (1, 8, 11, 8),
+                (6, 1, 6, 8),
+            ]:
+                _wall(ink, x0, y0, x1, y1)
+            ink = np.ascontiguousarray(ink[:: flip[1], :: flip[0]])
+            bounds, lines = next(solid_trace.trace(ink, 10))
+            uprights = [line for line in lines if line.vertical]
+            self.assertEqual(len(uprights), 4 if recess else 3, flip)
+            self.assertEqual(_closed(bounds, lines, PPM), 2)
+
+    def test_a_short_wall_at_a_plain_corner_stays(self):
+        lines = [
+            solid_trace.Line(False, 60, 71, 657, 20),
+            solid_trace.Line(True, 60, 71, 1194, 20),
+            solid_trace.Line(True, 668, 71, 865, 20),
+            solid_trace.Line(True, 668, 977, 1194, 20),
+            solid_trace.Line(False, 1204, 71, 479, 20),
+            solid_trace.Line(False, 1204, 591, 657, 20),
+        ]
+        kept = solid_trace._square_corners(list(lines), 54.5, 6.5)
+        self.assertEqual(len(kept), len(lines))
+
+    def test_a_window_from_the_house_corner_to_a_bay_is_a_wall(self):
+        for drawn in (True, False):
+            ink = np.zeros((9 * PPM, 12 * PPM), np.uint8)
+            for x0, y0, x1, y1 in [
+                (2, 1, 11, 1),
+                (1.4, 2.2, 2, 2.2),  # the bay
+                (1.4, 2.2, 1.4, 5),
+                (1.4, 5, 2, 5),
+                (2, 5, 2, 8),
+                (11, 1, 11, 8),
+                (2, 8, 11, 8),
+                (6, 1, 6, 8),
+            ]:
+                _wall(ink, x0, y0, x1, y1)
+            if drawn:
+                for off in (-0.06, 0.06):
+                    x = round((2 + off) * PPM)
+                    cv2.line(ink, (x, PPM), (x, round(2.2 * PPM)), 200, 1)
+            _, lines = next(solid_trace.trace(ink, 9.6))
+            self.assertEqual(_covers(lines, True, 2 * PPM, 1.6 * PPM, PPM), drawn)
+
     def test_rejects_blank_and_tiny(self):
         assert list(solid_trace.trace(np.zeros((300, 300), np.uint8), 8)) == []
         assert list(solid_trace.trace(np.zeros((8, 8), np.uint8), 8)) == []

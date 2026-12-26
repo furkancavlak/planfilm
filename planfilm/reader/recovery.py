@@ -1,5 +1,7 @@
 """Second pass for single-storey marketing drawings with textured floors."""
 
+from dataclasses import replace
+
 import cv2
 import numpy as np
 
@@ -8,7 +10,25 @@ from planfilm.shared import orient
 from . import entry_evidence, painted_floor, solid_trace, vision
 
 
+def _with_jambs(ink, lines, ppm):
+    """The walls with the short jamb that some have beyond a corner, up to a doorway."""
+    result = []
+    for line in lines:
+        field = ink.T if line.vertical else ink
+        half = max(1, round(line.thickness / 4))
+        band = field[max(0, line.axis - half) : line.axis + half + 1]
+        solid = (band > 110).mean(axis=0) > 0.7
+        start, end = line.start, line.end
+        while start > 0 and solid[start - 1] and line.start - start < 0.6 * ppm:
+            start -= 1
+        while end + 1 < len(solid) and solid[end + 1] and end - line.end < 0.6 * ppm:
+            end += 1
+        result.append(replace(line, start=start, end=end))
+    return result
+
+
 def _candidates(ink, rgb, width, diagonal=False):
+    """Bounds, walls, rooms and slanted walls of each trace; and whether doorways were shut."""
     ppm = ink.shape[1] * 0.9 / width
     if not 8 <= ppm <= 300:
         return
@@ -16,7 +36,10 @@ def _candidates(ink, rgb, width, diagonal=False):
         traces = list(solid_trace.trace(ink, width))
         # Rooms that only a doorway keeps apart run together: try again with those closed.
         for (bounds, lines), shut in [(t, s) for s in (False, True) for t in traces]:
-            closed = vision._doorways(lines, (bounds[2] - bounds[0]) / width) if shut else []
+            closed = []
+            if shut:
+                scale = (bounds[2] - bounds[0]) / width
+                closed = vision._doorways(_with_jambs(ink, lines, scale), scale)
             pieces, fallback = vision._rooms(lines + closed, bounds)
             # A missing lobby can expose an interior door as a false entry.
             # Require the closed regions to reach all four extents.
@@ -37,11 +60,11 @@ def _candidates(ink, rgb, width, diagonal=False):
                 )
                 <= 0.45 * ppm
             ):
-                yield bounds, lines, vision._compact(pieces), []
+                yield bounds, lines, vision._compact(pieces), [], shut
     if np.mean(np.ptp(rgb[::4, ::4], axis=2) > 25) > 0.08:
         trace = painted_floor.trace(rgb, width)
         if trace and trace[3]:
-            yield trace
+            yield *trace, False
 
 
 def _level(bounds, lines, pieces, ppm):
@@ -172,6 +195,12 @@ def _entries(floor, doors):
     return [first]
 
 
+def _fits(floor, op):
+    """Whether an opening lies within its wall, not partly past the end of it."""
+    a, b, c, d, _ = floor["walls"][op["wall"]]
+    return op["width"] / 2 <= op["offset"] <= abs(c - a) + abs(d - b) - op["width"] / 2
+
+
 def _filled(ink, floor, op):
     """How much of an opening the clearest line along its wall covers, such as a pane."""
     ppm = floor["px_per_m"]
@@ -268,10 +297,26 @@ def _slant_windows(ink, edge, ppm, wall_index):
         )
 
 
+def _run_together(areas, rooms):
+    """Whether a bedroom or bathroom was read in one enclosed area with another room."""
+    held = {}
+    for area in areas:
+        x, y, w, h = area["rect"]
+        for room in rooms:
+            a, b, c, d = room["rect"]
+            if x <= a + c / 2 <= x + w and y <= b + d / 2 <= y + h and room["kind"] != "other":
+                held.setdefault(area["name"], set()).add((room["kind"], room["name"]))
+    return any(
+        len(names) > 1 and any(kind in ("bedroom", "bath") for kind, _ in names)
+        for names in held.values()
+    )
+
+
 def recover(ink, rgb, scale, width_m, *, diagonal, ground=True):
     """A plan of one storey; the ground floor only when its front door is found."""
     gray = 255 - ink
-    for bounds, lines, pieces, slants in _candidates(ink, rgb, width_m, diagonal):
+    spare, areas = None, 0
+    for bounds, lines, pieces, slants, shut in _candidates(ink, rgb, width_m, diagonal):
         x, y, a, b = bounds
         ppm = float(a - x) / width_m
         if (
@@ -283,12 +328,16 @@ def recover(ink, rgb, scale, width_m, *, diagonal, ground=True):
             or vision._incomplete_outline(lines, pieces, ppm)
         ):
             continue
+        if spare and not (shut and len({p[0] for p in pieces}) > areas):
+            continue
         floor = _level(bounds, lines, pieces, ppm)
-        doors = _blank_door(ink, floor, entry_evidence.detect(ink, floor, rgb=rgb))
+        found = entry_evidence.detect(ink, floor, rgb=rgb)
+        doors = _blank_door(ink, floor, [door for door in found if _fits(floor, door)])
         if ground and not doors:
             continue
         entries = _entries(floor, doors) if doors else []
         floor["openings"] = _openings(ink, floor, entries, [] if slants else lines)
+        enclosed = floor["rooms"]
         floor["rooms"] = vision.read_rooms(gray, floor, 0, open_plan=True, textured=not slants)
         if any(orient.outward(floor, op) is None for op in entries):
             continue
@@ -333,5 +382,9 @@ def recover(ink, rgb, scale, width_m, *, diagonal, ground=True):
             vision.validate(result)
         except ValueError:
             continue
-        return result
-    return None
+        if slants or not _run_together(enclosed, floor["rooms"]):
+            return result
+        # With the doorways shut they may come apart.
+        spare = spare or result
+        areas = len({p[0] for p in pieces})
+    return spare
