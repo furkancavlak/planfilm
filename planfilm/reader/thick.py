@@ -353,6 +353,12 @@ def _jogs(sheet, bars):
     return found
 
 
+def _faces(one, two, left, right):
+    """From the outer face of the wall on the left to the outer face of the one on the right."""
+    low, high = sorted((one, two))
+    return max(0, low - left.thickness // 2), high + right.thickness // 2 + 1
+
+
 def _last_openings(sheet, bars):
     """Openings that fill the whole width between two crossing walls, in line with a wall."""
     ppm, slack = sheet.ppm, sheet.slack
@@ -401,6 +407,11 @@ def _last_openings(sheet, bars):
                 for side in (-1, 1)
             )
             kind = _between(sheet, line, low, high, sure=not edge)
+            if kind not in ("door", "leaf", "window"):
+                # A door right at a corner takes the end of the wall that crosses there.
+                wide = _open(sheet, line, *_faces(tip, other.axis, left, right))
+                if wide != (low, high) and _between(sheet, line, *wide, sure=True) == "door":
+                    kind, (low, high) = "door", wide
             # Without a leaf, a piece of wall on both sides shows that this is no corridor.
             stubs = min(low - jambs[0], jambs[1] - high) > 0.03 * ppm
             if kind in ("door", "leaf", "window") or kind and stubs:
@@ -745,6 +756,14 @@ def _flues(bars, pieces, bounds, width_m):
     return found, [piece for piece in pieces if piece[0] not in tiny]
 
 
+def _slits(pieces, ppm):
+    """Whether the outlines of the walls were taken for walls: many cells no wider than one."""
+    wide = {}
+    for label, left, right, top, bottom in pieces:
+        wide[label] = max(wide.get(label, 0), min(right - left, bottom - top))
+    return 3 * sum(size < 0.35 * ppm for size in wide.values()) > len(wide)
+
+
 def _area(pieces):
     return sum((right - left) * (bottom - top) for _, left, right, top, bottom in pieces)
 
@@ -767,6 +786,8 @@ def read(ink, scale, width_m, hollow=False):
             else:
                 # The flue stands in an outer wall, which needs its sides.
                 pieces = others
+        if _slits(pieces, (bounds[2] - bounds[0]) / width_m):
+            return None
         # Walls that close no room show that one is missing.
         inside = sum(bar.line.length for bar in _trimmed(bars, pieces, 2))
         open_ = inside < (1 - UNEXPLAINED) * sum(line.length for line in lines)
