@@ -18,6 +18,7 @@ from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
 
+DOORWAY = 2.0  # widest gap in a wall that still parts two rooms, in metres
 CUT_CORNER = (
     "Eğik duvarla kesilen köşe düz köşe olarak okundu. Eğik duvardaki pencere ve kapı alınmadı; "
     "köşeyi çizimle karşılaştırın."
@@ -171,6 +172,42 @@ def _panels(ink, fine=False):
             bounds = min(x0), min(y0), max(x1), max(y1)
             if min(bounds[2] - bounds[0], bounds[3] - bounds[1]) > unit * 0.105:
                 yield bounds, panel
+
+
+def _doorways(lines, ppm):
+    """Lines across door-wide gaps in walls, to tell the rooms on both sides apart."""
+
+    def crossing(line, at):
+        return any(
+            other.vertical != line.vertical
+            and abs(other.axis - at) <= 0.15 * ppm
+            and other.start - 0.1 * ppm <= line.axis <= other.end + 0.1 * ppm
+            for other in lines
+        )
+
+    closed = []
+    for line in lines:
+        for end, sign in ((line.end, 1), (line.start, -1)):
+            if crossing(line, end):
+                continue
+            stops = [
+                sign * (at - end)
+                for other in lines
+                for at in (
+                    [other.start if sign > 0 else other.end]
+                    if other.vertical == line.vertical
+                    and abs(other.axis - line.axis) <= 0.05 * ppm
+                    else [other.axis]
+                    if other.vertical != line.vertical
+                    and other.start - 0.1 * ppm <= line.axis <= other.end + 0.1 * ppm
+                    else []
+                )
+                if 0.5 * ppm <= sign * (at - end) <= DOORWAY * ppm
+            ]
+            if stops:
+                low, high = sorted((end, end + sign * min(stops)))
+                closed.append(_Line(line.vertical, line.axis, low, high, 1))
+    return closed
 
 
 def _rooms(lines, bounds):
@@ -557,7 +594,10 @@ def _trace(ink, scale, width_m, colours):
         if filled:
             for stage in stages:
                 _add_windows(filled, 255 - stage, scale * factor)
-            if plan is None or _clearer(filled, plan):
+            if plan is None:
+                return filled
+            if _clearer(filled, plan):
+                _borrow_names(filled, plan)
                 return filled
     if plan is None:
         raise error
@@ -569,10 +609,13 @@ def _colours(path):
 
 
 def _clearer(new, old):
-    """The same floors, all closed, with more known rooms or as many and more openings."""
-    if len(new["floors"]) != len(old["floors"]):
-        return False
+    """All floors closed where the other's were not, or the same number of floors with
+    doors to their rooms where the other had none, more known rooms, or more openings."""
     if any(floor.get("approximate") for floor in new["floors"]):
+        return False
+    if any(floor.get("approximate") for floor in old["floors"]):
+        return True
+    if len(new["floors"]) != len(old["floors"]):
         return False
 
     def score(plan):
@@ -582,9 +625,31 @@ def _clearer(new, old):
             for room in floor["rooms"]
             if room["kind"] != "other"
         }
-        return len(names), sum(len(floor["openings"]) for floor in plan["floors"])
+        doors = sum(_reachable(floor) for floor in plan["floors"])
+        return doors, len(names), sum(len(floor["openings"]) for floor in plan["floors"])
 
     return score(new) > score(old)
+
+
+def _borrow_names(plan, other):
+    """Name rooms whose title only the other reading of the same drawing could make out."""
+    if len(plan["floors"]) != len(other["floors"]):
+        return
+    for floor, twin in zip(plan["floors"], other["floors"]):
+        for room in floor["rooms"]:
+            if room["kind"] != "other" or not re.fullmatch(r"Oda \d+", room["name"]):
+                continue
+            x, y, w, d = room["rect"]
+            titles = {
+                (r["kind"], r["name"])
+                for r in twin["rooms"]
+                if r["kind"] != "other"
+                and x < r["rect"][0] + r["rect"][2] / 2 < x + w
+                and y < r["rect"][1] + r["rect"][3] / 2 < y + d
+                and r["rect"][2] * r["rect"][3] > 0.6 * w * d
+            }
+            if len(titles) == 1:
+                room["kind"], room["name"] = titles.pop()
 
 
 def _reachable(floor):
@@ -624,16 +689,15 @@ def _read(ink, scale, width_m, colours):
         except _NoPanel as exc:
             error = exc
         if result:
+            _fill_gaps(result, ink, scale)
             floors = result["floors"]
             if len(floors) != 1:
                 return result
             if not floors[0].get("approximate"):
-                if _reachable(floors[0]):
-                    return result
                 # Gaps between solid walls were kept as gaps. Look for the doors in them.
                 grey = cv2.cvtColor(255 - ink, cv2.COLOR_GRAY2RGB)
                 doors = recovery.recover(ink, grey, scale, width_m, diagonal=False)
-                if doors and _clearer(_bridge(doors, ink, scale), result):
+                if doors and _clearer(_fill_gaps(doors, ink, scale), result):
                     return doors
                 return result
 
@@ -644,14 +708,14 @@ def _read(ink, scale, width_m, colours):
             return retraced
     recovered = recovery.recover(ink, colours(), scale, width_m, diagonal=diagonal)
     if recovered:
-        return _bridge(recovered, ink, scale)
+        return _fill_gaps(recovered, ink, scale)
     if result:
         return result
     raise error
 
 
-def _bridge(plan, ink, scale):
-    """Doors in the blank gaps that split a wall of a recovered plan."""
+def _fill_gaps(plan, ink, scale):
+    """Doors and passages where the drawing leaves a wall blank."""
     for floor in plan["floors"]:
         drawn = dict(
             floor,
@@ -659,6 +723,7 @@ def _bridge(plan, ink, scale):
             source_box=[value * scale for value in floor["source_box"]],
         )
         cad_openings.bridge(255 - ink, drawn)
+        cad_openings.blanks(255 - ink, drawn)
     return plan
 
 
@@ -752,7 +817,7 @@ def _primary(ink, scale, width_m):
         x1, y1 = bounds[2:]
         name = f"{index}. Kat" if index else "Zemin"
         if paired:
-            virtual, zones, rails = [], {}, []
+            virtual, zones, rails = _doorways(lines, ppm), {}, []
         else:
             lines, virtual, zones, rails = detail(ink, bounds, lines, decks[index], ppm)
             if index in recovered:

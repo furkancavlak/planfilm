@@ -13,6 +13,8 @@ from dataclasses import replace
 import cv2
 import numpy as np
 
+from planfilm.shared import orient
+
 from .structure import Line
 
 
@@ -291,51 +293,199 @@ def doorways(gray, floor, gaps, found=()):
 
 
 def bridge(gray, floor):
-    """Join two walls in line across a blank doorway and put a door there."""
-    ppm, (x0, y0) = floor["px_per_m"], floor["source_box"][:2]
+    """Carry a wall on across blank doorways, to the next piece in line or to a crossing wall.
 
-    def pairs():
-        for i, first in enumerate(floor["walls"]):
-            for j, second in enumerate(floor["walls"]):
-                for flat in (0, 1):
-                    along = 1 - flat
-                    if (
-                        first[flat] == first[flat + 2]
-                        and second[flat] == second[flat + 2]
-                        and abs(first[flat] - second[flat]) < 0.05
-                        and 0.6 <= second[along] - first[along + 2] <= 1.6
-                    ):
-                        yield i, j, flat
+    Only gaps that ``blanks`` can fill with doors and passages are bridged.
+    """
+    walls, openings = floor["walls"], floor["openings"]
+    ink, ppm = _ink(gray), floor["px_per_m"]
+
+    def straight(wall):
+        return next((k for k in (0, 1) if wall[k] == wall[k + 2]), None)
+
+    def rests(at, line, flat):
+        """Whether a crossing wall stands where a wall ends."""
+        return any(
+            straight(w) == 1 - flat
+            and abs(w[1 - flat] - at) < 0.15
+            and min(w[flat], w[flat + 2]) - 0.1 <= line <= max(w[flat], w[flat + 2]) + 0.1
+            for w in walls
+        )
+
+    def taken(low, high, line, flat):
+        """Whether another piece of the same wall already stands in a stretch."""
+        return any(
+            straight(w) == flat
+            and abs(w[flat] - line) < 0.05
+            and min(w[1 - flat], w[3 - flat]) < high - 0.05
+            and max(w[1 - flat], w[3 - flat]) > low + 0.05
+            for w in walls
+        )
+
+    def ends():
+        """(gap, wall, next piece in line or None, where the wall would end)."""
+        for i, wall in enumerate(walls):
+            flat = straight(wall)
+            if flat is None or i in floor.get("parapets", []):
+                continue
+            along = 1 - flat
+            low, high = sorted((wall[along], wall[along + 2]))
+            for j, other in enumerate(walls):
+                if other is wall or straight(other) is None:
+                    continue
+                if straight(other) == flat and abs(other[flat] - wall[flat]) < 0.05:
+                    start, stop = sorted((other[along], other[along + 2]))
+                    if 0.5 <= start - high <= 3.4:
+                        yield start - high, i, j, stop
+                elif straight(other) == along:
+                    a, b = sorted((other[flat], other[flat + 2]))
+                    if a - 0.1 <= wall[flat] <= b + 0.1:
+                        end = other[along]
+                        if 0.5 <= end - high <= 2.6 and not taken(high, end, wall[flat], flat):
+                            yield end - high, i, None, end
+                        if 0.5 <= low - end <= 2.6 and not taken(end, low, wall[flat], flat):
+                            yield low - end, i, None, end
 
     skipped = set()
-    while pair := next((p for p in pairs() if p not in skipped), None):
-        i, j, flat = pair
-        first, second = floor["walls"][i], floor["walls"][j]
-        joined = [*first[:2], *second[2:4], max(first[4], second[4])]
-        joined[flat + 2] = first[flat]
-        trial = dict(floor, walls=[joined if k == i else w for k, w in enumerate(floor["walls"])])
-        origin = (x0, y0)
-        gap = (
-            not flat,
-            origin[flat] + first[flat] * ppm,
-            origin[1 - flat] + first[3 - flat] * ppm,
-            origin[1 - flat] + second[1 - flat] * ppm,
+    while found := min(
+        (e for e in ends() if (tuple(walls[e[1]]), e[3]) not in skipped),
+        key=lambda e: e[0],
+        default=None,
+    ):
+        _, i, j, stop = found
+        wall = walls[i]
+        along = 1 - straight(wall)
+        low, high = sorted((wall[along], wall[along + 2]))
+        joined = list(wall)
+        joined[along], joined[along + 2] = min(low, stop), max(high, stop)
+        gap = (high, stop) if stop > high else (stop, low)
+        if j is not None:
+            joined[4] = max(wall[4], walls[j][4])
+            gap = high, min(walls[j][along], walls[j][along + 2])
+        trial = dict(floor, walls=[*walls[:i], joined, *walls[i + 1 :]], openings=[])
+        blanks(gray, trial, only=i)
+        found = [
+            (joined[along] + o["offset"] - o["width"] / 2, o["width"])
+            for o in trial["openings"]
+            if gap[0] - 0.2 < joined[along] + o["offset"] < gap[1] + 0.2
+        ]
+        # The rest must be drawn: a stub of wall too short to have been traced. Without
+        # a stub, two walls that end at the corners of a hall do not close it.
+        a, b = (round((v - joined[along]) * ppm) for v in gap)
+        blank = _blank(ink, joined, floor)[max(0, a) : b].sum() / ppm
+        corners = [rests(end, wall[1 - along], 1 - along) for end in gap]
+        bare = found and (
+            (corners[0] and min(a for a, _ in found) - gap[0] < 0.2)
+            or (corners[1] and gap[1] - max(a + w for a, w in found) < 0.2)
         )
-        doors = [d for d in doorways(gray, trial, [gap]) if d["wall"] == i]
-        if not doors:
-            skipped.add(pair)
+        meets = j is None and not corners[0 if stop > high else 1]
+        if not found or blank - sum(w for _, w in found) > 0.3 or (bare and not meets):
+            skipped.add((tuple(wall), stop))
             continue
-        shift = second[1 - flat] - first[1 - flat]
-        for opening in floor["openings"]:
-            if opening["wall"] == j:
-                opening.update(wall=i, offset=round(opening["offset"] + shift, 6))
-        floor["walls"][i] = joined
-        floor["openings"].extend(doors)
-        del floor["walls"][j]
-        for opening in floor["openings"]:
-            opening["wall"] -= opening["wall"] > j
-        skipped.clear()
+        for k, piece in ((i, wall), (j, walls[j] if j is not None else None)):
+            for opening in openings:
+                if piece is None or opening["wall"] != k:
+                    continue
+                sign = 1 if piece[along] <= piece[along + 2] else -1
+                place = piece[along] + sign * opening["offset"]
+                opening.update(wall=i, offset=round(place - joined[along], 6))
+        walls[i] = joined
+        if j is not None:
+            del walls[j]
+            for opening in openings:
+                opening["wall"] -= opening["wall"] > j
+            if floor.get("parapets"):
+                floor["parapets"][:] = [k - (k > j) for k in floor["parapets"]]
+
+
+def blanks(gray, floor, only=None):
+    """Doors and passages where the drawing leaves a wall blank between two ends.
+
+    A gap with a leaf beside it is a door. Without one it is a passage between
+    two rooms, or the front door of a house that has no other.
+    """
+    ppm, height = floor["px_per_m"], floor.get("height", 2.7)
+    ink = _ink(gray)
+    rails = floor.get("parapets", [])
+    outer = []
+    for index, wall in enumerate(floor["walls"]):
+        flat = abs(wall[3] - wall[1]) < 0.0001
+        if index in rails or only not in (None, index):
+            continue
+        if not flat and abs(wall[2] - wall[0]) >= 0.0001:
+            continue
+        vertical, start, _, axis, half, reverse = _geometry(wall, floor["source_box"][:2], ppm)
+        plane = ink.T if vertical else ink
+        blank = _blank(ink, wall, floor)
+        # The arc or the leaf of another door may cross the gap.
+        for a, b in _runs(blank, max(2, round(0.04 * ppm)), 0.6 * ppm):
+            if a == 0 or b == len(blank) or b - a > 2.6 * ppm:
+                continue
+            offset, width = (a + b) / 2 / ppm, (b - a) / ppm
+            if reverse:
+                offset = math.dist(wall[:2], wall[2:4]) - offset
+            known = [
+                o
+                for o in floor["openings"]
+                if o["wall"] == index and abs(o["offset"] - offset) < (o["width"] + width) / 2
+            ]
+            if known:
+                # One leaf of a double door was found: the gap is as wide as both.
+                if len(known) == 1 and known[0]["kind"] == "door" and width > 1.5 * known[0]["width"]:
+                    known[0].update(offset=round(offset, 6), width=round(width, 6))
+                continue
+            x, y = orient.door_center(wall, offset)
+            step = 0.3 + wall[4] / 2
+            sides = [
+                orient._room(floor, x + (0 if flat else s), y + (s if flat else 0))
+                for s in (-step, step)
+            ]
+            if sides[0] is sides[1]:
+                continue
+            leaf = _leaf_beside(plane, start + a, start + b, axis, half)
+            opening = {
+                "wall": index,
+                "kind": "door" if leaf or not all(sides) else "passage",
+                "offset": round(offset, 6),
+                "width": round(width, 6),
+                "sill": 0.0,
+                "height": round(min(2.18, height), 6),
+            }
+            if all(sides) or leaf:
+                floor["openings"].append(opening)
+            else:
+                outer.append(opening)
+    if len(outer) == 1 and not any(orient.outward(floor, o) is not None for o in floor["openings"]):
+        floor["openings"].extend(outer)
     floor["openings"].sort(key=lambda item: (item["wall"], item["offset"]))
+
+
+def _blank(ink, wall, floor):
+    """For every pixel along a wall, whether nothing is drawn across its thickness."""
+    vertical, start, end, axis, half, _ = _geometry(
+        wall, floor["source_box"][:2], floor["px_per_m"]
+    )
+    plane = ink.T if vertical else ink
+    # Both faces count: between the outlines a wall drawn hollow is blank as well.
+    top, bottom = axis - half - 1, axis + half + 2
+    if top < 0 or bottom > plane.shape[0] or start < 0 or end > plane.shape[1]:
+        return np.zeros(end - start, dtype=bool)
+    return ~plane[top:bottom, start:end].any(axis=0)
+
+
+def _leaf_beside(plane, low, high, axis, half):
+    """Whether a door leaf stands open at one end of a gap."""
+    width = high - low
+    for size in (width, width // 2):
+        for face, step in ((axis - half - 1, -1), (axis + half + 1, 1)):
+            rows = face + step * np.arange(round(0.1 * size), round(0.85 * size))
+            if rows.min() < 0 or rows.max() >= plane.shape[0]:
+                continue
+            for jamb in (low, high):
+                near = plane[rows, max(0, jamb - 3) : jamb + 4]
+                if near.size and near.any(axis=1).mean() > 0.9:
+                    return True
+    return False
 
 
 def detect(gray, floor):

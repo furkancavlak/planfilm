@@ -73,7 +73,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(len(set(room["name"] for room in floor["rooms"])), 1)
         self.assertAlmostEqual(sum(r["rect"][2] * r["rect"][3] for r in floor["rooms"]), 21.6)
 
-    def test_door_gap_remains_editable(self):
+    def test_gap_in_a_wall_is_a_passage(self):
         image = Image.new("L", (560, 360), 0)
         draw = ImageDraw.Draw(image)
         draw.rectangle((30, 30, 530, 330), outline=255)
@@ -81,9 +81,11 @@ class TraceTests(unittest.TestCase):
         draw.line((250, 180, 250, 330), fill=255)
         image.save(self.path)
         (floor,) = analyze(self.path, 10)["floors"]
-        self.assertEqual(len(floor["walls"]), 6)
+        self.assertEqual(len(floor["walls"]), 5)
         self.assertEqual(len(floor["rooms"]), 2)
-        self.assertEqual(floor["openings"], [])
+        (gap,) = floor["openings"]
+        self.assertEqual(gap["kind"], "passage")
+        self.assertAlmostEqual(gap["width"], 1.0, delta=0.05)
 
     def test_invalid_input(self):
         self.path.write_bytes(b"broken")
