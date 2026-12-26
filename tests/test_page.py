@@ -104,6 +104,17 @@ class PageTests(unittest.TestCase):
         ink, ((x0, y0, x1, y1),) = sheet(house)
         np.testing.assert_array_equal(page.plans(ink)[y0:y1, x0:x1], house)
 
+    def test_words_in_a_room_are_kept_and_words_beside_the_house_are_not(self):
+        house = plan()
+        writing(house, 20, 150, 290, 6)
+        ink, ((x0, y0, x1, y1),) = sheet(house)
+        for row in range(3):
+            cv2.putText(ink, "See page 3", (x1 + 8, y0 + 60 + 40 * row), 0, 0.5, 240, 1)
+        kept = page.plans(ink)
+        np.testing.assert_array_equal(kept[y0:y1, x0:x1], house)
+        kept[y0:y1, x0:x1] = 0
+        self.assertEqual(int(kept.max()), 0)
+
     def test_a_drawing_without_paragraphs_is_left_alone(self):
         ink = np.pad(plan(), 60)
         cv2.putText(ink, "LIVING ROOM", (90, 250), 0, 0.5, 240, 1)

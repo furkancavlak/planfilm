@@ -19,7 +19,7 @@ NEAR = 0.04  # a mark this close to a plan belongs to it, as a share of the plan
 
 
 def _paragraphs(marks, stats, labels, side):
-    """Mask of the blocks of small, evenly printed writing, or None."""
+    """The letters of each block of small, evenly printed writing by its number, or None."""
     height = stats[:, cv2.CC_STAT_HEIGHT]
     size = np.maximum(stats[:, cv2.CC_STAT_WIDTH], height)
     letter = (size <= LETTER * side) & (size >= 4) & (stats[:, cv2.CC_STAT_AREA] >= 6)
@@ -36,9 +36,9 @@ def _paragraphs(marks, stats, labels, side):
     owner[labels[marks > 0]] = blocks[marks > 0]
     letters = np.bincount(owner[letter], minlength=count)
     _, _, wide, high, area = boxes.T
-    keep = (letters >= LETTERS) & (high >= ROWS * tall) & (area > 0.35 * wide * high)
+    keep = (letters >= LETTERS) & (high >= ROWS * tall) & (area > 0.25 * wide * high)
     keep[0] = False
-    return (keep[owner] & letter)[labels] if keep.any() else None
+    return np.where(keep[owner] & letter, owner, 0)[labels] if keep.any() else None
 
 
 def _parted(part):
@@ -57,16 +57,16 @@ def _parted(part):
     return ways
 
 
-def _grown(box, others):
-    """The box with the marks that touch it or nearly do, such as a porch."""
+def _beside(box, others):
+    """The marks that touch a plan or nearly do, such as a porch."""
     x0, y0, x1, y1 = box
     pad = NEAR * min(x1 - x0, y1 - y0)
-    for a, b, c, d in others:
-        small = max(c - a, d - b) < 0.6 * max(box[2] - box[0], box[3] - box[1])
-        level = a < box[2] + pad and c > box[0] - pad
-        if small and level and b < box[3] + pad and d > box[1] - pad:
-            x0, y0, x1, y1 = min(x0, a), min(y0, b), max(x1, c), max(y1, d)
-    return x0, y0, x1, y1
+    return [
+        (a, b, c, d)
+        for a, b, c, d in others
+        if max(c - a, d - b) < 0.6 * max(x1 - x0, y1 - y0)
+        and (a < x1 + pad and c > x0 - pad and b < y1 + pad and d > y0 - pad)
+    ]
 
 
 def plans(ink):
@@ -77,9 +77,11 @@ def plans(ink):
     written = _paragraphs(marks, stats, labels, side) if count < 60000 else None
     if written is None:
         return None
-    lettered = cv2.dilate(written.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
-    rest = np.where(written, np.uint8(0), marks)
+    # A block of letters takes the pale rim of its strokes along.
+    lettered = cv2.dilate(written.astype(np.float32), np.ones((5, 5), np.uint8)).astype(int)
+    rest = np.where(written > 0, np.uint8(0), marks)
     joined = cv2.morphologyEx(rest, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    sizes = stats
     _, names, stats, _ = cv2.connectedComponentsWithStats(joined, connectivity=8)
     boxes = [(x, y, x + w, y + h) for x, y, w, h in stats[1:, :4].tolist()]
     found, simple = [], []
@@ -107,10 +109,24 @@ def plans(ink):
         apart = all(a[0] >= b[2] or a[2] <= b[0] or a[1] >= b[3] or a[3] <= b[1] for b in found)
         if apart and max(a[2] - a[0], a[3] - a[1]) >= 0.5 * size:
             found.append(a)
-    # A single letter nearby is no part of the house, so it does not widen the plan.
-    parts = [b for b in boxes if b not in found and max(b[2] - b[0], b[3] - b[1]) > LETTER * side]
+    # Words that stand beside a plan are no part of the house.
+    size = np.maximum(sizes[:, cv2.CC_STAT_WIDTH], sizes[:, cv2.CC_STAT_HEIGHT])
+    small = (size <= 1.5 * LETTER * side)[labels] & (marks > 0)
+    printed = np.bincount(names[small], minlength=len(stats))[1:]
+    inked = np.bincount(names[marks > 0], minlength=len(stats))[1:]
+    parts = [
+        box
+        for box, letters, all_ink in zip(boxes, printed, inked, strict=True)
+        if box not in found and letters < 0.5 * all_ink
+    ]
     result = np.zeros_like(ink)
-    for x0, y0, x1, y1 in found:
-        a, b, c, d = _grown((x0, y0, x1, y1), parts)
-        result[b:d, a:c] = np.where(lettered[b:d, a:c], np.uint8(0), ink[b:d, a:c])
+    for plan in found:
+        x0, y0, x1, y1 = plan
+        window = np.zeros_like(ink, bool)
+        window[y0:y1, x0:x1] = True
+        outside = np.unique(written[~window])
+        for a, b, c, d in [plan, *_beside(plan, parts)]:
+            # A paragraph reaches past the plan. Rows of words within it name the rooms.
+            text = np.isin(lettered[b:d, a:c], outside[outside > 0])
+            result[b:d, a:c] = np.where(text, np.uint8(0), ink[b:d, a:c])
     return result

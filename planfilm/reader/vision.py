@@ -19,7 +19,7 @@ from .structure import balconies, detail, expanded
 from .symbols import cues
 from .threshold_lines import clean_thresholds
 
-PRINTED = 65  # pixels per metre at which small print is read well
+PRINTED = 45  # pixels per metre at which a small printed plan is read well
 DOORWAY = 2.0  # widest gap in a wall that still parts two rooms, in metres
 CUT_CORNER = (
     "Eğik duvarla kesilen köşe düz köşe olarak okundu. Eğik duvardaki pencere ve kapı alınmadı; "
