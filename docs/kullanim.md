@@ -57,7 +57,16 @@ python install.py --film-pack
 python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
-Filmin dört boyutu vardır: **360p taslak**, **720p**, **1080p** ve **4K**. Her birinin yaklaşık süresi, siz başlatmadan önce yanında yazar. Süre önce RTX 4060 Ti ekran kartında ölçülen hızdan gelir; ilk filmden sonra kendi bilgisayarınızın hızı kullanılır. Hangisinin kullanıldığı ekranda yazar. 4K film hazırlanırken diskte geçici olarak yaklaşık 15 GB boş yer ister; film bitince kareler silinir. Komutta `--quality 360p` gibi yazılır; `draft` (540p) ve `final` (1080p) da çalışır. Müzik `planfilm/editing/music.py` ile her filmin süresine göre bestelenir, dışarıdan ses dosyası kullanılmaz.
+Filmin dört boyutu vardır: **360p taslak**, **720p**, **1080p** ve **4K**. Her birinin yaklaşık süresi, siz
+başlatmadan önce yanında yazar.
+Stüdyo süreyi hesaplarken oda ve iç mekân ayrıntı çekimlerindeki kareleri ayrı sayar.
+Bu karelerde piksel başına en fazla örnek sayısı iki taslak boyutunda 16, 720p ve 1080p'de 128,
+4K'da 64'tür. Dış çekimlerde taslaklar 12, diğer boyutlar 28 örnek kullanır.
+Süre önce RTX 4060 Ti ekran kartında ölçülen hızdan gelir; ilk filmden sonra kendi bilgisayarınızın hızı
+kullanılır. Hangisinin kullanıldığı ekranda yazar. 4K film hazırlanırken diskte geçici olarak yaklaşık 15 GB
+boş yer ister; film bitince kareler silinir. Komutta `--quality 360p` gibi yazılır; `draft` (540p) ve
+`final` (1080p) da çalışır. Müzik `planfilm/editing/music.py` ile her filmin süresine göre bestelenir,
+dışarıdan ses dosyası kullanılmaz.
 
 ## Sahne kartları
 

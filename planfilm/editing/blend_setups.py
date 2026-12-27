@@ -12,6 +12,7 @@ per setup and joins the clips into one MP4.
 """
 
 import json
+import time
 from pathlib import Path
 
 import bpy
@@ -88,14 +89,35 @@ def _curves_of(scene, west):
     ]
 
 
-def _frame(scene, setup, i):
+def _samples(cycles, settings):
+    cycles.samples, cycles.adaptive_threshold, cycles.adaptive_min_samples = settings
+
+
+def _start(scene, setup, base):
+    # Keep the exact switch on the build clock, even on a fractional frame or
+    # when a still goes back to the plan. Mute the keys only for a changed budget.
+    target = film_style.sampling(setup, scene.render.resolution_x, base[0])
+    for curve in curves(scene):
+        if curve.data_path in ("cycles.samples", "cycles.use_denoising"):
+            curve.mute = target != base
+    _samples(scene.cycles, base)
+    if target != base:
+        scene.cycles.use_denoising = True
+        return target
+
+
+def _frame(scene, setup, i, base=None):
     """Place a frame; the finished film also lights it."""
     if FILM is None:
         camera.place(scene, setup, i)
         return
     from planfilm.lighting import blend as lighting
 
+    target = _start(scene, setup, base) if base else None
     lighting.place(scene, FILM, setup, i)
+    # place() meters the middle frame at the original budget, once per setup.
+    if target:
+        _samples(scene.cycles, target)
 
 
 def _still(scene, path):
@@ -126,12 +148,24 @@ def configure(scene, args, plan=None, cuts=()):
     scene.cycles.max_bounces = 6
 
 
-def frames(scene, cuts, film_frames, out):
+def frames(scene, cuts, film_frames, out, base, seed=None):
     """Stills of one-based film frames, written next to ``out`` as out.NNN.png."""
     for n in film_frames:
         setup, i = edit.locate(cuts, n)
-        _frame(scene, setup, i)
-        _still(scene, out.resolve().with_suffix(f".{n:03}.png"))
+        _frame(scene, setup, i, base)
+        # A noise study changes only the final render, never the meter pictures.
+        path = out.resolve().with_suffix(f".{n:03}.png")
+        if seed is None:
+            _still(scene, path)
+            continue
+        previous = scene.cycles.seed
+        scene.cycles.seed = seed
+        began = time.monotonic()
+        try:
+            _still(scene, path)
+        finally:
+            scene.cycles.seed = previous
+        print(f"PlanFilm: render seconds {time.monotonic() - began:.3f}", flush=True)
 
 
 def complete_png(path):
@@ -148,7 +182,7 @@ def complete_png(path):
         return False
 
 
-def render(scene, cuts, work, chosen=None):
+def render(scene, cuts, work, base, chosen=None):
     """PNG frames of the chosen setups (all when None) into ``work/setup-NN/``."""
     work = Path(work)
     starts = edit.starts(cuts)
@@ -163,12 +197,10 @@ def render(scene, cuts, work, chosen=None):
             old.unlink()
         clip = work / f"setup-{s.number:02}.mp4"
         clip.unlink(missing_ok=True)
-        import time
-
         (folder / "done.json").unlink(missing_ok=True)
         began = time.monotonic()
         for i in range(s.frames):
-            _frame(scene, s, i)
+            _frame(scene, s, i, base if i == 0 else None)
             frame = folder / f"{i + 1:04}.png"
             _still(scene, frame)
             if not complete_png(frame):
