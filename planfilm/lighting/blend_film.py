@@ -49,6 +49,7 @@ class Film:
                 ]
                 self.lamps[obj.name] = max([obj.data.energy, *keyed])
         self.lit = None
+        self.panels = None
         self.added = None
 
 
@@ -273,11 +274,16 @@ def _lamps(scene, film, light, room, window):
         return []
     if film.added is None:
         _add_window_panels(scene, film)
+    if film.panels is None:
+        from . import blend_lamps  # brings every furniture builder along
+
+        time = (film.plan.get("look") or {}).get("light") or "day"
+        film.panels = blend_lamps.setup(scene, film.plan, time)
     panels = []
     for name, energy in film.lamps.items():
         lamp = scene.objects[name].data
         lamp.animation_data_clear()
-        lamp.energy = energy * light["lamps"]
+        lamp.energy = energy * light["lamps"] * film.panels.get(name, 1.0)
         if not room and name in film.added:
             lamp.energy = 0.0
         if not room or "target" in light:

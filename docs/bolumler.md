@@ -31,6 +31,19 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 
 `furniture/models/` içine bir kayıt eklemek yeter: ad, tür, ölçü, kaynak, lisans, önizleme ve indirme adresi. `python tools/furniture_record.py` kaydı yazar, `python -m planfilm.furniture.film_pack --install --model <ad>` yalnız onu indirir. Paylaşmayacağınız modeller depoya değil `local/furniture/` klasörüne (`packs/` ve `models/`) girer.
 
+## Kurgu filminde oda lambaları
+
+Alacakaranlıkta ve gece sarkıt, tavan lambası, lambader ve abajur odayı aydınlatır.
+Modelin `glow` kaydı yoksa başlığın yeri modelin türüne ve yüksekliğine göre belirlenir.
+Sabah, gün ışığı ve altın saat ayarlarında bu lambalar kapalıdır.
+
+Bir odada lamba ya da gömme spot yanıyorsa o odanın büyük tavan panelleri söner.
+Diğer odalarda paneller gücünün %20’sini korur. `Softbox` adını gömme spotlar da kullanır.
+Yalnızca 0,5 metreden büyük olanlar panel sayılır.
+
+Güç ve konum kuralları `lighting/lamps.py` içinde, Blender uygulaması `lighting/blend_lamps.py` içindedir.
+Kuralları Blender olmadan `python -m unittest tests.test_lamps` ile sınayabilirsiniz.
+
 ## Yeni kaplama eklemek
 
 `materials/surfaces/` içine bir kayıt eklemek yeter: ad, tür (duvar, çatı, zemin), gerçek ölçü, kaynak, lisans, önizleme, indirme adresi ve onu kendiliğinden kullanan cepheler. `python tools/surface_record.py` kaydı yazar, `python -m planfilm.furniture.film_pack --install --surface <ad>` yalnız onu indirir. Paylaşmayacağınız kaplamalar depoya değil `local/surfaces/` klasörüne girer.

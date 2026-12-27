@@ -125,7 +125,8 @@ in the direction whose light lands best in the middle frame between the walls an
 a room by day the large ceiling panels are off, unless it has no outside window, and two pictures (without and
 with the window panels) give the share of those panels it needs to reach its target brightness within
 +2.8 stops (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is
-burnt. A floor built without
+burnt. At dusk and at night the pack's pendants, floor lamps and table lamps are lit (lighting/lamps.py) and
+the large ceiling panels of a room with a lit lamp or downlight are off. A floor built without
 window panels gets its own for its rooms. Rooms carry their exposure in the render (cycles.film_exposure), outside views in the view. Views tilted less than 14 degrees keep a level camera and shift the lens, so verticals stay vertical.
 The sky is materials/daylight/afternoon.hdr when installed, otherwise a gradient, in the colours of that
 light. After rendering, the grading section finishes the PNG frames of each new setup once (done.json gains
