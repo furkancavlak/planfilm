@@ -454,12 +454,21 @@ def _build_setups(plan, site, number, slices, staged, sunward=1):
     out.append(_first_clear(site, options, at))
     # 2. Close on plaster: a slow push towards a front window, the wall round it in frame.
     options = []
-    windows = sorted(
-        (w for w in house.windows if w["n"][1] > 0.5),
-        key=lambda w: (-w["width"], abs(w["centre"][0] - cx)),
-    ) or sorted(  # none in front: a side the evening sun reaches, else the wall is black
-        house.windows, key=lambda w: (not _sunny(w["n"], sunward), -w["width"])
-    )
+    # None in front: a side the evening sun reaches, or the bare front. In the shade the
+    # wall is black.
+    front = [
+        dict(centre=f["mid"], n=f["n"], width=f["length"], sill=0.86, head=2.24)
+        for f in house.facades
+    ]
+    windows = next(filter(None, (
+        sorted(
+            (w for w in spots if w["n"][1] > 0.5 or side and _sunny(w["n"], sunward)),
+            key=lambda w: (-w["width"], abs(w["centre"][0] - cx)),
+        )
+        for spots, side in (
+            (house.windows, False), (house._windows(0.5), False), (house.windows, True), (front, False),
+        )
+    )), [])
     for w in windows[:4]:
         (wx, wy), (nx, ny) = w["centre"], w["n"]
         z = (w["sill"] + w["head"]) / 2
