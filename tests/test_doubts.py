@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from planfilm.agents.contract import digest
+from planfilm.reader.thick import LOST
 from planfilm.studio import doubts
 from planfilm.studio.server import Workspace
 
@@ -64,6 +65,10 @@ class Signs(unittest.TestCase):
     def test_a_tiny_drawing(self):
         self.said(reading(px_per_m=27.4), "bir metresi yalnız 27 piksel")
         self.said(reading(px_per_m=35))
+
+    def test_a_lost_room(self):
+        self.said(dict(reading(), notes=[f"Zemin · {LOST}"]), "büyük bir oda eksik")
+        self.said(dict(reading(), notes=[f"1. Kat · {LOST}"]))
 
     def test_a_floor_read_as_one_room(self):
         plan = reading()
