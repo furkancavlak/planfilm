@@ -9,7 +9,7 @@ from unittest.mock import patch
 from planfilm.agents import brief, director
 from planfilm.studio import server as studio
 from planfilm.agents.contract import read_plan, validate
-from planfilm.building import facades, roofs
+from planfilm.building import facades, footprint, laying, roofs
 from planfilm.materials import looks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -163,8 +163,38 @@ class RoofTests(unittest.TestCase):
         low = min(shed.vertices, key=lambda v: v[2])
         self.assertLess(high[0], low[0])
         xs = [v[0] for v in shed.vertices]
-        # It starts at the upper storey's wall (tucked under it), not inside the upper rooms.
-        self.assertGreaterEqual(min(xs), 6.5 - 1e-6)
+        # It ends in the upper storey's wall, whose faces are at 6.89 and 7.11: no part of it, and
+        # no tile, is inside the upper rooms.
+        self.assertAlmostEqual(min(xs), 7.05, places=2)
+        self.assertGreater(max(xs), 12.5)
+        # The slope stays under the sills of the upper windows.
+        self.assertLessEqual(shed.ridge_z, 3.0 + 0.86)
+
+    def test_a_lower_roof_in_a_corner_of_the_house_stays_out_of_it(self):
+        ground, upper = two_storey()
+        upper = dict(upper, rooms=[dict(name="Oda", kind="bedroom", rect=[0, 0, 7, 5])],
+                     walls=[[0, 0, 7, 0, 0.22], [7, 0, 7, 5, 0.22], [7, 5, 0, 5, 0.22], [0, 5, 0, 0, 0.22]])
+        for role, roof in facades.plan_roofs(ground, facades.CHARACTERS["ege"], upper):
+            self.assertTrue(roof.ok)
+            for x, y in [(3, 3), (0.2, 0.2), (6.8, 0.2), (6.8, 4.8), (0.2, 4.8)]:
+                self.assertFalse(footprint.inside(roof.eave, x, y), (x, y))
+
+    def test_a_storey_set_back_on_every_side_stands_between_four_lower_roofs(self):
+        ground, upper = two_storey()
+        upper = dict(upper, rooms=[dict(name="Oda", kind="bedroom", rect=[2, 2, 6, 4])],
+                     walls=[[2, 2, 8, 2, 0.22], [8, 2, 8, 6, 0.22], [8, 6, 2, 6, 0.22], [2, 6, 2, 2, 0.22]])
+        found = facades.plan_roofs(ground, facades.CHARACTERS["ege"], upper)
+        self.assertEqual([roof.kind for _, roof in found], ["shed"] * 4)
+        for _, roof in found:
+            for x, y in [(5, 4), (2.2, 2.2), (7.8, 5.8), (2.2, 5.8), (7.8, 2.2)]:
+                self.assertFalse(footprint.inside(roof.eave, x, y), (x, y))
+
+    def test_tiles_end_at_the_wall_above(self):
+        slope = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.5), (0.0, 2.5)]
+        free, walled = laying.tiles(slope), laying.tiles(slope, walled=True)
+        self.assertEqual(len(free), len(walled))
+        self.assertGreater(max(v for _, v in free) + laying.TILE_LENGTH, 2.6)
+        self.assertLessEqual(max(v for _, v in walled) + laying.TILE_LENGTH, 2.54)
 
     def test_storey_fully_under_the_next_needs_no_roof(self):
         ground, upper = two_storey()

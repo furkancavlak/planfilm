@@ -1003,6 +1003,74 @@ def _offset_ring(P, d):
     return out
 
 
+def without(ring, other, walls=None, overhang=0.0):
+    """The largest part of an outline outside another one, wound like ``ring``.
+
+    With ``walls``, ``ring`` is the eave ``overhang`` outside them. It then turns no corner of the
+    other outline: a roof that ends at a wall has no strip left beside that wall.
+    None when a side of either is not level or upright, when nothing is left, or when the rest
+    has a hole."""
+    rings = [ring, other]
+    if any(
+        min(abs(p[0] - q[0]), abs(p[1] - q[1])) > 1e-6
+        for P in rings for p, q in zip(P, [*P[1:], P[0]])
+    ):
+        return None
+    lines = rings + ([walls] if walls else [])
+    xs, ys = (sorted({round(p[axis], 9) for P in lines for p in P}) for axis in (0, 1))
+    left = set()
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            x, y = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+            if not _point_in_ring(x, y, ring) or _point_in_ring(x, y, other):
+                continue
+            if walls:
+                d = overhang + 0.01
+                near = [(x + d, y), (x - d, y), (x, y + d), (x, y - d)]
+                if any(_point_in_ring(*p, other) for p in near) and not any(
+                    _point_in_ring(*p, walls) for p in [(x, y), *near]
+                ):
+                    continue
+            left.add((i, j))
+    best, most = None, 0.0
+    while left:
+        part, todo = set(), [left.pop()]
+        while todo:
+            i, j = todo.pop()
+            part.add((i, j))
+            for cell in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if cell in left:
+                    left.remove(cell)
+                    todo.append(cell)
+        size = sum((xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]) for i, j in part)
+        if size > most:
+            best, most = part, size
+    if not best:
+        return None
+    after = {}
+    for i, j in best:
+        for a, b, beside in (
+            ((i, j), (i + 1, j), (i, j - 1)),
+            ((i + 1, j), (i + 1, j + 1), (i + 1, j)),
+            ((i + 1, j + 1), (i, j + 1), (i, j + 1)),
+            ((i, j + 1), (i, j), (i - 1, j)),
+        ):
+            if beside not in best:
+                if a in after:  # two parts that touch in one corner
+                    return None
+                after[a] = b
+    start = at = next(iter(after))
+    out = []
+    while at in after:
+        out.append((xs[at[0]], ys[at[1]]))
+        at = after.pop(at)
+    if after or at != start:
+        return None
+    while len(out) > 3 and _drop_collinear(out, angle=0.01, shift=0.0):
+        pass
+    return out if (_area(out) > 0) == (_area(ring) > 0) else out[::-1]
+
+
 def _offset_ok(P, Q):
     n = len(P)
     for i in range(n):
@@ -1573,11 +1641,12 @@ def _gable(footprint, holes, overhang, pitch, base, T, jog):
 
 
 def shed(footprint, holes=(), overhang=0.5, pitch=12.0, base_height=0.0, thickness=0.2, uphill=None,
-         merge_jogs=0.5):
+         merge_jogs=0.5, house=None):
     """Single-slope roof. ``uphill`` is a plan vector pointing up the slope; by default the slope
-    runs across the narrower side of the outline's minimum-area bounding rectangle."""
+    runs across the narrower side of the outline's minimum-area bounding rectangle. ``house`` is
+    the outline of a higher part of the building: the roof ends at its walls, without overhang."""
     try:
-        return _shed(footprint, holes, overhang, pitch, base_height, thickness, uphill, merge_jogs)
+        return _shed(footprint, holes, overhang, pitch, base_height, thickness, uphill, merge_jogs, house)
     except Exception as err:  # noqa: BLE001
         return _fail("shed", "internal error: %s" % err)
 
@@ -1604,13 +1673,24 @@ def _narrow_axis(R):
     return ax
 
 
-def _shed(footprint, holes, overhang, pitch, base, T, uphill, jog):
+def _shed(footprint, holes, overhang, pitch, base, T, uphill, jog, house=None):
     err = _params(overhang, pitch, T, lo=0.5, hi=45.0) or _jog_err(jog)
     if err:
         return _fail("shed", err)
     walls, eave, notes = _setup("shed", footprint, holes, overhang, jog)
     if walls is None:
         return notes
+    if house:
+        # Walls of two storeys stand over each other within a few centimetres.
+        house = [
+            tuple(min((q[axis] for q in walls[0]), key=lambda v: abs(v - p[axis]), default=p[axis])
+                  if min(abs(q[axis] - p[axis]) for q in walls[0]) < 0.08 else p[axis] for axis in (0, 1))
+            for p in house
+        ]
+        below = without(walls[0], house)
+        over = below and without(eave[0], house, below, overhang)
+        if over:
+            walls[0], eave[0] = below, over
     if uphill is None:
         u = _narrow_axis(walls[0])
     else:
