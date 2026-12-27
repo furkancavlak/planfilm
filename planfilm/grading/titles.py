@@ -1,7 +1,7 @@
 """Opening and closing titles of a film style, drawn onto the finished frames.
 
 The letters are Inter, read from the Blender installation that renders the film, so no
-font file is shipped here. Without that file the film is made without titles.
+font file is shipped here. Without that file the engine does not start the film.
 """
 
 from functools import lru_cache
