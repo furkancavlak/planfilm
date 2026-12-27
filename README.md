@@ -62,7 +62,7 @@ Version 2 offers one look and fills it: tiled roof, stone walls, furnished rooms
 
 Plans saved with one of the ten styles and gardens of version 1 still open and keep their look.
 
-[→ The film in the manual (Turkish)](docs/kullanim.md#kurgu-filmi) &nbsp;·&nbsp; [→ Textures and light (Turkish)](docs/kullanim.md#dokular-ve-ışık)
+[→ The film in the manual](docs/manual.md#the-edited-film) &nbsp;·&nbsp; [→ Textures and light](docs/manual.md#textures-and-light)
 
 ## Your agent as architect, interior designer and critic
 
@@ -141,7 +141,7 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 
 | Use | Run | Build |
 | --- | --- | --- |
-| [Full manual (Turkish)](docs/kullanim.md) | [Installer and its options](INSTALL.md) | [Plan format](docs/contract.txt) |
+| [Full manual](docs/manual.md) | [Installer and its options](INSTALL.md) | [Plan format](docs/contract.txt) |
 | [Agents and privacy (Turkish)](docs/model-agents.md) | [Connect an agent over MCP (Turkish)](docs/mcp.md) | [Notes for contributors (Turkish)](AGENTS.md) |
 | [The look of the renders (Turkish)](docs/art-direction.md) | [Making the tour (Turkish)](docs/tur-yapim.md) | [Camera motion (Turkish)](docs/tur-hareket.md) |
 | [Gardens and landscape (Turkish)](docs/tur-peyzaj.md) | [Tour automation (Turkish)](docs/tur-otomasyon.md) | [How these README panels are made](tools/readme/) |
