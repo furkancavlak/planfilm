@@ -11,6 +11,8 @@ from mathutils import Matrix, Vector
 
 from planfilm.shared.blend import area, curves
 
+from . import settings
+
 
 def curtain(model, side, x, w, depth, height, phase):
     """Full-length linen, gathered at its track and released towards the hem."""
@@ -72,12 +74,13 @@ def curtain(model, side, x, w, depth, height, phase):
     model.mesh(points, faces, "Ripplefold linen", Matrix.Identity(4), "drapery", smooth=True)
 
 
-def dress_window(model, level, m, w, t, sill, head):
+def dress_window(model, level, m, w, t):
+    """A pair of curtains for a row of windows, ``w`` wide around ``m`` (see curtain_rows)."""
     # Select the furnished side instead of drawing drapes onto a terrace.
     for side in (-1, 1):
         x, y, _z = model.datum @ Vector((m, side * (t / 2 + 0.25), 1))
         found = any(
-            r["kind"] in ("living", "bedroom", "dining", "study", "play")
+            r["kind"] in settings.CURTAINED
             and u <= x <= u + a
             and v <= -y <= v + d
             for r in level["rooms"]

@@ -351,6 +351,7 @@ class Model:
                 )
                 b(mid, 0, 0, e - a, t + 0.022, 0.082, "trim")
 
+            curtains = lighting.curtain_rows(level, i) if view == "interior" else {}
             for op in sorted(
                 (o for o in level.get("openings", []) if o["wall"] == i),
                 key=lambda o: o["offset"],
@@ -406,8 +407,9 @@ class Model:
                         )
                     if sill + 0.03 < cut:
                         bar(m, 0, min(cut, head) - 0.032, w, depth, 0.032)
-                    if view == "interior":
-                        lighting.dress_window(self, level, m, w, t, sill, head)
+                    row = curtains.get(next(j for j, o in enumerate(level["openings"]) if o is op))
+                    if row:
+                        lighting.dress_window(self, level, *row, t)
                 else:
                     b(m, 0, 0, w, t + 0.015, 0.009, "ash")
                     if head < cut:
