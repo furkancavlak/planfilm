@@ -1715,16 +1715,18 @@ def _shed(footprint, holes, overhang, pitch, base, T, uphill, jog, house=None):
 
 
 def flat(footprint, holes=(), base_height=0.0, parapet_height=0.9, parapet_thickness=0.2,
-         coping_overhang=0.03, coping_thickness=0.05):
-    """Flat roof: deck inside a parapet that stands on the wall line, capped by a coping strip."""
+         coping_overhang=0.03, coping_thickness=0.05, rail_holes=True):
+    """Flat roof: deck inside a parapet that stands on the wall line, capped by a coping strip.
+
+    Without ``rail_holes`` a hole has none: a higher part of the house stands in it."""
     try:
         return _flat(footprint, holes, base_height, parapet_height, parapet_thickness, coping_overhang,
-                     coping_thickness)
+                     coping_thickness, rail_holes)
     except Exception as err:  # noqa: BLE001
         return _fail("flat", "internal error: %s" % err)
 
 
-def _flat(footprint, holes, base, H, t, c, ct):
+def _flat(footprint, holes, base, H, t, c, ct, rail_holes=True):
     for name, v in (("parapet_height", H), ("parapet_thickness", t), ("coping_overhang", c),
                     ("coping_thickness", ct), ("base_height", base)):
         if not isinstance(v, (int, float)) or not math.isfinite(v):
@@ -1750,6 +1752,9 @@ def _flat(footprint, holes, base, H, t, c, ct):
         notes.append("parapet thinned to %.2f m and coping overhang to %.2f m to fit narrow parts" % (tt, cc))
     t, c = tt, cc
     inner, cin, cout = rings
+    if not rail_holes:
+        inner = [inner[0], *walls[1:]]
+    railed = len(walls) if rail_holes else 1
     m = _Mesh()
     zt, zc = base + H, base + H + ct
     # deck
@@ -1761,7 +1766,7 @@ def _flat(footprint, holes, base, H, t, c, ct):
             return _fail("flat", "the deck with courtyards could not be split into faces")
     for P in polys:
         m.face([(p[0], p[1], base) for p in P], "deck")
-    for R, Q, Qc, Oc in zip(walls, inner, cin, cout):
+    for R, Q, Qc, Oc in zip(walls[:railed], inner, cin, cout):
         n = len(R)
         for i in range(n):
             j = (i + 1) % n

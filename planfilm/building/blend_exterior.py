@@ -572,7 +572,7 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
     name = f"Roof {role}"
     made = []
     if r.kind == "flat":
-        f = sp if sp["roof"] == "flat" else facades.CHARACTERS["modern"]
+        f = facades.flat_spec(sp, role)
         bevel = f.get("rounded", 0)
         made.append(_roof_mesh(model, r, {"parapet"}, name + " parapet", f["parapet_material"], bevel=bevel))
         made.append(_roof_mesh(model, r, {"coping"}, name + " coping", f["coping_material"], bevel=bevel))

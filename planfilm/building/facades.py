@@ -252,7 +252,7 @@ def _lean_pitch(ring, lean, spec):
     return max(2.0, min(14.0, math.degrees(math.atan(rise / max(0.1, depth)))))
 
 
-def roof_for(spec, outer, holes, base, lean=None, house=None):
+def roof_for(spec, outer, holes, base, lean=None, house=None, role="main"):
     """A ``roofs.Roof`` for one outline; pitched roofs fall back gable -> hip -> flat."""
     kind = spec["roof"]
     if lean is not None and kind != "flat":
@@ -279,13 +279,14 @@ def roof_for(spec, outer, holes, base, lean=None, house=None):
         )
         if roof.ok:
             return roof
-    flat = spec if spec["roof"] == "flat" else CHARACTERS["modern"]
+    flat = flat_spec(spec, role)
     return roofs.flat(
         outer, holes, base_height=base,
         parapet_height=flat["parapet"],
         parapet_thickness=flat["parapet_thickness"],
         coping_overhang=flat["coping"],
         coping_thickness=flat["coping_thickness"],
+        rail_holes=role == "main",
     )
 
 
@@ -305,27 +306,20 @@ def slab_rings(outer, holes, flat):
     return rings if None in inside else inside
 
 
-def _sides(rings, centre):
-    """Outlines of the lower roofs. One all round the storey above is cut into its four sides."""
+def flat_spec(spec, role="main"):
+    """The parapet and deck of a flat roof; a pitched house has a terrace of its own materials."""
+    if spec["roof"] == "flat":
+        return spec
+    flat = CHARACTERS["modern"]
+    if role == "main":
+        return flat
+    return dict(flat, deck="fx_terracotta_deck", parapet_material=spec["wall"], coping_material=spec["surround"])
+
+
+def _around(rings, centre):
+    """``(outline, hole)`` of a lower storey that reaches out all round the one above, or None."""
     around = [r for r in rings if centre and footprint.inside([r], *centre)]
-    if len(around) != 2:
-        return rings
-    outer, hole = sorted(around, key=_ring_key)
-    xs, ys = [p[0] for p in hole], [p[1] for p in hole]
-    x0, x1, y0, y1, far = min(xs), max(xs), min(ys), max(ys), 1e4
-
-    def cut(ring, a, b, c, d):
-        return ring and roofs.without(ring, [(a, b), (c, b), (c, d), (a, d)])
-
-    middle = cut(cut(outer, -far, -far, far, y0), -far, y1, far, far)
-    sides = [
-        cut(outer, -far, y0, far, far),
-        cut(outer, -far, -far, far, y1),
-        cut(middle, x0, -far, far, far),
-        cut(middle, -far, -far, x1, far),
-    ]
-    rest = [r for r in rings if r is not outer and r is not hole]
-    return rings if None in sides else rest + sides
+    return tuple(sorted(around, key=_ring_key)) if len(around) == 2 else None
 
 
 def plan_roofs(level, spec, above=None):
@@ -353,7 +347,16 @@ def plan_roofs(level, spec, above=None):
     # The roof runs into the wall above by a few centimetres, never through it.
     house = roofs._offset_ring(top_outer, -0.04) if top_outer else None
     d = _thickness(level)
-    for ring in _sides(rings, centre):
+    terrace = _around(rings, centre)
+    if terrace:
+        # Four lean-tos would cut into each other at the corners: a terrace runs round the house.
+        outer, hole = (roofs._prepare(ring, [])[0] for ring in terrace)
+        outer, hole = roofs._offset_ring(outer, d), roofs._offset_ring(hole, -d / 2)
+        if outer and hole:
+            kind = "flat" if spec["roof"] == "flat" else "terrace"
+            out.append(("lower", roof_for(dict(spec, roof=kind), outer, [hole], z, role="lower")))
+            rings = [ring for ring in rings if ring not in terrace]
+    for ring in rings:
         if footprint.area(ring) * (1 if footprint.area(ring) > 0 else -1) < LOWER_MIN_AREA:
             continue
         try:

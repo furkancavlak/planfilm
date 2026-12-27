@@ -179,15 +179,28 @@ class RoofTests(unittest.TestCase):
             for x, y in [(3, 3), (0.2, 0.2), (6.8, 0.2), (6.8, 4.8), (0.2, 4.8)]:
                 self.assertFalse(footprint.inside(roof.eave, x, y), (x, y))
 
-    def test_a_storey_set_back_on_every_side_stands_between_four_lower_roofs(self):
+    def test_a_storey_set_back_on_every_side_has_a_terrace_round_it(self):
         ground, upper = two_storey()
-        upper = dict(upper, rooms=[dict(name="Oda", kind="bedroom", rect=[2, 2, 6, 4])],
-                     walls=[[2, 2, 8, 2, 0.22], [8, 2, 8, 6, 0.22], [8, 6, 2, 6, 0.22], [2, 6, 2, 2, 0.22]])
-        found = facades.plan_roofs(ground, facades.CHARACTERS["ege"], upper)
-        self.assertEqual([roof.kind for _, roof in found], ["shed"] * 4)
-        for _, roof in found:
-            for x, y in [(5, 4), (2.2, 2.2), (7.8, 5.8), (2.2, 5.8), (7.8, 2.2)]:
-                self.assertFalse(footprint.inside(roof.eave, x, y), (x, y))
+        box = [[2, 2, 8, 2, 0.22], [8, 2, 8, 6, 0.22], [8, 6, 2, 6, 0.22], [2, 6, 2, 2, 0.22]]
+        corner = [[2, 2, 8, 2, 0.22], [8, 2, 8, 4, 0.22], [8, 4, 5, 4, 0.22], [5, 4, 5, 6, 0.22],
+                  [5, 6, 2, 6, 0.22], [2, 6, 2, 2, 0.22]]
+        for walls, rects in ((box, [[2, 2, 6, 4]]), (corner, [[2, 2, 6, 2], [2, 4, 3, 2]])):
+            rooms = [dict(name=f"Oda {i}", kind="bedroom", rect=rect) for i, rect in enumerate(rects)]
+            for name, spec in facades.CHARACTERS.items():
+                with self.subTest(name=name, rooms=len(rects)):
+                    found = facades.plan_roofs(ground, spec, dict(upper, rooms=rooms, walls=walls))
+                    self.assertEqual([(role, roof.kind, roof.ok) for role, roof in found], [("lower", "flat", True)])
+                    roof = found[0][1]
+                    rings = roof.footprint
+                    # The parapet stands along the outside only, not at the walls of the storey above.
+                    raised = [v for v in roof.vertices if v[2] > 3.01]
+                    self.assertTrue(raised)
+                    self.assertFalse([v for v in raised if 1 < v[0] < 9 and 1 < v[1] < 7])
+                    for x, y in [(3, 3), (2.2, 2.2), (4.8, 5.8), (7.8, 2.2)]:
+                        self.assertFalse(footprint.inside(rings, x, y), (x, y))
+                    for x, y in [(1, 1), (11, 4), (6, 7), *([(6.5, 5)] if walls is corner else [])]:
+                        self.assertTrue(footprint.inside(rings, x, y), (x, y))
+        self.assertEqual(facades.flat_spec(facades.CHARACTERS["ege"], "lower")["parapet_material"], "fx_stone")
 
     def test_tiles_end_at_the_wall_above(self):
         slope = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.5), (0.0, 2.5)]
