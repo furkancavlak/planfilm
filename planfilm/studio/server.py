@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 
-from . import access, daylight, naming, reuse
+from . import access, daylight, doubts, naming, reuse
 from planfilm.agents import brief
 from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
@@ -595,6 +595,7 @@ class Workspace:
             barePlan=copy.deepcopy(bare) if plan != bare else None,
             direction=copy.deepcopy(direction["report"]),
             rooms=naming.listing(bare, plan) if record is None else None,
+            doubts=doubts.signs(bare) if record is None and earlier is None else [],
             # Display-only. Flow resolves every choice again using this upload token.
             variants={
                 key: copy.deepcopy(value)

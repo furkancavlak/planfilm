@@ -482,6 +482,7 @@ function begin(origin,plan,analysis){
     if(id==='layout')input.onchange=overview
   }
   roomNames()
+  unreadPlan()
   const report=analysis?.direction
   // The layout dropdown (recommendation preselected, bare plan included) replaces the
   // bare-plan checkbox when agents ran. Nothing is applied before the user approves.
@@ -496,6 +497,19 @@ function begin(origin,plan,analysis){
   if(origin==='upload'&&ai.job?.token&&ai.job.token===analysis?.token)aiAdopt(ai.job)
   return requestPage(true)
 }
+// A drawing that was probably read wrong: nothing else is offered until the user decides.
+function unreadPlan(){
+  const signs=source==='upload'&&!upload?.accepted?upload?.doubts||[]:[]
+  $('unreadPlan').hidden=!signs.length
+  $('unreadSigns').replaceChildren(...signs.map(s=>node('li',s)))
+  document.body.classList.toggle('plan-unread',!!signs.length)
+}
+$('unreadGo').onclick=()=>{
+  upload.accepted=true
+  unreadPlan()
+  $('wizTitle').focus({preventScroll:true})
+}
+$('unreadOther').onclick=()=>run(home)
 // What each room is and, when the drawing shows none, where the front door stands. The answers
 // go back with the drawing; the server furnishes the same reading again.
 function roomNames(){
