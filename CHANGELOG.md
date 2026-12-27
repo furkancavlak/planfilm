@@ -4,9 +4,9 @@ What changed for people who use PlanFilm. The newest version is on top; the main
 
 ## Unreleased
 
-## 2.0.0-beta.1 (2026-12-27)
+## 2.0.0 (2026-12-27)
 
-A test release: the one-line installer gives it only to those who ask for it with `PLANFILM_VERSION=v2.0.0-beta.1`.
+The same program as the test release `2.0.0-beta.1` of the same day; only the step counter in Studio and the READMEs changed after it.
 
 **New**
 
