@@ -414,17 +414,22 @@ def _infer(level, floor, groups):
             or (None in reached and bool(inward))
         )
 
+    def wide(group):
+        """What a room is joined to by a doorless opening of 1.2 m or more."""
+        return [
+            there
+            for i in group
+            for there, open_passage, width in links[i]
+            if open_passage and width >= 1.2
+        ]
+
     def living_score(group):
         members = set(group)
         room = sum(usable(i) for i in group if min(cells[i]["rect"][2:]) >= 2.35)
         if not room:
             return None
         daylight = min(4.0, sum(light[i] for i in group))
-        wide_access = any(
-            open_passage and width >= 1.2 and there not in members
-            for i in group
-            for there, open_passage, width in links[i]
-        )
+        wide_access = any(there not in members for there in wide(group))
         terrace = any(
             there is not None and cells[there]["kind"] == "terrace"
             for i in group
@@ -537,8 +542,14 @@ def _infer(level, floor, groups):
         # Entrances and halls open to several rooms offer no privacy for a bed.
         if public(group):
             continue
+        # A daylit room behind a wide opening of the lounge or dining room, such as a sun
+        # porch, belongs to them: nobody sleeps in sight of the table.
+        shared = any(
+            there is not None and cells[there]["kind"] in ("living", "dining")
+            for there in wide(group)
+        )
         for i in group:
-            cells[i]["kind"] = "bedroom"
+            cells[i]["kind"] = "living" if shared else "bedroom"
 
 
 def _templates(kind, name, hint=None):

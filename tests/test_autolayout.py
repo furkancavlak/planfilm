@@ -60,6 +60,36 @@ class AutomaticLayoutTests(unittest.TestCase):
         items = suggest_layout(plan)["floors"][0]["items"]
         self.assertEqual(sum(i["kind"] == "single" for i in items), 2)
 
+    def test_a_sun_porch_open_to_the_dining_room_is_no_bedroom(self):
+        def guess(kind, width):
+            """An unnamed daylit room east of a dining room; the opening between them varies."""
+            walls = [[0, 0, 7.4, 0], [7.4, 0, 7.4, 4], [7.4, 4, 0, 4], [0, 4, 0, 0], [4, 0, 4, 4]]
+            openings = [
+                {"kind": "door", "wall": 3, "offset": 2, "width": 1.0},
+                {"kind": kind, "wall": 4, "offset": 2, "width": width},
+                {"kind": "window", "wall": 0, "offset": 2, "width": 1.4},
+                {"kind": "window", "wall": 1, "offset": 2, "width": 2.4},
+            ]
+            floor = {
+                "name": "Zemin",
+                "height": 2.8,
+                "rooms": [
+                    {"kind": "dining", "name": "Yemek odası", "rect": [0, 0, 4, 4]},
+                    {"kind": "other", "name": "Oda 2", "rect": [4, 0, 3.4, 4]},
+                ],
+                "walls": [[*w, 0.18] for w in walls],
+                "openings": openings,
+                "items": [],
+            }
+            plan = {"version": 1, "name": "Ev", "floors": [floor]}
+            # On the ground floor this room would be the lounge anyway, so ask one floor up.
+            plan["floors"].insert(0, deepcopy(floor))
+            return suggest_layout(plan)["floors"][1]["rooms"][1]["kind"]
+
+        self.assertEqual(guess("passage", 1.8), "living")
+        self.assertEqual(guess("door", 0.9), "bedroom")
+        self.assertEqual(guess("passage", 0.8), "bedroom")
+
     def test_adjacent_bedrooms_with_the_same_printed_name_get_separate_beds(self):
         plan = apartment(entrance=False, interior_door=False)
         for room in plan["floors"][0]["rooms"]:
