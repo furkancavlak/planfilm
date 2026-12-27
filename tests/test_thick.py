@@ -174,6 +174,61 @@ class ThickTest(unittest.TestCase):
         self.assertEqual(len({room["name"] for room in floor["rooms"]}), 2)
         self.assertGreaterEqual(sum(o["kind"] == "window" for o in floor["openings"]), 5)
 
+    def _three(self, *top):
+        """Three rooms side by side. The outer wall of the middle one is drawn as given."""
+        ink = np.zeros((6 * PPM + 20, 14 * PPM + 20), np.uint8)
+        for x, y, u, v in (
+            (0, 0, 4.5, 0.24),
+            (9.5, 0, 14, 0.24),
+            (0, 5.76, 14, 6),
+            (0, 0, 0.24, 6),
+            (4.3, 0, 4.54, 6),
+            (9.5, 0, 9.74, 6),
+            (13.76, 0, 14, 6),
+            *top,
+        ):
+            cv2.rectangle(ink, _at(x, y), _at(u, v), 240, -1)
+        return ink
+
+    def test_a_wall_of_a_sheet_that_lay_askew_still_closes_its_room(self):
+        # The piece between two windows lies 7 cm lower than the wall on either side.
+        ink = self._three((6.1, 0.07, 7.9, 0.31))
+        for y in (0.03, 0.12, 0.21):
+            for x, u in ((4.5, 6.1), (7.9, 9.5)):
+                cv2.line(ink, _at(x, y), _at(u, y + 0.05), 200, 1)
+        plan = thick.read(ink, 1.0, 14.0)
+        self.assertEqual(len({room["name"] for room in plan["floors"][0]["rooms"]}), 3)
+        self.assertFalse(any(vision.LOST in note for note in plan["notes"]))
+
+    def test_a_large_room_that_could_not_be_closed_is_reported(self):
+        plan = thick.read(self._three(), 1.0, 14.0)
+        self.assertEqual(len({room["name"] for room in plan["floors"][0]["rooms"]}), 2)
+        self.assertIn(f"Zemin · {vision.LOST}", plan["notes"])
+
+    def test_a_court_without_walls_of_its_own_is_no_lost_room(self):
+        rooms = [(i, *r) for i, r in enumerate(((0, 9, 0, 3), (0, 3, 3, 9), (6, 9, 3, 9)))]
+        self.assertAlmostEqual(thick._hole(rooms, 1), 18, delta=0.5)
+        self.assertEqual(thick._hole(rooms[:1], 1), 0)
+        self.assertEqual(thick._hole([], 1), 0)
+
+    def test_treads_between_two_walls_in_line_are_no_window(self):
+        ink = np.zeros((6 * PPM + 20, 9 * PPM + 20), np.uint8)
+        for x, y, u, v in (
+            (0, 0, 9, 0.24),
+            (0, 5.76, 9, 6),
+            (0, 0, 0.24, 6),
+            (8.76, 0, 9, 6),
+            (3.3, 0, 3.54, 6),
+            (5.5, 0, 5.74, 6),
+            (0, 2.9, 3.4, 3.14),
+            (5.6, 2.9, 9, 3.14),
+        ):
+            cv2.rectangle(ink, _at(x, y), _at(u, v), 240, -1)
+        for y in (2.92, 3.02, 3.12):
+            cv2.line(ink, _at(3.5, y), _at(5.5, y), 200, 1)
+        floor = thick.read(ink, 1.0, 9.0)["floors"][0]
+        self.assertEqual(len({room["name"] for room in floor["rooms"]}), 5)
+
     def test_a_drawing_without_filled_walls_is_left_to_the_other_reader(self):
         ink = np.zeros((400, 600), np.uint8)
         cv2.rectangle(ink, (20, 20), (580, 380), 240, 1)

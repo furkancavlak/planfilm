@@ -986,6 +986,9 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
         label = identified[i]
         if label is None and not candidates[i]:
             siblings = by_name[room["name"]]
+            if room["rect"][2] * room["rect"][3] > CLOSET:
+                # Nor does the title of a closet that opens onto the room.
+                siblings = [hit for hit in siblings if hit.name != "Dolap"]
             if len({(hit.kind, hit.name) for hit in siblings}) == 1:
                 label = siblings[0]
                 if label.kind != "hall" and (
@@ -1008,3 +1011,47 @@ def read_rooms(gray, floor, index, *, open_plan=False, textured=False):
     # Stepped oblique floors: give confident titles a usable zone (no-op otherwise).
     hits = [*labels, *(hit for found in candidates.values() for hit in found)]
     return angled_rooms.refit(result, floor, image, left, top, hits)
+
+
+# What a kitchen has written on its floor when its own title cannot be read.
+_COOKING = "range", "stove", "refrigerator", "buzdolabi", "ocak"
+
+
+def _cooks(image, ppm):
+    """Whether the name of a cooker or refrigerator is written in this piece of a plan."""
+    words = []
+    for size in (110, 150):  # each size misses other words
+        zoom = min(size / ppm, 2500 / max(image.shape))
+        how = cv2.INTER_CUBIC if zoom > 1 else cv2.INTER_AREA
+        lines = _ocr_lines(cv2.resize(image, None, fx=zoom, fy=zoom, interpolation=how))
+        words += [token for line in lines for word in line for token in _tokens(word.text)]
+    return any(
+        word == name
+        or len(word) >= 5 <= len(name)
+        and SequenceMatcher(None, word, name, autojunk=False).ratio() > 0.82
+        for word in words
+        for name in _COOKING
+    )
+
+
+def name_kitchen(image, floor, scale=1.0):
+    """Name the kitchen of a finished plan by its cooker when its title could not be read.
+
+    ``image`` is grey with dark ink, ``scale`` times the size of the drawing the plan is from.
+    """
+    rooms = floor["rooms"]
+    x, y = (value * scale for value in floor["source_box"][:2])
+    ppm = floor["px_per_m"] * scale
+    found = set()
+    for room in rooms:
+        left, top, width, height = room["rect"]
+        if room["kind"] != "other" or not CLOSET < width * height <= 25:
+            continue
+        a, b = max(0, round(x + left * ppm)), max(0, round(y + top * ppm))
+        crop = image[b : round(y + (top + height) * ppm), a : round(x + (left + width) * ppm)]
+        if crop.size and _cooks(crop, ppm):
+            found.add(room["name"])
+    if len(found) == 1:
+        for room in rooms:
+            if room["name"] in found:
+                room.update(kind="kitchen", name="Mutfak")
