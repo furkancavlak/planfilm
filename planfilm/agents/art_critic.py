@@ -742,7 +742,7 @@ def _room_checks(
             )
 
     kinds = {r["id"]: r for r in regions}
-    partitions = 0
+    partitions, widest = 0, 0.0
     for (a, b), cells in open_pairs.items():
         ra, rb = kinds[a], kinds[b]
         length = cells * grid.c
@@ -753,6 +753,7 @@ def _room_checks(
         if "closet" in (ra["kind"], rb["kind"]) or ra["area"] < 1.0 or rb["area"] < 1.0:
             continue
         partitions += 1
+        widest = max(widest, length)
         ledger.add(
             "partition",
             4,
@@ -760,6 +761,7 @@ def _room_checks(
             "var; ara duvarı ve kapıyı ekleyin.",
         )
     m["open_private_edges"] = partitions
+    m["open_private_m"] = widest
 
 
 def _wall_checks(label, grid, rm, regions, wall_list, ledger, m):
