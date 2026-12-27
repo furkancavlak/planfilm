@@ -333,6 +333,25 @@ class RenderAndJoinTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "çalışma klasörünü"):
                 render_edit(self.plan, tmp, "draft", setups=[4])
 
+    def test_a_film_with_titles_does_not_start_without_their_font(self):
+        seen = []
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("planfilm.engine._blender_run", side_effect=self.fake_blender(seen)),
+        ):
+            out, exe = Path(tmp) / "out", Path(tmp) / "blender.exe"
+            with self.assertRaisesRegex(ValueError, "Inter yazı tipi"):
+                render_edit(ege_plan(), out, "draft", blender=exe)
+            self.assertEqual(seen, [])
+            self.assertFalse(out.exists())
+            # The plain film has no titles and needs no font.
+            with (
+                patch("planfilm.engine.check_motion", return_value=[960, 540]),
+                patch("planfilm.film_style.SPEED_FILE", Path(tmp) / "film-speed.json"),
+            ):
+                render_edit(self.plan, out, "draft", blender=exe)
+            self.assertEqual([script for script, _ in seen], ["blend_tour.py", "blend_join.py"])
+
     def test_quiet_log_keeps_progress_and_errors(self):
         from planfilm.engine import _blender_run
 

@@ -29,6 +29,11 @@ MISSING_BLENDER = (
     if os.name == "nt"
     else "Blender bulunamadı. PLANFILM_BLENDER ile Blender programının tam yolunu seçin."
 )
+MISSING_FONT = (
+    "Film başlatılmadı: açılış ve kapanış yazıları için gereken Inter yazı tipi Blender klasöründe "
+    "yok. Blender'ı blender.org'dan yeniden kurun ya da PlanFilm klasöründe "
+    "python install.py --blender komutunu çalıştırın."
+)
 
 # Program names inside a Blender folder: Windows, Linux tarball, macOS app bundle.
 _PROGRAMS = ("blender.exe", "blender", "Blender.app/Contents/MacOS/Blender")
@@ -594,6 +599,12 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     plan = film_style.dress(plan)
     exe = blender or find_blender()
     require(exe, MISSING_BLENDER)
+    if film_style.enabled(plan):
+        from planfilm import grading
+
+        # Hours of rendering must not end in a film without its titles.
+        font = grading.font_file(exe)
+        require(font, MISSING_FONT)
     folder = Path(folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -643,13 +654,8 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     patience = max(10, 5 * film_style.SPEED[quality], 5 * film_style.speeds()[quality][0])
     _blender_run(render_cmd, work, log_path, max(21600, count * patience))
     if film_style.enabled(plan):
-        from planfilm import grading
         from planfilm.editing import music
 
-        font = grading.font_file(exe)
-        if font is None:
-            with log_path.open("a", encoding="utf-8") as log:
-                log.write("PlanFilm: Blender'ın Inter yazı tipi bulunamadı, film yazısız.\n")
         grading.folders(work, cuts, grading.titles(plan, cuts), font)
         music.write(work / "music.wav", cuts)
     if onstage:
