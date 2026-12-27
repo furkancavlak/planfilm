@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 // Garden switches, shared by the request page and the editor. The plan's site object holds the
 // answer: garden (all of it), pool, and without (single parts). Only what the user changes is
 // sent; everything else stays as the plan has it.
@@ -32,10 +33,10 @@ export function gardenSite(state){
   return site
 }
 export function gardenText(state,groups){
-  if(!state.planned)return state.pool?'Havuzlu':'Havuzsuz'
-  if(!state.garden)return 'Sade · yalnız çim ve ağaçlar'
+  if(!state.planned)return state.pool?t('garden.with.pool'):t('garden.without.pool')
+  if(!state.garden)return t('garden.simple.grass.and.trees')
   const off=Object.entries(groups).filter(([id,g])=>!groupOn(state,id,g.parts)).map(([,g])=>g.label)
-  return off.length?off.join(', ')+' yok':'Hepsi var'
+  return off.length?t('garden.off',{items:off.join(', ')}):t('garden.all.included')
 }
 export function paintGarden(box,state,groups,changed,disabled=()=>false){
   const make=(tag,text,cls)=>{
@@ -63,7 +64,8 @@ export function paintGarden(box,state,groups,changed,disabled=()=>false){
     return label
   }
   const rows=[]
-  if(state.planned)rows.push(row('garden','Bahçe','Kapatırsan evin önünde yalnız çim, yol ve ağaçlar kalır.',state.garden,false,on=>{
+  if(state.planned)rows.push(row('garden',t('garden.garden'),t('garden.turn.this.off.to'),
+    state.garden,false,on=>{
     state.changed=true
     state.garden=on
     if(on&&!state.pool&&!state.without.has('pool'))state.pool=true
@@ -71,9 +73,10 @@ export function paintGarden(box,state,groups,changed,disabled=()=>false){
   for(const [id,g] of Object.entries(groups)){
     if(!state.planned&&id!=='pool')continue
     const some=id!=='pool'&&groupOn(state,id,g.parts)&&g.parts.some(p=>state.without.has(p))
-    rows.push(row(id,g.label,some?'Planda bir kısmı kapalı, öyle kalır.':'',state.garden&&groupOn(state,id,g.parts),!state.garden,on=>setGroup(state,id,g.parts,on)))
+    rows.push(row(id,g.label,some?t('garden.parts.already.turned.off'):'',state.garden&&
+      groupOn(state,id,g.parts),!state.garden,on=>setGroup(state,id,g.parts,on)))
   }
   box.replaceChildren(...rows,make('p',state.planned?
-    'Evin önünde yeri olmayan parça konmaz.':
-    'Çim, yol ve ağaçlar hazır gelir. Önde yer yetmezse havuz kurulmaz.','garden-note'))
+    t('garden.items.that.do.not'):
+    t('garden.grass.paths.and.trees'),'garden-note'))
 }

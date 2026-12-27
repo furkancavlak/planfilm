@@ -1,4 +1,5 @@
-import {bbox} from './plan.js'
+import {t} from './lang.js'
+import {bbox,roomName} from './plan.js'
 const svgNS='http://www.w3.org/2000/svg'
 export const px=n=>Math.round(n*10)/10
 function svgNode(tag,attrs={}){
@@ -38,7 +39,8 @@ export function groundRoute(source){
     if(!prev||Math.hypot(prev[0]-eye[0],prev[1]-eye[1])>.001)run.push(eye)
     if(!Number.isInteger(stop.room)||!stop.label)continue
     const room=Number.isInteger(stop.room)?ground.rooms[stop.room]:null
-    stops.push({eye,look:planPoint(stop.target??stop.look),label:typeof stop.label==='string'&&stop.label?stop.label:room?.name||''})
+    stops.push({eye,look:planPoint(stop.target??stop.look),label:typeof stop.label==='string'&&
+      stop.label?(room&&stop.label===room.name?roomName(room):stop.label):room?roomName(room):''})
   }
   if(run.length>1)lines.push(run)
   if(!lines.length&&!stops.length)return null
@@ -84,7 +86,7 @@ export function paintRoute(target,route,{tx,ty,scale}){
     if(x!==ax||y!==ay)layer.append(svgNode('line',{class:'sight',x1:ax,y1:ay,x2:x,y2:y}))
     const mark=svgNode('g',{class:'stop',transform:`translate(${px(x)} ${px(y)})`})
     const tip=svgNode('title'),number=svgNode('text',{y:3.7})
-    tip.textContent=`${i+1}. durak`+(stop.label?' · '+stop.label:'')
+    tip.textContent=t('overlay.stop.number',{number:i+1})+(stop.label?' · '+stop.label:'')
     number.textContent=String(i+1)
     mark.append(tip)
     if(stop.look){

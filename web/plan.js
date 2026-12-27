@@ -1,7 +1,57 @@
+import {t,labels,format,decimalText,language} from './lang.js'
 // All drawing coordinates are metres. Labels and annotations use screen pixels.
-export const rooms = {living:'Salon',dining:'Yemek alanı',kitchen:'Mutfak',bedroom:'Yatak odası',bath:'Banyo',hall:'Hol',terrace:'Teras',study:'Çalışma odası',play:'Oyun odası',closet:'Giyinme',stairs:'Merdiven',other:'Diğer'}
-export const items = {sofa:'Kanepe',chair:'Sandalye',table:'Masa',coffee:'Sehpa',bed:'Çift kişilik yatak',single:'Tek kişilik yatak',desk:'Çalışma masası',cabinet:'Dolap',counter:'Tezgâh',island:'Ada',sink:'Lavabo',toilet:'Klozet',shower:'Duş',tub:'Küvet',plant:'Bitki',rug:'Halı',stairs:'Merdiven',car:'Otomobil',tv:'Televizyon'}
-export const openings = {door:'Kapı',window:'Pencere',passage:'Geçiş'}
+export const rooms = labels({living:'plan.living.room',dining:'plan.dining.area',kitchen:
+  'plan.kitchen',bedroom:'plan.bedroom',bath:'plan.bathroom',hall:'plan.hall',terrace:
+  'plan.terrace',study:'plan.study',play:'plan.playroom',closet:'plan.dressing.room',stairs:
+  'plan.stairs',other:'plan.other'})
+export const items = labels({sofa:'plan.sofa',chair:'plan.chair',table:'plan.table',coffee:
+  'plan.coffee.table',bed:'plan.double.bed',single:'plan.single.bed',desk:'plan.desk',cabinet:
+  'plan.cabinet',counter:'plan.counter',island:'plan.island',sink:'plan.sink',toilet:'plan.toilet',
+  shower:'plan.shower',tub:'plan.bathtub',plant:'plan.plant',rug:'plan.rug',stairs:'plan.stairs',
+  car:'plan.car',tv:'plan.tv'})
+export const openings = labels({door:'plan.door',window:'plan.window',passage:'plan.passage'})
+// Older plans have no separate marker for names the reader supplied. A matching default
+// is a display label only; the plan object retains its original name.
+const defaultRooms={
+  dining:'plan.dining.room',closet:'plan.dressing.room',
+  garage:'plan.garage',other:'plan.other.area'
+}
+export function roomName(room){
+  const {kind,name}=room
+  if(language==='tr'||!name)return name
+  const numbered=/^(.*) (\d+)$/.exec(name)
+  const base=numbered?.[1]??name
+  const choices=Object.hasOwn(roomLabels,kind)?roomLabels[kind]:[]
+  const alternatives=[defaultRooms[kind],...choices].filter(Boolean)
+  const id=alternatives.find(key=>t(key,{},'tr')===base)
+  if(id)return t(id)+(numbered?' '+numbered[2]:'')
+  if(numbered&&t('plan.room.number',{number:numbered[2]},'tr')===name)
+    return t('plan.room.number',{number:numbered[2]})
+  if(kind==='other'&&t('plan.garage',{},'tr')===base)
+    return t('plan.garage')+(numbered?' '+numbered[2]:'')
+  return name
+}
+const roomLabels={
+  living:['plan.living.room','plan.sunroom'],dining:['plan.dining.area'],kitchen:['plan.kitchen',
+    'plan.open.kitchen'],
+  bedroom:['plan.bedroom','plan.primary.bedroom','plan.children.room'],
+  bath:['plan.bathroom','plan.ensuite','plan.wc'],
+  hall:['plan.hall','plan.entrance','plan.entry','plan.corridor','plan.mudroom','plan.landing',
+    'plan.stair.landing'],
+  terrace:['plan.terrace','plan.balcony','plan.right.terrace','plan.left.terrace','plan.landing'],
+  study:['plan.study'],play:['plan.playroom'],closet:['plan.dressing.room',
+    'plan.dressing.room.full','plan.closet','plan.cabinet','plan.pantry'],
+  stairs:['plan.stairs','plan.stair.landing'],
+  other:['plan.unnamed.area','plan.passage.area']
+}
+export function floorName(name){
+  if(language==='tr')return name
+  for(const id of ['plan.ground.floor','plan.ground']){
+    if(name===t(id,{},'tr'))return t(id)
+  }
+  const number=/^(\d+)\./.exec(name)?.[1]
+  return number&&name===t('plan.floor.number',{number},'tr')?t('plan.floor.number',{number}):name
+}
 // The one check for an address that reaches a src or href: a file the Studio serves,
 // exactly /files/<name> on this origin, or a blob: made in this tab. Raw %, \, ?, # and the
 // names . and .. are refused before parsing, then the parsed URL must say the same thing.
@@ -21,12 +71,12 @@ export function mediaURL(value){
 export const PNG_DATA=/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
 export const pngData=v=>typeof v==='string'&&v.length<12e6&&PNG_DATA.test(v)?v:''
 export const escape = s => String(s ?? '').replace(/[<>&"']/g, c => '&#'+c.charCodeAt(0)+';')
-export const fmt = n => n.toLocaleString('tr-TR',{maximumFractionDigits:2})
+export const fmt = format
 // Typed metres: "17,20" and "17.20" are the same number, anything else is NaN. The fields are
 // text because a type="number" field follows the browser's own language: an English browser
 // drops the comma and turns 17,20 into 1720.
 export const decimal = v => /^[-+]?(\d+([.,]\d*)?|[.,]\d+)$/.test(v=String(v??'').trim())?Number(v.replace(',','.')):NaN
-export const typed = n => String(n??'').replace('.',',')
+export const typed = decimalText
 export const length = ([a,b,c,d]) => Math.hypot(c-a,d-b)
 export const bbox = f => {
   f=clean(f)
@@ -165,7 +215,9 @@ export function draw(svg,f,ui){
       return
     }
     const font=Math.max(9,Math.min(14,scale*.36)), area=d*scale>font*3.2 && c*scale>55
-    const max=Math.floor((c*scale-8)/font/.58),text=name.length>max ? name.slice(0,max-1)+'…' : name
+    const label=roomName({kind,name})
+    const max=Math.floor((c*scale-8)/font/.58)
+    const text=label.length>max?label.slice(0,max-1)+'…':label
     const bw=Math.min(c*scale-3,Math.max(area?60:25,text.length*font*.61+12)), bh=area?font*2.8:font*1.55
     labels+=`<g transform="translate(${tx+(a+c/2)*scale} ${ty+(b+d/2)*scale})" font-size="${font}">`+
       rect(-bw/2,-bh/2,bw,bh,'#fffdf5',5,'opacity=".82"')+
@@ -208,7 +260,7 @@ export function draw(svg,f,ui){
   <g text-anchor="middle" pointer-events="none">${marks}${labels}</g>`
 }
 
-export const STRAIGHTENED='Çizim fotoğraf gibi görünüyor. Düzeltilip temizlenmiş hâli kullanılıyor.'
+export const straightenedLabel=()=>t('plan.the.drawing.looks.like')
 // The picture the server straightened, as a file that takes the place of the chosen one.
 export function straightened(answer,file){
   if(!answer?.image)return file

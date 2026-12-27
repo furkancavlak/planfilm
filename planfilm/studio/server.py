@@ -23,6 +23,7 @@ from tools import fetch_blender, fetch_materials
 
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
+from planfilm.shared import lang
 
 from . import access, daylight, doubts, naming, reuse
 from planfilm.agents import brief
@@ -56,6 +57,9 @@ STATIC = {
     "/": "flow.html",
     "/index.html": "flow.html",
     "/flow.js": "flow.js",
+    "/lang.js": "lang.js",
+    "/lang/tr.json": "lang/tr.json",
+    "/lang/en.json": "lang/en.json",
     "/scene.js": "scene.js",
     "/garden.js": "garden.js",
     "/flow.css": "flow.css",
@@ -1039,6 +1043,9 @@ class Handler(BaseHTTPRequestHandler):
             mimetype = MIME_TYPES.get(path.suffix.lower(), "application/octet-stream")
             length = path.stat().st_size
         else:
+            requested = self.headers.get_all(lang.HEADER, [])
+            language = requested[0] if len(requested) == 1 else None
+            data = lang.response(data, language, urlsplit(self.path).path)
             payload = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
             length = len(payload)
         start = 0

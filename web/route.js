@@ -1,3 +1,4 @@
+import {t,tn,onLanguage} from './lang.js'
 import {draw,bbox,length,fmt} from './plan.js'
 
 const $=id=>document.getElementById(id)
@@ -37,11 +38,14 @@ export function openRoute({plan,revision,api,apply,pending,reject}){
   function update(){
     const {entry,points,doors}=draft,select=entry===null
     level={...base,openings:[...base.openings,...doors.map(d=>({...d,kind:'door',width:.95}))]}
-    $('routeTitle').textContent=review?'Ajanın rota önerisi':'Yürüyüş rotası · Zemin kat'
-    $('routeStep').textContent=select?'1 · Girişi seç':checked?'3 · Son kontrol':adding?'2 · İç kapı ekle':'2 · Durakları çiz'
-    $('routeCount').textContent=points.length+' durak · '+doors.length+' yeni kapı'
+    $('routeTitle').textContent=review?t('route.agent.s.route.proposal'):
+      t('route.walkthrough.route.ground.floor')
+    $('routeStep').textContent=select?t('route.1.choose.entrance'):checked?t('route.3.final.check'):
+      adding?t('route.2.add.an.interior'):t('route.2.draw.stops')
+    $('routeCount').textContent=t('route.count',{stops:tn('route.count.stops',points.length),
+      doors:tn('route.count.doors',doors.length)})
     $('routeDoor').hidden=select||!!checked
-    $('routeDoor').textContent=adding?'Duraklara dön':'Kapı ekle'
+    $('routeDoor').textContent=adding?t('route.back.to.stops'):t('route.add.door')
     $('routeUndo').disabled=waiting||!history.length
     $('routeReset').disabled=waiting||select
     $('routeCheck').hidden=!!checked
@@ -49,15 +53,16 @@ export function openRoute({plan,revision,api,apply,pending,reject}){
     $('routeReject').hidden=!pending
     $('routeCheck').disabled=waiting||!points.length
     for(const id of ['routeDoor','routeSave','routeClose','routeReject'])$(id).disabled=waiting
-    $('routeHelp').textContent=select?'Dış cephedeki yeşil kapılardan birine tıkla. Kapı yoksa alt, üst, sağ veya sol dış duvara tıklayarak 95 cm genişliğinde bir kapı aç.':
-      checked?'Kaydedince yeni kapılar ve rota plana işlenir. Eski çıktıları korumak istiyorsan önce indir.':
-      adding?'İç duvarda kapının merkezini seç. Yeni kapı yalnızca rotayı kaydedince eklenir.':
-      'Kameranın geçeceği noktaları sırayla seç. Dönüşlerde ve kapıların iki yanında ara durak bırak.'
+    $('routeHelp').textContent=select?t('route.click.a.green.door'):
+      checked?t('route.saving.adds.the.route'):
+      adding?t('route.pick.the.centre.of'):
+      t('route.pick.the.camera.stops')
     if(checked){
       const stops=checked.events.filter(e=>Number.isInteger(e.room)).map(e=>e.label)
-      info([fmt(checked.frames/24)+' sn',stops.slice(0,5).join(' → ')+(stops.length>5?' …':''),'Rota kontrolü geçti.'].filter(Boolean).join(' · '))
+      info([fmt(checked.frames/24)+t('route.sec'),stops.slice(0,5).join(' → ')+(stops.length>5?' …':
+        ''),t('route.the.route.passed.its')].filter(Boolean).join(' · '))
     }
-    else info(select?'Kamera seçilen kapıdan, oku izleyerek içeri girer.':'Kaydetmeden önce kapı ve duvar geçişleri denetlenecek.')
+    else info(select?t('route.the.camera.enters.through'):t('route.door.and.wall.crossings'))
     const opt={zoom:1,dx:0,dy:0,width:1000,height:660,bounds:bbox(level),labels:true,patternPrefix:'route-'}
     draw(map,level,opt)
     camera=opt.camera
@@ -95,26 +100,27 @@ export function openRoute({plan,revision,api,apply,pending,reject}){
     const x=round((pt.x-tx)/scale),y=round((pt.y-ty)/scale)
     const {entry,doors,points}=draft
     if(entry!==null&&!adding){
-      if(points.length>=99)return info('En fazla 99 durak seçebilirsin.',true)
+      if(points.length>=99)return info(t('route.you.can.choose.up'),true)
       return change({...draft,points:[...points,[x,y]]})
     }
     const node=e.target.closest('[data-entry],[data-type="openings"]')
     if(node){
       const i=Number(node.dataset.entry??node.dataset.index),o=level.openings[i]
-      if(adding||outward(level,o)===null)return info('Bu açıklık uygun değil. Dış cephedeki bir kapı seç.',true)
+      if(adding||outward(level,o)===null)return info(t('route.choose.a.door.on'),true)
       return change({...draft,entry:i})
     }
     const target=e.target.closest('[data-type="walls"]')
-    if(!target)return info('Duvarın veya kapının üzerine tıkla.',true)
+    if(!target)return info(t('route.click.a.wall.or'),true)
     const wall=Number(target.dataset.index),w=level.walls[wall]
-    if(level.parapets?.includes(wall))return info('Korkuluğa kapı eklenemez.',true)
-    if(!horizontal(w)&&Math.abs(w[2]-w[0])>=.0001)return info('Eğik duvarda açıklık desteklenmiyor.',true)
+    if(level.parapets?.includes(wall))return info(t('route.a.railing.cannot.hold'),true)
+    if(!horizontal(w)&&Math.abs(w[2]-w[0])>=.0001)return info(t('route.openings.on.angled.walls'),
+      true)
     const offset=round(((x-w[0])*(w[2]-w[0])+(y-w[1])*(w[3]-w[1]))/length(w))
-    if(Math.min(offset,length(w)-offset)<.475)return info('Duvarın ucundan en az 48 cm uzaklaş.',true)
+    if(Math.min(offset,length(w)-offset)<.475)return info(t('route.pick.a.point.at'),true)
     if(entry===null&&outward(level,{wall,offset,kind:'door'})===null)
-      return info('Giriş için dışarıya açılan bir duvar seç.',true)
+      return info(t('route.for.the.entrance.choose'),true)
     if(level.openings.some(o=>o.wall===wall&&Math.abs(o.offset-offset)<(o.width+.95)/2))
-      return info('Bu kapı başka bir açıklıkla çakışıyor.',true)
+      return info(t('route.this.door.overlaps.another'),true)
     change({...draft,entry:entry??level.openings.length,doors:[...doors,{wall,offset}]})
   }
   async function run(fn){
@@ -142,6 +148,8 @@ export function openRoute({plan,revision,api,apply,pending,reject}){
   $('routeReset').onclick=()=>change(empty())
   $('routeDoor').onclick=()=>{adding=!adding;update()}
   $('routeClose').onclick=()=>dialog.close()
+  onLanguage(update)
+  dialog.onclose=()=>document.removeEventListener('planfilm-language',update)
   dialog.oncancel=e=>{if(waiting)e.preventDefault()}
   $('preview').querySelector('video')?.pause()
   update()

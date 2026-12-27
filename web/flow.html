@@ -4,242 +4,250 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%230c695f%27 d=%27M1 9 16 1 31 9 16 17zM1 13l13 7v11L1 24zm17 7 13-7v7l-13 7z%27/%3E%3C/svg%3E">
-  <title>PlanFilm · Plandan filme</title>
+  <title data-t-document="flow.planfilm.from.plan.to"></title>
   <link rel="stylesheet" href="flow.css">
   <script type="module" src="flow.js"></script>
 </head>
 <body>
 <header>
-  <a href="/" class="logo"><svg width="32" height="34" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 0l16 9-16 9zm0 3 8 4.5v15L1 27zm11 6 5 3 16-9v8l-13 7v7l-3 2-5-3z"/></svg>PlanFilm</a>
-  <nav aria-label="Üretim adımları">
-    <button data-step="1" aria-current="step"><b>1</b>Plan</button>
-    <button data-step="2" disabled><b>2</b>İstek</button>
-    <button data-step="3" disabled><b>3</b>Önizleme</button>
-    <button data-step="4" disabled><b>4</b>Çıktı</button>
+  <a href="/" class="logo"><svg width="32" height="34" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 0l16 9-16 9zm0 3 8 4.5v15L1 27zm11 6 5 3 16-9v8l-13 7v7l-3 2-5-3z"/></svg><!--t flow.planfilm--></a>
+  <nav data-t-aria-label="flow.production.steps">
+    <button data-step="1" aria-current="step"><b><!--t flow.1--></b><!--t flow.plan--></button>
+    <button data-step="2" disabled><b><!--t flow.2--></b><!--t flow.brief--></button>
+    <button data-step="3" disabled><b><!--t flow.3--></b><!--t flow.preview--></button>
+    <button data-step="4" disabled><b><!--t flow.4--></b><!--t flow.output--></button>
   </nav>
-  <a class="editor" href="/editor" target="_blank" rel="noopener">Editörü aç <i data-icon="external"></i></a>
+  <div class="header-actions">
+    <a class="editor" href="/editor" target="_blank" rel="noopener"><!--t flow.open.editor--> <i data-icon="external"></i></a>
+    <div class="language" role="group" data-t-aria-label="common.interface.language">
+      <button type="button" id="language-tr" lang="tr" data-t-aria-label="common.turkish"
+        aria-pressed="false">TR</button>
+      <button type="button" id="language-en" lang="en" data-t-aria-label="common.english"
+        aria-pressed="false">EN</button>
+    </div>
+  </div>
 </header>
 <main>
   <div class="workspace">
-    <section id="stage" aria-label="Görsel alanı">
+    <section id="stage" data-t-aria-label="flow.image.area">
      <div id="view">
-      <div id="visual"><img class="cover" src="example-interior.png" alt="Avlu örneğinin salonu ve mutfağı"></div>
-      <figure id="stageSample" hidden><img id="sampleImg" alt=""><figcaption><small id="sampleSmall">Örnek oda</small><strong id="sampleName"></strong></figcaption></figure>
+      <div id="visual"><img class="cover" src="example-interior.png" data-t-alt="flow.living.room.and.kitchen"></div>
+      <figure id="stageSample" hidden><img id="sampleImg" alt=""><figcaption><small id="sampleSmall"><!--t flow.example.room--></small><strong id="sampleName"></strong></figcaption></figure>
       <div id="tabs"></div>
       <div id="lookbook" hidden>
-        <div id="lookTabs" role="group" aria-label="Sahne örnekleri"></div>
+        <div id="lookTabs" role="group" data-t-aria-label="flow.scene.examples"></div>
         <div id="hero"></div>
         <div class="gallery">
           <div id="lookHead"><strong id="lookName"></strong><span id="lookCount"></span></div>
-          <div id="swatches" role="group" aria-label="Sahne seçimi"></div>
+          <div id="swatches" role="group" data-t-aria-label="flow.choose.a.scene"></div>
           <div id="lookText"></div>
         </div>
       </div>
-      <div id="caption"><small>Örnek proje</small><strong>Avlu <span> / </span> İç mekân</strong></div>
+      <div id="caption"><small><!--t flow.example.project--></small><strong><!--t flow.avlu--> <span> <!--t flow.label--> </span> <!--t flow.interior--></strong></div>
       <div id="frames"></div>
       <div id="loading" role="status" hidden></div>
      </div>
     </section>
     <div class="panel">
       <section id="plan">
-        <small>01 &nbsp; / &nbsp; Kaynak</small>
-        <h1 tabindex="-1">Planını yükle</h1>
-        <p>Kat planından bir görsel veya mimari film oluştur.</p>
+        <small><!--t flow.01.source--></small>
+        <h1 tabindex="-1"><!--t flow.upload.your.plan--></h1>
+        <p><!--t flow.create.an.image.or--></p>
         <input type="file" accept=".png,.jpg,.jpeg,.json" id="file" hidden>
         <button id="drop">
           <i data-icon="upload"></i>
-          <strong id="filename">Dosyayı buraya sürükle</strong>
-          <span id="format">JPG, PNG veya PlanFilm JSON</span>
-          <span class="pick">Dosya seç</span>
+          <strong id="filename"><!--t flow.drop.a.file.here--></strong>
+          <span id="format"><!--t flow.jpg.png.or.planfilm--></span>
+          <span class="pick"><!--t flow.choose.file--></span>
         </button>
-        <label id="scale" hidden>Teraslar dahil en geniş katın eni (m)
-          <input type="text" inputmode="decimal" autocomplete="off" placeholder="Örn. 12,5" id="width">
+        <label id="scale" hidden><!--t flow.width.of.the.widest-->
+          <input type="text" inputmode="decimal" autocomplete="off" data-t-placeholder="flow.e.g.12.5" id="width">
         </label>
         <p id="match" hidden></p>
         <fieldset id="ai" class="ai">
-          <legend>Öneri ajanları</legend>
+          <legend><!--t flow.suggestion.agents--></legend>
           <div class="ai-pick">
-            <label><input type="radio" name="aiProvider" value="local" checked><span><b>Yerel</b><em>Varsayılan</em></span></label>
-            <label><input type="radio" name="aiProvider" value="claude"><span><b>Claude Code</b><em>Opus 5.5</em></span></label>
-            <label><input type="radio" name="aiProvider" value="codex"><span><b>Codex</b><em>Astra 6.3</em></span></label>
-            <label><input type="radio" name="aiProvider" value="fable"><span><b>Fable 5.2</b><em>Claude Code</em></span></label>
+            <label><input type="radio" name="aiProvider" value="local" checked><span><b><!--t flow.local--></b><em><!--t flow.default--></em></span></label>
+            <label><input type="radio" name="aiProvider" value="claude"><span><b><!--t flow.claude.code--></b><em><!--t flow.opus.5.5--></em></span></label>
+            <label><input type="radio" name="aiProvider" value="codex"><span><b><!--t flow.codex--></b><em><!--t flow.astra.6.3--></em></span></label>
+            <label><input type="radio" name="aiProvider" value="fable"><span><b><!--t flow.fable.5.2--></b><em><!--t flow.claude.code--></em></span></label>
           </div>
-          <p id="aiLocal" class="ai-note">Öneriler bu bilgisayarda hazırlanır. Dışarı veri gönderilmez.</p>
+          <p id="aiLocal" class="ai-note"><!--t flow.suggestions.are.prepared.on--></p>
           <div id="aiAccount" class="ai-account" hidden>
-            <div class="ai-row"><span id="aiState" class="ai-state">Durum kontrol ediliyor…</span><button type="button" id="aiRefresh">Yenile</button></div>
+            <div class="ai-row"><span id="aiState" class="ai-state"><!--t flow.checking.status--></span><button type="button" id="aiRefresh"><!--t flow.refresh--></button></div>
             <p id="aiMessage" class="ai-note" hidden></p>
             <p id="aiGuide" class="ai-guide" hidden></p>
             <button type="button" id="aiLogin" class="ai-login" hidden></button>
             <div id="aiCommand" class="ai-command" hidden>
-              <p class="ai-note">Giriş penceresi açılmadıysa bu komutu terminalde çalıştır:</p>
-              <div><code id="aiCommandText"></code><button type="button" id="aiCommandCopy">Kopyala</button></div>
+              <p class="ai-note"><!--t flow.if.the.sign.in--></p>
+              <div><code id="aiCommandText"></code><button type="button" id="aiCommandCopy"><!--t flow.copy--></button></div>
             </div>
             <ul class="ai-share">
-              <li>Çizim (yalnız pikselleri), sayısal özetler, yerleşim şemaları ve Blender taslağı sağlayıcıya gider. Yazdığın istek, dosya adı ve meta veri gönderilmez.</li>
-              <li>Önizlemeyi modelle hazırlarsan yazdığın istek, plan, sahne seçimleri ve Blender kareleri de sağlayıcıya gider. Dosya adı yine gönderilmez.</li>
-              <li>Çizimdeki özel bilgileri (ad, adres, imza) önce kapat.</li>
-              <li>Hesabının kotası kullanılır, ek ücret doğabilir.</li>
-              <li>PlanFilm parola, anahtar veya token istemez, saklamaz.</li>
+              <li><!--t flow.the.provider.receives.drawing--></li>
+              <li><!--t flow.if.the.model.prepares--></li>
+              <li><!--t flow.cover.any.private.details--></li>
+              <li><!--t flow.this.uses.your.account--></li>
+              <li><!--t flow.planfilm.never.asks.for--></li>
             </ul>
-            <label class="ack"><input type="checkbox" id="aiConsent"><span>Bu sekme kapanana kadar seçeceğim yeni JPG/PNG çizimlerin <b id="aiConsentName"></b> hesabımla incelenmesini ve önizleme istediğimde sahnenin bu modelle hazırlanmasını onaylıyorum.</span></label>
+            <label class="ack"><input type="checkbox" id="aiConsent"><span><!--t flow.i.consent.to.having--> <b id="aiConsentName"></b> <!--t flow.account.and.to.using--></span></label>
             <p id="aiReady" class="ai-note"></p>
           </div>
         </fieldset>
         <div id="aiRun" class="ai-run" aria-live="polite" hidden></div>
-        <button class="primary" id="next" hidden>Devam et <i data-icon="right"></i></button>
-        <div id="alternate"><span>veya</span></div>
-        <button id="sample" class="sample"><img src="example-iso.png" alt=""><span>Avlu örneğini dene<em>Hazır planla başla</em></span><i data-icon="right"></i></button>
-        <button id="resume" class="link" hidden>Mevcut planla devam et</button>
-        <button id="recent" class="link" hidden>Son çıktıları aç</button>
+        <button class="primary" id="next" hidden><!--t flow.continue--> <i data-icon="right"></i></button>
+        <div id="alternate"><span><!--t flow.or--></span></div>
+        <button id="sample" class="sample"><img src="example-iso.png" alt=""><span><!--t flow.try.the.avlu.example--><em><!--t flow.start.with.a.sample--></em></span><i data-icon="right"></i></button>
+        <button id="resume" class="link" hidden><!--t flow.continue.with.current.plan--></button>
+        <button id="recent" class="link" hidden><!--t flow.open.recent.outputs--></button>
       </section>
       <section id="request" hidden>
-        <small>02 &nbsp; / &nbsp; İstek</small>
-        <h1 tabindex="-1">Nasıl görünsün?</h1>
+        <small><!--t flow.02.brief--></small>
+        <h1 tabindex="-1"><!--t flow.how.should.it.look--></h1>
         <p id="summary"></p>
         <div id="unreadPlan" class="unread-plan" role="alert" hidden>
-          <h2>Bu çizim büyük olasılıkla yanlış okundu</h2>
-          <p>Böyle devam edersen ev çizimdekinden farklı kurulabilir.</p>
+          <h2><!--t flow.the.drawing.was.likely--></h2>
+          <p><!--t flow.if.you.continue.the--></p>
           <ul id="unreadSigns"></ul>
-          <button type="button" class="primary" id="unreadOther">Başka görsel yükle</button>
-          <button type="button" class="link" id="unreadGo">Yine de devam et</button>
+          <button type="button" class="primary" id="unreadOther"><!--t flow.upload.another.image--></button>
+          <button type="button" class="link" id="unreadGo"><!--t flow.continue.anyway--></button>
         </div>
         <p id="outlineNotice" class="warning" role="status" hidden></p>
-        <div id="filmStyle" class="film-style" role="group" aria-label="Film seçimi" hidden></div>
+        <div id="filmStyle" class="film-style" role="group" data-t-aria-label="flow.film.selection" hidden></div>
         <div id="filmPack" class="film-pack" aria-live="polite" hidden></div>
         <p id="filmKept" class="film-kept" role="status" hidden></p>
         <!-- One decision per screen: choose, confirm, go on. Every choice still reaches the same request. -->
         <div id="wizard" class="wizard" data-at="1">
           <div class="wiz-head">
-            <h2 id="wizTitle" tabindex="-1"><span id="wizCount">1 / 3</span><b id="wizName">Mobilya yerleşimi</b></h2>
+            <h2 id="wizTitle" tabindex="-1"><span id="wizCount"><!--t flow.1.3--></span><b id="wizName"><!--t flow.furniture.layout--></b></h2>
             <ol id="wizBar" class="wiz-bar" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
           </div>
-          <div class="wiz-step" data-wiz="1" data-title="Mobilya yerleşimi">
-            <p class="wiz-lead">Plandaki eşya yerleşimine bak. Uygunsa onayla.</p>
-            <p id="layoutNote" class="wiz-note" hidden>Filmde odalar taş ev takımıyla yeniden döşenir. Duvarlar, kapılar ve pencereler plandaki gibi kalır.</p>
+          <div class="wiz-step" data-wiz="1" data-t-wizard="flow.furniture.layout">
+            <p class="wiz-lead"><!--t flow.check.the.furniture.layout--></p>
+            <p id="layoutNote" class="wiz-note" hidden><!--t flow.the.film.refurnishes.rooms--></p>
             <details id="roomNames" class="direction room-names" hidden></details>
             <div id="direction" class="direction" hidden></div>
             <div id="prefs" class="prefs">
-              <label id="floorRow">Kat<select id="floor"></select></label>
+              <label id="floorRow"><!--t flow.floor--><select id="floor"></select></label>
               <div id="extras"></div>
             </div>
           </div>
-          <div class="wiz-step" data-wiz="2" data-title="Mobilya grubu" hidden>
-            <p class="wiz-lead">Evi hangi mobilya takımıyla döşeyelim?</p>
+          <div class="wiz-step" data-wiz="2" data-t-wizard="flow.furniture.set" hidden>
+            <p class="wiz-lead"><!--t flow.which.furniture.set.should--></p>
             <div id="lookPack" class="look-row wiz-cards single" role="group" hidden></div>
             <p id="lookPackText" class="look-detail" hidden></p>
             <div class="scene-picks one"><button id="pickModel"></button></div>
-            <p class="wiz-note">Mobilya tarzını soldaki kartlardan da seçebilirsin.</p>
+            <p class="wiz-note"><!--t flow.you.can.also.pick--></p>
           </div>
-          <div class="wiz-step" data-wiz="3" data-title="Doku ve tarz" hidden>
-            <p class="wiz-lead">Zemin ve duvarlar için bir malzeme seç.</p>
+          <div class="wiz-step" data-wiz="3" data-t-wizard="flow.texture.and.style" hidden>
+            <p class="wiz-lead"><!--t flow.choose.materials.for.the--></p>
             <div id="lookFloor" class="look-row wiz-cards" role="group"></div>
             <div id="lookWalls" class="look-row wiz-cards" role="group"></div>
           </div>
-          <div class="wiz-step" data-wiz="4" data-title="Dış cephe" hidden>
-            <p class="wiz-lead">Ev dışarıdan nasıl görünsün?</p>
+          <div class="wiz-step" data-wiz="4" data-t-wizard="flow.facade" hidden>
+            <p class="wiz-lead"><!--t flow.how.should.the.house--></p>
             <div id="lookFacade" class="look-row wiz-cards single" role="group"></div>
             <p id="lookFacadeText" class="look-detail"></p>
           </div>
-          <div class="wiz-step" data-wiz="5" data-title="Çevre" hidden>
-            <p class="wiz-lead">Evin çevresini soldaki kartlardan seç.</p>
+          <div class="wiz-step" data-wiz="5" data-t-wizard="flow.surroundings" hidden>
+            <p class="wiz-lead"><!--t flow.choose.the.surroundings.from--></p>
             <div class="scene-picks one"><button id="pickGarden"></button></div>
-            <p class="wiz-question">Çizimde havuz yok. Havuz ekleyelim mi?</p>
+            <p class="wiz-question"><!--t flow.the.drawing.has.no--></p>
             <div id="lookPool" class="look-row wiz-choice" role="group"></div>
             <p id="lookPoolText" class="look-detail"></p>
           </div>
-          <div class="wiz-step" data-wiz="6" data-title="Işık" hidden>
-            <p class="wiz-lead">Günün hangi saatinde çekelim?</p>
+          <div class="wiz-step" data-wiz="6" data-t-wizard="flow.light" hidden>
+            <p class="wiz-lead"><!--t flow.what.time.of.day--></p>
             <div id="lookLight" class="look-row wiz-cards single" role="group"></div>
             <p id="lookLightText" class="look-detail"></p>
           </div>
-          <div class="wiz-step" data-wiz="7" data-title="Çekim ve özet" hidden>
-            <label for="prompt" id="promptLabel">İstediğin sahneyi anlat</label>
-            <textarea rows="2" id="prompt" placeholder="Salonu pencereye doğru göster…" maxlength="1200"></textarea>
+          <div class="wiz-step" data-wiz="7" data-t-wizard="flow.shot.and.summary" hidden>
+            <label for="prompt" id="promptLabel"><!--t flow.describe.the.scene.you--></label>
+            <textarea rows="2" id="prompt" data-t-placeholder="flow.show.the.living.room" maxlength="1200"></textarea>
             <div id="suggestions">
-              <button>Yürüyüş</button><button>İç mekân</button><button>Kurulum</button><button>Tanıtım</button>
+              <button><!--t flow.walkthrough--></button><button><!--t flow.interior--></button><button><!--t flow.assembly--></button><button><!--t flow.showcase--></button>
             </div>
-            <div class="scene-head" id="filmHead"><strong>Film ayarları</strong><button id="autoScene">Metinden seç</button></div>
+            <div class="scene-head" id="filmHead"><strong><!--t flow.film.settings--></strong><button id="autoScene"><!--t flow.use.brief--></button></div>
             <div class="choices" id="shot">
-              <label id="kindRow">Çekim<select id="kind"></select></label>
-              <label id="qualityRow">Kalite<select id="quality"></select></label>
+              <label id="kindRow"><!--t flow.shot--><select id="kind"></select></label>
+              <label id="qualityRow"><!--t flow.quality--><select id="quality"></select></label>
             </div>
-            <div id="filmSizes" class="film-sizes" role="group" aria-label="Film boyutu" hidden></div>
+            <div id="filmSizes" class="film-sizes" role="group" data-t-aria-label="flow.film.size" hidden></div>
             <div id="sceneHint" aria-live="polite"></div>
             <p id="filmTime" class="look-detail" hidden></p>
             <div id="lookOpening" class="look-row" role="group" hidden></div>
             <div id="lookCamera" class="look-row look-sub" role="group" hidden></div>
             <p id="lookOpeningText" class="look-detail" hidden></p>
-            <div class="scene-head"><strong>Seçimlerin</strong><span class="wiz-note">Değiştirmek için dokun</span></div>
+            <div class="scene-head"><strong><!--t flow.your.choices--></strong><span class="wiz-note"><!--t flow.tap.to.change--></span></div>
             <ol id="wizSummary" class="wiz-summary"></ol>
             <div id="pack" hidden></div>
             <p id="aiWait" class="ai-wait" hidden></p>
             <p id="directNote" class="direct-note" hidden></p>
           </div>
-          <div class="wiz-step" data-wiz="8" data-title="Bahçe" hidden>
-            <p class="wiz-lead">Evin önünde ne olsun? Hepsi açık gelir, istemediğini kapat.</p>
-            <div id="garden" class="garden" role="group" aria-label="Bahçe"></div>
+          <div class="wiz-step" data-wiz="8" data-t-wizard="flow.garden" hidden>
+            <p class="wiz-lead"><!--t flow.what.should.go.in--></p>
+            <div id="garden" class="garden" role="group" data-t-aria-label="flow.garden"></div>
           </div>
           <p id="sceneLook" class="wiz-mode" hidden><span id="lookMode"></span></p>
           <div class="wiz-nav">
-            <button type="button" id="wizBack" class="wiz-back">Geri</button>
-            <button type="button" class="primary" id="wizNext">Onayla ve devam <i data-icon="right"></i></button>
-            <button class="primary" id="preview" hidden>Önizlemeyi hazırla <i data-icon="right"></i></button>
+            <button type="button" id="wizBack" class="wiz-back"><!--t flow.back--></button>
+            <button type="button" class="primary" id="wizNext"><!--t flow.confirm.and.continue--> <i data-icon="right"></i></button>
+            <button class="primary" id="preview" hidden><!--t flow.prepare.preview--> <i data-icon="right"></i></button>
           </div>
         </div>
-        <button class="link" data-back="1">Planı değiştir</button>
+        <button class="link" data-back="1"><!--t flow.change.plan--></button>
       </section>
       <section id="review" hidden>
-        <small>03 &nbsp; / &nbsp; Önizleme</small>
-        <h1 tabindex="-1">Sahneyi kontrol et</h1>
+        <small><!--t flow.03.preview--></small>
+        <h1 tabindex="-1"><!--t flow.check.the.scene--></h1>
         <p id="description"></p>
         <div id="director" class="director" hidden>
-          <div class="director-head"><strong id="directorTitle">Yönetmen</strong><span id="directorBadge" class="badge"></span></div>
+          <div class="director-head"><strong id="directorTitle"><!--t flow.director--></strong><span id="directorBadge" class="badge"></span></div>
           <p id="directorStage" class="director-stage" role="status"></p>
-          <ol id="directorSteps" class="ai-stages" aria-label="Yönetmen aşamaları"></ol>
+          <ol id="directorSteps" class="ai-stages" data-t-aria-label="flow.director.stages"></ol>
           <div id="directorEnd"></div>
           <div id="directorCompare" hidden></div>
           <div id="directorRounds" class="director-rounds"></div>
           <div class="director-actions">
-            <button type="button" id="directorCancel" class="director-stop">Durdur ve isteğe dön</button>
-            <button type="button" id="directorLocal" class="director-local" hidden>Yerel önizlemeyle devam et</button>
+            <button type="button" id="directorCancel" class="director-stop"><!--t flow.stop.and.return.to--></button>
+            <button type="button" id="directorLocal" class="director-local" hidden><!--t flow.continue.with.local.preview--></button>
           </div>
         </div>
         <div id="styles"></div>
         <dl id="specs"></dl>
         <div id="reviewGate" class="gate" role="alert" hidden>
-          <strong id="gateTitle">Üretimden önce incele</strong>
+          <strong id="gateTitle"><!--t flow.review.before.producing--></strong>
           <div id="gateReasons"></div>
-          <label class="ack"><input type="checkbox" id="ack">Nedenleri okudum, bu haliyle devam etmek istiyorum</label>
+          <label class="ack"><input type="checkbox" id="ack"><!--t flow.i.read.the.reasons--></label>
         </div>
         <div id="critique" aria-live="polite"></div>
         <div id="notices"></div>
         <p id="setupNeeded" class="problem" hidden>
-          3B üretim için Blender gerekli. <a href="#setupSummary">Kurulumu aç</a>
+          <!--t flow.blender.is.required.for--> <a href="#setupSummary"><!--t flow.open.setup--></a>
         </p>
         <div id="reviewDirection" class="direction" hidden></div>
         <p class="hint" id="impact"></p>
         <button id="finish" class="primary"></button>
-        <button class="link" data-back="2">İsteği değiştir</button>
-        <button class="link secondary" id="edit">Planı uygula ve editörde aç <i data-icon="external"></i></button>
+        <button class="link" data-back="2"><!--t flow.change.brief--></button>
+        <button class="link secondary" id="edit"><!--t flow.apply.plan.and.open--> <i data-icon="external"></i></button>
       </section>
       <section id="result" hidden>
-        <small>04 &nbsp; / &nbsp; Çıktı</small>
-        <h1 tabindex="-1" id="resultTitle">Çıktı hazırlanıyor</h1>
+        <small><!--t flow.04.output--></small>
+        <h1 tabindex="-1" id="resultTitle"><!--t flow.preparing.output--></h1>
         <p id="info" role="status"></p>
         <div id="downloads"></div>
-        <button class="link" id="again">Bu planla yeni çekim</button>
-        <a class="link secondary" href="/">Yeni plan yükle</a>
+        <button class="link" id="again"><!--t flow.new.shot.with.this--></button>
+        <a class="link secondary" href="/"><!--t flow.upload.a.new.plan--></a>
       </section>
       <div id="status" role="status" hidden></div>
       <div id="error" role="alert" hidden></div>
     </div>
   </div>
   <details id="setup" class="setup" hidden>
-    <summary id="setupSummary">Kurulum</summary>
+    <summary id="setupSummary"><!--t flow.assembly--></summary>
     <div class="setup-card">
       <div class="setup-row">
         <div>
-          <strong>Blender</strong>
+          <strong><!--t flow.blender--></strong>
           <p id="setupBlender"></p>
           <p id="setupPath" class="setup-path" hidden></p>
         </div>
@@ -247,17 +255,17 @@
       </div>
       <div class="setup-row">
         <div>
-          <strong>İsteğe bağlı malzeme paketi</strong>
+          <strong><!--t flow.optional.material.pack--></strong>
           <p id="setupMaterials"></p>
         </div>
         <button type="button" id="installMaterials" hidden></button>
       </div>
       <p id="setupMessage" role="status"></p>
-      <progress id="setupProgress" aria-label="Kurulum ilerlemesi" hidden></progress>
-      <button type="button" id="setupRefresh" hidden>Durumu yenile</button>
+      <progress id="setupProgress" data-t-aria-label="flow.setup.progress" hidden></progress>
+      <button type="button" id="setupRefresh" hidden><!--t flow.refresh.status--></button>
     </div>
   </details>
-  <footer><span><i data-icon="lock"></i> <span id="privacy">Planın bu bilgisayarda işlenir.</span></span><span id="engine"></span>  <span id="ocrStatus" hidden></span></footer>
+  <footer><span><i data-icon="lock"></i> <span id="privacy"><!--t flow.your.plan.is.processed--></span></span><span id="engine"></span>  <span id="ocrStatus" hidden></span></footer>
 </main>
 </body>
 </html>

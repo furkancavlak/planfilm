@@ -3,12 +3,12 @@
 // Prints "ok" and exits 0, or throws (non-zero exit) with the failing case.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
 
 const [planJs, avluJson] = process.argv.slice(2)
 const ORIGIN = 'http://127.0.0.1:8871'
 globalThis.location = {origin: ORIGIN}
-const source = readFileSync(planJs, 'utf8')
-const m = await import('data:text/javascript;base64,' + Buffer.from(source, 'utf8').toString('base64'))
+const m = await import(pathToFileURL(planJs).href)
 const avlu = JSON.parse(readFileSync(avluJson, 'utf8').replace(/^\uFEFF/, ''))
 
 // (a) The one URL check every src and href goes through.

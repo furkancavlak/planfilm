@@ -484,3 +484,17 @@ a.logo{text-decoration:none;font-weight:700}
 .garden-note{border-top:1px solid var(--line);margin:0;padding:9px 0;font-size:12.5px;color:#5e6962}
 .design-kept{border-left:3px solid var(--teal);background:var(--tint);padding:9px 12px;margin:12px 0}
 #designGarden[hidden],#designTabs button[hidden]{display:none}
+
+/* Wait for the language catalog before showing the Studio. */
+html:not([data-localized]) body{visibility:hidden}
+.language{display:inline-flex;flex:none;border:1px solid var(--teal);border-radius:7px;padding:2px}
+.language button{min-width:32px;height:26px;padding:0 5px;color:var(--teal);border-radius:4px;font-size:12px}
+.language button[aria-pressed="true"]{background:var(--teal);color:white}
+
+/* Narrow editor columns still need room for longer translated labels. */
+aside button,aside .seg button{min-width:0;height:auto;min-height:33px;white-space:normal}
+aside button span{min-width:0;overflow-wrap:anywhere}
+aside #walk{height:auto;min-height:33px;padding-block:5px}
+#routeChoices,#assistant .actions{flex-wrap:wrap}
+#preview .media-select{max-width:calc(100% - 40px);overflow-x:auto}
+@media(max-width:720px){header .project{min-width:0}}

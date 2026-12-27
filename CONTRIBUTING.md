@@ -125,3 +125,16 @@ By ticking the box in the pull request you accept these four points:
 ## Language
 
 Issues and pull requests in English or Turkish are both fine.
+
+To add a Studio language, copy `web/lang/tr.json` and keep its IDs and placeholder names.
+Add the language code and number locale in `web/lang.js`, update the header switch,
+and serve the new file through the Studio's static file table. Add a matching
+catalog in `planfilm/shared/lang/` and register the code in `planfilm/shared/lang.py`.
+Use the Turkish source sentences as keys and keep their placeholders. Extend
+the API's `_language` metadata and the web reader to carry one alternate value
+per supported language so previews can still switch in place. Run
+`python -m unittest tests.test_language` before submitting a translation.
+
+For a counted label, use `tn()` with one Turkish template and English
+`one` and `other` templates under the same ID. Keep all values in the template
+so languages can move a number or name to where it reads naturally.

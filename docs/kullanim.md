@@ -21,6 +21,10 @@ python -m planfilm studio --open
 
 Tarayıcıda `http://127.0.0.1:8848/` açılır. Her yeni proje için ayrı klasör seçebilirsiniz. Örneğin `python -m planfilm studio --workspace local/ev2 --port 8849 --open`. Planı değiştirmeden önce saklamak istediğiniz sürümü ve çıktıları dışarı alın.
 
+İlk açılışta Studio tarayıcı dili Türkçeyse Türkçe, diğer dillerde İngilizce açılır.
+Üstteki **TR / EN** düğmesi iki sayfanın dilini değiştirir ve seçimi bu tarayıcıda saklar.
+Dil değiştirirken çalışma açık kalır. Kayıtlı oda adları ve filmin üzerindeki yazılar aynı kalır.
+
 ## Dokular ve ışık
 
 Studio’da ana çalışma alanının altındaki **Kurulum** bölümünü açın. Burada Blender’ın sürümünü
