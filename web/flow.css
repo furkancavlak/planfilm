@@ -601,6 +601,21 @@ body[data-page="2"] #stage.with-sample #visual svg{margin-top:40px;height:calc(1
 .film-pack.ready{border:0;padding:0 2px}
 .film-pack button{margin-top:9px;padding:8px 13px;border-radius:8px;background:var(--teal);color:#fff;font-weight:600}
 .film-pack progress{width:100%;margin-top:8px;accent-color:var(--teal)}
+.setup{margin:14px 4px 0;font-size:13px;color:var(--muted)}
+.setup summary{width:fit-content;padding:5px 0;font-weight:600}
+.setup-card{max-width:620px;padding:0 14px 12px;background:#fff;border:1px solid var(--edge);
+  border-radius:10px}
+.setup-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 0;border-bottom:1px solid var(--edge)}
+.setup-row>div{flex:1 1 200px;min-width:0}
+.setup-row p,.setup-card>p{margin:3px 0 0}
+.setup-path{overflow-wrap:anywhere}
+.setup-card button{max-width:100%;padding:8px 11px;border-radius:8px;background:var(--teal);
+  color:#fff;font-weight:600}
+.setup-card button[aria-disabled="true"]{opacity:.55;cursor:default}
+.setup-card progress{width:100%;margin-top:6px;accent-color:var(--teal)}
+#setupRefresh{margin-top:8px}
+#setupNeeded a{text-decoration:underline}
 .film-on :is(#lookTabs,#sceneHint,#filmHead,#suggestions,#lookOpening,#lookOpeningText,#lookCamera,#sceneLook,#pack){display:none!important}
 /* The film composes itself; a single picture or a tour takes a floor and a few words. */
 .film-on.edit-on :is(#floorRow,#prompt,#promptLabel){display:none!important}

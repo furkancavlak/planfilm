@@ -25,6 +25,7 @@ let matchingWidth=null, active=null, critique=null
 let wiz=1
 // The ready-made film offered for the open plan (null: not asked, or an older Studio) and the pack.
 let filmOffer=null,filmPack=null,filmOn=''
+let setupState=null,setupStarting=false,setupPolling=false,setupError=''
 // The stage gallery that belongs to each question; the plan otherwise.
 const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'plan',8:'plan'}
 // Questions answered with a sample photo above the plan (renders of the Avlu example).
@@ -56,6 +57,8 @@ const ai={provider:'local',consent:false,status:null,statusError:null,loginNote:
 // (the server keeps previews 15 minutes), so navigation never re-sends the drawing.
 const UPLOAD_KEEP=10*60*1000
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const downloadPoll=700
+const downloadMB=n=>Math.round(n/1e6)+' MB'
 const aiDone=stage=>Object.hasOwn(aiEnd,stage)
 const aiLive=()=>!!ai.job&&!aiDone(ai.job.stage)
 const aiHolds=()=>step===2&&aiLive()&&ai.job.bound
@@ -618,21 +621,26 @@ function filmPaint(){
   note.textContent=stays?'Bu plan kayıtlı seçimlerini koruyor: '+kept.map(k=>k.name+': '+k.value).join(' · ')+'.':''
   filmPackPaint()
 }
+function downloadProgress(bar,job){
+  bar.max=job.total||1
+  if(job.total&&job.done<job.total)bar.value=job.done
+  else bar.removeAttribute('value')
+}
 function filmPackPaint(){
   const box=$('filmPack'),p=filmPack
   box.hidden=!p||!ownStyles&&wiz!==1
   if(!p)return
   box.classList.toggle('ready',p.ready)
-  const mb=n=>Math.max(1,Math.round(n/1e6))+' MB'
   if(p.running){
     const bar=node('progress')
-    bar.max=p.total||1
-    bar.value=p.done
-    box.replaceChildren(node('p','Paket indiriliyor · '+mb(p.done)+' / '+mb(p.total||p.bytes)),bar)
+    bar.setAttribute('aria-label','Film paketi indirme ilerlemesi')
+    downloadProgress(bar,p)
+    box.replaceChildren(node('p','Paket indiriliyor · '+
+      downloadMB(p.done)+' / '+downloadMB(p.total||p.bytes)),bar)
     return
   }
   if(p.ready){box.replaceChildren(node('p','Doku ve mobilya paketi hazır.'));return}
-  const b=button('Paketi indir · '+mb(p.bytes),filmPackGet)
+  const b=button('Paketi indir · '+downloadMB(p.bytes),filmPackGet)
   b.type='button'
   box.replaceChildren(node('p','Doku ve mobilya paketi eksik. Ücretsizdir; Poly Haven’dan ve PlanFilm’in GitHub sayfasından iner. Paketsiz film kodla çizilen dokularla hazırlanır ve daha sade görünür.'))
   if(p.error)box.append(node('p',p.error,'problem'))
@@ -641,9 +649,10 @@ function filmPackPaint(){
 async function filmPackGet(){
   try{
     filmPack=await api('film-pack',{start:true})
+    setupLoad()
     filmPackPaint()
     while(filmPack.running){
-      await sleep(700)
+      await sleep(downloadPoll)
       filmPack=await api('film-pack')
       filmPackPaint()
     }
@@ -652,6 +661,120 @@ async function filmPackGet(){
     filmPackPaint()
   }
 }
+// Setup remains available below every step; only a POST from an install button starts work.
+const setupLabels={blender:'Blender',materials:'Malzeme paketi','film-pack':'Film paketi'}
+function setupUpdate(data){
+  const previous=setupState
+  setupState=data
+  // Open by itself only while Blender is missing: the material pack is optional.
+  if(!previous)$('setup').open=!data.blender.ready
+  if(previous&&!previous.materials.ready&&data.materials.ready){
+    api('state').then(({textures})=>{$('pack').hidden=textures.complete}).catch(()=>{})
+  }
+}
+function setupPaint(){
+  $('setup').hidden=false
+  const data=setupState
+  const ready=data?.blender.ready&&data.materials.ready
+  $('setupSummary').textContent=ready?'Kurulum · Blender ve malzeme paketi hazır':
+    data?.active?'Kurulum · İndirme sürüyor':
+    data?(data.blender.ready?'Kurulum · Blender hazır':'Kurulum · Blender eksik'):'Kurulum'
+  const bar=$('setupProgress')
+  bar.hidden=true
+  $('setupRefresh').hidden=!setupError
+  if(!data){
+    note('setupMessage',setupError)
+    return
+  }
+  const {blender,materials,active}=data
+  note('setupBlender',blender.ready?'Kurulu · '+(blender.version||'Sürüm okunamadı'):
+    blender.bytes?'Blender bulunamadı.':'Blender’ı blender.org üzerinden kur.')
+  note('setupPath',blender.path)
+  note('setupMaterials',materials.ready?'Kurulu':'Kurulu değil')
+  const buttons=[
+    ['installBlender',blender.ready||!blender.bytes,
+      blender.bytes?'Blender’ı indir · '+downloadMB(blender.bytes):''],
+    ['installMaterials',materials.ready,'Paketi indir · '+downloadMB(materials.bytes)]
+  ]
+  for(const [id,hidden,label] of buttons){
+    const b=$(id)
+    if(hidden&&document.activeElement===b)$('setupSummary').focus()
+    b.hidden=hidden
+    b.setAttribute('aria-disabled',String(!!active||setupStarting))
+    b.textContent=label
+  }
+  if(!blender.ready&&blender.disk){
+    const disk=(blender.disk/1e9).toLocaleString('tr-TR',{maximumFractionDigits:2})
+    note('setupBlender','Blender bulunamadı. Yaklaşık '+disk+' GB boş alan gerekir.')
+  }
+  let message=setupError
+  if(!message&&active){
+    const job=data[active]
+    message=active==='film-pack'?'Film paketi indiriliyor.':
+      setupLabels[active]+(job.total&&job.done>=job.total?' kuruluyor…':' indiriliyor…')
+    if(job){
+      bar.hidden=false
+      downloadProgress(bar,job)
+    }
+  }
+  if(!message){
+    message=[blender,materials].map((job,i)=>job.error||
+      (job.success?(i?'Malzeme paketi':'Blender')+' kuruldu.':'')).filter(Boolean).join(' ')
+  }
+  note('setupMessage',message)
+  if(state.blender!==blender.ready){
+    state.blender=blender.ready
+    $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
+    $('engine').classList.toggle('online',state.blender)
+    if(state.blender)$('setupNeeded').hidden=true
+    controls()
+  }
+}
+function setupPoll(){
+  if(setupPolling||!setupState?.active)return
+  setupPolling=true
+  void (async()=>{
+    try{
+      while(setupState.active){
+        await sleep(downloadPoll)
+        setupUpdate(await api('setup'))
+        setupPaint()
+      }
+    }catch{
+      setupError='Kurulum durumu alınamadı. Studio açıksa durumu yenile.'
+      setupPaint()
+    }finally{setupPolling=false}
+  })()
+}
+async function setupLoad(){
+  try{
+    setupUpdate(await api('setup'))
+    setupError=''
+    setupPoll()
+  }catch{
+    setupError='Kurulum durumu alınamadı. Studio açıksa durumu yenile.'
+  }
+  setupPaint()
+}
+async function setupGet(name){
+  if(setupStarting||setupState.active)return
+  setupStarting=true
+  setupError=''
+  setupPaint()
+  try{
+    setupUpdate(await api('setup',{package:name,token:setupState.token}))
+    setupPoll()
+  }catch(e){
+    setupError=e.status?e.message:'Studio’ya ulaşılamadı. Durumu yenileyip yeniden dene.'
+  }finally{
+    setupStarting=false
+    setupPaint()
+  }
+}
+$('installBlender').onclick=()=>setupGet('blender')
+$('installMaterials').onclick=()=>setupGet('materials')
+$('setupRefresh').onclick=setupLoad
+$('setupNeeded').querySelector('a').onclick=()=>$('setup').open=true
 // Time and quality line of the last question.
 function filmTimePaint(quality,kind){
   const time=kind==='edit'&&filmOffer?.time?.[quality],el=$('filmTime')
@@ -981,7 +1104,7 @@ function review(){
   $('notices').replaceChildren(...issues.slice(0,VISIBLE).map(msg=>node('p',msg,'warning')))
   if(issues.length>VISIBLE)$('notices').append(more(issues.slice(VISIBLE),n=>'Tüm uyarıları göster · '+n+' uyarı daha',notes))
   if(draft.issue)$('notices').append(node('p',draft.issue+' Seçimi değiştir veya editörde düzenle.','problem'))
-  if(!state.blender)$('notices').append(node('p','3B üretim için Blender kurulmalı. Planı editörde açabilirsin.','problem'))
+  $('setupNeeded').hidden=state.blender
   $('impact').textContent=draft.replaces?'Onayladığında etkin projenin yerini bu plan alır. Önce saklamak istediğin çizimi ve çıktıları indir.':
     'Onayladığında bu plan çalışma alanına kaydedilir.'
   $('finish').textContent=['iso','interior','top'].includes(s.kind)?'Görseli oluştur':
@@ -2014,6 +2137,7 @@ async function init(){
   scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,sizes,ownStyles,kinds,textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizChanged})
   $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
   $('engine').classList.toggle('online',state.blender)
+  setupLoad()
   aiRestore()
   aiAccount()
   if(ai.provider in AI)aiStatus()

@@ -23,6 +23,11 @@ Tarayıcıda `http://127.0.0.1:8848/` açılır. Her yeni proje için ayrı klas
 
 ## Dokular ve ışık
 
+Studio’da ana çalışma alanının altındaki **Kurulum** bölümünü açın. Burada Blender’ın sürümünü
+ve bulunduğu yolu görebilir, eksikse Blender’ı veya isteğe bağlı malzeme paketini indirebilirsiniz.
+Düğmeler indirme boyutunu, Blender satırı gereken boş disk alanını gösterir. İndirme kesilirse
+aynı düğmeyle yeniden deneyin. Studio yeni kurulan Blender’ı yeniden başlatmadan kullanır.
+
 Doku paketi kurulmadıysa yerleşik malzemeler kullanılır. Örnekteki ahşap, taş, sıva, kumaş, halı ve gün ışığı için [Poly Haven](https://polyhaven.com/) CC0 paketini bir kez indirin. Yaklaşık 71 MB veri `local/materials` altında tutulur. Araç her dosyanın SHA-256 özetini denetler. Özel malzemeler için `PLANFILM_MATERIALS` kullanılabilir.
 
 ```sh

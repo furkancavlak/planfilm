@@ -13,6 +13,7 @@ Stone is a pale marble tile scan. The rug uses a curly pile fabric scan.
 import argparse
 import hashlib
 import json
+import os
 import sys
 from http.client import HTTPException
 from pathlib import Path
@@ -150,8 +151,12 @@ def entries(key):
 def write_new(path, raw):
     # Never replace existing or manually edited assets.
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("xb") as file:
-        file.write(raw)
+    # An interrupted write leaves only the .part file, which the next try writes again.
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_bytes(raw)
+    if path.exists():
+        raise FileExistsError(path)
+    part.replace(path)
 
 
 def ensure_file(path, url, size, digest, install):
@@ -184,6 +189,66 @@ def ensure_scale(folder, key, install):
         raise ValueError("Ölçek değişmiş. Üzerine yazılmadı.")
 
 
+def group_folder(key):
+    return ROOT / ("daylight" if key in PANORAMAS else key)
+
+
+def pack_status():
+    """Cheap local inventory; the installer verifies hashes before reusing files."""
+    total, missing = 0, 0
+    ready = True
+    for key in (*TEXTURES, *PANORAMAS):
+        folder = group_folder(key)
+        for name, _, _, size, _ in entries(key):
+            total += size
+            path = folder / name
+            if not path.is_file() or path.stat().st_size != size:
+                missing += size
+        if key in TEXTURES:
+            try:
+                ensure_scale(folder, key, False)
+            except (OSError, ValueError):
+                ready = False
+    return dict(ready=ready and not missing, bytes=total, missing=missing)
+
+
+def process(selected, *, install=False, listing=False, progress=None):
+    failed = False
+    done = 0
+    total = sum(row[3] for key in selected for row in entries(key)) if progress else 0
+    for key in selected:
+        files = list(entries(key))
+        if listing:
+            pages = dict.fromkeys(row[1] for row in files)
+            print(key, "CC0-1.0", sum(row[3] for row in files), "bayt", *pages)
+            continue
+        folder = group_folder(key)
+        try:
+            if folder.resolve() != folder:
+                raise ValueError("Bağlantılı klasör kullanılamaz.")
+            for name, _, url, size, digest in files:
+                print(f"{folder.name}/{name}", flush=True)
+                ensure_file(folder / name, url, size, digest, install)
+                done += size
+                if progress:
+                    progress(done, total)
+            if key in TEXTURES:
+                ensure_scale(folder, key, install)
+            print(f"{key} doğrulandı.")
+        except (HTTPException, OSError, ValueError) as exc:
+            print(f"{key} tamamlanamadı. {exc}", file=sys.stderr)
+            failed = True
+    if failed:
+        print("Eksik dosyalar için --install ile yeniden deneyin.", file=sys.stderr)
+    return int(failed)
+
+
+def install_pack(progress=None):
+    """Install the same full pack as the command line."""
+    if process([*TEXTURES, *PANORAMAS], install=True, progress=progress):
+        raise ValueError("Malzeme paketi tamamlanamadı. Studio günlüğünde ayrıntı var.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="PlanFilm için isteğe bağlı CC0 malzeme paketi.")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -202,29 +267,7 @@ def main():
     selected = list(dict.fromkeys(args.groups or keys))
     if not all(key in keys for key in selected):
         parser.error("Geçerli gruplar " + ", ".join(keys))
-    failed = False
-    for key in selected:
-        files = list(entries(key))
-        if args.list:
-            pages = dict.fromkeys(row[1] for row in files)
-            print(key, "CC0-1.0", sum(row[3] for row in files), "bayt", *pages)
-            continue
-        folder = ROOT / ("daylight" if key in PANORAMAS else key)
-        try:
-            if folder.resolve() != folder:
-                raise ValueError("Bağlantılı klasör kullanılamaz.")
-            for name, page, url, size, digest in files:
-                print(f"{folder.name}/{name}", flush=True)
-                ensure_file(folder / name, url, size, digest, args.install)
-            if key in TEXTURES:
-                ensure_scale(folder, key, args.install)
-            print(f"{key} doğrulandı.")
-        except (HTTPException, OSError, ValueError) as exc:
-            print(f"{key} tamamlanamadı. {exc}", file=sys.stderr)
-            failed = True
-    if failed:
-        print("Eksik dosyalar için --install ile yeniden deneyin.", file=sys.stderr)
-    return int(failed)
+    return process(selected, install=args.install, listing=args.list)
 
 
 if __name__ == "__main__":

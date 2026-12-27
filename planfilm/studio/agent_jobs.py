@@ -257,6 +257,7 @@ class AgentJobs:
 
     def __init__(self, workspace, conflict=ValueError):
         self.ws = workspace
+        self.drafting = 0
         self.conflict = conflict
         self.jobs = {}
         self.directs = {}  # director jobs, same lifetime rules as ``jobs``
@@ -527,16 +528,24 @@ class AgentJobs:
             require(isinstance(findings, dict), "Mimar ajanın yanıtı okunamadı.")
             upload = self._wait_bind(job)
             self._stage(job, "design")
-            answer = creative.direct(
-                job.provider,
-                raw,
-                findings,
-                upload,
-                self.ws.exe,
-                self.ws.root,
-                job.cancel,
-                self._progress(job),
-            )
+            with self.ws.lock:
+                # A download never fails a running agent; without Blender it skips its drafts.
+                exe = self.ws.blender()
+                self.drafting += 1
+            try:
+                answer = creative.direct(
+                    job.provider,
+                    raw,
+                    findings,
+                    upload,
+                    exe,
+                    self.ws.root,
+                    job.cancel,
+                    self._progress(job),
+                )
+            finally:
+                with self.ws.lock:
+                    self.drafting -= 1
             require(
                 isinstance(answer, tuple) and len(answer) == 2,
                 "Tasarım ajanının yanıtı okunamadı.",
@@ -619,6 +628,7 @@ class AgentJobs:
                 not ws.busy or ws.stage == DIRECT_STAGE,
                 "Yerel işlem sürüyor. Tamamlanınca yeniden dene.",
             )
+            ws.require_download_idle()
             self._purge()
             previous = self._supersede("Yönetmen başlatıldı. Önceki ajan durduruldu.")
             job = DirectJob(
@@ -752,6 +762,7 @@ class AgentJobs:
                     "Önizleme süresi doldu. İsteği yeniden hazırla.",
                 )
                 require(not ws.busy, "Yerel işlem sürüyor. Tamamlanınca yeniden dene.")
+                ws.require_download_idle()
                 ws.busy, ws.stage, holds = True, DIRECT_STAGE, True
                 plan = copy.deepcopy(entry.result["plan"])
                 request = copy.deepcopy(entry.request or {})

@@ -5,6 +5,7 @@ import copy
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import sys
@@ -16,6 +17,9 @@ from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
+from install import blender_version
+from tools import fetch_blender, fetch_materials
 
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
@@ -166,6 +170,10 @@ class AgentDisabled(ValueError):
     """The Studio user has not enabled the requested action."""
 
 
+class DownloadConflict(ValueError):
+    """A download and another local job cannot run together."""
+
+
 @dataclass(frozen=True)
 class UploadPreview:
     revision: str
@@ -217,7 +225,12 @@ class Workspace:
         self.connection_id = 0
         self.walk_check = (None, None)
         self.upload_previews = {}
-        self.pack_job = dict(running=False, done=0, total=0, error=None)
+        self.setup_token = secrets.token_hex(24)
+        self.blender_info = None
+        self.downloads = {
+            name: dict(running=False, done=0, total=0, error=None, success=False)
+            for name in ("blender", "materials", "film-pack")
+        }
         self.flow = Flow(self)
         self.ai = AgentJobs(self, conflict=RevisionConflict)
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
@@ -278,32 +291,112 @@ class Workspace:
 
     def film_pack(self):
         """State of the film style's free texture and furniture pack."""
-        return dict(film_pack.status(), **self.pack_job)
+        with self.lock:
+            return dict(film_pack.status(), **self.downloads["film-pack"])
+
+    def active_download(self):
+        return next((name for name, job in self.downloads.items() if job["running"]), None)
+
+    def require_download_idle(self):
+        if self.active_download():
+            raise DownloadConflict("İndirme sürüyor. Tamamlanınca yeniden dene.")
+
+    def setup(self):
+        with self.lock:
+            exe = self.blender()
+            known = self.blender_info
+        if exe and (known is None or known[1] != str(exe)):
+            # The first start of Blender can take seconds: ask outside the lock.
+            version = blender_version(exe)
+            known = version, str(exe)
+            if version:
+                self.blender_info = known
+        with self.lock:
+            platform = fetch_blender.current_platform()
+            entry = fetch_blender.MANIFEST.get(platform)
+            version, path = known if exe else (None, None)
+            return dict(
+                token=self.setup_token,
+                active=self.active_download(),
+                blender=dict(
+                    ready=bool(exe), version=version, path=path,
+                    bytes=entry["size"] if entry else None,
+                    disk=fetch_blender.required_space(entry) if entry else None,
+                    **self.downloads["blender"],
+                ),
+                materials=dict(fetch_materials.pack_status(), **self.downloads["materials"]),
+            )
+
+    def fetch_setup(self, name):
+        if name == "blender":
+            platform = fetch_blender.current_platform()
+            require(platform, "Bu sistemde Blender’ı blender.org üzerinden kur.")
+            entry = fetch_blender.MANIFEST[platform]
+
+            def install(progress):
+                fetch_blender.install(
+                    fetch_blender.ROOT, platform, entry, fetch_blender.DOWNLOADS, progress=progress
+                )
+                with self.lock:
+                    self.exe = find_blender()
+                    if not self.exe:
+                        raise ValueError("Blender executable was not found after install")
+
+            self._start_download(name, install, self.blender)
+        else:
+            self._start_download(
+                name, fetch_materials.install_pack, lambda: fetch_materials.pack_status()["ready"]
+            )
+        return self.setup()
 
     def fetch_film_pack(self):
-        """Start the download in the background; a second click joins the running one."""
+        self._start_download("film-pack", film_pack.install, lambda: film_pack.status()["ready"])
+        return self.film_pack()
+
+    def _start_download(self, name, install, ready):
+        """Use the same workspace lock for download and render starts."""
         with self.lock:
-            if self.pack_job["running"]:
-                return self.film_pack()
-            self.pack_job = dict(running=True, done=0, total=0, error=None)
+            self.require_download_idle()
+            if self.busy or self.ai.drafting:
+                raise DownloadConflict("Yerel işlem sürüyor. Tamamlanınca yeniden dene.")
+            if ready():
+                return
+            job = self.downloads[name]
+            job.update(running=True, done=0, total=0, error=None, success=False)
 
         def progress(done, total):
-            self.pack_job.update(done=done, total=total)
+            with self.lock:
+                job.update(done=done, total=total)
 
         def work():
             error = None
             try:
-                film_pack.install(progress)
-            except (OSError, ValueError) as exc:
-                error = str(exc)[:300]
-            self.pack_job = dict(self.pack_job, running=False, error=error)
+                install(progress)
+            except Exception as exc:
+                print(f"[Studio {name}] {exc}", file=sys.stderr)
+                label = {
+                    "blender": "Blender",
+                    "materials": "Malzeme paketi",
+                    "film-pack": "Film paketi",
+                }[name]
+                hint = "Bağlantıyı ve boş disk alanını kontrol edip yeniden dene."
+                if isinstance(exc, fetch_blender.Failure) and exc.code == 5:
+                    hint = "Diskte yer açıp yeniden dene."
+                error = f"{label} kurulamadı. {hint}"
+            finally:
+                with self.lock:
+                    job.update(running=False, error=error, success=error is None)
 
-        threading.Thread(target=work, daemon=True).start()
-        return self.film_pack()
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except RuntimeError:
+            with self.lock:
+                job.update(running=False)
+            raise
 
     def blender(self):
         """The Blender to use; looked up again while none is known (installed after start)."""
-        if self.exe is None:
+        if self.exe is None and not self.downloads["blender"]["running"]:
             self.exe = find_blender()
         return self.exe
 
@@ -697,6 +790,7 @@ class Workspace:
             render_options(plan, *args, movie=movie)
         with self.lock:
             self._check_revision(expected, plan)
+            self.require_download_idle()
             require(self.blender(), "Blender bulunamadı. PLANFILM_BLENDER ayarını kontrol edin.")
             self.save(plan)
             self.approval = None
@@ -1072,6 +1166,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if p == "/api/film-pack":
                 return self.reply(200, ws.film_pack())
+            if p == "/api/setup":
+                return self.reply(200, ws.setup())
             if p == "/api/example":
                 return self.reply(200, read_plan(EXAMPLE))
             if p in ("/example-interior.png", "/example-iso.png"):
@@ -1201,6 +1297,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not studio_page:
                     raise AgentDisabled("Film paketi yalnız Studio’dan indirilir.")
                 return self.reply(202, ws.fetch_film_pack())
+            if p == "/api/setup":
+                if not studio_page or body.get("token") != ws.setup_token:
+                    raise AgentDisabled("Kurulumu başlatmak için Studio sayfasını yenile.")
+                require(set(body) == {"token", "package"} and not q, "Kurulum isteği geçersiz.")
+                name = body["package"]
+                require(name in ("blender", "materials"), "Kurulum seçimi geçersiz.")
+                return self.reply(202, ws.fetch_setup(name))
             if p == "/api/flow/suggest":
                 return self.reply(200, brief.suggest(body))
             if p == "/api/flow/preview":
@@ -1252,6 +1355,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(412, {"error": str(error)})
         except AgentDisabled as error:
             self.reply(403, {"error": str(error)})
+        except DownloadConflict as error:
+            self.reply(409, {"error": str(error)})
         except (
             ValueError,
             TypeError,
