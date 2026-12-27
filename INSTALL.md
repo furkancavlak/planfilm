@@ -80,6 +80,11 @@ click first.
    warning, because only 4.5 LTS is tested. A Blender installed while Studio runs is picked up
    without a restart.
 
+   In Studio, open **Kurulum** below the main workspace. The card shows the Blender version and
+   path if found. On supported systems, its Blender button shows the download size and required
+   free space before you click. The same card offers the optional CC0 material pack and shows
+   installation progress. You can retry an interrupted download from the card.
+
 6. **Optional extras, only if the user asks.**
    - `python install.py --film-pack`: the free textures and furniture of the film (about 190 MB,
      from Poly Haven and PlanFilm's release page). `film_pack` in the report is `ready` or `missing`. Without it the film is

@@ -213,6 +213,9 @@
         </div>
         <div id="critique" aria-live="polite"></div>
         <div id="notices"></div>
+        <p id="setupNeeded" class="problem" hidden>
+          3B üretim için Blender gerekli. <a href="#setupSummary">Kurulumu aç</a>
+        </p>
         <div id="reviewDirection" class="direction" hidden></div>
         <p class="hint" id="impact"></p>
         <button id="finish" class="primary"></button>
@@ -231,6 +234,29 @@
       <div id="error" role="alert" hidden></div>
     </div>
   </div>
+  <details id="setup" class="setup" hidden>
+    <summary id="setupSummary">Kurulum</summary>
+    <div class="setup-card">
+      <div class="setup-row">
+        <div>
+          <strong>Blender</strong>
+          <p id="setupBlender"></p>
+          <p id="setupPath" class="setup-path" hidden></p>
+        </div>
+        <button type="button" id="installBlender" hidden></button>
+      </div>
+      <div class="setup-row">
+        <div>
+          <strong>İsteğe bağlı malzeme paketi</strong>
+          <p id="setupMaterials"></p>
+        </div>
+        <button type="button" id="installMaterials" hidden></button>
+      </div>
+      <p id="setupMessage" role="status"></p>
+      <progress id="setupProgress" aria-label="Kurulum ilerlemesi" hidden></progress>
+      <button type="button" id="setupRefresh" hidden>Durumu yenile</button>
+    </div>
+  </details>
   <footer><span><i data-icon="lock"></i> <span id="privacy">Planın bu bilgisayarda işlenir.</span></span><span id="engine"></span>  <span id="ocrStatus" hidden></span></footer>
 </main>
 </body>

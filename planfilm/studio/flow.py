@@ -183,8 +183,9 @@ class Flow:
         ws = self.ws
         with ws.lock:
             entry = self._get(ticket, expected)
+            ws.require_download_idle()
             require(not entry.result["issue"], entry.result["issue"])
-            require(ws.exe, "Blender bulunamadı.")
+            require(ws.blender(), "Blender bulunamadı.")
             ws.busy = True
             ws.stage = "preview"
         retry = None
@@ -268,8 +269,9 @@ class Flow:
         with ws.lock:
             entry = self._get(ticket, expected)
             if not edit:
+                ws.require_download_idle()
                 require(not entry.result["issue"], entry.result["issue"])
-                require(ws.exe, "Blender bulunamadı.")
+                require(ws.blender(), "Blender bulunamadı.")
             plan = entry.result["plan"]
             if upload := entry.upload:
                 require(upload.sha256 == reuse.source_key(raw), "Önizlemedeki çizimi seç.")

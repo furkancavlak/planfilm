@@ -112,6 +112,10 @@ def detect_platform(sys_platform, machine, manifest=MANIFEST):
     return name if name in manifest else None
 
 
+def current_platform(manifest=MANIFEST):
+    return detect_platform(sys.platform, host_platform.machine(), manifest)
+
+
 def lookup(name, manifest=MANIFEST):
     if not name or name not in manifest:
         raise Failure(
@@ -308,7 +312,7 @@ def _open(url, headers, timeout, allow_local_http):
     return response
 
 
-def download(url, part, size, timeout=60, allow_local_http=False):
+def download(url, part, size, timeout=60, allow_local_http=False, *, progress=None):
     """Fetch url into part, resuming an existing partial file with an HTTP Range."""
     check_url(url, allow_local_http)
     have = part.stat().st_size if part.is_file() else 0
@@ -316,6 +320,8 @@ def download(url, part, size, timeout=60, allow_local_http=False):
         part.unlink()
         have = 0
     if have == size:
+        if progress:
+            progress(have, size)
         return
     headers = {"User-Agent": USER_AGENT}
     if have:
@@ -341,6 +347,8 @@ def download(url, part, size, timeout=60, allow_local_http=False):
             mode = "ab" if have else "wb"
             part.parent.mkdir(parents=True, exist_ok=True)
             done, shown = have, -1
+            if progress:
+                progress(done, size)
             with part.open(mode) as file:
                 while True:
                     chunk = response.read(1 << 20)
@@ -350,6 +358,8 @@ def download(url, part, size, timeout=60, allow_local_http=False):
                     if done > size:
                         raise Failure(6, "The server sent more bytes than the pinned size.")
                     file.write(chunk)
+                    if progress:
+                        progress(done, size)
                     pct = done * 100 // size if size else 100
                     if pct // 5 != shown:
                         shown = pct // 5
@@ -632,10 +642,10 @@ def check(local, name, entry):
             "path_file_usable": saved_ok, "path_file_is_ours": points_ours}
 
 
-def fetch_verified(url, part, entry, allow_local_http):
+def fetch_verified(url, part, entry, allow_local_http, *, progress=None):
     """Download and verify; a resumed partial that fails is thrown away and fetched once anew."""
     resumed = part.is_file() and 0 < part.stat().st_size
-    download(url, part, entry["size"], allow_local_http=allow_local_http)
+    download(url, part, entry["size"], allow_local_http=allow_local_http, progress=progress)
     log("Verifying size and SHA-256")
     try:
         verify(part, entry)
@@ -644,11 +654,13 @@ def fetch_verified(url, part, entry, allow_local_http):
             raise
         log("The resumed download did not verify; downloading it again from the start.")
         part.unlink(missing_ok=True)
-        download(url, part, entry["size"], allow_local_http=allow_local_http)
+        download(url, part, entry["size"], allow_local_http=allow_local_http, progress=progress)
         verify(part, entry)
 
 
-def install(local, name, entry, base, *, dry_run=False, force=False, keep_archive=False):
+def install(
+    local, name, entry, base, *, dry_run=False, force=False, keep_archive=False, progress=None
+):
     blender_dir = local / "blender"
     folder = install_folder(local, name)
     part = blender_dir / (entry["file"] + ".part")
@@ -700,7 +712,9 @@ def install(local, name, entry, base, *, dry_run=False, force=False, keep_archiv
                          f"{free / 1e9:.2f} GB free on the drive of {blender_dir}.")
     blender_dir.mkdir(parents=True, exist_ok=True)
     log(f"Downloading {url}")
-    fetch_verified(url, part, entry, allow_local_http=base.rstrip("/") != DOWNLOADS)
+    fetch_verified(
+        url, part, entry, allow_local_http=base.rstrip("/") != DOWNLOADS, progress=progress
+    )
     log(f"Extracting to {folder}")
     warnings = []
     try:
@@ -745,7 +759,7 @@ def main(argv=None, local=None, manifest=None):
         parser.error("--dry-run only works with --install")
     local = Path(local) if local else ROOT
     manifest = manifest or MANIFEST
-    detected = detect_platform(sys.platform, host_platform.machine(), manifest)
+    detected = current_platform(manifest)
     name = args.platform or detected
     try:
         if args.list:
