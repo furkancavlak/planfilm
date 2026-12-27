@@ -196,10 +196,13 @@ def _leaves(near, start, end, axis):
     )
 
 
-def _between(sheet, line, low, high, sure=False):
+def _between(sheet, line, low, high, sure=False, strict=False):
     """What is drawn between two places on the axis of a wall.
 
-    "leaf" is something like a door above a line that could be a pane as well.
+    "leaf" is something like a door above a line that could be a pane as well. Old or shaded
+    paper is grey itself and passes for a faint line, which helps to find a gap between walls.
+    ``strict`` tells what stands in a gap that is known: only what is darker than the paper
+    counts, and as a pane only what lies in the wall.
     """
     ppm, level = sheet.ppm, sheet.level
     plane = sheet.ink.T if line.vertical else sheet.ink
@@ -207,15 +210,24 @@ def _between(sheet, line, low, high, sure=False):
     band = plane[max(0, line.axis - half) : line.axis + half + 1, low:high]
     if band.shape[1] < 3:
         return None
-    marked = band > max(45, 0.3 * level)
+    paper = 0.0
+    if strict:
+        around = plane[max(0, line.axis - 2 * half) : line.axis + 2 * half + 1, low:high]
+        paper = float(np.percentile(around, 20))
+    marked = band > paper + max(45, 0.3 * level)
     rows = np.flatnonzero(marked.mean(axis=1) > 0.85)
+    if strict:
+        # A line further out is a step, or the edge of a floor.
+        reach = 0.5 * line.thickness + max(2, 0.1 * line.thickness)
+        rows = rows[np.abs(rows - min(line.axis, half)) <= reach]
     panes = 1 + int((np.diff(rows) > 1).sum()) if len(rows) else 0
     swing = None
     if 0.5 * ppm <= high - low <= 2.6 * ppm:
         reach = round(1.25 * (high - low)) + half
         top = max(0, line.axis - reach)
         left = max(0, low - half)
-        near = plane[top : line.axis + reach + 1, left : high + half] > max(60, 0.4 * level)
+        faint = paper + max(60, 0.4 * level)
+        near = plane[top : line.axis + reach + 1, left : high + half] > faint
         # The face of a wall beside the gap is no leaf.
         walls = sheet.walls.T if line.vertical else sheet.walls
         near &= walls[top : line.axis + reach + 1, left : high + half] == 0
@@ -310,6 +322,8 @@ def _close(sheet, lines):
                         # Nothing drawn up to a wall across: a passage, or the end of this wall.
                         if patient or junction(line, tip) or high - low > WIDEST_BLANK * ppm:
                             continue
+                    if high - low <= 1.9 * ppm:
+                        kind = _between(sheet, line, low, high, strict=True)
                     bar.gaps.append((kind, low, high))
                 if same:
                     line.start = min(line.start, o.line.start)
@@ -420,6 +434,8 @@ def _last_openings(sheet, bars):
             if kind in ("door", "leaf", "window") or kind and stubs:
                 a, b = sorted((tip, other.axis))
                 piece = Line(line.vertical, line.axis, a, b, line.thickness)
+                if kind != "door" and high - low <= 1.9 * ppm:
+                    kind = _between(sheet, line, low, high, sure=not edge, strict=True)
                 found.append(_Bar(piece, [(kind, low, high)]))
     return found
 
@@ -631,10 +647,12 @@ def _openings(floor, bars, ppm):
                 kind = kind if kind in ("window", "sill") else "window" if width > 1.6 else "blank"
             entry |= kind == "door" and not all(sides)
             found.append([index, kind, offset, width])
-    openings, sills = [], []
+    openings, sills, leaves = [], [], entry
     for index, kind, offset, width in found:
         if kind in ("blank", "leaf"):
-            kind = ("window" if kind == "leaf" else "passage") if entry else "door"
+            # Where no door is drawn with a leaf, every way out of the house is a door.
+            way = "passage" if leaves or width > 1.3 else "door"
+            kind = ("window" if kind == "leaf" else way) if entry else "door"
             entry = True
         if kind == "sill":
             sills.append(len(openings))
