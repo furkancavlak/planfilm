@@ -13,7 +13,7 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py`; odayı baştan dizen takımda `arrange.py` | `test_packs.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
 | `reader/` | Çizimi okur: duvar, oda, kapı, pencere, yazı | modüllerin başındaki sabitler | `test_vision.py`, `test_structure.py`, `test_room_reader.py`, `test_straight.py`, `test_panes.py` |
-| `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py` |
+| `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py`, `test_stairs.py` |
 | `studio/` | Yerel sayfa: yükleme, istek, önizleme, onay, çıktı | `server.py` | `test_studio_*.py` |
 | `shared/` | Birden çok bölümün kullandığı küçük araçlar | yok | `test_cinematography.py` |
 

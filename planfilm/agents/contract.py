@@ -240,6 +240,11 @@ def validate(plan):
                         msg + "90 derecelik dönüşler gerekli.",
                     )
                     require(max(rect[2:]) <= 30, msg + "Eşya 30 metreyi aşıyor.")
+                    climb = item.get("climb", [0, 1])
+                    require(
+                        vector(climb, 2) and 0 <= climb[0] < climb[1] <= 1,
+                        msg + "Merdiven kolunun başı ve sonu 0 ile 1 arasında olmalı.",
+                    )
             require(area <= 15000, label + "Toplam alan sınırı aşıldı.")
     # Reject exotic JSON numbers in extensions as well.
     require(len(json.dumps(plan, allow_nan=False)) <= 3_000_000, "Proje dosyası çok büyük.")
@@ -263,6 +268,34 @@ def read_plan(path):
 STAIR_ROOM = (2.07, 3.52)
 
 
+def _shared_stairwell(lower, upper):
+    """Width and length of the best stairs room that both storeys share, or None."""
+    best = None
+    for a in (r["rect"] for r in lower["rooms"] if r["kind"] == "stairs"):
+        for b in (r["rect"] for r in upper["rooms"] if r["kind"] == "stairs"):
+            w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+            d = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+            if min(w, d) > 0:
+                size = min(w, d), max(w, d)
+                fit = min(size[0] / STAIR_ROOM[0], size[1] / STAIR_ROOM[1])
+                if best is None or fit > best[0]:
+                    best = fit, size
+    return best and best[1]
+
+
+def takes_two_flights(lower, upper):
+    """Whether both storeys share a stairs room that is large enough for two flights."""
+    size = _shared_stairwell(lower, upper)
+    return bool(size and size[0] >= STAIR_ROOM[0] and size[1] >= STAIR_ROOM[1])
+
+
+def _narrow_stair_fits(lower, upper):
+    """Whether a proposal for this bare pair of storeys would hold a narrow stair."""
+    from . import stairs  # it needs the rules of this file
+
+    return stairs.fits(json.dumps([lower, upper], sort_keys=True))
+
+
 def stair_warnings(plan):
     """One line per pair of storeys whose stair cannot be drawn, with the reason."""
     out = []
@@ -274,26 +307,26 @@ def stair_warnings(plan):
         if approximate(lower) or approximate(upper):
             out.append(pair + "kat sınırı yaklaşık okunduğu için yeri kesin değil.")
             continue
-        missing = [f["name"] for f in (lower, upper) if not any(r["kind"] == "stairs" for r in f["rooms"])]
-        if missing:
-            out.append(pair + "merdiven odası yok (" + ", ".join(missing) + ").")
+        bare = not (lower["items"] or upper["items"])
+        if takes_two_flights(lower, upper):
+            if not bare:
+                # Furnished, large enough and still without a stair: its foot has no way in.
+                out.append(pair + "merdiven odasının girişi iki katta da merdivenin başına denk gelmiyor.")
             continue
-        best = (0, 0)
-        for a in (r["rect"] for r in lower["rooms"] if r["kind"] == "stairs"):
-            for b in (r["rect"] for r in upper["rooms"] if r["kind"] == "stairs"):
-                w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
-                d = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
-                if min(w, d) > 0:
-                    best = max(best, (min(w, d), max(w, d)), key=lambda s: min(s[0] / STAIR_ROOM[0], s[1] / STAIR_ROOM[1]))
-        need = " x ".join(f"{v:.2f}".replace(".", ",") for v in STAIR_ROOM) + " m"
-        if best == (0, 0):
+        if bare and _narrow_stair_fits(lower, upper):
+            continue
+        missing = [f["name"] for f in (lower, upper) if not any(r["kind"] == "stairs" for r in f["rooms"])]
+        size = _shared_stairwell(lower, upper)
+        if missing:
+            narrow = "; çizimdeki yerine dar merdiven de sığmıyor" if len(missing) == 1 else ""
+            out.append(pair + "merdiven odası yok (" + ", ".join(missing) + ")" + narrow + ".")
+        elif size is None:
             out.append(pair + "iki katın merdiven odaları üst üste gelmiyor.")
-        elif best[0] < STAIR_ROOM[0] or best[1] < STAIR_ROOM[1]:
-            size = " x ".join(f"{v:.2f}".replace(".", ",") for v in best) + " m"
-            out.append(pair + f"merdiven odası {size}, en az {need} olmalı.")
-        elif lower["items"] or upper["items"]:
-            # Furnished, large enough and still without a stair: its foot has no way in.
-            out.append(pair + "merdiven odasının girişi iki katta da merdivenin başına denk gelmiyor.")
+        else:
+            size, need = (
+                " x ".join(f"{v:.2f}".replace(".", ",") for v in s) + " m" for s in (size, STAIR_ROOM)
+            )
+            out.append(pair + f"merdiven odası {size}, en az {need} olmalı; dar merdiven de sığmıyor.")
     return out
 
 

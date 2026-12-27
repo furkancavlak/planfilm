@@ -530,6 +530,7 @@ def build(scene, model, plan, entry, staged=False):
         if i:
             before = set(scene.objects)
             studio.furnish(model, level)
+            studio.blend_stairs.guard(model, level)
             upstairs = set(scene.objects) - before
             if staged:
                 a = staging.furnished(len(levels))

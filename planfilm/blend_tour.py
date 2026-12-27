@@ -105,6 +105,7 @@ def assemble(scene, model, plan, entry, *, dusk=False):
         if n:
             before = set(scene.objects)
             studio.furnish(model, level)
+            studio.blend_stairs.guard(model, level)
             group(scene, set(scene.objects) - before, f"Upstairs {n}", end + 1, end + 20, base)
         elif not top:
             before = set(scene.objects)

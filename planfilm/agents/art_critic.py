@@ -1069,7 +1069,8 @@ def _furniture(label, grid, rm, regions, items, wall_mask, doors, ledger, m):
     pad = 2
     for r in regions:
         ks = [k for k in by_region.get(r["id"], []) if items[k]["kind"] != "rug"]
-        if not ks:
+        # A stair fills its own room; where it stands was checked when it was laid.
+        if not ks or (r["kind"] == "stairs" and all(items[k]["kind"] == "stairs" for k in ks)):
             continue
         r0, r1, c0, c1 = r["bbox"]
         r0, c0 = max(0, r0 - pad), max(0, c0 - pad)
