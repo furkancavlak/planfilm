@@ -46,41 +46,23 @@ Download this repository, read its INSTALL.md and set PlanFilm up for me: https:
 
 ## From plan to film, one flow
 
-Upload a picture of the floor plan and type how wide the house is. PlanFilm finds the walls, rooms, doors and windows, furnishes the home and films a walk through it.
+Upload a picture of the floor plan and type how wide the house is. PlanFilm finds the walls, rooms, doors and windows and furnishes the home. You check the plan and the furniture, choose what the garden has and how large the film is; the shots, light, titles and music are done for you.
 
 <div align="center">
 
-<img src=".github/readme/en/plandan-filme.webp" width="800" alt="Three steps: upload the drawing, pick a style and a garden, get the film. On the left the example plan rises into walls, the garden grows around it and the camera enters the kitchen.">
+<img src=".github/readme/demo.webp" width="800" alt="A 15 second film made with PlanFilm from the example plan: the drawing, brick walls going up, the tiled roof closing, the pool in front of the stone house, the living room, the whole garden.">
 
 </div>
 
 [→ How the walkthrough is filmed (Turkish)](docs/tur-yapim.md)
 
-## Ten styles, ten gardens
+## One stone house, finished inside and out
 
-The furniture comes in ten styles, the garden in ten settings and the outside of the house in five facades. The cards below come from the app's own catalogue.
+Version 2 offers one look and fills it: tiled roof, stone walls, furnished rooms, and a garden with a pool, loungers, a dining corner, flowers and lights. It is made for detached houses with one or two storeys. The garden and each of its parts can be switched off.
 
-<div align="center">
+Plans saved with one of the ten styles and gardens of version 1 still open and keep their look.
 
-<img src=".github/readme/en/tarzlar.webp" width="800" alt="Ten furniture styles: Courtyard, Japandi, Scandinavian, Industrial, Retro, Mediterranean, Rustic, Art Deco, Minimal and Classic. Each card shows the same living room in that style.">
-
-<img src=".github/readme/en/bahceler.webp" width="800" alt="Ten gardens around the same house: Courtyard, Aegean, Lavender, Japanese, Mountain, Oasis, Autumn, Countryside, Modern and Woodland.">
-
-</div>
-
-[→ The look the pictures aim for (Turkish)](docs/art-direction.md)
-
-## Daylight or cinematic
-
-Cinematic quality lights the room with low sun from the side, reflections in the glass and focus that shifts as the camera moves. A cinematic interior still is 2304 × 1440 pixels.
-
-<div align="center">
-
-<img src=".github/readme/en/isik.webp" width="800" alt="The same living room in daylight and in cinematic light, slowly dissolving from one to the other.">
-
-</div>
-
-[→ Textures and light in the manual (Turkish)](docs/kullanim.md#dokular-ve-ışık)
+[→ The film in the manual (Turkish)](docs/kullanim.md#kurgu-filmi) &nbsp;·&nbsp; [→ Textures and light (Turkish)](docs/kullanim.md#dokular-ve-ışık)
 
 ## Your agent as architect, interior designer and critic
 
@@ -135,7 +117,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 
 ## Made with PlanFilm
 
-Every picture here is a Blender frame of the example home in the app's catalogue: different facades, gardens, styles and light.
+Blender frames of the example home, made with version 1 and its different facades, gardens and styles. Version 2 offers the stone house.
 
 <div align="center">
 
@@ -168,13 +150,13 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 
 **Ready today**
 
-- [x] Ten furniture styles and ten gardens
+- [x] A stone house with furnished rooms and a full garden
+- [x] A finished film with titles and music, from a 360p draft to 1080p (4K is offered; a whole film in it has not been tried yet)
 - [x] Realistic pictures and a home tour film, made in Blender
 - [x] Runs on your own computer
 - [x] Your agent in three separate roles: architect, interior designer and critic
-- [x] A seven-question wizard; the scene changes with every click
+- [x] Three short steps from the plan to the film
 - [x] One click puts a ready furniture set into an empty room
-- [x] Five kinds of light, from morning to night
 
 **Planned**
 
@@ -194,7 +176,7 @@ PlanFilm is MIT licensed: you may use, change and share it, also for paid work, 
 
 - Textures, panoramas and models come from [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) under CC0. They are downloaded on request into `local/` and are not part of this repository.
 - The stone house's own furniture, garden pieces, rugs, paintings and tiles are MIT like the program: use, change and share them. Furkan Cavlak made the models with [Tripo Studio](https://studio.tripo3d.ai/) from product pictures drawn by an AI image tool; the rugs, paintings and tiles are AI-made pictures too. Five pieces of the set are Poly Haven models (CC0). Every record in `planfilm/furniture/models/` names its source and licence.
-- The roof shapes use a straight skeleton ported from Max Zhao's [gingerplan](https://github.com/mzhao1599/gingerplan) (MIT); the notice is in `planfilm/roofs.py`.
+- The roof shapes use a straight skeleton ported from Max Zhao's [gingerplan](https://github.com/mzhao1599/gingerplan) (MIT); the notice is in `planfilm/building/roofs.py`.
 - Rendering is done by [Blender](https://www.blender.org/), which you install separately.
 
 **What it is not.** PlanFilm makes presentation pictures and films, not construction drawings. Check the measurements and every opening with your architect before you build, and treat the roof, facade, garden and pool as illustrations. Clear, straight drawings work best; dimension lines, hatching, thin walls and low-quality scans often need correcting by hand.
