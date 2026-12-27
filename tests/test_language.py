@@ -33,7 +33,8 @@ MODULES = (
     "agents/adviser", "agents/creative", "agents/creative_layout", "agents/director",
     "agents/drafts", "agents/providers", "agents/rooms", "agents/route", "camera/tour",
     "camera/walk", "building/staging", "engine", "film_style", "furniture/film_pack",
-    "furniture/packs", "materials/looks", "reader/vision",
+    "furniture/packs", "materials/looks", "reader/vision", "reader/cad_openings",
+    "shared/image", "building/footprint", "camera/edit", "grading/color", "materials/surfaces",
 )
 EXCEPTIONS = {
     # A technical diagnostic inside setup or pack validation, already written in English.
@@ -138,8 +139,8 @@ class CatalogTests(unittest.TestCase):
                         continue
                     if value in forms:
                         continue
-                    # Validation composes the floor/opening or door prefix from other variables.
-                    if value.startswith("{}") and value[2:] in forms:
+                    # Validation composes the floor, opening, door or shot prefix separately.
+                    if value.startswith("{}") and forms & {value[2:], "Kurgu çekimi " + value}:
                         continue
                     missing.add((module, node.lineno, value))
         self.assertEqual(missing, set())
