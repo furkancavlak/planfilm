@@ -15,10 +15,13 @@ deck with the character's parapet for flat characters, a lean-to (shed) sloping
 away from the upper walls for pitched characters. Open terraces stay open.
 """
 
+import math
+
 from . import footprint, roofs
 
 SLAB = 0.13  # structural roof slab over the top storey (as the original cornice)
 SLAB_INSET = 0.005  # how far its edge stays behind the parapet of a flat roof
+LEAN_TOP = 0.8  # m, how far a lower roof may climb the wall above it; sills are at 0.86 m
 LOWER_MIN_AREA = 3.0  # m², smaller uncovered strips of a lower storey get no roof
 
 # Materials are names resolved by blend_cladding.RECIPES.
@@ -239,13 +242,24 @@ def _centroid(ring):
     return sum(xs) / len(xs), sum(ys) / len(ys)
 
 
-def roof_for(spec, outer, holes, base, lean=None):
+def _lean_pitch(ring, lean, spec):
+    """The usual 14 degrees, or less where a deep roof would rise over the sills above it."""
+    size = math.hypot(*lean)
+    along = [(x * lean[0] + y * lean[1]) / size for x, y in ring]
+    # Beside the wall the roof keeps its overhang, up to a corner of it.
+    depth = max(along) - min(along) + 1.42 * spec["overhang"]
+    rise = max(0.1, LEAN_TOP - spec["thickness"])
+    return max(2.0, min(14.0, math.degrees(math.atan(rise / max(0.1, depth)))))
+
+
+def roof_for(spec, outer, holes, base, lean=None, house=None):
     """A ``roofs.Roof`` for one outline; pitched roofs fall back gable -> hip -> flat."""
     kind = spec["roof"]
     if lean is not None and kind != "flat":
         roof = roofs.shed(
-            outer, holes, overhang=spec["overhang"], pitch=14.0, base_height=base,
-            thickness=spec["thickness"], uphill=lean,
+            outer, holes, overhang=spec["overhang"], base_height=base,
+            pitch=_lean_pitch(outer, lean, spec),
+            thickness=spec["thickness"], uphill=lean, house=house,
         )
         if roof.ok:
             return roof
@@ -291,6 +305,29 @@ def slab_rings(outer, holes, flat):
     return rings if None in inside else inside
 
 
+def _sides(rings, centre):
+    """Outlines of the lower roofs. One all round the storey above is cut into its four sides."""
+    around = [r for r in rings if centre and footprint.inside([r], *centre)]
+    if len(around) != 2:
+        return rings
+    outer, hole = sorted(around, key=_ring_key)
+    xs, ys = [p[0] for p in hole], [p[1] for p in hole]
+    x0, x1, y0, y1, far = min(xs), max(xs), min(ys), max(ys), 1e4
+
+    def cut(ring, a, b, c, d):
+        return ring and roofs.without(ring, [(a, b), (c, b), (c, d), (a, d)])
+
+    middle = cut(cut(outer, -far, -far, far, y0), -far, y1, far, far)
+    sides = [
+        cut(outer, -far, y0, far, far),
+        cut(outer, -far, -far, far, y1),
+        cut(middle, x0, -far, far, far),
+        cut(middle, -far, -far, x1, far),
+    ]
+    rest = [r for r in rings if r is not outer and r is not hole]
+    return rings if None in sides else rest + sides
+
+
 def plan_roofs(level, spec, above=None):
     """Roofs over one storey: ``[(role, Roof)]`` with role ``main`` or ``lower``.
 
@@ -313,8 +350,10 @@ def plan_roofs(level, spec, above=None):
         return out
     top_outer, _ = outline(above)
     centre = _centroid(top_outer) if top_outer else None
+    # The roof runs into the wall above by a few centimetres, never through it.
+    house = roofs._offset_ring(top_outer, -0.04) if top_outer else None
     d = _thickness(level)
-    for ring in rings:
+    for ring in _sides(rings, centre):
         if footprint.area(ring) * (1 if footprint.area(ring) > 0 else -1) < LOWER_MIN_AREA:
             continue
         try:
@@ -330,7 +369,10 @@ def plan_roofs(level, spec, above=None):
             lean = (centre[0] - cx, centre[1] - cy)
             if abs(lean[0]) < 1e-6 and abs(lean[1]) < 1e-6:
                 lean = None
-        out.append(("lower", roof_for(spec, grown, [], z, lean=lean)))
+            elif min(map(abs, lean)) < 0.35 * max(map(abs, lean)):
+                # Rows of tiles run along the wall.
+                lean = (lean[0], 0.0) if abs(lean[0]) > abs(lean[1]) else (0.0, lean[1])
+        out.append(("lower", roof_for(spec, grown, [], z, lean=lean, house=house)))
     return out
 
 
