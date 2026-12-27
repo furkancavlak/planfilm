@@ -492,11 +492,13 @@ def build(scene, model, plan, entry, staged=False):
         # Let the edge travel beyond the room footprint, or the entire front
         # fascia (outside the bounds) would appear on the last frame.
         eaves = _Sweep(levels, i, overhang=0.42)
+        # A lower roof is laid with the main one, not on a house still without its upper walls.
+        roofing = _Sweep(levels, len(levels) - 1, overhang=0.42) if staged else eaves
         for obj in cornice:
             obj.location.z += base
             if obj.get("planfilm_roof"):
                 # look.facade roofs unfold with the front that closed the flat slab.
-                blend_exterior.stretch(obj, sweep if obj.name.startswith("Roof slab") else eaves)
+                blend_exterior.stretch(obj, sweep if obj.name.startswith("Roof slab") else roofing)
             elif obj.active_material.name in {"slate", "marble"}:
                 sweep.panel(obj)
             else:

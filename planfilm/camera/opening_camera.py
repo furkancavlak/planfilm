@@ -201,12 +201,13 @@ class House:
             out.append({"mid": mid, "n": (nx, ny), "u": (ux, uy), "length": length, "index": index, "t": t})
         return out
 
-    def _windows(self):
+    def _windows(self, least=0.8):
+        """The openings of the outside walls but the doors, from ``least`` metres wide."""
         out = []
         for face in self.facades:
             x0, y0, x1, y1, t = self.ground["walls"][face["index"]]
             for o in self.ground["openings"]:
-                if o["wall"] != face["index"] or o["kind"] == "door" or o["width"] < 0.8:
+                if o["wall"] != face["index"] or o["kind"] == "door" or o["width"] < least:
                     continue
                 ux, uy = (x1 - x0), (y1 - y0)
                 length = math.hypot(ux, uy)
