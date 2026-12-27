@@ -22,7 +22,6 @@ WIDEST_PASSAGE = 2.3
 WIDEST_BLANK = 1.7
 WIDEST_LEAF = 1.3
 UNEXPLAINED = 0.12
-LOST = "Odaların arasında duvarları olan boş bir yer kaldı. Eksik odayı çizimle karşılaştırın."
 
 
 @dataclass
@@ -929,7 +928,7 @@ def read(ink, scale, width_m, hollow=False):
             floor["rooms"][cell]["layout_hint"] = hint
         floor["px_per_m"] = round(ppm / scale, 6)
         floor["source_box"] = [round(float(v) / scale, 3) for v in floor["source_box"]]
-        stacked.append((floor, [f"{floor['name']} · {LOST}"] if lost else []))
+        stacked.append((floor, [f"{floor['name']} · {vision.LOST}"] if lost else []))
     notes = [
         "Ölçek en geniş katın dış sınırlarından hesaplandı. Genişliği ve kat sırasını doğrulayın.",
         "Yalnızca yatay ve dikey duvarlar okundu. Duvarları ve oda sınırlarını çizimle karşılaştırın.",

@@ -198,12 +198,12 @@ class ThickTest(unittest.TestCase):
                 cv2.line(ink, _at(x, y), _at(u, y + 0.05), 200, 1)
         plan = thick.read(ink, 1.0, 14.0)
         self.assertEqual(len({room["name"] for room in plan["floors"][0]["rooms"]}), 3)
-        self.assertFalse(any(thick.LOST in note for note in plan["notes"]))
+        self.assertFalse(any(vision.LOST in note for note in plan["notes"]))
 
     def test_a_large_room_that_could_not_be_closed_is_reported(self):
         plan = thick.read(self._three(), 1.0, 14.0)
         self.assertEqual(len({room["name"] for room in plan["floors"][0]["rooms"]}), 2)
-        self.assertIn(f"Zemin · {thick.LOST}", plan["notes"])
+        self.assertIn(f"Zemin · {vision.LOST}", plan["notes"])
 
     def test_a_court_without_walls_of_its_own_is_no_lost_room(self):
         rooms = [(i, *r) for i, r in enumerate(((0, 9, 0, 3), (0, 3, 3, 9), (6, 9, 3, 9)))]

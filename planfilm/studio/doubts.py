@@ -6,7 +6,7 @@ that was read right at full size reaches any of them."""
 
 from planfilm.agents.art_critic import assess
 from planfilm.agents.autolayout import _room_groups
-from planfilm.reader.thick import LOST
+from planfilm.reader import vision
 
 # Thinner than this, walls and door gaps run into each other. Pixels per metre.
 SMALL = 34
@@ -44,7 +44,7 @@ def signs(bare):
                 f"{name}: ara duvarlar okunamadı, katın %{round(100 * biggest / whole)} kadarı "
                 "tek oda görünüyor. Duvarları koyu ve net çizilmiş bir görsel dene."
             )
-        if f"{name} · {LOST}" in bare.get("notes", ()):
+        if f"{name} · {vision.LOST}" in bare.get("notes", ()):
             found.append(
                 f"{name}: odaların arasında duvarları olan bir yer boş kaldı, büyük bir oda eksik "
                 "olabilir. Duvarları koyu ve net çizilmiş bir görsel dene."

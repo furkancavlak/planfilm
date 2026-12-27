@@ -545,6 +545,7 @@ def number_twins(plan):
     return plan
 
 
+LOST = "Odaların arasında duvarları olan boş bir yer kaldı. Eksik odayı çizimle karşılaştırın."
 MARGIN = 0.03  # empty paper kept round a drawing, as a share of its longer side
 _UNREAD = re.compile(r"Oda \d+")
 
