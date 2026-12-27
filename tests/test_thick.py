@@ -140,6 +140,50 @@ class ThickTest(unittest.TestCase):
         )
         self.assertEqual(_wrong(truth, plan["floors"][0]), 0)
 
+    def _gap(self, paper, lines, swing):
+        """A gap of 0.75 m in a wall 26 pixels thick on grey paper, with lines along it."""
+        ink = np.full((500, 200), paper, np.uint8)
+        ink[:190, 87:113] = ink[310:, 87:113] = 190
+        for x in lines:
+            ink[190:310, x : x + 2] = 150
+        solid = (ink > 180).astype(np.uint8)
+        sheet = thick._Sheet(ink, solid, solid, 160.0, 135.0, 15.0)
+        line = thick.Line(True, 100, 0, 500, 26)
+        found = []
+        for strict in (False, True):
+            seen = None if strict else swing
+            with mock.patch.object(thick.cad_openings, "_swing", return_value=seen):
+                found.append(thick._between(sheet, line, 190, 310, strict=strict))
+        return found
+
+    def test_the_grey_of_old_paper_is_no_line(self):
+        # With the paper counted as drawn, letters beside a window look like the swing of a door.
+        faint = (1.85, True, 1, False)
+        self.assertEqual(self._gap(75, (88, 99, 110), faint), ["door", "window"])
+        self.assertEqual(self._gap(75, (), None), ["sill", "blank"])
+        self.assertEqual(self._gap(0, (88, 99, 110), None), ["window", "window"])
+
+    def test_a_step_beside_the_wall_is_no_pane(self):
+        self.assertEqual(self._gap(0, (81, 117), None)[1], "blank")
+
+    def test_every_way_out_is_a_door_where_no_leaf_is_drawn(self):
+        bar = lambda line, *gaps: thick._Bar(thick.Line(*line, 10), list(gaps))  # noqa: E731
+        bars = [
+            bar((False, 0, 0, 800), ("blank", 100, 190)),
+            bar((False, 600, 0, 800), ("blank", 300, 390), ("blank", 500, 640)),
+            bar((True, 0, 0, 600), ("leaf", 200, 300)),
+            bar((True, 800, 0, 600)),
+        ]
+        walls = [[*b.line.coords(), 10] for b in bars]
+        floor = dict(
+            walls=[[v / 100 for v in wall] for wall in walls],
+            rooms=[dict(name="Oda 1", kind="other", rect=[0, 0, 8, 6])],
+        )
+        kinds = lambda: [o["kind"] for o in thick._openings(floor, bars, 100)[0]]  # noqa: E731
+        self.assertEqual(kinds(), ["door", "door", "passage", "window"])
+        bars[3].gaps.append(("door", 200, 290))
+        self.assertEqual(kinds(), ["passage", "passage", "passage", "window", "door"])
+
     def test_letters_across_a_room_are_no_door(self):
         ink = np.zeros((6 * PPM, 8 * PPM), np.uint8)
         for x, y, u, v in ((0, 0, 8, 0), (0, 6, 8, 6), (0, 0, 0, 6), (8, 0, 8, 6)):
