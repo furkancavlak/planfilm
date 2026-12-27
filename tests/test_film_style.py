@@ -4,8 +4,10 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import numpy as np
+import scene_stubs
 
 from planfilm.agents import contract as agents
 from planfilm import film_style, grading, lighting, render_device
@@ -71,6 +73,13 @@ class Samples(unittest.TestCase):
 
 
 class Light(unittest.TestCase):
+    def test_the_room_sun_is_gentler_than_the_facade_sun(self):
+        day = lighting.scene_light({}, True)
+        self.assertEqual((day["power"], day["elevation"], day["color"]), (2.6, 27, (1.0, 0.9, 0.76)))
+        desert = {"environment": "vaha"}
+        self.assertEqual(lighting.scene_light(desert, True)["power"], 2.6)
+        self.assertEqual(lighting.scene_light(desert, False)["power"], 10.5)
+
     def test_every_garden_and_time_has_a_complete_light(self):
         self.assertLessEqual(set(lighting.GARDENS), set(ENVIRONMENTS))
         self.assertEqual(set(lighting.TIMES), set(looks.LIGHTS))
@@ -95,7 +104,8 @@ class Sun(unittest.TestCase):
         found = lighting.outer_windows(
             house([(0, 3, 1.0), (1, 3, 1.1), (2, 3, 1.2), (3, 3, 1.3)]), [[0, 0, 10, 6]]
         )
-        self.assertEqual([(w, round(b) % 360) for w, b in found], [(1.0, 0), (1.1, 90), (1.2, 180), (1.3, 270)])
+        expected = [(1.0, 0), (1.1, 90), (1.2, 180), (1.3, 270)]
+        self.assertEqual([(w, round(b) % 360) for w, b in found], expected)
 
     def test_wall_direction_does_not_matter(self):
         level = house([(0, 3, 1.0)])
@@ -125,7 +135,10 @@ class Sun(unittest.TestCase):
         # A wing comes forward on the right; the camera looks into the corner it makes.
         def level(wing):
             back, deep = [0, 0, 9, 5], 5 + wing
-            walls = [[0, 0, 9, 0], [9, 0, 9, deep], [0, 0, 0, 5], [0, 5, 3, 5], [3, 5, 3, deep], [3, deep, 9, deep]]
+            walls = [
+                [0, 0, 9, 0], [9, 0, 9, deep], [0, 0, 0, 5],
+                [0, 5, 3, 5], [3, 5, 3, deep], [3, deep, 9, deep],
+            ]
             rooms = [{"rect": r, "kind": "living"} for r in (back, [3, 5, 6, wing])]
             return {"height": 3, "walls": [[*w, 0.2] for w in walls], "rooms": rooms}
 
@@ -170,6 +183,195 @@ class Meter(unittest.TestCase):
         self.assertEqual(lighting.meter([0.3] * 100, 0.0, None), 0)
 
 
+class RoomBalance(unittest.TestCase):
+    day = lighting.scene_light({}, True)
+
+    def test_an_open_room_needs_only_exposure(self):
+        share, stops = lighting.room_balance([0.15] * 100, [0.6] * 100, self.day)
+        self.assertEqual(share, 0)
+        self.assertAlmostEqual(0.15 * self.day["exposure"] * 2 ** stops, 0.722)
+        self.assertEqual(lighting.room_balance([10], [1], self.day), (0, lighting.METER["low"]))
+
+    def test_more_shade_needs_more_window_light_at_the_same_limit(self):
+        needed = 0.722 / (1.35 * 2 ** 2.8)
+        for fraction in (0.04, 0.12):
+            base = needed - 0.5 * fraction
+            share, stops = lighting.room_balance([base] * 100, [0.5] * 100, self.day)
+            self.assertAlmostEqual(share, fraction)
+            self.assertEqual(stops, 2.8)
+        self.assertEqual(lighting.room_balance([0], [0], self.day), (1, 2.8))
+
+    def test_the_brightest_pixels_change_as_the_panels_come_up(self):
+        base = [0.02] * 70 + [0.06] * 20 + [0.11] * 10
+        fill = [0.4] * 70 + [0.01] * 20 + [0] * 10
+        share, stops = lighting.room_balance(base, fill, self.day)
+        self.assertAlmostEqual((0.02 + share * 0.4) * 1.35 * 2 ** stops, 0.722)
+
+    def test_a_sun_patch_cannot_leave_the_rest_in_the_dark(self):
+        base = [0.01] * 80 + [30] * 20
+        share, stops = lighting.room_balance(base, [0.5] * 100, self.day)
+        self.assertGreater(share, 0)
+        self.assertAlmostEqual((0.01 + share * 0.5) * 1.35 * 2 ** stops, 0.722 / 4)
+
+    def test_a_windowless_room_keeps_its_ceiling_light(self):
+        share, stops = lighting.room_balance([0.09] * 100, None, self.day)
+        self.assertEqual(share, 1)
+        self.assertAlmostEqual(0.09 * 1.35 * 2 ** stops, 0.722)
+
+    def test_evening_preserves_the_lamps_and_its_own_target(self):
+        for time, target in (("dusk", 0.337), ("night", 0.204)):
+            light = lighting.scene_light({"look": {"light": time}}, True)
+            share, stops = lighting.room_balance([0.1] * 100, None, light)
+            self.assertEqual(share, 1)
+            self.assertAlmostEqual(0.1 * light["exposure"] * 2 ** stops, target)
+
+
+class RoomSetup(unittest.TestCase):
+    def setUp(self):
+        scene_stubs.isolate(self)
+        self.blend = scene_stubs.load("lighting.blend_film")
+        self.blend.sky = Mock()
+        self.blend.sun = Mock()
+        obj = types.SimpleNamespace
+        self.image = obj(file_format="PNG", color_mode="RGB", color_depth="8")
+        self.scene = obj(
+            render=obj(image_settings=self.image, resolution_percentage=100, resolution_x=1920,
+                       filepath="frame.png"),
+            cycles=obj(film_exposure=1.35, use_denoising=False),
+            view_settings=obj(exposure=0.3, use_white_balance=False),
+            camera=obj(rotation_euler=obj(z=0.0)),
+            objects={},
+        )
+        sizes = {"Window sky": 1.5, "Softbox": 2.1, "Softbox.001": 0.115, "Softbox.002": 0.19}
+        for name, size in sizes.items():
+            self.scene.objects[name] = obj(data=obj(size=size, animation_data_clear=Mock()))
+        self.film = obj(
+            plan={"floors": [house([(0, 3, 1.5)])]}, side=1, number=None, lit=None, added=set(),
+            lamps=dict.fromkeys(sizes, 10.0), show=Mock(),
+        )
+        self.window = self.scene.objects["Window sky"].data
+        self.ceiling = self.scene.objects["Softbox"].data
+
+    def test_windowless_and_evening_rooms_keep_large_panels(self):
+        for time, window in (("day", False), ("night", True), ("dusk", True)):
+            light = lighting.scene_light({"look": {"light": time}}, True)
+            self.assertEqual(self.blend._lamps(self.scene, self.film, light, True, window), [])
+            self.assertEqual(self.ceiling.energy, 10 * light["lamps"])
+            self.assertEqual(self.window.energy, 10 * light["lamps"] if window else 0)
+
+    def add_panels(self):
+        """Set up a room twice, then the outside, in a house of two floors."""
+        obj = types.SimpleNamespace
+        group = obj(objects=[])
+
+        def window_sky(model, level, density):
+            data = obj(size=1.4, energy=20.0, animation_data_clear=Mock())
+            lamp = obj(name=f"Window sky.{len(group.objects)}", data=data, location=obj(z=1.5))
+            model.group.objects.append(lamp)
+            self.scene.objects[lamp.name] = lamp
+
+        rooms = obj(LIGHT_PRESETS={"day": obj(sky_color=(1, 1, 0.97), window_gain=1.5)},
+                    SKY_FILL={"skyline": 9.0}, window_sky=window_sky)
+        self.scene.collection = Mock()
+        self.film.plan["floors"] *= 2
+        self.film.added = None
+        with patch.object(self.blend.bpy.data.collections, "new", return_value=group), \
+                patch.object(lighting, "blend_rooms", rooms, create=True):
+            for _ in range(2):
+                panels = self.blend._lamps(
+                    self.scene, self.film, lighting.scene_light({}, True), True, True)
+            self.assertEqual(len(panels), 2)
+            self.blend._lamps(self.scene, self.film, lighting.scene_light({}, False), False, False)
+        self.assertEqual([o.data.energy for o in group.objects], [0] * len(group.objects))
+        return group.objects
+
+    def test_a_house_without_window_panels_gets_them_on_every_floor(self):
+        del self.film.lamps["Window sky"]
+        added = self.add_panels()
+        self.assertEqual([o.location.z for o in added], [1.5, 4.5])
+        self.assertEqual(self.film.lamps[added[0].name], 30)
+
+    def test_only_the_floor_without_window_panels_gets_them(self):
+        self.scene.objects["Window sky"].location = types.SimpleNamespace(z=1.5)
+        added = self.add_panels()
+        self.assertEqual([o.location.z for o in added], [4.5])
+        self.assertGreater(self.window.energy, 0)
+
+    def test_meter_once_then_apply_cycles_exposure_after_each_camera_change(self):
+        obj = types.SimpleNamespace
+        scene = self.scene
+        keys = [1, 2]
+        curve = obj(data_path="cycles.film_exposure", keyframe_points=keys)
+        scene.animation_data = obj(action=obj(fcurves=[curve]))
+        setup = obj(number=1, subject="room", floor=0, room=0, outside=False, frames=24)
+        self.film.show.side_effect = lambda s, setup, i: setattr(s.cycles, "film_exposure", 0.1)
+        shots = []
+
+        def picture(write_still):
+            self.assertFalse(keys)
+            self.assertTrue(scene.cycles.use_denoising)
+            self.assertEqual(scene.view_settings.exposure, 0)
+            shots.append((self.image.file_format, scene.cycles.film_exposure, self.window.energy))
+
+        self.blend.bpy.ops.render.render.side_effect = picture
+        self.blend.bpy.data.images.load.side_effect = [
+            obj(pixels=[v, v, v, 1]) for v in (0.02, 0.52, 0.94)
+        ]
+        for i in (0, 1):
+            self.blend.place(scene, self.film, setup, i)
+            self.assertAlmostEqual(scene.cycles.film_exposure, 1.35 * 2 ** (2.8 - 0.4))
+            self.assertEqual(scene.view_settings.exposure, 0)
+        self.assertEqual(self.film.show.call_count, 3)
+        self.assertEqual(scene.view_settings.look, "AgX - High Contrast")
+        self.assertEqual(scene.view_settings.white_balance_temperature, 4800)
+        self.assertEqual(scene.view_settings.white_balance_tint, 8)
+        self.assertEqual(len(shots), 3)
+        self.assertEqual(shots[:2], [("OPEN_EXR", 1, 0), ("OPEN_EXR", 1, 16)])
+        self.assertEqual(shots[2], ("PNG", 1.35 * 2 ** 2.8, self.window.energy))
+        self.assertAlmostEqual(self.window.energy, 16 * (0.722 / (1.35 * 2 ** 2.8) - 0.02) / 0.5)
+        self.assertEqual(self.ceiling.energy, 0)
+        for name in ("Softbox.001", "Softbox.002"):
+            self.assertEqual(scene.objects[name].data.energy, 16)
+        outside = lighting.scene_light({}, False)
+        self.blend._lamps(scene, self.film, outside, False, True)
+        self.assertEqual((self.window.energy, self.ceiling.energy), (6, 6))
+
+    def test_outside_still_uses_two_png_checks_at_the_preset_film_exposure(self):
+        scene = self.scene
+        light = lighting.scene_light({}, False)
+        scene.cycles.film_exposure = light["exposure"]
+        shots = []
+
+        def picture(write_still):
+            shots.append((self.image.file_format, scene.cycles.film_exposure, scene.view_settings.exposure))
+
+        self.blend.bpy.ops.render.render.side_effect = picture
+        self.blend.bpy.data.images.load.side_effect = [
+            types.SimpleNamespace(pixels=[v, v, v, 1]) for v in (0.94, 0.6)
+        ]
+        _, stops = self.blend._meter(scene, light, False, [])
+        self.assertEqual(len(shots), 2)
+        self.assertEqual(shots[0], ("PNG", 0.95, 0))
+        self.assertEqual(shots[1][:2], ("PNG", 0.95))
+        self.assertAlmostEqual(shots[1][2], -0.6)
+        self.assertAlmostEqual(stops, -0.6)
+
+    def test_failure_at_any_picture_restores_settings_and_window_power(self):
+        scene = self.scene
+        light = lighting.scene_light({}, True)
+        panels = self.blend._lamps(scene, self.film, light, True, True)
+        self.blend.bpy.data.images.load.return_value.pixels = [0.02] * 4
+        for index in range(3):
+            self.blend.bpy.ops.render.render.side_effect = [None] * index + [RuntimeError()]
+            with self.assertRaises(RuntimeError):
+                self.blend._meter(scene, light, True, panels)
+            self.assertEqual((scene.render.resolution_percentage, scene.render.filepath), (100, "frame.png"))
+            self.assertEqual((self.image.file_format, self.image.color_depth), ("PNG", "8"))
+            self.assertEqual((scene.cycles.film_exposure, scene.view_settings.exposure), (1.35, 0.3))
+            self.assertFalse(scene.cycles.use_denoising)
+            self.assertEqual(self.window.energy, 16)
+
+
 class Grade(unittest.TestCase):
     def test_grade_keeps_size_and_is_repeatable(self):
         picture = np.random.default_rng(1).integers(0, 255, (90, 160, 3), np.uint8)
@@ -185,7 +387,8 @@ class Grade(unittest.TestCase):
         for width in (480, 960, 1920):
             wall = np.full((width * 9 // 16, width, 3), 150, np.uint8)
             middle = (slice(width // 5, width // 3), slice(width * 2 // 5, width * 3 // 5))
-            step = grading.grade(wall, "room", 3)[middle].astype(float) - grading.grade(wall, "room", 4)[middle]
+            step = (grading.grade(wall, "room", 3)[middle].astype(float)
+                    - grading.grade(wall, "room", 4)[middle])
             self.assertLess(step.std(), 1.3)  # crawling dots measured 4.7 at draft size
             self.assertGreater(step.std(), 0.4)  # none at all would leave bands in the sky
 
