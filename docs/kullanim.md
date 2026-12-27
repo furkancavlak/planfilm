@@ -1,4 +1,4 @@
-[PlanFilm README sayfasına dön](../README.tr.md) · [English README](../README.md)
+[English manual](manual.md) · [PlanFilm README sayfasına dön](../README.tr.md) · [English README](../README.md)
 
 # PlanFilm
 
@@ -37,9 +37,9 @@ python tools/fetch_materials.py --check
 
 Studio’nun kendiliğinden seçtiği filmdir. Çekimleri, güneşi, oda pozlamasını, film rengini, müziği, açılış ve kapanış yazılarını program plandan hesaplar. Hangi cepheyi, çevreyi, mobilyayı ve saati seçerseniz seçin film aynı işçilikle hazırlanır; tek ve iki katlı, eğik duvarlı evler de buna dahildir.
 
-Studio şu an tek görünüm sunar: **Taş ev**. Taş duvar, kiremit çatı, bahçe ve Akdeniz mobilyaları birlikte seçilir. Daha önce başka cephe, mobilya grubu ya da bahçeyle kaydettiğiniz plan açılır ve seçimlerini korur; ekranda hangileri olduğu yazar. İsterseniz o planı da taş eve çevirebilirsiniz. Ek yazı, ışık ve müzik olmayan eski film için komuta `--film sade` ekleyin.
+Studio şu an tek görünüm sunar: **Taş ev**. Taş duvar, kiremit çatı, bahçe ve Akdeniz mobilyaları birlikte seçilir. Daha önce başka cephe, mobilya grubu ya da bahçeyle kaydettiğiniz plan açılır ve seçimlerini korur; ekranda hangileri olduğu yazar. İsterseniz o planı da taş eve çevirebilirsiniz. Ek yazı, ışık ve müzik olmayan eski film için `tour --edit` komutuna `--film sade` ekleyin.
 
-**Bahçe** adımında evin önünü seçersiniz. Bütün odaları döşeyen bir mobilya takımı bu bilgisayardaysa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Bu takım yoksa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
+**Bahçe** adımında evin önünde neler olacağını seçersiniz. Seçili görünüm, bu bilgisayarda kurulu ve bahçe düzenini destekleyen bir mobilya takımı kullanıyorsa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Eve göre bahçe kurulamıyorsa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
 
 Doku ve mobilya paketi ücretsizdir, yaklaşık 190 MB yer tutar. Çoğu Poly Haven’dan gelir (CC0); taş evin bütün odaları ve bahçeyi döşeyen takımı PlanFilm’in GitHub sayfasından iner (MIT). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla ve daha az eşyayla hazırlanır.
 
@@ -60,7 +60,7 @@ Kartlar örnek Avlu planındaki Blender modellerinden üretilir. Kendi projenizi
 
 1. **Plan** · JPG veya PNG yükleyin ve teraslar dahil en geniş katın toplam enini metre olarak yazın. PlanFilm JSON dosyasını, kayıtlı projeyi veya Avlu örneğini de açabilirsiniz.
 2. **İstek** · Plandaki yerleşimi onaylayın, bahçede ne olacağını seçin, sonra filmin boyutunu belirleyin. Dört boyutun yaklaşık süresi yanında yazar. Film yerine tek görsel, yürüyüş ya da kısa klip isterseniz **Çekim** listesinden seçin; bu çekimlerde “Salonu pencereye doğru göster” gibi bir cümle de yazabilirsiniz.
-3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekim için üç taslak kare hazırlanır. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
+3. **Önizleme** · Katları, yürüyüş rotasını, eşleşen ayarları, süreyi ve uyarıları kontrol edin. Blender kuruluysa görsel için bir, hareketli çekimler için genellikle üç, kurgu filmi için en fazla beş taslak kare hazırlanabilir. Kalite ve örnek sayısı son çıktıdan farklı olabilir. İsteğinizi değiştirebilirsiniz. Önizleme sırasında etkin plan korunur. Önizleme 15 dakika geçerlidir.
 4. **Çıktı** · **Filmi oluştur** veya **Görseli oluştur** onayınızla plan kaydedilir ve yerel üretim başlar. Çıktı ekranından MP4 veya PNG indirin. Görsellerle birlikte GLB ve BLEND dosyaları da gelir. Üretim sırasında Studio sunucusunu açık tutun.
 
 Yalnızca önizleme özetindeki seçenekler uygulanır. Özel süre, konuşma, müzik ve çizimde olmayan yeni yapılar serbest metinle üretilemez. Yürüyüş için doğrulanabilir bir zemin kat rotası gerekir. **Planı uygula ve editörde aç** ile önizlenen planı kaydedip rotayı kendiniz çizebilirsiniz. Üstteki **Editörü aç** doğrudan kayıtlı projeyi ayrı sekmede açar. Önceki bağlantılar da aynı editöre yönlenir.
@@ -80,10 +80,10 @@ Yalnızca önizleme özetindeki seçenekler uygulanır. Özel süre, konuşma, m
 - Okuyucu aynı sayfadaki katları, yatay ve düşey duvarları, kapı yaylarını ve cam çizgilerini arar. Sık basamaklar merdiveni (iki kollu, düz ya da köşeli dar), düzenli döşeme çizgileri ve korkuluklar yan terasları bulmaya yardımcı olur. Düz, okunaklı, ölçeği katlar arasında değişmeyen çizimler en iyi sonucu verir. Ölçü çizgileri, taramalar ve ince duvarlar hata kaynağıdır.
 - CAD çizimlerinde okuyucu paralel ince duvarları ve kapı boşluklarıyla ayrılmış parçaları arar. L biçimli evlerde dışarıda kalan köşeyi açık tutmaya çalışır. Açık mutfak, yemek alanı ve salon etiketleri netse aralarına duvar eklemeden yerleşim alanları önerebilir. Ölçüyü ve dış sınırı orijinal paftayla karşılaştırın. Açık teraslar, kapı açılış yönü, cam yükseklikleri ve mobilya konumları birebir aktarılmayabilir.
 - Oda yazıları için yerel Tesseract kullanılabilir. Türkçe ve İngilizce dil verilerini destekler. Windows’ta Tesseract yoksa sistemin OCR özelliği denenir. OCR olmadan geometri okunabilir. Yazısı çözülemeyen alanlar numaralandırılır.
-- **Kat sınırı uyarısı** çıkarsa o katta otomatik eşya yerleşimi yapılmaz. Zemin kat belirsizse otomatik yürüyüş de önerilmez. Editörde duvarları, oda sınırlarını ve girişleri çizimle karşılaştırın. Diğer katları ayrıca inceleyebilirsiniz.
+- Kat sınırının tam okunamadığına dair uyarı çıkarsa o katta otomatik eşya yerleşimi yapılmaz. Zemin kat belirsizse otomatik yürüyüş de önerilmez. Editörde duvarları, oda sınırlarını ve girişleri çizimle karşılaştırın. Diğer katları ayrıca inceleyebilirsiniz.
 - **Yerleşim önerisi** oda adı, boş alan, kapı ve geçişlere göre gruplar seçer. Masa çevresindeki sandalye çizgileri ve yan yana iki yatak da seçime yardımcı olur. Tek tek eşyaların modeli, sayısı ve konumu değişebilir. Giriş ve geçişler doğrulanabiliyorsa zemin katta bir yürüyüş rotası eklenir. Bu aşama Blender çalıştırmaz.
-- **Cephe pencereleri** isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
-- **Geçiş önerileri** ayrı bir seçimdir ve başlangıçta kapalıdır. Yeterli yer varsa geniş terasın mevcut camına bir kapı veya yatak odasıyla giyinme odası arasına bir geçiş önerilir. Bu öneriler turuncu görünür. Teras kapısı seçildiğinde tek cam üç açıklığa ayrılır. Bir kapı ve iki yan cam oluşur.
+- Öneri sayısını gösteren **Cepheye 2 pencere ekle** gibi bir seçenek varsa isteğe bağlıdır ve başlangıçta kapalıdır. Turuncu pencere önerileri çizimde açıklık bulunamayan dış duvarlar içindir. Açıklık sayacında ayrı gösterilir. Uygulama projesi için ölçüleri ve tüm açıklıkları mimarınızla doğrulayın.
+- Öneri sayısını gösteren **1 geçiş önerisini ekle** gibi bir seçenek varsa pencere önerilerinden bağımsızdır ve başlangıçta kapalıdır. Yeterli yer varsa geniş terasın mevcut camına bir kapı veya yatak odasıyla giyinme odası arasına bir geçiş önerilir. Bu öneriler turuncu görünür. Teras kapısı seçildiğinde tek cam üç açıklığa ayrılır. Bir kapı ve iki yan cam oluşur.
 
 **Planı önizle** ile kat seçip **Çizimle karşılaştır** seçeneğini açın. Taralı alanlara veya listedeki adlarına tıklayarak yerlerini kontrol edin. Bir oda birden fazla dikdörtgenden oluşabilir. Alan sayacı bu parçaları ayrı sayar. **Rota** zemin kattaki kamera yolunu ve numaralı durakları gösterir. Mobilya ve rota, cephe pencereleri ve geçişler birbirinden bağımsız seçilir. **Planı uygula** seçiminize kadar mevcut çalışma korunur.
 
@@ -109,16 +109,16 @@ Fotoğraf karşılaştırması dışarıda hazırlanmış ikinci bir görüntü 
 
 ### Hazır örnek
 
-Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Ana ekranda **Avlu örneğini dene** ve **Yürüyüş** ile ilerleyin. Ayrıntılı editörde **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
+Windows’ta `avlu.cmd` ile mevcut projeye dokunmadan ayrı bir örnek çalışma alanı açabilirsiniz. Bu pencere `http://127.0.0.1:8858/` adresini ve `local/avlu-studio` klasörünü kullanır. Ana ekranda **Avlu örneğini dene** ile başlayıp **Çekim** listesinden **Plandan yürüyüşe** seçin. Ayrıntılı editörde **Plandan yürüyüşe** düğmesi hazır gelir. Eski bir oturum açılırsa, önce saklamak istediğiniz projeyi ve çıktıları indirin. **Plan yükle → Örnek projeyi aç** mevcut çalışmanın yerini alır.
 
-[Avlu örneğinde](../examples/avlu.json) **Taslak → Plandan yürüyüşe** ile sessiz, 50 saniyelik bir MP4 üretin. Salon 28,5, açık mutfak 36 ve yatak odası 46. saniyede başlar. **Plandan seç** ile doğrudan bir odaya geçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını indirir. Render süresi donanıma bağlıdır.
+[Avlu örneğinde](../examples/avlu.json) **Taslak → Plandan yürüyüşe** ile sessiz, 50 saniyelik bir MP4 üretin. Salon 28,5, açık mutfak 35,5 ve yatak odası yaklaşık 45,3. saniyede başlar. **Plandan seç** ile doğrudan bir odaya geçin. **Zaman çizelgesi** bölüm adlarını ve kare aralıklarını indirir. Render süresi donanıma bağlıdır.
 
 ### Kendi çiziminiz
 
-1. **Plan yükle** ile JPG veya PNG seçip gerçek genişliği girin. Algılanan duvarları ve oda zeminlerini inceleyin. Her katta en az bir oda olmalı. Eksik pencereleri **Kapı / pencere** aracıyla ekleyin.
+1. **Plan yükle** ile JPG veya PNG seçip gerçek genişliği girin. Algılanan duvarları ve oda zeminlerini inceleyin. Her katta en az bir oda olmalı. Eksik pencereleri **Kapı / pencere (K)** aracıyla ekleyin.
 2. **Rota çiz** ile zemin kattaki dış kapıyı seçin. Dört cepheden de giriş yapabilirsiniz. Yeşil ok kameranın ilerleyeceği yönü gösterir. Kapı yoksa duvara tıklayın. Studio, 95 cm genişliğinde bir kapı önerir.
 3. Geçilecek noktaları sırayla tıklayın. **Kapı ekle** ile iç duvarlara yeni geçişler ekleyebilirsiniz. Dönüşlerde ara duraklar bırakın. **Geri al** son işlemi geri alır.
-4. **Rotayı kontrol et** ile süreyi ve varışları görün. Duvar ya da eşya çakışması varsa belirtilen durağı düzeltin. **Rotayı kaydet** ile onaylayın. **Plandan yürüyüşe** ile çekimi başlatın. Stüdyo, taranan plandan kapı veya yürüyüş rotası tahmin etmez.
+4. **Rotayı kontrol et** ile süreyi ve varışları görün. Duvar ya da eşya çakışması varsa belirtilen durağı düzeltin. **Rotayı kaydet** ile onaylayın. **Plandan yürüyüşe** ile çekimi başlatın. İçe aktarma sırasında açıklık ve yürüyüş rotası önerilebilir. Önerileri kontrol edin veya kendi rotanızı çizin.
 
 Bu editör zemin katta 1–99 durak alır. Katlar arası kesintisiz yürüyüş için [gelişmiş rota biçimi](contract.txt) gerekir. Çok katlı projeler için aşağıdaki **Keşif turu** odalar arasında kesmelerle ilerler. Kamera denetimi tüm mobilya kenarlarını ve kapı kanatlarını garanti etmez. Yüksek kaliteden önce taslağı izleyin.
 
@@ -132,15 +132,15 @@ python -m planfilm tour examples/avlu.json --walk --quality draft --out local/ou
 
 **Mobilya ve çevre** bölümünde üç ayrı seçim yapabilirsiniz.
 
-- **Görünüm** şu an yalnız **Taş ev**dir. Başka bir görünümle kaydedilmiş plan onu korur; ekranda hangileri olduğu yazar. Hiç görünüm seçilmemiş planda render başlatınca taş ev plana yazılır, **Geri al** ile kaldırılır.
-- **Bahçe** ile evin önünü seçin: bahçenin tamamı ve parçaları açılıp kapanır. Seçim kurgu filminde görünür. Havuz yakın peyzajla birlikte turlarda da kurulur.
+- **Görünüm** şu an yalnız **Taş ev**dir. Başka bir görünümle kaydedilmiş plan onu korur; ekranda hangileri olduğu yazar. Görünümü ya da kaydedilmiş stil seçimi olmayan planda render başlatınca taş ev plana yazılır, **Geri al** ile kaldırılır.
+- **Bahçe** ile evin önünde neler olacağını seçin. Eve göre bahçe kurulabiliyorsa bahçenin tamamını ve parçalarını açıp kapatabilirsiniz. Seçim kurgu filminde görünür. Havuz yakın peyzajla birlikte turlarda da kurulur.
 - **Oda takımı** ile seçili kattaki boş bir odaya hazır eşya grubu ekleyin. 10 seçenek bulunur. Öneriyi planda kontrol edip **Seçimi uygula** ile kaydedin. Başka bir oda için işlemi tekrarlayın. Sığmayan veya kapıyı kapatan bir grup reddedilebilir.
 
 Değişiklikler planın yeni bir sürümünü oluşturur. Eski çıktılar listeden kalkar. Yeniden render almadan önce gereken dosyaları indirin.
 
 ## Kendi ajanınızla çalışma
 
-**Yükleyince başlat** · Plan ekranında Claude Code ile Opus 5.5 veya Codex ile Astra 6.3 seçin. Kendi bilgisayarınızda kurulu resmi araçta oturum açın ve çizim paylaşımını etkinleştirin. Yeni bir JPG veya PNG seçince mimar çizimi inceler. Genişliği girip devam ettiğinizde iç mimar yerleşimleri karşılaştırır. Blender varsa görsel eleştirmen taslak kareye bakar. Öneriyi kaydetmek ve son çıktıyı almak için onayınız gerekir.
+**Plan** ekranındaki **Öneri ajanları** bölümünde **Claude Code** ile **Opus 5.5**, **Codex** ile **Astra 6.3** veya Claude Code üzerinden **Fable 5.2** seçin. Kendi bilgisayarınızda kurulu resmi araçta oturum açın ve çizim paylaşımını etkinleştirin. Yeni bir JPG veya PNG seçince mimar çizimi inceler. Genişliği girip devam ettiğinizde iç mimar yerleşimleri karşılaştırır. Blender varsa görsel eleştirmen taslak kareye bakar. Öneriyi kaydetmek ve son çıktıyı almak için onayınız gerekir.
 
 Model kullanımı kendi hesabınızın kotasını tüketebilir veya ücret doğurabilir. [Bağlantı, gizlilik ve sınırlar](model-agents.md) bölümüne bakın.
 
@@ -154,7 +154,7 @@ Zemin katta **İç mekân → Keşif turu** seçin. Çekim bittikten sonra video
 
 Keşif turu evi tamamlanmış haliyle gösterir. Kamera girişte plandaki rotayı izler. Her odada kısa bir kaydırma yapar, konum değiştirirken yeni bir çekime keser. Bahçe, cephe ve varsa yansıma havuzu aynı 3B ortamda üretilir. Havuz, giriş yolunun yanına yeterli alan olduğunda eklenen bir peyzaj önerisidir. Planda ölçülmüş bir yüzme havuzunu temsil etmez.
 
-Çekim sayısı plana göre değişir. Motor en fazla 24 çekimi katlar arasında paylaştırır. Örnek Avlu planı 9 bölüm ve 25,5 saniyedir. Aynı katta aynı isim ve türdeki hücrelerin en büyüğünü kullanır. Dar geçitler, 6 m² altındaki odalar, kısa kenarı 2,1 m altındaki alanlar, küvetsiz banyolar ve güvenli bir kamera kaydırması bulunamayan alanlar atlanabilir. Bağımsız çekimlerde duvarlar ve bazı yüksek eşyalar kontrol edilir. Yeni bir çizimde önce taslak alın ve her bölümün başı ile sonunu gözden geçirin.
+Çekim sayısı plana göre değişir. Motor en fazla 24 çekimi katlar arasında paylaştırır. Örnek Avlu planı 8 bölüm ve 22,5 saniyedir. Havuz açıldığında 9 bölüm ve 25,5 saniye olur. Aynı katta aynı isim ve türdeki hücrelerin en büyüğünü kullanır. Dar geçitler, 6 m² altındaki odalar, kısa kenarı 2,1 m altındaki alanlar, küvetsiz banyolar ve güvenli bir kamera kaydırması bulunamayan alanlar atlanabilir. Bağımsız çekimlerde duvarlar ve bazı yüksek eşyalar kontrol edilir. Yeni bir çizimde önce taslak alın ve her bölümün başı ile sonunu gözden geçirin.
 
 ## Plandan salona 25 saniyelik sunum
 
@@ -211,7 +211,7 @@ python -m planfilm trace local/example.jpg --width 12 --out local/draft.json
 python -m planfilm advise local/draft.json --image local/example.jpg --model qwen3.5:2b --rounds 2 --out local/proposal.json
 ```
 
-Çizim eğik ya da gölgeliyse, masada duran bir kâğıdın fotoğrafıysa PlanFilm onu okumadan önce düzeltir. `trace` düzeltilmiş resmi çıktının yanına `draft-duz.png` adıyla yazar; `advise` komutunda `--image` için onu kullanın.
+PlanFilm eğik veya gölgeli kâğıt fotoğraflarını okumadan önce düzeltmeyi dener. Görsel düzeltildiyse `trace` düzeltilmiş resmi çıktının yanına `draft-duz.png` adıyla yazar; `advise` komutunda `--image` için onu kullanın.
 
 [Plan biçimi](contract.txt) metre kullanır. Yerel çalışma dosyalarını `local/` altında tutun. Testleri `python -m unittest discover -s tests -v` ile çalıştırın.
 
