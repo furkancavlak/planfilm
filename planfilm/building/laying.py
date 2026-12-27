@@ -35,8 +35,11 @@ def inside(u, v, polygon):
     return hit
 
 
-def tiles(slope):
-    """[(u, v)] of the lower end of every tile; ``v`` goes up the slope from the eave."""
+def tiles(slope, walled=False):
+    """[(u, v)] of the lower end of every tile; ``v`` goes up the slope from the eave.
+
+    ``walled`` when the slope ends at a wall: there the last row lies further down, over the
+    one below it, so that no tile runs through the wall."""
     lo, hi, top = _reach(slope)
     count = max(1, int((hi - lo) / TILE_WIDTH))
     first = lo + (hi - lo - count * TILE_WIDTH) / 2
@@ -46,7 +49,8 @@ def tiles(slope):
         for k in range(count + 1):
             u = first + k * TILE_WIDTH
             if any(inside(u, min(max(v + d, 0.01), top - 0.01), slope) for d in (0.05, TILE_LENGTH / 2)):
-                out.append((u, v))
+                end = _span(slope, min(max(u, lo + 0.01), hi - 0.01), 1) if walled else None
+                out.append((u, min(v, end[1] - TILE_LENGTH + 0.03) if end else v))
     return out
 
 

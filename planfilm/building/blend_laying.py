@@ -244,7 +244,7 @@ def tiled_roof(model, roof, name):
     for low, turn, slope in _slopes(roof):
         top = max(v for _, v in slope)
         at = lambda u, v, z: low + turn @ Vector((u, v, z))  # noqa: E731
-        for u, v in laying.tiles(slope):
+        for u, v in laying.tiles(slope, walled=roof.kind == "shed"):
             spot = at(u, v, 0.012)
             lie = turn @ Matrix.Rotation(-0.035, 3, "X") @ Matrix.Rotation(pick.gauss(0, 0.012), 3, "Z")
             wave = 0.6 * max(v, 0) / top + 0.34 * (spot.x - left) / width + pick.uniform(0, 0.06)
