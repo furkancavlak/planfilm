@@ -133,6 +133,10 @@ class Sun(unittest.TestCase):
         corner = level(4), (-1, 12), 16, 26, light
         self.assertEqual(lighting.sun_side(*corner, -1), 1)
         self.assertEqual(lighting.sun_side(*corner, 1), 1)
+        # A side wall beside the front turns the sun to its own side.
+        beside = level(4), (-4, 17), 30, 26, light
+        for side in (1, -1):
+            self.assertEqual(lighting.sun_side(*beside, side), 1)
         # The front of the wing itself is sunny from both sides, so the film's side stays.
         for side in (1, -1):
             self.assertEqual(lighting.sun_side(level(4), (6, 20), 0, 26, light, side), side)

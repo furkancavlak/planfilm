@@ -294,6 +294,11 @@ def samples(settings, plan=None):
     return []
 
 
+def _stands(cuts, frame):
+    setup = edit.locate(cuts, frame)[0]
+    return "exterior" if setup.outside else None if setup.subject == "plan" else "interior"
+
+
 def render(exe, root, result):
     settings = result["settings"]
     kind = settings["kind"]
@@ -354,10 +359,10 @@ def render(exe, root, result):
             raise RuntimeError("Taslak kareler 5 dakikada hazırlanamadı.") from exc
         require(proc.returncode == 0, "Blender taslak kareleri oluşturamadı.")
         images = []
-        if kind == "edit" and film_style.enabled(result["plan"]):
+        cuts = edit.setups(result["plan"]) if kind == "edit" else []
+        if cuts and film_style.enabled(result["plan"]):
             from planfilm import grading
 
-            cuts = edit.setups(result["plan"])
             for n in frames:
                 file = target.with_suffix(f".{n:03}.png")
                 if file.is_file():
@@ -369,6 +374,8 @@ def render(exe, root, result):
             images.append(
                 dict(
                     frame=n,
+                    # The film knows where its camera stands; other frames are judged by eye.
+                    shot=_stands(cuts, n) if cuts and n else None,
                     src="data:image/png;base64,"
                     + base64.b64encode(file.read_bytes()).decode("ascii"),
                 )

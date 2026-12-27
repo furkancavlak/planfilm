@@ -2025,8 +2025,11 @@ def _frame_image(entry):
 # this share reads as underexposed, whatever its average is: a bright sky or window lifts
 # the mean of a frame whose garden or sofa is a black hole. Dark woods around a well lit
 # house are fine, so the middle of the frame, where the subject stands, has to be dark too.
-# Checked on twelve frames from before the film's light was fixed and on those after it.
-CRUSHED, CRUSHED_SHARE, CRUSHED_MIDDLE = 0.094, 0.09, 0.07
+# Only solid patches count (a thirtieth of the height across): the gaps between leaves and
+# the folds of a dark green sofa are no black hole.
+# Checked on 516 test frames of films: it finds the front doors in their own shadow and
+# passes the well lit gardens and rooms.
+CRUSHED, CRUSHED_SHARE, CRUSHED_MIDDLE = 0.094, 0.15, 0.07
 # Lights that are meant to be dark: there the user's choice stands.
 DARK_LIGHTS = ("dusk", "night")
 
@@ -2069,7 +2072,8 @@ def _light(shot, mean, contrast, clipped, out, crushed=0.0):
         out.append((6, "kontrast düşük; ışık yönünü ve gölgeleri belirginleştirin.", False))
 
 
-def _analyze_frame(rgb, furnished, dark_light=False):
+def _analyze_frame(rgb, furnished, dark_light=False, known=None):
+    """``known`` is "interior" or "exterior" when the film says where its camera stands."""
     h, w = rgb.shape[:2]
     rgbf = rgb.astype(np.float32) / 255
     gray8 = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
@@ -2141,11 +2145,14 @@ def _analyze_frame(rgb, furnished, dark_light=False):
         shot = "exterior"
     else:
         shot = "interior"
+    if known in ("interior", "exterior"):
+        shot = known
     clipped = float((gray > 0.97).mean())
-    crushed = float((gray < CRUSHED).mean())
-    middle = gray[h // 4 : h - h // 4, w // 4 : w - w // 4]
+    patch = np.ones((max(3, h // 30),) * 2, np.uint8)
+    black = cv2.morphologyEx((gray < CRUSHED).astype(np.uint8), cv2.MORPH_OPEN, patch)
+    crushed = float(black.mean())
     metrics["crushed"] = crushed
-    metrics["crushed_middle"] = float((middle < CRUSHED).mean())
+    metrics["crushed_middle"] = float(black[h // 4 : h - h // 4, w // 4 : w - w // 4].mean())
     if dark_light or metrics["crushed_middle"] < CRUSHED_MIDDLE:
         crushed = 0.0
 
@@ -2302,7 +2309,7 @@ def review_frames(images: list[dict], plan: dict) -> dict:
             skipped += 1
             continue
         frame = entry.get("frame")
-        frames.append((index, frame if type(frame) is int else None, rgb))
+        frames.append((index, frame if type(frame) is int else None, rgb, entry.get("shot")))
 
     issues, results, severe = [], [], False
     if skipped:
@@ -2319,8 +2326,8 @@ def review_frames(images: list[dict], plan: dict) -> dict:
         )
 
     thumbs = []
-    for index, frame, rgb in frames:
-        shot, found, metrics, thumb = _analyze_frame(rgb, furnished, dark_light)
+    for index, frame, rgb, known in frames:
+        shot, found, metrics, thumb = _analyze_frame(rgb, furnished, dark_light, known)
         tag = f"Kare {frame}" if frame is not None else f"Görsel {index + 1}"
         score = max(0, 100 - sum(p for p, _, _ in found))
         severe |= any(s for _, _, s in found)
