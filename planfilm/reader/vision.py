@@ -13,6 +13,7 @@ from planfilm.shared.image import read_image as _read_image
 from planfilm.agents.contract import number, require, validate
 from .apertures import detect_openings
 from .compact_rooms import refine
+from .overhead import settle
 from .room_reader import name_kitchen, read_rooms
 from .structure import Line as _Line
 from .structure import balconies, detail, expanded
@@ -502,6 +503,7 @@ def _recover_fills(ink, width_m, panels, decks, ppm):
 def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     """Trace a drawing, scaling every storey by the widest plan's span."""
     plan = number_twins(_analyze(path, width_m))
+    settle(plan["floors"])
     if not any(room["kind"] == "kitchen" for floor in plan["floors"] for room in floor["rooms"]):
         ink, scale = _load(path)
         name_kitchen(255 - ink, plan["floors"][0], scale)
