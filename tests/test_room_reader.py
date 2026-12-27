@@ -83,6 +83,37 @@ class RoomReaderTests(unittest.TestCase):
         (small,) = self.read([room("Oda 1", [0, 0, 2, 1.5])], [closet])
         self.assertEqual((small["kind"], small["name"]), ("closet", "Dolap"))
 
+    def test_a_closet_does_not_name_the_room_it_opens_onto(self):
+        # Both pieces are one region: nothing closes the front of the closet.
+        closet = reader._Label("closet", "Dolap", 300, 115, 260)
+        small, large = self.read(
+            [room("Oda 1", [0, 0, 1, 1]), room("Oda 1", [1, 0, 4, 3])], [closet]
+        )
+        self.assertEqual((small["kind"], small["name"]), ("closet", "Dolap"))
+        self.assertEqual((large["kind"], large["name"]), ("other", "Oda 1"))
+
+    def kitchen(self, rooms):
+        self.floor["rooms"] = deepcopy(rooms)
+        reader.name_kitchen(self.gray, self.floor)
+        return self.floor["rooms"]
+
+    def test_the_place_of_the_cooker_names_the_kitchen(self):
+        rooms = [room("Oda 1", [0, 0, 3, 4]), room("Oda 2", [3, 0, 3, 4])]
+        titles = iter(["DRESSER", "DRESSER", "1RANGE", "1RANGE"])
+
+        def lines(image, psm=11):
+            return [[reader._Word(next(titles, ""), 5, 5, 40, 10, 60)]]
+
+        with patch.object(reader, "_ocr_lines", lines):
+            first, second = self.kitchen(rooms)
+        self.assertEqual(first["name"], "Oda 1")
+        self.assertEqual((second["kind"], second["name"]), ("kitchen", "Mutfak"))
+        # A store is no stove, and a cooker in two rooms names neither.
+        for title in ("STORE", "RANGE"):
+            word = [[reader._Word(title, 5, 5, 40, 10, 60)]]
+            with patch.object(reader, "_ocr_lines", lambda *a, word=word: word):
+                self.assertEqual({r["name"] for r in self.kitchen(rooms)}, {"Oda 1", "Oda 2"})
+
     def test_windows_reader_looks_again_only_for_unread_rooms(self):
         rooms = [room("Oda 1", [0, 0, 3, 4]), room("Oda 2", [3, 0, 3, 4])]
         self.floor["rooms"] = rooms

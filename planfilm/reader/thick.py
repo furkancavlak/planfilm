@@ -138,16 +138,19 @@ def _held(sheet, lines, piers=()):
 
     def beside(line, wall):
         low, high = (line.end, wall.start) if wall.start > line.end else (wall.end, line.start)
-        if high - low <= WIDEST_BLANK * ppm:
-            return True
         if high - low > WIDEST_WINDOW * ppm:
             return False
+        if abs(wall.axis - line.axis) > near:
+            # A wall drifts sideways on a sheet that lay a little askew. Only panes prove it.
+            return _between(sheet, line, low + 1, high) == "window"
+        if high - low <= WIDEST_BLANK * ppm:
+            return True
         return _between(sheet, line, low + 1, high) in ("window", "sill")
 
     def aligned(line, wall):
         return (
             wall.vertical == line.vertical
-            and abs(wall.axis - line.axis) <= near
+            and abs(wall.axis - line.axis) <= slack
             and beside(line, wall)
         )
 
@@ -756,12 +759,91 @@ def _flues(bars, pieces, bounds, width_m):
     return found, [piece for piece in pieces if piece[0] not in tiny]
 
 
+def _without_guesses(bars, pieces, ppm):
+    """The walls without the wide gaps inside the house that are no openings.
+
+    The side of a chimney or closet points across the room, and the walls on both sides of
+    a hall may lie in one line. Between them letters, treads and dashed furniture pass for
+    a door or for panes.
+    """
+
+    def bare(line, low, high):
+        """Whether a gap runs from one crossing wall to the next, with no piece of wall."""
+        reach = 0.12 * ppm
+        return all(
+            any(
+                o.line.vertical != line.vertical
+                and abs(o.line.axis - tip) <= reach + o.line.thickness / 2
+                and o.line.start - reach <= line.axis <= o.line.end + reach
+                for o in bars
+            )
+            for tip in (low, high)
+        )
+
+    def guessed(line, solid, kind, low, high):
+        width = high - low
+        if width <= WIDEST_LEAF * ppm:
+            return False
+        if width > 2 * solid:
+            return True
+        wide = kind == "door" and width > 1.9 * ppm
+        return (wide or kind in ("window", "leaf")) and bare(line, low, high)
+
+    def indoors(line, middle):
+        spots = [(line.axis + side * 0.35 * ppm, middle) for side in (-1, 1)]
+        if not line.vertical:
+            spots = [spot[::-1] for spot in spots]
+        return all(
+            any(l <= x <= r and t <= y <= b for _, l, r, t, b in pieces) for x, y in spots
+        )
+
+    result = []
+    for bar in bars:
+        line = bar.line
+        solid = line.length - sum(high - low for _, low, high in bar.gaps)
+        wrong = sorted(
+            (low, high)
+            for kind, low, high in bar.gaps
+            if guessed(line, solid, kind, low, high) and indoors(line, (low + high) / 2)
+        )
+        if not wrong:
+            result.append(bar)
+            continue
+        start = line.start
+        for low, high in [*wrong, (line.end, line.end)]:
+            if low - start > 2:
+                gaps = [gap for gap in bar.gaps if start <= gap[1] and gap[2] <= low]
+                result.append(_Bar(replace(line, start=start, end=low), gaps))
+            start = high
+    return result
+
+
 def _slits(pieces, ppm):
     """Whether the outlines of the walls were taken for walls: many cells no wider than one."""
     wide = {}
     for label, left, right, top, bottom in pieces:
         wide[label] = max(wide.get(label, 0), min(right - left, bottom - top))
     return 3 * sum(size < 0.35 * ppm for size in wide.values()) > len(wide)
+
+
+def _hole(pieces, ppm):
+    """Square metres of the largest place that lies between rooms and is none itself."""
+    if not pieces:
+        return 0
+    cell = 0.1 * ppm
+    edges = np.array([piece[1:] for piece in pieces]) / cell
+    edges = np.rint(edges - edges.min(axis=0)[[0, 0, 2, 2]]).astype(int)
+    rooms = np.zeros((edges[:, 3].max(), edges[:, 1].max()), bool)
+    for left, right, top, bottom in edges:
+        rooms[top:bottom, left:right] = True
+
+    def between(grid):
+        after = np.maximum.accumulate(grid[:, ::-1], axis=1)[:, ::-1]
+        return np.maximum.accumulate(grid, axis=1) & after
+
+    empty = ~rooms & (between(rooms) | between(rooms.T).T)
+    stats = cv2.connectedComponentsWithStats(empty.astype(np.uint8), connectivity=4)[2]
+    return 0.01 * max(stats[1:, cv2.CC_STAT_AREA], default=0)
 
 
 def _area(pieces):
@@ -777,6 +859,11 @@ def read(ink, scale, width_m, hollow=False):
         lines, bounds, pieces, fallback = _cells(bars)
         if fallback:
             return None
+        fewer = _without_guesses(bars, pieces, (bounds[2] - bounds[0]) / width_m)
+        if len(fewer) >= 4:
+            plain = _cells(fewer)
+            if not plain[3] and plain[1] == bounds and _area(plain[2]) >= 0.99 * _area(pieces):
+                bars, (lines, bounds, pieces, _) = fewer, plain
         flues, others = _flues(bars, pieces, bounds, width_m)
         if len(others) < len(pieces):
             left_over = [bar for bar in bars if not any(bar is flue for flue in flues)]
@@ -790,13 +877,17 @@ def read(ink, scale, width_m, hollow=False):
             return None
         # Walls that close no room show that one is missing.
         inside = sum(bar.line.length for bar in _trimmed(bars, pieces, 2))
-        open_ = inside < (1 - UNEXPLAINED) * sum(line.length for line in lines)
-        traced.append((left, top, bars, bounds, vision._compact(pieces), open_))
+        total = sum(line.length for line in lines)
+        ppm = (bounds[2] - bounds[0]) / width_m
+        # So does an empty place between the rooms with walls of its own. A courtyard has none.
+        lost = total - inside > 4 * ppm and _hole(pieces, ppm) >= 8
+        open_ = inside < (1 - UNEXPLAINED) * total
+        traced.append((left, top, bars, bounds, vision._compact(pieces), open_, lost))
     if not traced:
         return None
-    ppm = max(bounds[2] - bounds[0] for *_, bounds, _, _ in traced) / width_m
+    ppm = max(bounds[2] - bounds[0] for _, _, _, bounds, *_ in traced) / width_m
     stacked = []
-    for index, (left, top, bars, (x, y, a, b), pieces, open_) in enumerate(traced):
+    for index, (left, top, bars, (x, y, a, b), pieces, open_, lost) in enumerate(traced):
         bars = _trimmed(bars, pieces, 2)
         names = {}
 
@@ -837,7 +928,7 @@ def read(ink, scale, width_m, hollow=False):
             floor["rooms"][cell]["layout_hint"] = hint
         floor["px_per_m"] = round(ppm / scale, 6)
         floor["source_box"] = [round(float(v) / scale, 3) for v in floor["source_box"]]
-        stacked.append((floor, []))
+        stacked.append((floor, [f"{floor['name']} · {vision.LOST}"] if lost else []))
     notes = [
         "Ölçek en geniş katın dış sınırlarından hesaplandı. Genişliği ve kat sırasını doğrulayın.",
         "Yalnızca yatay ve dikey duvarlar okundu. Duvarları ve oda sınırlarını çizimle karşılaştırın.",
