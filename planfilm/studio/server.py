@@ -308,11 +308,17 @@ class Workspace:
     def setup(self):
         with self.lock:
             exe = self.blender()
+            known = self.blender_info
+        if exe and (known is None or known[1] != str(exe)):
+            # The first start of Blender can take seconds: ask outside the lock.
+            version = blender_version(exe)
+            known = version, str(exe)
+            if version:
+                self.blender_info = known
+        with self.lock:
             platform = fetch_blender.current_platform()
             entry = fetch_blender.MANIFEST.get(platform)
-            if exe and self.blender_info is None:
-                self.blender_info = blender_version(exe), str(exe)
-            version, path = self.blender_info or (None, None)
+            version, path = known if exe else (None, None)
             return dict(
                 token=self.setup_token,
                 active=self.active_download(),

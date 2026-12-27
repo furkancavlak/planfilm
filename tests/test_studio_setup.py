@@ -155,6 +155,33 @@ class SetupTests(unittest.TestCase):
         self.release.set()
         self.wait_for(lambda data: not data["active"])
 
+    def test_a_version_that_could_not_be_read_is_asked_again_without_the_lock(self):
+        self.exe.touch()
+
+        def slow(_):
+            self.assertFalse(self.ws.lock._is_owned())
+            return versions.pop(0)
+
+        versions = [None, "4.5.18"]
+        with patch.object(server, "blender_version", side_effect=slow):
+            self.assertIsNone(self.get_setup()["blender"]["version"])
+            self.assertEqual(self.get_setup()["blender"]["version"], "4.5.18")
+            self.assertEqual(self.get_setup()["blender"]["version"], "4.5.18")
+        self.assertEqual(versions, [])
+
+    def test_an_interrupted_material_write_can_be_tried_again(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "oak" / "color.jpg"
+            with patch.object(Path, "replace", side_effect=OSError("stopped")):
+                with self.assertRaises(OSError):
+                    fetch_materials.write_new(path, b"whole")
+            self.assertFalse(path.exists())
+            fetch_materials.write_new(path, b"whole")
+            self.assertEqual([p.name for p in path.parent.iterdir()], ["color.jpg"])
+            with self.assertRaises(FileExistsError):
+                fetch_materials.write_new(path, b"other")
+            self.assertEqual(path.read_bytes(), b"whole")
+
     def test_origin_token_json_and_package_are_checked(self):
         for kwargs in (
             {"origin": False}, {"origin": "http://elsewhere.invalid"}, {"token": "wrong"},

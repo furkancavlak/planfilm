@@ -13,6 +13,7 @@ Stone is a pale marble tile scan. The rug uses a curly pile fabric scan.
 import argparse
 import hashlib
 import json
+import os
 import sys
 from http.client import HTTPException
 from pathlib import Path
@@ -150,8 +151,12 @@ def entries(key):
 def write_new(path, raw):
     # Never replace existing or manually edited assets.
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("xb") as file:
-        file.write(raw)
+    # An interrupted write leaves only the .part file, which the next try writes again.
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_bytes(raw)
+    if path.exists():
+        raise FileExistsError(path)
+    part.replace(path)
 
 
 def ensure_file(path, url, size, digest, install):
