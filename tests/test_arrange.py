@@ -427,6 +427,15 @@ class SeenTests(unittest.TestCase):
             shots = edit._build_setups(plan, site, 2, slices, True, sunward)
             plaster = next(s for s in shots if s.title == "Sıva ve boya")
             self.assertEqual(plaster.eye0[0] < 0, left)
+        # Narrow windows in front, or none but at the back: the front is still the bright side.
+        small = [dict(level["openings"][1], offset=6), dict(level["openings"][0], wall=2, offset=1.5, width=0.7)]
+        back = dict(level["openings"][0], wall=0)
+        for openings in ([*small, back], [small[0], back]):
+            level["openings"] = openings
+            plan["tour"] = route._entrance(level, 0)
+            shots = edit._build_setups(plan, edit.Site(plan), 2, slices, True)
+            plaster = next(s for s in shots if s.title == "Sıva ve boya")
+            self.assertGreater(plaster.eye0[1], 6)
 
     def test_the_close_view_looks_at_the_front_of_the_sofa(self):
         from planfilm.camera import film_shots
