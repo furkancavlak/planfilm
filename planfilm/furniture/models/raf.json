@@ -1,0 +1,28 @@
+{
+ "id": "raf",
+ "name": "Tabak dolu duvar rafı",
+ "types": [
+  "wall_shelf"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/raf.glb",
+ "size_m": [
+  1.1,
+  0.268,
+  0.72
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "mount": "wall",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/raf.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-raf.glb",
+   "size": 641648,
+   "sha256": "cadceef8c4cffaefede4c00e6d405a836df6a862f587b807c40d5d6f91c84390"
+  }
+ ]
+}

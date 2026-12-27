@@ -61,6 +61,7 @@ PACKS = {
     "klasik": ("Klasik takım", "Koyu ceviz, kadife ve pirinç; gerçek kanepe, yemek takımı ve büfe."),
     "endustriyel": ("Endüstriyel loft", "Koyu ahşap, deri ve metal; gerçek kanepe, raf ve sarkıt lambalar."),
     "akdeniz": ("Akdeniz yazlık", "Koyu yeşil kanepe, kiremit tonları ve desenli halı; gerçek yemek masası ve bitkiler."),
+    "tasev": ("Taş ev", "Bütün odaları ve bahçeyi döşeyen takım: yeşil kanepe, ceviz, hasır ve kiremit tonları."),
 }
 
 

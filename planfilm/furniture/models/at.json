@@ -1,0 +1,27 @@
+{
+ "id": "at",
+ "name": "Sallanan at",
+ "types": [
+  "rocking_horse"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/at.glb",
+ "size_m": [
+  0.86,
+  0.328,
+  0.736
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/at.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-at.glb",
+   "size": 529412,
+   "sha256": "8279114100c3c13baa6292769be33f35b1cd4708c072284766a539af5c512f5e"
+  }
+ ]
+}

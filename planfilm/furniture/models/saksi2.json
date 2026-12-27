@@ -1,0 +1,27 @@
+{
+ "id": "saksi2",
+ "name": "Saksıda geniş yapraklı bitki",
+ "types": [
+  "garden_pot"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/saksi2.glb",
+ "size_m": [
+  0.701,
+  0.657,
+  0.841
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/potted_plant_02",
+ "files": [
+  {
+   "path": "tasev/saksi2.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-saksi2.glb",
+   "size": 3751804,
+   "sha256": "9f781b233fcbbe26791843701e40b1ba0b56c836e9e16f942856a061f8e77f3e"
+  }
+ ]
+}

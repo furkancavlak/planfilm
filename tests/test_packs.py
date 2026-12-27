@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class Format(unittest.TestCase):
     def test_shipped_packs_are_valid_and_named_after_their_file(self):
         names = packs.shipped()
-        self.assertEqual(set(names), {"iskandinav", "klasik", "endustriyel", "akdeniz"})
+        self.assertEqual(set(names), {"iskandinav", "klasik", "endustriyel", "akdeniz", "tasev"})
         for name in names:
             pack = packs.load({"pack": name})
             self.assertEqual(pack["id"], name)
@@ -67,8 +67,9 @@ class Records(unittest.TestCase):
         self.assertGreater(len(known), 30)
         for name, record in known.items():
             with self.subTest(model=name):
-                self.assertEqual(record["licence"], "CC0-1.0")
-                self.assertTrue(record["page"] and record["preview"])
+                self.assertIn(record["licence"], ("CC0-1.0", "MIT"))
+                # The stone house's own set has no thumbnails: Studio shows it as one choice.
+                self.assertTrue(record["page"] and (record.get("preview") or record["packs"] == ["tasev"]))
                 self.assertIn(record["file"], [row["path"] for row in record["files"]])
                 self.assertTrue(set(record["packs"]) <= set(packs.shipped()))
 

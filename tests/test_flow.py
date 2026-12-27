@@ -245,7 +245,7 @@ class Brief(unittest.TestCase):
         self.assertEqual(
             {k: v["label"] for k, v in cat.items()},
             {"iskandinav": "Sıcak modern", "klasik": "Klasik takım",
-             "endustriyel": "Endüstriyel loft", "akdeniz": "Akdeniz yazlık"},
+             "endustriyel": "Endüstriyel loft", "akdeniz": "Akdeniz yazlık", "tasev": "Taş ev"},
         )
         for value in cat.values():
             self.assertTrue(value["detail"].endswith("."))

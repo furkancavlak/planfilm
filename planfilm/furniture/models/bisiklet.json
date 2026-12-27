@@ -1,0 +1,32 @@
+{
+ "id": "bisiklet",
+ "name": "Sepetli eski bisiklet",
+ "types": [
+  "garden_bicycle"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/bisiklet.glb",
+ "size_m": [
+  1.75,
+  0.581,
+  1.081
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "tone": [
+  0.5,
+  1.15,
+  0.92
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/bisiklet.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-bisiklet.glb",
+   "size": 763488,
+   "sha256": "4994bcb8e7cbb7361e7fc72d11dab426a95c2507a9dae3384c06569e125d29c1"
+  }
+ ]
+}

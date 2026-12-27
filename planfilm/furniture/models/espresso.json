@@ -1,0 +1,27 @@
+{
+ "id": "espresso",
+ "name": "Espresso makinesi",
+ "types": [
+  "coffee_machine"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/espresso.glb",
+ "size_m": [
+  0.312,
+  0.357,
+  0.38
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/espresso.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-espresso.glb",
+   "size": 583932,
+   "sha256": "8ef5e452f027f56d394ffee55a6a9ecdf5b4958d65a133c69ed8ae8f3f4ae806"
+  }
+ ]
+}

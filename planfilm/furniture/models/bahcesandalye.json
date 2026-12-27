@@ -1,0 +1,27 @@
+{
+ "id": "bahcesandalye",
+ "name": "Katlanır bahçe sandalyesi",
+ "types": [
+  "garden_chair"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/bahcesandalye.glb",
+ "size_m": [
+  0.574,
+  0.661,
+  0.859
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+ "files": [
+  {
+   "path": "tasev/bahcesandalye.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-bahcesandalye.glb",
+   "size": 566576,
+   "sha256": "02c149a6483bc0e8be6632e1b64ca437202e6e0ce4c8de70a91622d53d1d1609"
+  }
+ ]
+}

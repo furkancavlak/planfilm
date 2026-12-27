@@ -1,0 +1,31 @@
+{
+ "id": "calismamasa",
+ "name": "Ceviz çalışma masası",
+ "types": [
+  "desk"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/calismamasa.glb",
+ "size_m": [
+  1.3,
+  0.6,
+  1.18
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "body": 0.8,
+ "top": 0.75,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/calismamasa.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-calismamasa.glb",
+   "size": 663176,
+   "sha256": "23501c7aae4e10488fb63538e0c7793b4c4304346e63a9ac677ecaf9d99b1f8a"
+  }
+ ]
+}

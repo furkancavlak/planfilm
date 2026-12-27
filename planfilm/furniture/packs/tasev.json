@@ -1,0 +1,303 @@
+{
+ "format": 1,
+ "id": "tasev",
+ "name": "Taş ev",
+ "code_style": "akdeniz",
+ "palette": {
+  "walnut": "8f6040",
+  "oak": "b98d62",
+  "ash": "d8c4a6",
+  "linen": "ede5d4",
+  "seat": "b4573a",
+  "velvet": "ae5a3a",
+  "blanket": "b9603f",
+  "rust": "cf8f3e",
+  "rug": "ac563c",
+  "stripe": "ecdfc6",
+  "brass": "8d7552",
+  "marble": "eadfcb",
+  "wall": "f8f6f1",
+  "ocean": "8b9a74",
+  "sage": "93a07f",
+  "sofa": "2d5040"
+ },
+ "finishes": {
+  "linen": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "seat": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "velvet": {
+   "scan": "velvet",
+   "tile_m": 0.3
+  },
+  "rug": {
+   "scan": "jacquard",
+   "tile_m": 0.9,
+   "figure": "dcb893"
+  },
+  "drapery": {
+   "scan": "linen",
+   "tile_m": 0.27
+  },
+  "sofa": {
+   "scan": "velvet",
+   "tile_m": 0.3
+  }
+ },
+ "scans": {
+  "linen": {
+   "color": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "tile_m": 0.2707,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "height": "polyhaven/rough_linen/rough_linen_disp_1k.jpg"
+  },
+  "velvet": {
+   "color": "polyhaven/velour_velvet/velour_velvet_diff_1k.jpg",
+   "tile_m": 0.2842,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/velour_velvet/velour_velvet_rough_1k.jpg",
+   "height": "polyhaven/velour_velvet/velour_velvet_disp_1k.jpg"
+  },
+  "jacquard": {
+   "color": "polyhaven/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "tile_m": 0.2529,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "height": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg"
+  }
+ },
+ "slots": {
+  "dining_table": [
+   "yemekmasa",
+   "wooden_table_02"
+  ]
+ },
+ "rooms": "full",
+ "files": [
+  {
+   "path": "polyhaven/rough_linen/rough_linen_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+   "size": 835801,
+   "sha256": "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg",
+   "size": 1083725,
+   "sha256": "734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/rough_linen/rough_linen_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_disp_1k.jpg",
+   "size": 882066,
+   "sha256": "38b1cd43b45e5ef0c09df779787ef18a6bcf3c7665f78c7d698d755f5305ac65",
+   "page": "https://polyhaven.com/a/rough_linen"
+  },
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_diff_1k.jpg",
+   "size": 735556,
+   "sha256": "e6e92d808b3456deb892ff17905f3b44717fcfbcbce9fcf03ad7abcabda799df",
+   "page": "https://polyhaven.com/a/velour_velvet"
+  },
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_rough_1k.jpg",
+   "size": 943960,
+   "sha256": "82b6f22e9a225af76dc8960dab3ed4a936ad8a8061e9272137c3367af2970952",
+   "page": "https://polyhaven.com/a/velour_velvet"
+  },
+  {
+   "path": "polyhaven/velour_velvet/velour_velvet_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/velour_velvet/velour_velvet_disp_1k.jpg",
+   "size": 538411,
+   "sha256": "57976a3b9cf2106400e440fb9d5bf2940a45bb3bdd8a547007baad8c4920d04c",
+   "page": "https://polyhaven.com/a/velour_velvet"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_diff_1k.jpg",
+   "size": 1338234,
+   "sha256": "4534bf28534ebd8f24544c389a76f42630bca7621ae55feabbb8da32f98e6bf4",
+   "page": "https://polyhaven.com/a/floral_jacquard"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_rough_1k.jpg",
+   "size": 1283819,
+   "sha256": "08070e242615135bc2420e3859659a5533325cb07c78a9decffe3e0373ec6ef7",
+   "page": "https://polyhaven.com/a/floral_jacquard"
+  },
+  {
+   "path": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floral_jacquard/floral_jacquard_disp_1k.jpg",
+   "size": 1119093,
+   "sha256": "a00b483d3bb86634caf8ff53ccc6639c0e7fb5bfef70fc8c13d3a59c0ffa957b",
+   "page": "https://polyhaven.com/a/floral_jacquard"
+  },
+  {
+   "path": "tasev/doku/cini-krem.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cini-krem.jpg",
+   "size": 249704,
+   "sha256": "8357f362afc372531e4c5f7635e3583ff6d9a3dba7dce36afb6045d07183f1e5",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/cini-yesil.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cini-yesil.jpg",
+   "size": 377432,
+   "sha256": "7de10e94cc85fa60b0028578fdaf1354d75b4631907028ac5d05a896e1d565c1",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-banyo.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-banyo.jpg",
+   "size": 440298,
+   "sha256": "9f7d2b4e46b55d7ada7032fe4e8582115479ef61e2b8c853fce36dd7b2b10ccb",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-cocuk.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-cocuk.jpg",
+   "size": 547443,
+   "sha256": "6048eb4aee045ff3b45d4ba4ff7356ceb67163e9dd2dce77ee3b58ec674feabe",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-ebeveyn.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-ebeveyn.jpg",
+   "size": 506398,
+   "sha256": "9d0513f3b30a37a6ae9ab582946b833dc97fddd0529c8ab3ed04fdd8ed40bd63",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-giris.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-giris.jpg",
+   "size": 701829,
+   "sha256": "bb4b1ff3d02d5dec0308aa7c536c6d52f256ae507503ebf5cd0fa796be472c1c",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-misafir.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-misafir.jpg",
+   "size": 594855,
+   "sha256": "f21fbae2be5260c56a59d36932436ee3d5bc80e7dd62868c820d330df8d9e886",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-salon.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-salon.jpg",
+   "size": 612896,
+   "sha256": "88543645ceecb352bd19684bc66b1b91b10021c49d57d3b95972aa7ee9f40a74",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/h-yolluk.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-h-yolluk.jpg",
+   "size": 204702,
+   "sha256": "29fdec9e084e7969eae225892c395da8f808dbd7a4ffe6e37f77cd5da36be4ec",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t1.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t1.jpg",
+   "size": 424483,
+   "sha256": "34214ede4b8a4301e3d1bd457377b58af7ba135704f823483c8269f8f54f925f",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t10.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t10.jpg",
+   "size": 406514,
+   "sha256": "9f732d2fed87c6f0c1b586c5c5200c190dbf35fca721a6fe533ea42a54e83a6f",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t2.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t2.jpg",
+   "size": 487982,
+   "sha256": "9488e7791d58b7e96ad787fb9c93ff877aaf4b1e36777812877e20a7f477dd2e",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t3.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t3.jpg",
+   "size": 409835,
+   "sha256": "4e1e31c87c6de14db28cac8ca6f7436aa9345345adb848d2959524acbe2cc457",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t4.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t4.jpg",
+   "size": 327276,
+   "sha256": "432ebe86f71ae83603433bd1d1ad85f716e67dd3fd79c21d9dbadeb042c2d047",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t5.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t5.jpg",
+   "size": 490518,
+   "sha256": "6f3da1e33f3f4b4d7f21192fa404a0cba0bfe36db07b85b9ff1b12acbbe8e4aa",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t6.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t6.jpg",
+   "size": 348342,
+   "sha256": "27dc258506aaf59dd045328d40badeb112529096de1671da015c70f488c228ee",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t7.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t7.jpg",
+   "size": 427209,
+   "sha256": "8fd889567e5687e8863716e4c665402f1c09e405f5bce7baaff2f91db68f5ba8",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t8.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t8.jpg",
+   "size": 400568,
+   "sha256": "bddcfe35328b6c0b856e578088ba04c95460b926dc3afcc876cbf958f495f790",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "tasev/doku/t9.jpg",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-t9.jpg",
+   "size": 438411,
+   "sha256": "2c58729b5579522fe0dbcdde9e31893694f3792654f68852815149f9b524e133",
+   "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  }
+ ],
+ "images": {
+  "cini-krem": "tasev/doku/cini-krem.jpg",
+  "cini-yesil": "tasev/doku/cini-yesil.jpg",
+  "h-banyo": "tasev/doku/h-banyo.jpg",
+  "h-cocuk": "tasev/doku/h-cocuk.jpg",
+  "h-ebeveyn": "tasev/doku/h-ebeveyn.jpg",
+  "h-giris": "tasev/doku/h-giris.jpg",
+  "h-misafir": "tasev/doku/h-misafir.jpg",
+  "h-salon": "tasev/doku/h-salon.jpg",
+  "h-yolluk": "tasev/doku/h-yolluk.jpg",
+  "t1": "tasev/doku/t1.jpg",
+  "t10": "tasev/doku/t10.jpg",
+  "t2": "tasev/doku/t2.jpg",
+  "t3": "tasev/doku/t3.jpg",
+  "t4": "tasev/doku/t4.jpg",
+  "t5": "tasev/doku/t5.jpg",
+  "t6": "tasev/doku/t6.jpg",
+  "t7": "tasev/doku/t7.jpg",
+  "t8": "tasev/doku/t8.jpg",
+  "t9": "tasev/doku/t9.jpg"
+ }
+}

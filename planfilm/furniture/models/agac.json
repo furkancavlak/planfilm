@@ -1,0 +1,28 @@
+{
+ "id": "agac",
+ "name": "Keman yapraklı incir",
+ "types": [
+  "tree",
+  "plant"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/agac.glb",
+ "size_m": [
+  0.801,
+  0.699,
+  1.9
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/agac.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-agac.glb",
+   "size": 578652,
+   "sha256": "cf71a0fe38a6640d662e978d3f24458298d6cc238efc32705f23a758f4ae3166"
+  }
+ ]
+}

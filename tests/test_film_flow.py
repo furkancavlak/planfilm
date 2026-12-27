@@ -339,7 +339,8 @@ class Pack(unittest.TestCase):
             film_pack._check(row["url"])
             film_pack.target(row["path"])
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
-            self.assertTrue(row["page"].startswith("https://polyhaven.com/a/"), row["page"])
+            theirs, ours = "https://polyhaven.com/a/", "https://github.com/furkancavlak/planfilm/releases/tag/"
+            self.assertTrue(row["page"].startswith((theirs, ours)), row["page"])
 
     def test_one_download_serves_every_choice_and_one_model_is_its_own(self):
         every = {f["path"] for f in film_pack.listing()["files"]}
@@ -354,9 +355,38 @@ class Pack(unittest.TestCase):
         for path in ("assets/../x", "other/x", "assets/", "assets//x", "x"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 film_pack.target(path)
-        for url in ("http://dl.polyhaven.org/a", "https://example.com/a", "file:///c:/a"):
+        releases = "github.com/furkancavlak/planfilm/releases/download/"
+        film_pack._check(f"https://{releases}v1/a.glb")
+        for url in ("http://dl.polyhaven.org/a", "https://example.com/a", "file:///c:/a", f"http://{releases}v1/a",
+                    "https://github.com/someone/planfilm/releases/download/v1/a", f"https://{releases}../../a",
+                    "https://release-assets.githubusercontent.com/a"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 film_pack._check(url)
+
+    def test_a_redirect_stays_with_the_two_sources(self):
+        from urllib.request import Request
+
+        start = Request("https://github.com/furkancavlak/planfilm/releases/download/v1/a.glb")
+        follow = lambda url: film_pack._SameHost().redirect_request(start, None, 302, "Found", {}, url)
+        self.assertEqual(follow("https://release-assets.githubusercontent.com/a?x=1").host,
+                         "release-assets.githubusercontent.com")
+        for url in ("http://release-assets.githubusercontent.com/a", "https://example.com/a"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                follow(url)
+
+    def test_the_stone_house_set_comes_with_the_download(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+                os.environ, PLANFILM_FURNITURE=tmp + "/own", PLANFILM_ASSETS=tmp + "/a"):
+            self.assertEqual(film_style.pack("tasev"), "akdeniz")
+            pack = packs.load({"pack": "tasev"})
+            listed = {f["path"] for f in film_pack.listing()["files"]}
+            needed = {spec["file"] for spec in pack["assets"].values()} | set(pack["images"].values())
+            self.assertLessEqual({"assets/" + name for name in needed}, listed)
+            for spec in pack["assets"].values():
+                path = Path(tmp, "a", spec["file"])
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"x")
+            self.assertEqual(film_style.pack("tasev"), "tasev")
 
     def fake(self, tmp, raw, digest=None):
         data = dict(
@@ -413,7 +443,7 @@ class Board(unittest.TestCase):
         rows = quality_board.cases()
         self.assertEqual(len({r[0] for r in rows}), 12)
         self.assertEqual({r[2] for r in rows}, set(facades.CHARACTERS))
-        self.assertEqual({r[3] for r in rows}, set(packs.shipped()))
+        self.assertEqual({r[3] for r in rows}, set(packs.shipped()) - {"tasev"})
         for _, _, facade, pack, garden, subject in rows:
             plan = quality_board.dressed(AVLU, facade, pack, garden)
             agents.validate(plan)

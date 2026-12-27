@@ -1,0 +1,37 @@
+{
+ "id": "evye",
+ "name": "Çiftlik evyeli dolap",
+ "types": [
+  "sink_unit"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/evye.glb",
+ "size_m": [
+  1.2,
+  0.62,
+  1.22
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "body": 0.85,
+ "top": 0.843,
+ "counter": [
+  0.843,
+  0.008,
+  0.007
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/evye.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-evye.glb",
+   "size": 545416,
+   "sha256": "02f903b7a84ac38994b408a2b5affc0a9a7cc9d6853d999990b300f65fb9ee1d"
+  }
+ ]
+}

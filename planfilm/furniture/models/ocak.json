@@ -1,0 +1,30 @@
+{
+ "id": "ocak",
+ "name": "Krem ocak ve fırın",
+ "types": [
+  "range"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/ocak.glb",
+ "size_m": [
+  0.9,
+  0.629,
+  0.95
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/ocak.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-ocak.glb",
+   "size": 735264,
+   "sha256": "ee68d3f85fdc18a7b420d1ea542b93a884ba07a9c6843ec1feb7b8dff305906e"
+  }
+ ]
+}

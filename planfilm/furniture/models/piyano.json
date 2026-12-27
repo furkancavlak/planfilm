@@ -1,0 +1,30 @@
+{
+ "id": "piyano",
+ "name": "Ceviz duvar piyanosu",
+ "types": [
+  "piano"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/piyano.glb",
+ "size_m": [
+  1.46,
+  0.98,
+  1.2
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.3,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/piyano.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-piyano.glb",
+   "size": 678576,
+   "sha256": "1128c25c79fc5e858b98b73804a017ad75f4b9052fc197f9b1ba293f3f6f8bf0"
+  }
+ ]
+}

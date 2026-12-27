@@ -1,0 +1,28 @@
+{
+ "id": "bank",
+ "name": "Yatak ucu bankı",
+ "types": [
+  "bench"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/bank.glb",
+ "size_m": [
+  1.2,
+  0.42,
+  0.46
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "top": 0.46,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/bank.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-bank.glb",
+   "size": 771912,
+   "sha256": "694da6fdd36ce3ae8c724de57e342be39d65b6e8581761308efd23303e401cc1"
+  }
+ ]
+}

@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ from planfilm import film_style
 from planfilm.agents import brief
 from planfilm.agents.contract import ROOT, read_plan, validate
 from planfilm.camera import edit
+from planfilm.furniture import packs
 from planfilm.engine import EDIT_QUALITIES, TOUR_QUALITIES, tour_options
 from planfilm.landscape import yard
 from planfilm.studio.server import EXAMPLE, STATIC
@@ -35,13 +37,21 @@ class Own(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.dict(os.environ, PLANFILM_FURNITURE=str(self.folder / "furniture"),
                                      PLANFILM_ASSETS=str(self.folder / "assets")))
+        # The shipped set for whole rooms has its own test; these write a smaller one.
+        for kind, source in (("packs", packs.FOLDER), ("models", packs.MODELS)):
+            target = self.folder / "shipped" / kind
+            target.mkdir(parents=True)
+            for path in source.glob("*.json"):
+                if path.stem != "tasev" and '"tasev"' not in path.read_text(encoding="utf-8"):
+                    shutil.copyfile(path, target / path.name)
+            self.enterContext(patch.object(packs, "FOLDER" if kind == "packs" else "MODELS", target))
         self.plan = read_plan(EXAMPLE)
 
     def full_set(self):
-        packs, models, files = (self.folder / n for n in ("furniture/packs", "furniture/models", "assets/x"))
-        for folder in (packs, models, files):
+        sets, models, files = (self.folder / n for n in ("furniture/packs", "furniture/models", "assets/x"))
+        for folder in (sets, models, files):
             folder.mkdir(parents=True)
-        (packs / "tasev.json").write_text(json.dumps(
+        (sets / "tasev.json").write_text(json.dumps(
             dict(format=1, id="tasev", name="Taş ev", code_style="akdeniz", rooms="full")), encoding="utf-8")
         for name, (kind, size) in MODELS.items():
             (files / f"{name}.glb").write_bytes(b"glb")

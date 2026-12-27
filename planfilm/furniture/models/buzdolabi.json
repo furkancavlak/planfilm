@@ -1,0 +1,30 @@
+{
+ "id": "buzdolabi",
+ "name": "Krem retro buzdolabı",
+ "types": [
+  "fridge"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/buzdolabi.glb",
+ "size_m": [
+  0.7,
+  0.68,
+  1.86
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/buzdolabi.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-buzdolabi.glb",
+   "size": 342828,
+   "sha256": "d66bfd7ea934eb6b8dcef5b03e0974ae96df9df6067dc8d046c69550228a6040"
+  }
+ ]
+}

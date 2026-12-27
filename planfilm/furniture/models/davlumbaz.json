@@ -1,0 +1,28 @@
+{
+ "id": "davlumbaz",
+ "name": "Meşe bantlı davlumbaz",
+ "types": [
+  "hood"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/davlumbaz.glb",
+ "size_m": [
+  0.95,
+  0.519,
+  1.1
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "mount": "wall",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/davlumbaz.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-davlumbaz.glb",
+   "size": 481860,
+   "sha256": "6851e667a61421932631dc52b8de228b49a970bc9938ce70868900d28200d29f"
+  }
+ ]
+}

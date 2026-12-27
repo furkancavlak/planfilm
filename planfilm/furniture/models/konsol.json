@@ -1,0 +1,28 @@
+{
+ "id": "konsol",
+ "name": "Dolu konsol",
+ "types": [
+  "console"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/konsol.glb",
+ "size_m": [
+  1.5,
+  0.34,
+  1.22
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "gap": 9,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/konsol.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-konsol.glb",
+   "size": 906000,
+   "sha256": "4de9cd64cad3de38bcac794189e12e3452778d4dd41db87ad3c45d46f0326bb9"
+  }
+ ]
+}

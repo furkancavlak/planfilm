@@ -1,0 +1,35 @@
+{
+ "id": "cekmece",
+ "name": "Dolu çekmeceli tezgâh",
+ "types": [
+  "drawer_unit"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/cekmece.glb",
+ "size_m": [
+  0.8,
+  0.62,
+  1.24
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "body": 0.921,
+ "counter": [
+  0.912,
+  0.023,
+  0.009
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/cekmece.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cekmece.glb",
+   "size": 651960,
+   "sha256": "9081f37af38657e9043b33b5e47325e0b4c3cfa26142b70d8eaf808c4fea68b5"
+  }
+ ]
+}

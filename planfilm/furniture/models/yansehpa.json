@@ -1,0 +1,28 @@
+{
+ "id": "yansehpa",
+ "name": "Mermer yan sehpa",
+ "types": [
+  "side_table"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/yansehpa.glb",
+ "size_m": [
+  0.42,
+  0.42,
+  0.54
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "top": 0.54,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/yansehpa.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-yansehpa.glb",
+   "size": 563288,
+   "sha256": "86774206f650ad9d58fe349e5ac3cf9618a8a8dfbea7fe22dc7bc57a4feef705"
+  }
+ ]
+}

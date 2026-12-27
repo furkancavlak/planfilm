@@ -28,6 +28,7 @@
   {"saved": {"pack": "endustriyel"}, "film": {"facade": "modern", "environment": null, "furnishing": null, "pack": "endustriyel"}},
   {"saved": {"pack": "iskandinav"}, "film": {"facade": "modern", "environment": null, "furnishing": null, "pack": "iskandinav"}},
   {"saved": {"pack": "klasik"}, "film": {"facade": "modern", "environment": null, "furnishing": null, "pack": "klasik"}},
+  {"saved": {"pack": "tasev"}, "film": {"facade": "modern", "environment": null, "furnishing": null, "pack": "tasev"}},
   {"saved": {"film": "tasev"}, "film": {"facade": "modern", "environment": null, "furnishing": null, "pack": "iskandinav"}},
   {"saved": {"look": {"facade": "bodrum"}, "environment": "japon", "furnishing": "retro"}, "film": {"facade": "bodrum", "environment": "japon", "furnishing": "retro", "pack": null}}
 ]

@@ -1,0 +1,32 @@
+{
+ "id": "kopek",
+ "name": "Uzanan golden köpek",
+ "types": [
+  "garden_dog"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/kopek.glb",
+ "size_m": [
+  0.568,
+  1.08,
+  0.551
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "tone": [
+  0.5,
+  1.28,
+  0.84
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/kopek.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-kopek.glb",
+   "size": 463352,
+   "sha256": "309f56841a388dbc080c8e551fc0f51d4256602f7bbdca04556767e49bce4178"
+  }
+ ]
+}

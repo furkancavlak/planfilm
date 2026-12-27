@@ -1,0 +1,31 @@
+{
+ "id": "cekmece2",
+ "name": "Çekmeceli dolap",
+ "types": [
+  "chest"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/cekmece2.glb",
+ "size_m": [
+  0.8,
+  0.62,
+  0.921
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.5,
+ "use": true,
+ "top": 0.921,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/cekmece2.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cekmece2.glb",
+   "size": 598376,
+   "sha256": "f502b1d67e24f582659b7442a8ad37f88fc8753771bb2584abc2ff7441667a9f"
+  }
+ ]
+}

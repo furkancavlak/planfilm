@@ -1,0 +1,27 @@
+{
+ "id": "saksi1",
+ "name": "Saksıda büyük bitki",
+ "types": [
+  "garden_pot"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/saksi1.glb",
+ "size_m": [
+  0.587,
+  0.634,
+  1.35
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/potted_plant_01",
+ "files": [
+  {
+   "path": "tasev/saksi1.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-saksi1.glb",
+   "size": 7258568,
+   "sha256": "df55757d63b75f66db256e0856bbb8f852b1d8b753d35b857bc2e37ded9add25"
+  }
+ ]
+}

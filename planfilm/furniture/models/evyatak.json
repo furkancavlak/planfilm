@@ -1,0 +1,30 @@
+{
+ "id": "evyatak",
+ "name": "Ev biçimli çocuk yatağı",
+ "types": [
+  "child_bed"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/evyatak.glb",
+ "size_m": [
+  1.0,
+  1.96,
+  1.62
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.4,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/evyatak.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-evyatak.glb",
+   "size": 487784,
+   "sha256": "9cb40e75f45db75e0b9a97b9efe0efd861dc2aa99ac1afedabc4c24b1c64b696"
+  }
+ ]
+}

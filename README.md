@@ -121,7 +121,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | Python 3.11 or newer | The Windows launcher offers to install Python 3.12 if none is found. |
 | Blender 4.5 LTS | Needed for pictures and films, not for editing the plan. `python install.py --blender` downloads it into the project folder: about 400 MB, about 1.5 GB on disk, no admin rights. |
 | A graphics card | Optional. Without a supported GPU, Blender renders on the CPU, only slower. |
-| Film pack | Free (CC0) stone, tile, fabric and furniture for the film. The launcher asks once; Studio also has a button for it, or run `python install.py --film-pack`. |
+| Film pack | Free stone, tile, fabric and furniture for the film, with the whole set of the stone house (about 190 MB). The launcher asks once; Studio also has a button for it, or run `python install.py --film-pack`. |
 | Material pack | Optional. `python install.py --materials` adds the CC0 textures (about 71 MB). |
 
 | If this happens | Do this |
@@ -193,6 +193,7 @@ Questions go to [Discussions](https://github.com/furkancavlak/planfilm/discussio
 PlanFilm is MIT licensed: you may use, change and share it, also for paid work, as long as the copyright line and licence text stay in the copies. It was made by Furkan Cavlak, who shares his work on [YouTube](https://www.youtube.com/@furkancavlak).
 
 - Textures, panoramas and models come from [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) under CC0. They are downloaded on request into `local/` and are not part of this repository.
+- The stone house's own furniture, garden pieces, rugs, paintings and tiles are MIT like the program: use, change and share them. Furkan Cavlak made the models with [Tripo Studio](https://studio.tripo3d.ai/) from product pictures drawn by an AI image tool; the rugs, paintings and tiles are AI-made pictures too. Five pieces of the set are Poly Haven models (CC0). Every record in `planfilm/furniture/models/` names its source and licence.
 - The roof shapes use a straight skeleton ported from Max Zhao's [gingerplan](https://github.com/mzhao1599/gingerplan) (MIT); the notice is in `planfilm/roofs.py`.
 - Rendering is done by [Blender](https://www.blender.org/), which you install separately.
 

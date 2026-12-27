@@ -1,0 +1,27 @@
+{
+ "id": "gitar",
+ "name": "Akustik gitar",
+ "types": [
+  "guitar"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/gitar.glb",
+ "size_m": [
+  0.375,
+  0.298,
+  1.05
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/gitar.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-gitar.glb",
+   "size": 499252,
+   "sha256": "99313ac157866ee843e11441b1485fcd956bbf0b7887a8f0a956402ecaec5722"
+  }
+ ]
+}

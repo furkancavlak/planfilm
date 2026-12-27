@@ -1,0 +1,27 @@
+{
+ "id": "sandalye",
+ "name": "Kiremit kadife sandalye",
+ "types": [
+  "dining_chair"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sandalye.glb",
+ "size_m": [
+  0.52,
+  0.55,
+  0.8
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/sandalye.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sandalye.glb",
+   "size": 445880,
+   "sha256": "3b8a1c642f4d62e83a94edc474a1a5e6196c4a289e5358aefbeeff7a6894adfb"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "id": "kedi",
+ "name": "Uyuyan kedi",
+ "types": [
+  "cat"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/kedi.glb",
+ "size_m": [
+  0.44,
+  0.41,
+  0.225
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/kedi.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-kedi.glb",
+   "size": 984752,
+   "sha256": "601a4997e6f5e76667365efc3ed7126f692b41fc04da2ae4a74b0627242f0ae3"
+  }
+ ]
+}

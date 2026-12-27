@@ -1,0 +1,30 @@
+{
+ "id": "yatak",
+ "name": "Kanallı başlıklı yatak",
+ "types": [
+  "double_bed"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/yatak.glb",
+ "size_m": [
+  1.72,
+  2.15,
+  1.12
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.4,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/yatak.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-yatak.glb",
+   "size": 970976,
+   "sha256": "628dce0851dad6705f19b077c2fc3e5fcb10922baa2b70df63e2b532232cd88a"
+  }
+ ]
+}
