@@ -2,7 +2,7 @@
 
     python tools/readme/check_links.py [file.md ...]
 
-Default files: README.md, README.tr.md, docs/kullanim.md. Checks markdown links,
+Default files: README.md, README.tr.md, docs/manual.md, docs/kullanim.md. Checks markdown links,
 markdown images and HTML src/href attributes; skips web addresses and fenced
 code. A #fragment is checked against the headings of the target markdown file,
 slugged the way GitHub does it.
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT = ["README.md", "README.tr.md", "docs/kullanim.md"]
+DEFAULT = ["README.md", "README.tr.md", "docs/manual.md", "docs/kullanim.md"]
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|(?:src|href)=\"([^\"]+)\"")
 
 
