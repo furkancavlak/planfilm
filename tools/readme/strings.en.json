@@ -9,7 +9,9 @@
   "hero.h1b": "to walkthrough film",
   "hero.sub1": "Upload a drawing. Get a furnished home and a film that walks through it.",
   "hero.sub2": "Everything runs on your own computer.",
-  "hero.tag": "Living room and open kitchen",
+
+  "studio.garden": "Studio · Garden choices",
+  "studio.editor": "Studio · Plan editor",
 
   "btn.kur": "Install with your agent",
   "btn.video": "Watch the video",
@@ -23,7 +25,6 @@
   "agent.p2": "Packages installed",
   "agent.p3": "Blender checked",
   "agent.p4": "Studio started",
-  "agent.shot": "Example home",
   "agent.e1": "1 · Paste",
   "agent.d1": "Paste it to your agent",
   "agent.e2": "2 · Setup",

@@ -9,7 +9,9 @@
   "hero.h1b": "yürüyüş filmine",
   "hero.sub1": "Çizimi yükle, döşenmiş evini ve içinde gezen filmini al.",
   "hero.sub2": "Hepsi kendi bilgisayarında çalışır.",
-  "hero.tag": "Salon ve açık mutfak",
+
+  "studio.garden": "STUDIO · Bahçe seçimi",
+  "studio.editor": "STUDIO · Plan düzenleyici",
 
   "btn.kur": "Ajanınla kur",
   "btn.video": "Videoyu izle",
@@ -23,12 +25,11 @@
   "agent.p2": "Paketler kuruldu",
   "agent.p3": "Blender'a bakıldı",
   "agent.p4": "Studio açıldı",
-  "agent.shot": "Örnek ev",
   "agent.e1": "1 · Yapıştır",
   "agent.d1": "Cümleyi ajanına ver",
   "agent.e2": "2 · Kurulum",
   "agent.d2": "Ajan gerekeni kurar",
-  "agent.e3": "3 · Studio",
+  "agent.e3": "3 · STUDIO",
   "agent.d3": "Tarayıcında açılır",
 
   "flow.e1": "1 · Plan",

@@ -2,8 +2,7 @@
    --teal #11685e (the .primary button), focus ring #50ad9c (accent on dark),
    ink #223736 and toast #183c38 (deepened into the card surface),
    stone #f5f6f3 (text), the 18px dot grid of the plan stage.
-   Panels are 800 CSS px wide and rendered at 2x; GitHub on a phone shows them at
-   about 45 %, so body text inside a panel is never smaller than 15px. */
+   Panels render at 2x. Step cards use a stacked 420 CSS px layout on phones. */
 :root{
   --card:#0d1917;
   --card-top:#132420;
@@ -37,6 +36,9 @@ body{width:max-content}
 .card::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,transparent 0,var(--card) 92%);opacity:.55}
 .card>*{position:relative}
+.mobile .card{width:420px}
+.mobile .head{align-items:flex-start;flex-direction:column;gap:3px}
+.mobile .eyebrow,.mobile .head .count{font-size:16px}
 
 .mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.5px}
 .mark svg{color:var(--accent);width:25px;height:27px}
@@ -58,6 +60,13 @@ body{width:max-content}
   background:radial-gradient(closest-side,#50ad9c66,#11685e33 55%,transparent)}
 .tile{border-radius:12px;background:#ffffff06;box-shadow:inset 0 0 0 1px var(--edge)}
 .mono{font-family:var(--mono)}
+
+/* Crop a 2x screenshot using its original CSS-pixel coordinates. */
+.screen{position:relative;overflow:hidden;aspect-ratio:var(--crop-w)/var(--crop-h)}
+.screen img{position:absolute;display:block;max-width:none;height:auto;object-fit:initial;
+  width:calc(100% * var(--shot-w) / var(--crop-w));
+  left:calc(-100% * var(--crop-x) / var(--crop-w));
+  top:calc(-100% * var(--crop-y) / var(--crop-h))}
 
 /* Layer modes, see mode.js */
 body.layer *{visibility:hidden}

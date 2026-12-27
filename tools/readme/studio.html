@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+<style>
+.studio{padding:22px 24px;display:grid;gap:20px}
+figure{display:grid;gap:8px;justify-items:center}
+figcaption{width:100%;padding:0 2px}
+figure:first-child figcaption{max-width:478px}
+.garden{width:100%;max-width:478px;--shot-w:1280;
+  --crop-x:738;--crop-y:229;--crop-w:478;--crop-h:333}
+/* The description wraps in English, so the seating row ends lower down. */
+:lang(tr) .garden{--crop-h:294}
+.editor{width:100%;--shot-w:1440;
+  --crop-x:12;--crop-y:77;--crop-w:1078;--crop-h:785}
+</style>
+</head>
+<body>
+<div class="card studio">
+  <figure>
+    <figcaption class="eyebrow" data-s="studio.garden"></figcaption>
+    <div class="frame screen garden"><img data-shot="3-garden" alt=""></div>
+  </figure>
+  <figure>
+    <figcaption class="eyebrow" data-s="studio.editor"></figcaption>
+    <div class="frame screen editor"><img data-shot="5-editor" alt=""></div>
+  </figure>
+</div>
+<script src="mode.js"></script>
+</body>
+</html>
