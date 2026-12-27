@@ -7,9 +7,8 @@ the markup contract, the local default, consent and the HTML-injection boundary.
 import re
 import unittest
 from html.parser import HTMLParser
-from pathlib import Path
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+from web_source import read
 # Elements created by flow.js itself rather than present in flow.html.
 DYNAMIC_IDS = {"variant", "layout", "windows", "passages"}
 STAGES = ("architecture", "width", "design", "draft", "critic", "revision")
@@ -45,14 +44,15 @@ class Markup(HTMLParser):
             self.text.append(data)
 
 
-def read(name):
-    return (WEB / name).read_text(encoding="utf-8")
-
-
 def block(js, start):
     """Source from ``start`` to the first closing brace at column 0."""
     begin = js.index(start)
     return js[begin : js.index("\n}\n", begin) + 2]
+
+
+def oneline(source):
+    # Ignore JS line wrapping while preserving the text inside each literal.
+    return re.sub(r"\n[ \t]*", "", source)
 
 
 class FlowPage(unittest.TestCase):
@@ -109,7 +109,8 @@ class FlowPage(unittest.TestCase):
         self.assertIn('id="privacy">Planın bu bilgisayarda işlenir.<', self.html)
         account = block(self.js, "function aiAccount(")
         self.assertIn(
-            "'Plan bu bilgisayarda işlenir · onayınla çizim, yazdığın istek, plan özeti ve Blender kareleri '+AI[p]+' hesabına gider.'",
+            "t('Plan bu bilgisayarda işlenir · onayınla çizim, yazdığın istek, plan özeti ve "
+            "Blender kareleri {provider} hesabına gider.',{provider:AI[p]})",
             account,
         )
         self.assertIn("'Planın bu bilgisayarda işlenir.'", account)
@@ -127,7 +128,7 @@ class FlowPage(unittest.TestCase):
         account = block(self.js, "function aiAccount(")
         self.assertIn("$('aiLogin').hidden=!installed", account)
         self.assertIn("'Başka hesapla giriş yap'", account)
-        self.assertIn("'Oturum açık · '+AI[p]", account)
+        self.assertIn("t('Oturum açık · {provider}',{provider:AI[p]})", account)
         for secret in ("password", "apiKey", "api_key", "Authorization", "localStorage"):
             self.assertNotIn(secret, self.js)
 
@@ -163,7 +164,7 @@ class FlowPage(unittest.TestCase):
             'data:image/png;base64,AA" onerror="x',
         ):
             self.assertIsNone(pattern.fullmatch(bad), bad)
-        self.assertRegex(self.js, r"import \{draw,mediaURL,pngData[\w,]*\} from './plan\.js'")
+        self.assertRegex(self.js, r"import \{draw,mediaURL,pngData[\w,\s]*\} from './plan\.js'")
         self.assertIn("const aiPreview=r=>!!pngData(r.preview)", self.js)
         self.assertIn("if(aiPreview(r)){", block(self.js, "function aiProposal("))
 
@@ -179,9 +180,9 @@ class FlowPage(unittest.TestCase):
         ):
             self.assertIn(call, self.js)
         for stage in STAGES:
-            self.assertRegex(self.js, rf"\b{stage}:'")
+            self.assertRegex(self.js, rf"\b{stage}:\s*'")
         for stage in TERMINAL:
-            self.assertIn(stage + ":'", self.js)
+            self.assertIn(stage + ":'", oneline(self.js))
 
     def test_unused_stages_are_never_marked_done(self):
         ran = block(self.js, "function aiRan(")
@@ -291,10 +292,14 @@ class FlowPage(unittest.TestCase):
 
     def test_three_model_providers(self):
         self.assertIn(
-            "const AI={claude:'Claude Code · Opus 5.5',codex:'Codex · Astra 6.3',fable:'Claude Code · Fable 5.2'}",
-            self.js,
+            "const AI=labels({claude:'Claude Code · Opus 5.5',codex:'Codex · Astra 6.3',"
+            "fable:'Claude Code · Fable 5.2'})",
+            oneline(self.js),
         )
-        self.assertIn("aiModel={claude:'Opus 5.5',codex:'Astra 6.3',fable:'Fable 5.2'}", self.js)
+        self.assertIn(
+            "aiModel=labels({claude:'Opus 5.5',codex:'Astra 6.3',fable:'Fable 5.2'})",
+            oneline(self.js),
+        )
         # Fable is served through Claude Code: same name and setup guidance.
         self.assertIn("aiGuides.fable=aiGuides.claude", self.js)
         self.assertIn("const aiName=p=>p==='codex'?'Codex':'Claude Code'", self.js)
@@ -328,7 +333,7 @@ class FlowPage(unittest.TestCase):
         order = [self.html.index(f'id="{i}"') for i in ("lookWalls", "lookFacade", "lookLight")]
         self.assertEqual(order, sorted(order))
         scene = read("scene.js")
-        self.assertIn("['facade','lookFacade','Cephe']", scene)
+        self.assertIn("['facade','lookFacade','Cephe']", oneline(scene))
         # Three swatches (roof, wall, accent) and the detail as a tooltip.
         self.assertIn("key==='facade'&&Array.isArray(tones)", scene)
         self.assertIn(".slice(0,3)", scene)
@@ -353,7 +358,7 @@ class FlowPage(unittest.TestCase):
         self.assertIn("line('Cephe',facade)", review)
         self.assertIn("line('Açılış',opening)", review)
         text = block(self.js, "function openingText(")
-        self.assertIn("' kamerası'", text)
+        self.assertIn("{opening} · {camera} kamerası", text)
         facts = block(self.js, "function dirFacts(")
         self.assertIn("add('Cephe',name('facade',look.facade))", facts)
         self.assertIn("add('Açılış',openingText(r.opening))", facts)
@@ -456,7 +461,8 @@ class FlowPage(unittest.TestCase):
         scene = read("scene.js")
         self.assertIn("const name='env-'+(look.facade||'base')+'-'+id+(pool?'-pool':'')", scene)
         # "Havuz ekle" swaps in the same garden with the pool, and step 03 says whether it is built.
-        self.assertIn("s.pool?'Var · giriş yolunun yanında':'Yok')", block(self.js, "function review("))
+        self.assertIn("s.pool?'Var · giriş yolunun yanında':'Yok')",
+                      oneline(block(self.js, "function review(")))
         self.assertIn("catalog.previews.includes(name)?'/catalog/preview/'+name+'.webp':null", scene)
         self.assertIn("tab==='environment'&&gardenPhoto(id)||", scene)
         self.assertIn("if(key==='environment')hero.querySelector('img')?.setAttribute('src',src(id))", scene)
@@ -492,7 +498,7 @@ class FlowPage(unittest.TestCase):
         for stage in ("read", "build", "draft", "review", "fix", "done"):
             self.assertRegex(block(self.js, "const dirStages="), rf"\b{stage}:'")
         for text in ("Tarifi okudu ve sahneyi kurdu", "'Kareye baktı'", "' ve düzeltti'", "'Uygulanan'",
-                     "'Uygulanmayan'", "'İlk kare'", "'Düzeltilmiş kare'", "'Yönetmen · '"):
+                     "'Uygulanmayan'", "'İlk kare'", "'Düzeltilmiş kare'", "'Yönetmen · {name}'"):
             self.assertIn(text, self.js)
         self.assertIn("Yerel önizlemeyle devam et", self.visible)
         # Round frames pass the same PNG data check as every other model image.
@@ -534,12 +540,13 @@ class FlowPage(unittest.TestCase):
             "'Film karelerine baktı'+(r.applied.length?' ve düzeltti':'')",
             "'Düzeltmeden sonra · model bu karelere bakmadı'",
             "'Model filmin örnek karelerine baktı. Filmin tamamını kendin de izle.'",
-            "tab(s.film?'Film':'Tur '+s.n",
+            "tab(s.film?'Film':t('Tur {round}',{round:s.n})",
             "film:res.film===true",
         ):
-            self.assertIn(text, self.js)
+            self.assertIn(text, oneline(self.js))
         # Caption "1 · Yürüyüş · kare 2 · 15,1 sn": Turkish comma, seconds left out when null.
-        self.assertIn("f.seconds!=null?f.seconds.toFixed(1).replace('.',',')+' sn':''", self.js)
+        self.assertIn("f.seconds!=null?decimalText(f.seconds.toFixed(1))+' sn':''",
+                      oneline(self.js))
         self.assertIn("seconds:Number.isFinite(f?.seconds)?f.seconds:null", self.js)
         # The final sheet passes the same PNG data-URI check as every round image.
         self.assertIn("image:dirImage(v.image)", block(self.js, "function dirFinal("))

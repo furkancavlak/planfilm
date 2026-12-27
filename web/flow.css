@@ -555,7 +555,7 @@ body[data-page="2"] #visual svg{margin-top:50px;height:calc(100% - 190px)}
 .wiz-summary button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 2px;text-align:left;font-size:14px}
 .wiz-summary em{flex:none;width:76px;margin:0;font-size:13px}
 .wiz-summary strong{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
-.wiz-summary button:after{content:"Değiştir";flex:none;font-size:12px;font-weight:600;color:var(--teal)}
+.wiz-summary .change-label{flex:none;font-size:12px;font-weight:600;color:var(--teal)}
 .wiz-summary button:hover:not(:disabled){background:#f6faf8}
 .wiz-summary button:hover:not(:disabled):after{text-decoration:underline;text-underline-offset:3px}
 #request .wiz-step[data-wiz="7"]>label:first-child{margin-top:0}
@@ -645,3 +645,14 @@ body[data-page="2"] #stage.with-sample #visual svg{margin-top:40px;height:calc(1
 .garden-row input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .garden-row input:disabled{opacity:.45;cursor:default}
 .garden-note{border-top:1px solid var(--edge);margin:0;padding:9px 0;font-size:12.5px;color:#5e6962}
+
+/* Wait for the language catalog before showing the Studio. */
+html:not([data-localized]) body{visibility:hidden}
+.language{display:inline-flex;flex:none;border:1px solid var(--teal);border-radius:7px;padding:2px}
+.language button{min-width:32px;height:26px;padding:0 5px;color:var(--teal);border-radius:4px;font-size:12px}
+.language button[aria-pressed="true"]{background:var(--teal);color:white}
+.header-actions{display:flex;align-items:center;gap:8px}
+@media(max-width:400px){
+  .header-actions .editor i{display:none}
+  header{column-gap:8px}
+}

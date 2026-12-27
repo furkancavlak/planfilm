@@ -8,7 +8,7 @@ A free app that turns a floor plan drawing into a furnished home and a film that
 
 <a href="#tell-your-agent-it-installs"><img src=".github/readme/en/btn-kur.webp" height="44" alt="Install with your agent"></a>
 <a href="https://youtu.be/KnTww3LzX6o"><img src=".github/readme/en/btn-video.webp" height="44" alt="Watch the video"></a>
-<a href="INSTALL.md"><img src=".github/readme/en/btn-kilavuz.webp" height="44" alt="Read the guide"></a>
+<a href="docs/manual.md"><img src=".github/readme/en/btn-kilavuz.webp" height="44" alt="Read the guide"></a>
 
 **Windows** · **macOS** · **Linux** &nbsp;·&nbsp; free and open source, runs on your own computer
 
@@ -40,7 +40,7 @@ Download this repository, read its INSTALL.md and set PlanFilm up for me: https:
 
 </div>
 
-**Good to know:** the Studio, the page you work in, is in Turkish for now; there is no English interface yet. To try it without a drawing of your own, press **Avlu örneğini dene** ("try the Avlu example") on the first screen.
+Studio supports Turkish and English. Use the TR / EN switch at the top to change languages. Choose **Try the Avlu example** on the first screen to try Studio with a sample plan.
 
 [→ What the agent does, step by step](INSTALL.md)
 

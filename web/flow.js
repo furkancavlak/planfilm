@@ -1,5 +1,8 @@
+import {t,tn,labels,onLanguage,requestHeaders,localized,format,decimalText,
+  language} from './lang.js'
 import {scenePicker} from './scene.js'
-import {draw,mediaURL,pngData,decimal,typed,straightened,STRAIGHTENED} from './plan.js'
+import {draw,mediaURL,pngData,decimal,typed,roomName,floorName,straightened,
+  straightenedLabel} from './plan.js'
 import {groundRoute, paintRoute, importBounds} from './overlay.js'
 
 const $=id=>document.getElementById(id)
@@ -9,18 +12,29 @@ const node=(tag,text,cls)=>{
   if(cls)el.className=cls
   return el
 }
-const kinds={walk:'Plandan yürüyüşe',edit:'Kurgu filmi',showcase:'Tanıtım filmi',explore:'Oda oda keşif',tour:'Mimari tur',exterior:'Bahçe çekimi',assembly:'Kurulum animasyonu',orbit:'İzometrik klip',clip:'İç mekân klibi',interior:'İç mekân görseli',iso:'İzometrik görsel',top:'Üstten görünüm'}
-const qualities={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}
+const kinds=labels({walk:'flow.from.plan.to.walkthrough',edit:'flow.edited.film',showcase:
+  'flow.showcase.film',explore:'flow.room.by.room.exploration',tour:'flow.architectural.tour',
+  exterior:'flow.garden.shot',assembly:'flow.assembly.animation',orbit:'flow.isometric.clip',clip:
+  'flow.interior.clip',interior:'flow.interior.image',iso:'flow.isometric.image',top:
+  'flow.top.view'})
+const qualities=labels({draft:'flow.draft',final:'flow.high',cinema:'flow.cinematic'})
 // Sizes of the edited film (film_style.SIZES), smallest first.
-const sizes={'360p':'360p taslak','720p':'720p','1080p':'1080p','4k':'4K'}
+const sizes=labels({'360p':'flow.360p.draft','720p':'flow.720p','1080p':'flow.1080p','4k':
+  'flow.4k'})
 // Only the stone house is offered for now. The other facades, sets, gardens and lights keep
 // their questions and code: true shows them again. A saved plan that uses one keeps it.
 const ownStyles=false
-const prompts=['Japandi mobilyalar, Ege bahçesi. Plandan başlayıp evi gezdir.','İskandinav tarzında, yüksek kaliteli bir salon görseli hazırla.','Minimal mobilyalarla 6 saniyelik bir kurulum animasyonu yap.','Akdeniz mobilyaları ve lavanta bahçesiyle 25 saniyelik bir tanıtım filmi hazırla.']
+const prompts=[
+  'flow.japandi.furniture.aegean.garden','flow.create.a.high.quality',
+  'flow.create.a.6.second','flow.make.a.25.second'
+]
+let promptChoice=null
+const briefText=()=>promptChoice?t(promptChoice,{},'tr'):$('prompt').value
 let scene
 const pages=['plan','request','review','result']
 let state,catalog,step=1,locked=false,file,url,source,base,upload,draft,images=[],floor=0
-let matchingWidth=null, active=null, critique=null
+let matchingWidth=null, active=null, critique=null, resultItem=null, stagePaint=null
+let fileStraightened=false,matchedAgentNotice=false
 // Request wizard: one question per screen. Only the display changes; the preview request is the same.
 let wiz=1
 // The ready-made film offered for the open plan (null: not asked, or an older Studio) and the pack.
@@ -31,17 +45,19 @@ const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'p
 // Questions answered with a sample photo above the plan (renders of the Avlu example).
 const wizPhotos={2:'pack',3:'room',4:'facade',6:'light',8:'garden'}
 // Optional model agents. Labels name the exact model; the server never substitutes another one.
-const AI={claude:'Claude Code · Opus 5.5',codex:'Codex · Astra 6.3',fable:'Claude Code · Fable 5.2'}
+const AI=labels({claude:'flow.claude.code.opus.5',codex:'flow.codex.astra.6.3',fable:
+  'flow.claude.code.fable.5'})
 // Short model names for the director panel title.
-const aiModel={claude:'Opus 5.5',codex:'Astra 6.3',fable:'Fable 5.2'}
-const aiStages={architecture:'Mimar analizi',width:'Ölçek',design:'Tasarım',draft:'Blender taslağı',critic:'Eleştirmen',revision:'Revizyon'}
+const aiModel=labels({claude:'flow.opus.5.5',codex:'flow.astra.6.3',fable:'flow.fable.5.2'})
+const aiStages=labels({architecture:'flow.architectural.analysis',width:'flow.scale',design:
+  'flow.design',draft:'flow.blender.draft',critic:'flow.critic',revision:'flow.revision'})
 const aiOrder=Object.keys(aiStages)
-const aiEnd={done:'Hazır',error:'Hata',cancelled:'Durduruldu'}
+const aiEnd=labels({done:'flow.ready',error:'flow.error',cancelled:'flow.stopped'})
 const aiGuides={
-  claude:['Claude Code bu bilgisayarda bulunamadı. Resmî kurulumu yap, terminalde bir kez “claude” yazıp aç, sonra Yenile’ye bas.',
-    'https://code.claude.com/docs/en/setup','Claude Code kurulum rehberi'],
-  codex:['Codex bu bilgisayarda bulunamadı. Resmî kurulumu yap, terminalde bir kez “codex” yazıp aç, sonra Yenile’ye bas.',
-    'https://github.com/openai/codex','Codex kurulum rehberi']
+  claude:['flow.claude.code.was.not',
+    'https://code.claude.com/docs/en/setup','flow.claude.code.setup.guide'],
+  codex:['flow.codex.was.not.found',
+    'https://github.com/openai/codex','flow.codex.setup.guide']
 }
 // Fable runs through Claude Code, so it shares the Claude Code setup guidance.
 aiGuides.fable=aiGuides.claude
@@ -75,16 +91,18 @@ for(const i of document.querySelectorAll('[data-icon]')){
 async function api(path,data){
   const config=data===undefined?{}:{method:'POST',body:data instanceof Blob?data:JSON.stringify(data),
     headers:{'If-Match':'"'+state.revision+'"'}}
+  config.headers=requestHeaders(config.headers)
   const res=await fetch('/api/'+path,config)
-  const value=await res.json()
+  const value=localized(await res.json())
   if(!res.ok){
-    const e=Error(value.error||'İşlem tamamlanamadı.')
+    const e=Error(value.error||t('flow.the.operation.could.not'))
     e.status=res.status
     throw e
   }
   return value
 }
 function note(id,msg){
+  if(typeof msg==='function')msg=msg()
   $(id).hidden=!msg
   $(id).textContent=msg||''
 }
@@ -99,31 +117,35 @@ function controls(){
   document.querySelectorAll('.panel button,.panel input,.panel textarea,.panel select').forEach(b=>b.disabled=locked)
   // A bound model run holds the preview until it ends or the user stops it explicitly.
   $('preview').disabled=locked||aiHolds()
-  $('preview').title=aiHolds()?'Ajan önerisi bekleniyor. Durdurup yerel önerilerle devam edebilirsin.':''
+  $('preview').title=aiHolds()?t('flow.waiting.for.an.agent'):''
   // While the model directs (or its run ended without a result) nothing is approved yet.
   $('finish').disabled=locked||dirBlocking()||!state?.blender||!!draft?.issue||(!$('reviewGate').hidden&&!$('ack').checked)
   $('edit').disabled=locked||dirBlocking()
   if(!locked&&step===2)scene?.gardenSwitches()
 }
-const stepStatus={done:'Tamam',review:'İnceleme',error:'Hata',skipped:'Atlandı'}
-const candidateStatus={eligible:'uygun',selected:'önerilen',rejected:'reddedildi',skipped:'puanlanmadı'}
+const stepStatus=labels({done:'flow.done',review:'flow.review',error:'flow.error',skipped:
+  'flow.skipped'})
+const candidateStatus=labels({eligible:'flow.eligible',selected:'flow.suggested',rejected:
+  'flow.rejected',skipped:'flow.not.scored'})
 const findCandidate=(report,id)=>report.candidates.find(c=>c.id===id)
 function variantName(report){
-  if(report.variant==='bare')return 'Boş plan'
-  if(!report.candidates.length)return 'Okunan plan · ajan değişikliği yok'
+  if(report.variant==='bare')return t('flow.empty.plan')
+  if(!report.candidates.length)return t('flow.plan.as.read.no')
   const c=findCandidate(report,report.variant)
-  return (c?.label||'Temel yerleşim')+(report.variant===report.selected?' · önerilen':'')
+  return report.variant===report.selected
+    ?t('flow.suggested.layout.name',{name:c?.label||t('flow.baseline.layout')})
+    :c?.label||t('flow.baseline.layout')
 }
 // Item counts only; raw comparison scores stay in the collapsed diagnostics.
 function measure(c){
-  return c?.metrics?.items!=null?c.metrics.items+' eşya':null
+  return c?.metrics?.items!=null?tn('flow.count.items',c.metrics.items):null
 }
 const unique=items=>[...new Set(items.filter(Boolean))]
 const VISIBLE=3
 // Long lists keep the first lines visible; the rest open from an accessible <details>.
 function more(rest,label,make){
   const d=node('details',null,'more'),s=node('summary',label(rest.length))
-  d.ontoggle=()=>{s.textContent=d.open?'Daha az göster':label(rest.length)}
+  d.ontoggle=()=>{s.textContent=d.open?t('flow.show.less'):label(rest.length)}
   d.append(s,make(rest))
   return d
 }
@@ -141,11 +163,13 @@ function beforeAfter(report,id){
     return d
   }
   if(!base)return box
-  if(id==='baseline')box.append(side('Yerleşim','Temel yerleşim · değişiklik yok',measure(base),'after'))
+  if(id==='baseline')box.append(side(t('flow.layout'),t('flow.baseline.layout.unchanged'),
+    measure(base),'after'))
   else{
     const after=id==='bare'?null:findCandidate(report,id)
-    box.append(side('Önce',base.label,measure(base)),node('i','→'),
-      side('Sonra',id==='bare'?'Boş plan':after?.label||id,id==='bare'?'eşyasız':measure(after),'after'))
+    box.append(side(t('flow.before'),base.label,measure(base)),node('i','→'),
+      side(t('flow.after'),id==='bare'?t('flow.empty.plan'):after?.label||id,id==='bare'?
+        t('flow.unfurnished'):measure(after),'after'))
   }
   return box
 }
@@ -158,10 +182,12 @@ function fold(title,lines){
 // Says which layout is really used when the user's pick differs from the automatic one.
 function layoutSummary(report,key){
   if(!key||key===report.selected)return report.summary
-  const name=k=>k==='bare'?'Boş plan (eşyasız)':(findCandidate(report,k)?.label||'Temel yerleşim')
-  const auto=report.selected==='baseline'?'Otomatik öneri temel yerleşimdi.':'Otomatik öneri: '+name(report.selected)+'.'
-  const tail=/ Oda işlevleri.*$/.exec(report.summary||'')?.[0]||''
-  return 'Senin seçtiğin yerleşim uygulanıyor: '+name(key)+'. '+auto+tail
+  const name=k=>k==='bare'?t('flow.empty.plan.unfurnished'):(findCandidate(report,k)?.label||
+    t('flow.baseline.layout'))
+  const auto=report.selected==='baseline'?t('flow.the.baseline.layout.was'):
+    t('flow.automatic.suggestion',{name:name(report.selected)})
+  const tail=report.confidence?.blocking?' '+t('flow.inferred.room.functions') : ''
+  return t('flow.your.chosen.layout.will',{name:name(key),suggestion:auto})+tail
 }
 // origin: model provider id when the report came from a real model, otherwise local heuristics.
 // choice: variant to preselect (the user's earlier manual pick wins over any proposal).
@@ -171,8 +197,10 @@ function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin
   if(!report)return
   const head=node('div',null,'direction-head'),title=node('span',null,'direction-title')
   const model=Object.hasOwn(AI,origin??'')
-  title.append(node('strong','Sanat yönetimi'),node('span',model?AI[origin]:'Yerel','source '+(model?'model':'local')))
-  head.append(title,node('span',report.review?'İnceleme gerekli':'Engel bulunmadı','badge '+(report.review?'review':'done')))
+  title.append(node('strong',t('flow.art.direction')),node('span',model?AI[origin]:t('flow.local'),
+    'source '+(model?'model':'local')))
+  head.append(title,node('span',report.review?t('flow.review.needed'):t('flow.no.blockers.found'),
+    'badge '+(report.review?'review':'done')))
   el.append(head)
   const many=report.candidates.length>0
   const keys=pick&&many?[...report.order.filter(k=>findCandidate(report,k)),...(suggested?['bare']:[])]:[]
@@ -180,13 +208,14 @@ function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin
   let compare=many?beforeAfter(report,chosen||report.variant||report.selected):null
   if(pick&&many){
     // Any safe, scored variant can be previewed; the server refuses everything else.
-    const label=node('label','Yerleşim'),select=node('select')
+    const label=node('label',t('flow.layout')),select=node('select')
     select.id='variant'
     for(const key of report.order){
       const c=findCandidate(report,key)
-      if(c)select.add(new Option([c.label,key===report.selected?'önerilen':null].filter(Boolean).join(' · '),key))
+      if(c)select.add(new Option([c.label,key===report.selected?t('flow.suggested'):
+        null].filter(Boolean).join(' · '),key))
     }
-    if(suggested)select.add(new Option('Boş plan · eşyasız','bare'))
+    if(suggested)select.add(new Option(t('flow.empty.plan.unfurnished2'),'bare'))
     select.value=chosen||report.selected
     select.onchange=()=>{
       ai.manual=select.value
@@ -200,10 +229,14 @@ function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin
   if(compare)el.append(compare)
   const summary=node('p',layoutSummary(report,pick&&many?(chosen||report.variant||report.selected):report.variant),'direction-summary')
   el.append(summary)
-  if(!gated&&report.reasons.length)el.append(fold(report.reasons.length+' inceleme nedeni · önizlemede onay istenir',report.reasons))
-  if(report.issues.length)el.append(fold(report.issues.length+' not',report.issues))
+  if(!gated&&
+    report.reasons.length){
+    const label=tn('flow.count.review.reasons',report.reasons.length)
+    el.append(fold(label,report.reasons))
+  }
+  if(report.issues.length)el.append(fold(tn('flow.count.notes',report.issues.length),report.issues))
   const details=node('details')
-  details.append(node('summary',report.steps.length+' ajan adımı · kanıt ve bütçe'))
+  details.append(node('summary',tn('flow.count.agent.steps',report.steps.length)))
   const steps=node('ol',null,'steps')
   for(const s of report.steps){
     const li=node('li',null,s.status)
@@ -212,19 +245,24 @@ function directionPanel(el,report,{pick=false,suggested=false,gated=false,origin
     steps.append(li)
   }
   details.append(steps)
-  if(report.candidates.length>1)details.append(node('p','Plan karşılaştırma puanları · '+report.candidates.map(c=>
+  if(report.candidates.length>1)details.append(node('p',
+    t('flow.plan.comparison.scores')+report.candidates.map(c=>
     c.label+': '+(c.score!=null?c.score+'/100 · ':'')+candidateStatus[c.status]).join(' · '),'facts'))
   const b=report.budget
-  details.append(node('p',`Bütçe · ${b.proposals} öneri · ${b.assessments} karşılaştırma · ${b.corrections} düzeltme · ${String(b.seconds).replace('.',',')} sn`,'facts'),
-    node('p','Puanlar plan üzerinden hesaplanan karşılaştırma ölçümleridir, görsel kaliteyi ölçmez. '+report.visual.detail,'facts'))
+  details.append(node('p',t('flow.budget.proposals.comparisons.revisions', {proposals: b.proposals,
+    assessments: b.assessments, corrections: b.corrections, replace: String(b.seconds).replace('.',
+    ',')}),'facts'),
+    node('p',t('flow.scores.compare.the.plans')+report.visual.detail,'facts'))
   el.append(details)
 }
 // Every reason stays in the gate; only the display is shortened. Approval is still required.
 function gate(){
   const reasons=unique([...(draft?.direction?.reasons||[]),
-    ...(critique?.review?critique.issues.map(i=>'Taslak kare · '+i):[])])
-  $('gateTitle').textContent='Üretimden önce incele'+(reasons.length>1?' · '+reasons.length+' neden':'')
-  $('gateReasons').replaceChildren(...shortList(reasons,n=>'Tüm nedenleri göster · '+n+' neden daha'))
+    ...(critique?.review?critique.issues.map(i=>t('flow.draft.frame',{issue:i})):[])])
+  $('gateTitle').textContent=t('flow.review.before.producing')+(reasons.length>1?
+    ' · '+tn('flow.count.gate.reasons',reasons.length):'')
+  $('gateReasons').replaceChildren(...shortList(reasons,n=>
+    tn('flow.count.more.reasons',n)))
   $('reviewGate').hidden=!reasons.length
   $('ack').checked=false
   controls()
@@ -235,19 +273,22 @@ function remaining(){
   const lines=[]
   if(state.blender&&!draft.issue){
     if(!critique)lines.push(images.length&&director.job?.stage==='done'?
-      'Bu son kareye model baktı. Kareyi kendin de incele.':'Taslak kareler bekleniyor. Ardından ışık ve kadraj kontrol edilir.')
+      t('flow.the.model.checked.this'):t('flow.waiting.for.draft.frames'))
     // The director reviewed sample frames of the film, never every frame.
-    if(director.job?.stage==='done'&&director.job.result?.film)lines.push('Model filmin örnek karelerine baktı. Filmin tamamını kendin de izle.')
-    else lines.push('Kareleri kendin de incele. Otomatik kontrol son karar değildir.')
+    if(director.job?.stage==='done'&&
+      director.job.result?.film)lines.push(t('flow.the.model.checked.sample'))
+    else lines.push(t('flow.review.the.frames.yourself'))
   }
-  if(hasBefore())lines.push('Yerleşimi görselin üstündeki “Önce · temel” sekmesiyle karşılaştır.')
-  lines.push('Onay verene kadar plan kaydedilmez, üretim başlamaz.')
+  if(hasBefore())lines.push(t('flow.compare.layouts.using.the'))
+  lines.push(t('flow.the.plan.is.saved'))
   const box=node('div',null,'remaining'),list=node('ul')
   list.append(...lines.map(l=>node('li',l)))
-  box.append(node('strong','Kalan kontroller'),list)
+  box.append(node('strong',t('flow.remaining.checks')),list)
   return box
 }
+let critiqueResponse=null
 function showCritique(res){
+  critiqueResponse=res
   critique=res?.critique||null
   const box=$('critique')
   box.replaceChildren()
@@ -257,20 +298,24 @@ function showCritique(res){
     const verdict=node('div',null,'verdict '+(passed?'passed':'problem'))
     // Findings only. Review findings are listed once, in the approval gate above.
     let line
-    if(unavailable)line=critique.detail||'Kontrol yapılamadı. Kareleri kendin incele.'
-    else if(critique.review)line=issues.length?issues.length+' bulgu · yukarıdaki “Üretimden önce incele” listesinde.':'Kareleri kendin incele.'
-    else line=issues.length?'Engel yok · küçük bulgular:':'Belirgin bir sorun bulunmadı.'
-    verdict.append(node('strong','Işık ve kadraj kontrolü'),node('span',line))
-    if(!critique.review&&issues.length)verdict.append(...shortList(issues,n=>'Tüm bulguları göster · '+n+' bulgu daha'))
+    if(unavailable)line=critique.detail||t('flow.the.check.failed.review')
+    else if(critique.review)line=issues.length?tn('flow.count.review.findings',issues.length):
+      t('flow.review.the.frames.yourself2')
+    else line=issues.length?t('flow.no.blockers.minor.findings'):t('flow.no.clear.issues.found')
+    verdict.append(node('strong',t('flow.lighting.and.framing.check')),node('span',line))
+    if(!critique.review&&issues.length)verdict.append(...shortList(issues,n=>
+      tn('flow.count.more.findings',n)))
     const m=critique.metrics||{},diag=[]
-    if(critique.score!=null)diag.push('Ham ölçüm puanı · '+critique.score+'/100')
+    if(critique.score!=null)diag.push(t('flow.raw.measurement.score',{score:critique.score}))
     for(const [i,r] of (Array.isArray(m.frames)?m.frames:[]).entries())
-      if(r?.score!=null)diag.push((r.frame!=null?'Kare '+r.frame:'Görsel '+(i+1))+' · '+r.score+'/100')
-    if(m.repeated)diag.push('Tekrar eden kare · '+m.repeated)
-    if(m.skipped)diag.push('Okunamayan görsel · '+m.skipped)
+      if(r?.score!=null)diag.push((r.frame!=null?t('flow.frame',{number:r.frame}):
+        t('flow.image',{number:i+1}))+' · '+r.score+'/100')
+    if(m.repeated)diag.push(t('flow.repeated.frame',{frames:m.repeated}))
+    if(m.skipped)diag.push(t('flow.unreadable.image',{frames:m.skipped}))
     if(diag.length){
       const d=node('details',null,'diagnostics')
-      d.append(node('summary','Tanı ayrıntıları'),node('p','Işık, kadraj, boş ve tekrar eden kare ölçümleridir; görsel kalite onayı değildir.','facts'))
+      d.append(node('summary',t('flow.diagnostics')),node('p',
+        t('flow.measures.lighting.framing.and'),'facts'))
       const ul=node('ul')
       ul.append(...diag.map(t=>node('li',t)))
       d.append(ul)
@@ -281,9 +326,10 @@ function showCritique(res){
   if(res?.retry)box.append(node('p',res.retry.detail,res.retry.status==='better'?'hint':'warning'))
   if(res?.alternative){
     const alt=res.alternative,card=node('div',null,'candidate')
-    card.append(node('strong','İkinci aday'),
-      node('span',variantName(alt.direction||{variant:'',candidates:[]})+' · Plan sen seçmeden değişmez.'),
-      button('İkinci adayı incele',()=>compare(alt,draft)))
+    card.append(node('strong',t('flow.second.candidate')),
+      node('span',variantName(alt.direction||{variant:'',candidates:[
+        ]})+t('flow.the.plan.changes.when')),
+      button(t('flow.review.second.candidate'),()=>compare(alt,draft)))
     box.append(card)
   }
   box.append(remaining())
@@ -302,8 +348,8 @@ function compare(alt,original){
   alt.frameResult={images:alt.images,critique:alt.critique}
   showDraft(alt)
   const card=node('div',null,'candidate')
-  card.append(node('span','İkinci adayı inceliyorsun. Onaylarsan bu plan kullanılır. İlk sahne olduğu gibi duruyor.'),
-    button('İlk sahneye dön',()=>showDraft(original)))
+  card.append(node('span',t('flow.you.are.reviewing.the')),
+    button(t('flow.return.to.first.scene'),()=>showDraft(original)))
   $('critique').append(card)
 }
 async function run(task,msg){
@@ -319,7 +365,7 @@ async function run(task,msg){
 function show(n){
   if(n!==2){scene?.close();wizStage()}
   // Leaving the preview step stops a running director; its results are not applied.
-  if(n!==3&&dirLive())dirCancel('Durduruldu. Plan değişmedi.')
+  if(n!==3&&dirLive())dirCancel(t('flow.stopped.the.plan.is'))
   step=n
   pages.forEach((p,i)=>$(p).hidden=i+1!==n)
   document.body.dataset.page=n
@@ -360,9 +406,14 @@ function resetStage(){
 function home(){
   show(1)
   resetStage()
-  if(url)visual(picture(url,'Yüklenen çizim'),'Kaynak çizim',file.name)
-  else if(file)visual(picture('/example-iso.png','Avlu örneği'),'Örnek proje','Avlu / İzometrik')
-  else visual(picture('/example-interior.png','Avlu örneğinin salonu ve mutfağı','cover'),'Örnek proje','Avlu  /  İç mekân')
+  homeVisual()
+}
+function homeVisual(){
+  if(url)visual(picture(url,t('flow.uploaded.drawing')),t('flow.source.drawing'),file.name)
+  else if(file)visual(picture('/example-iso.png',t('flow.avlu.example')),t('flow.example.project'),
+    t('flow.avlu.isometric'))
+  else visual(picture('/example-interior.png',t('flow.living.room.and.kitchen'),'cover'),
+    t('flow.example.project'),t('flow.avlu.interior'))
   $('resume').hidden=!state.saved
   $('recent').hidden=!state.outputs.length
 }
@@ -392,13 +443,14 @@ function shown(){
   const key=layoutKey()
   if(!key||key==='baseline')return {plan:base,label:null}
   const plan=key==='bare'?upload.barePlan:upload.variants?.[key]
-  const label=variantLabel(key)||'Seçilen yerleşim'
+  const label=variantLabel(key)||t('flow.chosen.layout')
   return fits(plan)?{plan,label}:{plan:base,label,missing:true}
 }
 function overview(){
   if(step===2&&!$('lookbook').hidden&&$('lookbook').classList.contains('showPlan'))planView(floor)
 }
 function planView(index=0,withRoute=false,before=false){
+  stagePaint=()=>planView(index,withRoute,before)
   before=before&&hasBefore()
   const view=step===2?shown():null
   const plan=step===3&&!before?draft.plan:view?view.plan:base
@@ -407,7 +459,7 @@ function planView(index=0,withRoute=false,before=false){
   floor=index
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('role','img')
-  svg.setAttribute('aria-label',level.name+' kat planı')
+  svg.setAttribute('aria-label',t('flow.floor.plan',{floor:floorName(level.name)}))
   const route=withRoute&&index===0&&draft.settings.kind==='walk'?groundRoute(plan):null
   // The chosen floor and wall finish colour the plan: live while choosing, then the preview's.
   const finish=step===2?scene?.picked().look:step===3&&!before?draft?.settings?.look:null
@@ -417,16 +469,21 @@ function planView(index=0,withRoute=false,before=false){
   if(route)paintRoute(svg,route,opts.camera)
   svg.setAttribute('viewBox','0 0 940 680')
   visual(svg)
-  const tabs=plan.floors.map((f,i)=>button(f.name,()=>planView(i,withRoute,before),i===index))
+  const tabs=plan.floors.map((f,i)=>button(floorName(f.name),()=>planView(i,withRoute,before),
+    i===index))
   // Explicit after/before pair so the user can switch both ways.
-  if(hasBefore())tabs.push(tab('Sonra · seçilen',()=>planView(index,withRoute,false),!before),
-    tab('Önce · temel',()=>planView(index,withRoute,true),before))
-  if(step===3&&images.length)tabs.unshift(button('Taslak',()=>frame(0)))
+  if(hasBefore())tabs.push(tab(t('flow.after.chosen'),()=>planView(index,withRoute,false),!before),
+    tab(t('flow.before.baseline'),()=>planView(index,withRoute,true),before))
+  if(step===3&&images.length)tabs.unshift(button(t('flow.draft'),()=>frame(0)))
   $('tabs').replaceChildren(...tabs)
-  const summary=[level.rooms.length+' alan',level.walls.length+' duvar']
-  if(hasBefore())summary.unshift(before?'Önce · temel yerleşim':'Sonra · seçilen yerleşim')
-  if(view?.label)summary.unshift(view.missing?'Temel yerleşim gösteriliyor · '+view.label+' önizlemede uygulanır':'Yerleşim · '+view.label)
-  if(route)summary.push(route.stops.length+' durak')
+  const summary=[tn('flow.count.areas',level.rooms.length),tn('flow.count.walls',
+    level.walls.length)]
+  if(hasBefore())summary.unshift(before?t('flow.before.baseline.layout'):
+    t('flow.after.chosen.layout'))
+  if(view?.label)summary.unshift(view.missing?
+    t('flow.showing.baseline.layout',{name:view.label}):
+    t('flow.layout2',{name:view.label}))
+  if(route)summary.push(tn('flow.count.stops',route.stops.length))
   $('frames').replaceChildren(node('span',summary.join(' · '),'metrics'))
 }
 // Swatch colours of a look for the plan drawing; plain #rrggbb only.
@@ -436,20 +493,22 @@ function planLook(look){
   return {floor:floor.length?floor:null,walls:hex(swatches.walls?.[look?.walls])}
 }
 function frame(i){
-  visual(picture(images[i].src,'Blender taslak karesi'))
-  const tabs=[button('Taslak',()=>frame(i),true),button('Planı gör',()=>planView(floor,true))]
-  if(hasBefore())tabs.push(tab('Önce · temel',()=>planView(floor,true,true),false))
-  if(dirShots().length)tabs.push(button('Model turları',()=>dirShow(dirShots().length-1)))
+  stagePaint=()=>frame(i)
+  visual(picture(images[i].src,t('flow.blender.draft.frame')))
+  const tabs=[button(t('flow.draft'),()=>frame(i),true),button(t('flow.view.plan'),()=>
+    planView(floor,true))]
+  if(hasBefore())tabs.push(tab(t('flow.before.baseline'),()=>planView(floor,true,true),false))
+  if(dirShots().length)tabs.push(button(t('flow.model.rounds'),()=>dirShow(dirShots().length-1)))
   $('tabs').replaceChildren(...tabs)
   if(images.length===1){$('frames').replaceChildren();return}
   const shots=images.map(({frame:n,src},idx)=>{
     const b=button('',()=>frame(idx),i===idx)
-    b.append(picture(src,''),node('span',((n-1)/24).toFixed(1).replace('.',',')+' sn'))
+    b.append(picture(src,''),node('span',decimalText(((n-1)/24).toFixed(1))+t('flow.sec')))
     return b
   })
   $('frames').replaceChildren(...shots)
 }
-function choices(key,items,label='İstekten belirle'){
+function choices(key,items,label=t('flow.use.brief2')){
   $(key).replaceChildren(new Option(label,''),...Object.entries(items).map(([k,v])=>new Option(v.name??v,k)))
 }
 function begin(origin,plan,analysis){
@@ -463,42 +522,54 @@ function begin(origin,plan,analysis){
   upload=analysis
   draft=null
   wiz=1
+  promptChoice=null
   $('prompt').value=''
+  requestLabels(analysis)
+  // A model run may have finished while the plan was still being traced.
+  if(origin==='upload'&&ai.job?.token&&ai.job.token===analysis?.token)aiAdopt(ai.job)
+  return requestPage(true)
+}
+
+function requestLabels(analysis,keep=false){
+  const kept=keep?Object.fromEntries(
+    [...$('extras').querySelectorAll('input')].map(box=>[box.id,box.checked])):{}
+  const floorChoice=keep?$('floor').value:''
   $('extras').replaceChildren()
-  choices('floor',base.floors.map(f=>f.name))
-  const summary=[base.name,base.floors.length+' kat',base.floors.reduce((n,f)=>n+f.rooms.length,0)+' alan']
-  if(analysis?.reused)summary.push('Onaylı kayıt')
+  choices('floor',base.floors.map(f=>floorName(f.name)))
+  $('floor').value=floorChoice
+  const summary=[base.name,tn('flow.count.floors',base.floors.length),tn('flow.count.areas',
+    base.floors.reduce((n,f)=>n+f.rooms.length,0))]
+  if(analysis?.reused)summary.push(t('flow.approved.copy'))
   $('summary').textContent=summary.join(' · ')
-  const uncertain=base.floors.filter(f=>f.approximate).map(f=>f.name)
+  const uncertain=base.floors.filter(f=>f.approximate).map(f=>floorName(f.name))
   const notice=$('outlineNotice')
   notice.hidden=!uncertain.length
   notice.textContent=uncertain.length
-    ? uncertain.join(', ')+' · Kat sınırı tam okunamadı. Bu kata otomatik eşya eklenmedi. Önizlemede duvarları kontrol et.'
+    ? t('flow.the.floor.outline.was',{floors:uncertain.join(', ')})
     : ''
   function option(id,name,enabled){
     const label=node('label'),input=node('input')
     input.type='checkbox'
     input.id=id
-    input.checked=enabled
+    input.checked=kept[id]??enabled
     label.append(input,name)
     $('extras').append(label)
     if(id==='layout')input.onchange=overview
   }
-  roomNames()
+  roomNames(keep)
   unreadPlan()
   const report=analysis?.direction
   // The layout dropdown (recommendation preselected, bare plan included) replaces the
   // bare-plan checkbox when agents ran. Nothing is applied before the user approves.
   directionPanel($('direction'),report||null,{pick:true,suggested:!!analysis?.suggested,
     origin:analysis?.aiOrigin,choice:ai.manual})
-  if(analysis?.suggested&&!report?.candidates?.length)option('layout','Mobilya ve rota önerisini kullan',true)
-  for(const [key,name,arr] of [['windows','pencere',analysis?.windowProposals],['passages','geçiş',analysis?.accessProposals]]){
+  if(analysis?.suggested&&!report?.candidates?.length)option('layout',
+    t('flow.use.suggested.furniture.and'),true)
+  for(const [key,name,arr] of [['windows',t('flow.windows'),analysis?.windowProposals],['passages',
+    t('flow.passage'),analysis?.accessProposals]]){
     const n=arr?.flat().length
-    if(n)option(key,`${n} ${name} önerisini ekle`,false)
+    if(n)option(key,t('flow.add.suggested', {n, name}),false)
   }
-  // A model run may have finished while the plan was still being traced.
-  if(origin==='upload'&&ai.job?.token&&ai.job.token===analysis?.token)aiAdopt(ai.job)
-  return requestPage(true)
 }
 // A drawing that was probably read wrong: nothing else is offered until the user decides.
 function unreadPlan(){
@@ -515,40 +586,45 @@ $('unreadGo').onclick=()=>{
 $('unreadOther').onclick=()=>run(home)
 // What each room is and, when the drawing shows none, where the front door stands. The answers
 // go back with the drawing; the server furnishes the same reading again.
-function roomNames(){
+function roomNames(keep=false){
   const el=$('roomNames'),found=source==='upload'&&upload?.rooms
+  const previous=keep?[...el.querySelectorAll('select')].map(box=>box.value):[]
+  const opened=el.open
   el.replaceChildren()
   el.hidden=!found
   if(!found)return
   const unread=found.floors.flatMap(f=>f.rooms).filter(r=>!r.known&&r.area>=3).length,door=found.entrance
-  el.open=!!door||!!unread&&!upload.named
-  const title=[door?'Giriş kapısını seç':null,unread&&!upload.named?unread+' odanın adını kontrol et':null].filter(Boolean).join(', ')
-  el.append(node('summary',title||'Oda adları'))
-  if(unread)el.append(node('p','Bu odaların adı çizimden okunamadı, ne oldukları tahmin edildi. Yanlış olanı düzelt; mobilya buna göre yerleşir.'))
+  el.open=keep?opened:!!door||!!unread&&!upload.named
+  const title=[door?t('flow.choose.the.entrance.door'):null,unread&&!upload.named?
+    tn('flow.count.room.names',unread):null].filter(Boolean).join(', ')
+  el.append(node('summary',title||t('flow.room.names')))
+  if(unread)el.append(node('p',t('flow.these.room.names.could')))
   const rows=[]
   const select=(label,options,value)=>{
     const row=node('label',label),box=node('select')
     for(const [id,text] of options)box.add(new Option(text,id))
-    box.value=value
+    box.value=previous.shift()??value
     row.append(box)
     el.append(row)
     return box
   }
-  const size=n=>String(n).replace('.',',')+' m²'
+  const size=n=>decimalText(n)+' m²'
   for(const [i,level] of found.floors.entries()){
-    if(found.floors.length>1)el.append(node('strong',level.name))
+    if(found.floors.length>1)el.append(node('strong',floorName(level.name)))
     for(const r of level.rooms)
-      rows.push([i,r.room,select(r.name+' · '+size(r.area),Object.entries(found.choices),r.kind)])
+      rows.push([i,r.room,select(roomName(r)+' · '+size(r.area),Object.entries(found.choices),
+        r.kind)])
   }
   let entry=null
   if(door){
     const rooms=found.floors[0].rooms.filter(r=>door.includes(r.room))
-    el.append(node('strong','Giriş kapısı'))
-    el.append(node('p',rooms.length?'Çizimde giriş kapısı bulunamadı. Film için kapının hangi odaya açıldığını seç.':
-      'Çizimde giriş kapısı bulunamadı ve dış duvarlarda kapıya yer yok. Kapıyı editörde ekleyebilirsin.'))
-    if(rooms.length)entry=select('Kapının açıldığı oda',[['','Seç'],...rooms.map(r=>[r.room,r.name+' · '+size(r.area)])],'')
+    el.append(node('strong',t('flow.entrance.door')))
+    el.append(node('p',rooms.length?t('flow.no.entrance.was.found'):
+      t('flow.no.entrance.was.found2')))
+    if(rooms.length)entry=select(t('flow.room.the.door.opens'),[['',t('flow.select')],
+      ...rooms.map(r=>[r.room,roomName(r)+' · '+size(r.area)])],'')
   }
-  const apply=button('Odaları onayla',()=>run(async()=>{
+  const apply=button(t('flow.confirm.rooms'),()=>run(async()=>{
     const answers={rooms:rows.map(([f,room,box])=>[f,room,box.value]),entrance:entry?.value?Number(entry.value):null}
     const {width}=upload
     const analysis=await api('preview?width='+width+'&reuse=0&token='+encodeURIComponent(upload.token)+
@@ -556,7 +632,7 @@ function roomNames(){
     aiDrop()
     Object.assign(analysis,{file,width,named:true,at:Date.now(),variants:variantPlans(analysis.variants,analysis.direction)})
     await begin('upload',analysis.plan,analysis)
-  },'Odalar yeniden döşeniyor…'))
+  },t('flow.refurnishing.rooms')))
   apply.type='button'
   el.append(apply)
 }
@@ -589,16 +665,19 @@ async function filmLoad(){
   // The sample plan opens with it; a plan of your own opens with the questions.
   if(source==='example'||base.film===filmOffer.style)filmOn=filmOffer.style
 }
-const filmMinutes=n=>n<60?'yaklaşık '+Math.max(5,Math.round(n/5)*5)+' dk':'yaklaşık '+(Math.round(n/30)/2).toLocaleString('tr-TR')+' saat'
+const filmMinutes=n=>n<60?tn('flow.about.minutes',Math.max(5,Math.round(n/5)*5)):
+  tn('flow.about.hours',Math.round(n/30)/2)
 function filmPaint(){
   const box=$('filmStyle'),card=filmOffer&&catalog.film?.[filmOffer.style]
   box.hidden=!card
   if(!card)return
   const kept=filmOffer.kept||[]
   const options=ownStyles?
-    [[filmOffer.style,card.label,card.detail,'Hazır'],['','Kendim seçeyim','Mobilyayı, cepheyi, çevreyi ve ışığı tek tek seç. Film aynı kalitede hazırlanır.',null]]:
-    [[filmOffer.style,card.label,card.detail,'Hazır'],...kept.length&&base.film!==filmOffer.style?
-      [['','Planın kendi görünümü','Plan nasıl kaydedildiyse öyle kalır.','Kayıtlı']]:[]]
+    [[filmOffer.style,card.label,card.detail,t('flow.ready')],['',t('flow.choose.manually'),
+      t('flow.choose.the.furniture.facade'),null]]:
+    [[filmOffer.style,card.label,card.detail,t('flow.ready')],...kept.length&&
+      base.film!==filmOffer.style?
+      [['',t('flow.current.plan.look'),t('flow.keep.the.plan.as'),t('flow.saved')]]:[]]
   box.replaceChildren(...options.map(([id,label,detail,badge])=>{
     const on=filmOn===id
     const b=button('',()=>!locked&&!on&&run(async()=>{
@@ -618,7 +697,8 @@ function filmPaint(){
   // The page names what a saved plan keeps although it is not on offer here.
   const stays=!ownStyles&&kept.length&&(!filmOn||base.film===filmOn),note=$('filmKept')
   note.dataset.on=stays?'1':''
-  note.textContent=stays?'Bu plan kayıtlı seçimlerini koruyor: '+kept.map(k=>k.name+': '+k.value).join(' · ')+'.':''
+  note.textContent=stays?t('flow.this.plan.keeps.its',{choices:kept.map(k=>k.name+': '+
+    k.value).join(' · ')}):''
   filmPackPaint()
 }
 function downloadProgress(bar,job){
@@ -633,16 +713,16 @@ function filmPackPaint(){
   box.classList.toggle('ready',p.ready)
   if(p.running){
     const bar=node('progress')
-    bar.setAttribute('aria-label','Film paketi indirme ilerlemesi')
+    bar.setAttribute('aria-label',t('flow.film.pack.download.progress'))
     downloadProgress(bar,p)
-    box.replaceChildren(node('p','Paket indiriliyor · '+
-      downloadMB(p.done)+' / '+downloadMB(p.total||p.bytes)),bar)
+    box.replaceChildren(node('p',t('flow.downloading.pack',{done:downloadMB(p.done),
+      total:downloadMB(p.total||p.bytes)})),bar)
     return
   }
-  if(p.ready){box.replaceChildren(node('p','Doku ve mobilya paketi hazır.'));return}
-  const b=button('Paketi indir · '+downloadMB(p.bytes),filmPackGet)
+  if(p.ready){box.replaceChildren(node('p',t('flow.texture.and.furniture.pack')));return}
+  const b=button(t('flow.download.pack',{size:downloadMB(p.bytes)}),filmPackGet)
   b.type='button'
-  box.replaceChildren(node('p','Doku ve mobilya paketi eksik. Ücretsizdir; Poly Haven’dan ve PlanFilm’in GitHub sayfasından iner. Paketsiz film kodla çizilen dokularla hazırlanır ve daha sade görünür.'))
+  box.replaceChildren(node('p',t('flow.the.texture.and.furniture')))
   if(p.error)box.append(node('p',p.error,'problem'))
   box.append(b)
 }
@@ -662,7 +742,8 @@ async function filmPackGet(){
   }
 }
 // Setup remains available below every step; only a POST from an install button starts work.
-const setupLabels={blender:'Blender',materials:'Malzeme paketi','film-pack':'Film paketi'}
+const setupLabels=labels({blender:'flow.blender',materials:'flow.material.pack','film-pack':
+  'flow.film.pack'})
 function setupUpdate(data){
   const previous=setupState
   setupState=data
@@ -676,9 +757,10 @@ function setupPaint(){
   $('setup').hidden=false
   const data=setupState
   const ready=data?.blender.ready&&data.materials.ready
-  $('setupSummary').textContent=ready?'Kurulum · Blender ve malzeme paketi hazır':
-    data?.active?'Kurulum · İndirme sürüyor':
-    data?(data.blender.ready?'Kurulum · Blender hazır':'Kurulum · Blender eksik'):'Kurulum'
+  $('setupSummary').textContent=ready?t('flow.setup.blender.and.material'):
+    data?.active?t('flow.setup.downloading'):
+    data?(data.blender.ready?t('flow.setup.blender.ready'):t('flow.setup.blender.missing')):
+      t('flow.setup')
   const bar=$('setupProgress')
   bar.hidden=true
   $('setupRefresh').hidden=!setupError
@@ -687,14 +769,15 @@ function setupPaint(){
     return
   }
   const {blender,materials,active}=data
-  note('setupBlender',blender.ready?'Kurulu · '+(blender.version||'Sürüm okunamadı'):
-    blender.bytes?'Blender bulunamadı.':'Blender’ı blender.org üzerinden kur.')
+  note('setupBlender',blender.ready?t('flow.installed',{version:blender.version||
+    t('flow.version.unavailable')}):
+    blender.bytes?t('flow.blender.was.not.found'):t('flow.install.blender.from.blender'))
   note('setupPath',blender.path)
-  note('setupMaterials',materials.ready?'Kurulu':'Kurulu değil')
+  note('setupMaterials',materials.ready?t('flow.installed2'):t('flow.missing'))
   const buttons=[
     ['installBlender',blender.ready||!blender.bytes,
-      blender.bytes?'Blender’ı indir · '+downloadMB(blender.bytes):''],
-    ['installMaterials',materials.ready,'Paketi indir · '+downloadMB(materials.bytes)]
+      blender.bytes?t('flow.download.blender',{size:downloadMB(blender.bytes)}):''],
+    ['installMaterials',materials.ready,t('flow.download.pack',{size:downloadMB(materials.bytes)})]
   ]
   for(const [id,hidden,label] of buttons){
     const b=$(id)
@@ -704,14 +787,15 @@ function setupPaint(){
     b.textContent=label
   }
   if(!blender.ready&&blender.disk){
-    const disk=(blender.disk/1e9).toLocaleString('tr-TR',{maximumFractionDigits:2})
-    note('setupBlender','Blender bulunamadı. Yaklaşık '+disk+' GB boş alan gerekir.')
+    const disk=format(blender.disk/1e9)
+    note('setupBlender',t('flow.blender.was.not.found2',{disk}))
   }
   let message=setupError
   if(!message&&active){
     const job=data[active]
-    message=active==='film-pack'?'Film paketi indiriliyor.':
-      setupLabels[active]+(job.total&&job.done>=job.total?' kuruluyor…':' indiriliyor…')
+    message=active==='film-pack'?t('flow.downloading.film.pack'):
+      t(job.total&&job.done>=job.total?'flow.installing':'flow.downloading',{package:setupLabels[
+        active]})
     if(job){
       bar.hidden=false
       downloadProgress(bar,job)
@@ -719,12 +803,13 @@ function setupPaint(){
   }
   if(!message){
     message=[blender,materials].map((job,i)=>job.error||
-      (job.success?(i?'Malzeme paketi':'Blender')+' kuruldu.':'')).filter(Boolean).join(' ')
+      (job.success?t('flow.installed3',{package:i?t('flow.material.pack'):t('flow.blender')}):
+        '')).filter(Boolean).join(' ')
   }
   note('setupMessage',message)
   if(state.blender!==blender.ready){
     state.blender=blender.ready
-    $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
+    $('engine').textContent=state.blender?t('flow.blender.ready'):t('flow.blender.unavailable')
     $('engine').classList.toggle('online',state.blender)
     if(state.blender)$('setupNeeded').hidden=true
     controls()
@@ -741,7 +826,7 @@ function setupPoll(){
         setupPaint()
       }
     }catch{
-      setupError='Kurulum durumu alınamadı. Studio açıksa durumu yenile.'
+      setupError=()=>t('flow.could.not.check.setup')
       setupPaint()
     }finally{setupPolling=false}
   })()
@@ -752,7 +837,7 @@ async function setupLoad(){
     setupError=''
     setupPoll()
   }catch{
-    setupError='Kurulum durumu alınamadı. Studio açıksa durumu yenile.'
+    setupError=()=>t('flow.could.not.check.setup')
   }
   setupPaint()
 }
@@ -765,7 +850,7 @@ async function setupGet(name){
     setupUpdate(await api('setup',{package:name,token:setupState.token}))
     setupPoll()
   }catch(e){
-    setupError=e.status?e.message:'Studio’ya ulaşılamadı. Durumu yenileyip yeniden dene.'
+    setupError=()=>e.status?e.message:t('flow.could.not.reach.studio')
   }finally{
     setupStarting=false
     setupPaint()
@@ -780,33 +865,39 @@ function filmTimePaint(quality,kind){
   const time=kind==='edit'&&filmOffer?.time?.[quality],el=$('filmTime')
   el.hidden=!time
   if(!time)return
-  el.textContent=(quality==='final'?'Yüksek: son hâli, 1080p. ':'Taslak: hızlı bakmak için, 540p. ')+
-    'Hazırlanması '+filmMinutes(time.minutes)+' sürer'+(time.measured?' (bu bilgisayarda ölçüldü).':'; RTX 4060 Ti ekran kartına göre hesaplandı, seninkine göre değişir.')
+  el.textContent=(quality==='final'?t('flow.high.final.output.1080p'):
+    t('flow.draft.quick.preview.540p'))+
+    t('flow.estimated.time',{time:filmMinutes(time.minutes)})+(time.measured?
+      t('flow.measured.on.this.computer'):t('flow.based.on.an.rtx'))
 }
 const filmTimes=()=>(filmOn?filmOffer:filmOffer?.own||filmOffer)?.time
-const timeBasis={here:'Bu boyutun süresi, bu bilgisayarda çekilen son filmden hesaplandı.',
-  scaled:'Süre, bu bilgisayarda başka boyutta çekilen filme göre hesaplandı.',
-  card:'Süre, RTX 4060 Ti ekran kartında ölçülen hızla hesaplandı. Senin ekran kartında değişir; ilk filminden sonra buna göre düzelir.'}
-const sizeUse={'360p':'Hızlı bakmak için.','720p':'Telefonda ve mesajda paylaşmak için.','1080p':'Sunum ve video için.','4k':'En ayrıntılı hâli. Hazırlanırken diskte geçici olarak yaklaşık 15 GB boş yer ister.'}
+const timeBasis=labels({here:'flow.based.on.the.last',
+  scaled:'flow.based.on.a.film',
+  card:'flow.based.on.measurements.from'})
+const sizeUse=labels({'360p':'flow.for.a.quick.look','720p':'flow.for.sharing.on.phones','1080p':
+  'flow.for.presentations.and.video','4k':'flow.the.most.detailed.option'})
 // The four sizes with the time each takes, all in view before anything starts.
 function sizesPaint(quality,kind){
   const box=$('filmSizes'),times=filmTimes()
   box.hidden=ownStyles||kind!=='edit'
   $('qualityRow').hidden=!box.hidden
   if(box.hidden)return
-  box.replaceChildren(node('span','Film boyutu','look-label'),...Object.entries(sizes).map(([id,label])=>{
+  box.replaceChildren(node('span',t('flow.film.size'),'look-label'),...Object.entries(sizes).map(([
+    id,label])=>{
     const on=quality===id,time=times?.[id]
     const b=button('',()=>!locked&&!on&&scene.size(id),on)
     b.type='button'
     b.disabled=locked
     b.dataset.size=id
     b.setAttribute('aria-pressed',String(on))
-    b.append(node('strong',label),node('span',time?filmMinutes(time.minutes):'süre bilinmiyor'))
+    b.append(node('strong',label),node('span',time?filmMinutes(time.minutes):
+      t('flow.time.unknown')))
     return b
   }))
   const time=times?.[quality],el=$('filmTime')
   el.hidden=!time
-  if(time)el.textContent=(sizeUse[quality]||'')+' Hazırlanması '+filmMinutes(time.minutes)+' sürer. '+timeBasis[time.basis]
+  if(time)el.textContent=(sizeUse[quality]||
+    '')+t('flow.estimated.time2',{time:filmMinutes(time.minutes),basis:timeBasis[time.basis]})
 }
 // Questions without catalogue entries (an older Studio) are skipped.
 function wizSteps(){
@@ -861,20 +952,26 @@ function wizSample(){
   if(!matched)return null
   const has=n=>Array.isArray(catalog.previews)&&catalog.previews.includes(n)
   const file=n=>has(n)?'/catalog/preview/'+n+'.webp':null
-  const room='Örnek oda · Avlu örneği'
+  const room=t('flow.example.room.avlu')
   // A garden laid out for the house has no sample photo: the plan stays in view.
-  if(kind==='garden')return filmOn&&!garden.planned?{src:file('env-ege-avlu'+(garden.pool?'-pool':'')),small:'Örnek ev · Avlu örneği',
-    name:garden.pool?'Havuzlu':'Havuzsuz'}:null
+  if(kind==='garden')return filmOn&&!garden.planned?{src:file('env-ege-avlu'+(garden.pool?'-pool':
+    '')),small:t('flow.example.house.avlu'),
+    name:garden.pool?t('flow.with.pool'):t('flow.without.pool')}:null
   if(kind==='room')return {src:file(`room-${look.floor||'base'}-${look.walls||'base'}`),small:room,
-    name:[look.floor?lookLabel('floor',look.floor)+' zemin':'Mevcut zemin',look.walls?lookLabel('walls',look.walls)+' duvar':'Mevcut duvar'].join(' · ')}
+    name:[look.floor?t('flow.flooring',{name:lookLabel('floor',
+      look.floor)}):t('flow.current.flooring'),
+      look.walls?t('flow.wall.finish',{name:lookLabel('walls',
+        look.walls)}):t('flow.current.walls')].join(' · ')}
   if(kind==='light')return {src:file(look.light?'light-'+look.light:'room-base-base'),small:room,
-    name:look.light?lookLabel('light',look.light):'Mevcut ışık'}
-  if(kind==='facade')return {src:file('facade-'+(look.facade||'base')),small:'Örnek ev · Avlu örneği',
-    name:look.facade?lookLabel('facade',look.facade):'Mevcut cephe'}
+    name:look.light?lookLabel('light',look.light):t('flow.current.light')}
+  if(kind==='facade')return {src:file('facade-'+(look.facade||'base')),small:
+    t('flow.example.house.avlu'),
+    name:look.facade?lookLabel('facade',look.facade):t('flow.current.facade')}
   // No pack: the furniture style's own card, rendered with the same camera as the packs.
   const style=catalog.furnishing[matched.furnishing]
   return active?{src:file('pack-'+active),small:room,name:packName(active)}:
-    {src:style?'/catalog/model-'+matched.furnishing+'.webp':null,small:room,name:style?style.name+' tarzı':''}
+    {src:style?'/catalog/model-'+matched.furnishing+'.webp':null,small:room,name:style?
+      t('flow.style',{name:style.name}):''}
 }
 // The stage while choosing: the sample photo above the plan, the plan in the chosen finish.
 function wizStage(){
@@ -922,39 +1019,53 @@ function wizPaint(){
     sizesPaint(matched.quality,matched.kind)
   }
   const variant=$('variant'),layout=$('layout'),floorPick=$('floor').value
-  let place=variant?variant.selectedOptions[0]?.textContent||'Önerilen yerleşim':
-    layout?(layout.checked?'Mobilya ve rota önerisi':'Boş plan · eşyasız'):'Plandaki yerleşim'
-  if(!$('layoutNote').hidden)place='Taş ev takımı'
-  if(floorPick!==''&&base.floors[floorPick])place+=' · '+base.floors[floorPick].name
+  let place=variant?variant.selectedOptions[0]?.textContent||t('flow.suggested.layout'):
+    layout?(layout.checked?t('flow.furniture.and.route.proposal'):
+      t('flow.empty.plan.unfurnished2')):t('flow.layout.from.the.plan')
+  if(!$('layoutNote').hidden)place=t('flow.stone.house.set')
+  if(floorPick!==''&&base.floors[floorPick])place+=' · '+floorName(base.floors[floorPick].name)
   const style=catalog.furnishing[matched.furnishing]?.name
-  const finish=[look.floor?lookLabel('floor',look.floor)+' zemin':null,look.walls?lookLabel('walls',look.walls)+' duvar':null]
+  const finish=[look.floor?t('flow.flooring',{name:lookLabel('floor',look.floor)}):null,look.walls?
+    t('flow.wall.finish',{name:lookLabel('walls',look.walls)}):null]
   const rows=[
-    [1,'Yerleşim',place],
-    [2,'Mobilya',active?packName(active):style?style+' tarzı':auto],
-    [3,'Doku',finish.filter(Boolean).join(' · ')||auto],
-    [4,'Dış cephe',lookLabel('facade',look.facade)||auto],
-    [5,'Çevre',matched.gardenActive?catalog.environment[matched.environment]?.name:'Seçilmedi'],
-    [5,'Havuz',pool?'Havuz ekle':'Havuz olmasın'],
-    [6,'Işık',lookLabel('light',look.light)||auto],
+    [1,t('flow.layout'),place],
+    [2,t('flow.furniture'),active?packName(active):style?t('flow.style',{name:style}):auto],
+    [3,t('flow.texture'),finish.filter(Boolean).join(' · ')||auto],
+    [4,t('flow.facade'),lookLabel('facade',look.facade)||auto],
+    [5,t('flow.surroundings'),matched.gardenActive?catalog.environment[matched.environment]?.name:
+      t('flow.none.selected')],
+    [5,t('flow.pool'),pool?t('flow.add.a.pool'):t('flow.no.pool')],
+    [6,t('flow.light'),lookLabel('light',look.light)||auto],
   ].filter(([n])=>wizSteps().includes(n))
-  if(filmOn)rows.unshift([1,'Film',catalog.film[filmOn].label])
-  else if(!ownStyles)rows.unshift([1,'Film','Planın kendi görünümü'])
-  if(!ownStyles)rows.push([8,'Bahçe',garden.text])
+  if(filmOn)rows.unshift([1,t('flow.film'),catalog.film[filmOn].label])
+  else if(!ownStyles)rows.unshift([1,t('flow.film'),t('flow.current.plan.look')])
+  if(!ownStyles)rows.push([8,t('flow.garden'),garden.text])
   $('wizSummary').replaceChildren(...rows.map(([n,name,value])=>{
     const li=node('li'),b=button('',()=>wizGo(n))
     b.type='button'
     b.disabled=locked
-    b.setAttribute('aria-label',name+' · '+value+' · değiştir')
-    b.append(node('em',name),node('strong',value))
+    b.setAttribute('aria-label',t('flow.change.choice',{name,value}))
+    const change=node('span',t('flow.change.label'),'change-label')
+    change.setAttribute('aria-hidden','true')
+    b.append(node('em',name),node('strong',value),change)
     li.append(b)
     return li
   }))
 }
+function paintPickedFile(){
+  if(!file)return
+  $('format').textContent=t('flow.choose.another.file')
+  const lines=[]
+  if(fileStraightened)lines.push(straightenedLabel())
+  if(matchingWidth!=null)lines.push(t('flow.an.approved.plan.was'))
+  if(matchedAgentNotice)lines.push(t('flow.agents.skip.approved.copies').trimStart())
+  note('match',lines.join(' '))
+}
 function choose(f){
   run(async()=>{
-    if(!f||!/\.(jpe?g|png|json)$/i.test(f.name))throw Error('JPG, PNG veya PlanFilm JSON dosyası seç.')
+    if(!f||!/\.(jpe?g|png|json)$/i.test(f.name))throw Error(t('flow.choose.a.jpg.png'))
     const json=/\.json$/i.test(f.name)
-    if(!f.size||f.size>(json?2900000:24*1024*1024))throw Error('Görseller en fazla 24 MB, projeler en fazla 2,9 MB olabilir.')
+    if(!f.size||f.size>(json?2900000:24*1024*1024))throw Error(t('flow.images.can.be.up'))
     let fixed=false
     // A new file always stops the previous run; its late results are ignored.
     aiDrop()
@@ -972,14 +1083,15 @@ function choose(f){
     if(url)URL.revokeObjectURL(url)
     file=f
     matchingWidth=null
+    matchedAgentNotice=false
+    fileStraightened=fixed
     url=json?null:URL.createObjectURL(f)
     $('scale').hidden=json
     $('next').hidden=false
     $('drop').classList.add('selected')
     $('filename').textContent=f.name
-    $('format').textContent='Başka dosya seç'
     $('width').value=''
-    note('match',fixed?STRAIGHTENED:'')
+    paintPickedFile()
     home()
     if(!json){
       const current=f
@@ -990,8 +1102,8 @@ function choose(f){
         matchingWidth=hit.width
         $('width').value=typed(hit.width)
         // Approved records are reused as they are; models start only if the width changes.
-        note('match',(fixed?STRAIGHTENED+' ':'')+'Bu çizim için onaylı plan bulundu. Aynı genişlikte kayıtlı sürüm kullanılır.'+
-          (ai.pending?' Öneri ajanları onaylı kayıtta başlamaz; farklı genişlik yazarsan Devam’da başlar.':''))
+        matchedAgentNotice=!!ai.pending
+        paintPickedFile()
       }else aiAuto()
       aiRender()
     }
@@ -1007,12 +1119,13 @@ $('next').onclick=()=>run(async()=>{
   if(!url){
     let plan
     try{plan=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}
-    catch{throw Error('Geçerli bir PlanFilm JSON dosyası seç.')}
-    const checked=await api('flow/preview',{source:'json',plan,prompt:'İzometrik görsel'})
+    catch{throw Error(t('flow.choose.a.valid.planfilm'))}
+    const checked=await api('flow/preview',{source:'json',plan,
+      prompt:t('flow.isometric.image',{},'tr')})
     await begin('json',checked.plan)
   }else{
     const width=decimal($('width').value)
-    if(!(width>=1&&width<=100))throw Error('Ölçek için toplam genişliği 1–100 metre arasında yaz.')
+    if(!(width>=1&&width<=100))throw Error(t('flow.enter.a.total.width'))
     const reused=width===matchingWidth
     // Same drawing and width as the preview an agent is bound to: keep it, nothing is re-sent.
     if(source==='upload'&&upload?.file===file&&upload.width===width&&Date.now()-upload.at<UPLOAD_KEEP&&
@@ -1026,13 +1139,15 @@ $('next').onclick=()=>run(async()=>{
     await aiBind(analysis)
     await begin('upload',analysis.plan,analysis)
   }
-},'Çizim okunuyor, katlar ve açıklıklar aranıyor…')
+},t('flow.reading.drawing.and.finding'))
 $('sample').onclick=()=>run(async()=>begin('example',await api('example')))
 $('resume').onclick=()=>run(()=>begin('current',state.plan))
 $('again').onclick=$('resume').onclick
+$('prompt').addEventListener('input',()=>{promptChoice=null})
 for(const [i,b] of [...$('suggestions').children].entries()){
   b.onclick=()=>{
-    $('prompt').value=prompts[i]
+    promptChoice=prompts[i]
+    $('prompt').value=t(promptChoice)
     scene.refresh()
     $('prompt').focus()
   }
@@ -1050,70 +1165,83 @@ function openingText(v){
   if(typeof name!=='string')return null
   const camera=typeof v==='object'&&typeof v.camera==='string'?v.camera:'auto'
   const lens=camera!=='auto'?cat.cameras?.[camera]?.label:null
-  return build==='staged'&&typeof lens==='string'?name+' · '+lens+' kamerası':name
+  return build==='staged'&&typeof lens==='string'?t('flow.camera',{opening:name,camera:lens}):name
 }
 const lookLabel=(key,id)=>{const v=catalog.look?.[key]?.[id];return typeof v==='string'?v:typeof v?.label==='string'?v.label:null}
-function review(){
+function review(enter=true){
   const s=draft.settings
-  show(3)
-  resetStage()
-  images=[]
-  planView(s.floor,true)
-  $('description').textContent=$('prompt').value?'İlk isteğin · '+$('prompt').value:catalog.film?.[s.film]?.label??kinds[s.kind]
+  if(enter){
+    show(3)
+    resetStage()
+    images=[]
+    planView(s.floor,true)
+  }
+  $('description').textContent=$('prompt').value?t('flow.original.brief',{brief:$('prompt').value}):
+    catalog.film?.[s.film]?.label??kinds[s.kind]
   $('styles').replaceChildren()
   for(const key of ['furnishing','environment']){
     if(s.film||key==='environment'&&!s.gardenActive)continue
     const el=node('div'),label=node('span')
-    label.append(node('em',key==='furnishing'?'Mobilya':'Çevre'),catalog[key][s[key]].name)
+    label.append(node('em',key==='furnishing'?t('flow.furniture'):t('flow.surroundings')),catalog[
+      key][s[key]].name)
     el.append(picture(`/catalog/${key==='furnishing'?'model':key}-${s[key]}.webp`,''),label)
     $('styles').append(el)
   }
   $('specs').replaceChildren()
   function line(name,value){$('specs').append(node('dt',name),node('dd',value))}
-  line('Çekim',kinds[s.kind])
-  line(sizes[s.quality]?'Boyut':'Kalite',(sizes[s.quality]||qualities[s.quality])+(s.width?' · '+s.width+' px':''))
+  line(t('flow.shot'),kinds[s.kind])
+  line(sizes[s.quality]?t('flow.size'):t('flow.quality'),(sizes[s.quality]||qualities[
+    s.quality])+(s.width?' · '+s.width+' px':''))
   if(!['walk','edit','explore','showcase','tour','exterior'].includes(s.kind))
-    line('Konum',[base.floors[s.floor].name,s.room].filter(Boolean).join(' · '))
+    line(t('flow.location'),[floorName(base.floors[s.floor].name),
+      roomName(draft.plan.floors[s.floor].rooms.find(r=>r.name===s.room)??{
+        name:s.room})].filter(Boolean).join(' · '))
   if(s.kind==='walk'){
     const stops=groundRoute(draft.plan)?.stops||[]
-    if(stops.length)line('Duraklar',stops.map(p=>p.label).join(' → '))
+    if(stops.length)line(t('flow.stops2'),stops.map(p=>p.label).join(' → '))
   }
   const pack=typeof s.pack==='string'?catalog.pack?.[s.pack]?.label:null
-  if(typeof pack==='string')line('Mobilya grubu',pack+(catalog.pack[s.pack].downloaded===false?' · modeller yok, kodla çizilir':''))
+  if(typeof pack==='string')line(t('flow.furniture.set'),catalog.pack[s.pack].downloaded===false?
+    t('flow.using.built.in.furniture',{pack}):pack)
   const facade=lookLabel('facade',s.look?.facade)
-  if(facade)line('Cephe',facade)
+  if(facade)line(t('flow.facade2'),facade)
   // The pool is built only in films that show the garden; say so either way.
   if(['walk','edit','explore','showcase','tour','exterior'].includes(s.kind))
-    line('Havuz',s.garden?.planned?s.pool?'Var':'Yok':s.pool?'Var · giriş yolunun yanında':'Yok')
-  if(s.garden?.planned)line('Bahçe',s.garden.off.length?s.garden.off.join(', ')+' yok':'Hepsi var')
+    line(t('flow.pool'),s.garden?.planned?s.pool?t('flow.yes'):t('flow.no'):s.pool?
+      t('flow.yes.next.to.the'):t('flow.no'))
+  if(s.garden?.planned)line(t('flow.garden'),s.garden.off.length?
+    t('flow.off',{items:s.garden.off.join(', ')}):t('flow.all.included'))
   const opening=openingText(s.opening)
-  if(opening)line('Açılış',opening)
-  if(s.film&&catalog.film?.[s.film])line('Hazır seçim',catalog.film[s.film].label)
-  if(s.kind==='edit'&&s.time)line('Müzik ve yazı','Var')
-  if(s.time?.[s.quality])line('Hazırlanma',filmMinutes(s.time[s.quality].minutes))
-  if(s.frames)line('Süre',(s.frames/24).toLocaleString('tr-TR',{maximumFractionDigits:1})+' sn · MP4')
-  if(draft.direction)line('Yerleşim',variantName(draft.direction))
+  if(opening)line(t('flow.opening'),opening)
+  if(s.film&&catalog.film?.[s.film])line(t('flow.preset'),catalog.film[s.film].label)
+  if(s.kind==='edit'&&s.time)line(t('flow.music.and.text'),t('flow.yes'))
+  if(s.time?.[s.quality])line(t('flow.estimated.time3'),filmMinutes(s.time[s.quality].minutes))
+  if(s.frames)line(t('flow.duration'),
+    format(s.frames/24,{maximumFractionDigits:1})+t('flow.sec')+' · MP4')
+  if(draft.direction)line(t('flow.layout'),variantName(draft.direction))
   directionPanel($('reviewDirection'),draft.direction||null,{gated:true,origin:source==='upload'?upload?.aiOrigin:null})
   const gated=new Set(draft.direction?.reasons||[])
   let issues=draft.warnings.filter(w=>!gated.has(w))
-  if(draft.candidate)issues.unshift('Bu ikinci aday. Kareleri ve planı ilk sahneyle karşılaştır.')
+  if(draft.candidate)issues.unshift(t('flow.this.is.the.second'))
   const unknown=draft.plan.floors.flatMap(f=>f.rooms.filter(r=>r.kind==='other')).length
-  if(unknown)issues.push(unknown+' alan tanınamadı. Planda taralı gösterildi.')
+  if(unknown)issues.push(tn('flow.count.unidentified.areas',unknown))
   issues=unique(issues)
   const notes=lines=>{const d=node('div');d.append(...lines.map(msg=>node('p',msg,'warning')));return d}
   $('notices').replaceChildren(...issues.slice(0,VISIBLE).map(msg=>node('p',msg,'warning')))
-  if(issues.length>VISIBLE)$('notices').append(more(issues.slice(VISIBLE),n=>'Tüm uyarıları göster · '+n+' uyarı daha',notes))
-  if(draft.issue)$('notices').append(node('p',draft.issue+' Seçimi değiştir veya editörde düzenle.','problem'))
+  if(issues.length>VISIBLE)$('notices').append(more(issues.slice(VISIBLE),n=>
+    tn('flow.count.more.warnings',n),notes))
+  if(draft.issue)$('notices').append(node('p',draft.issue+t('flow.change.the.selection.or'),
+    'problem'))
   $('setupNeeded').hidden=state.blender
-  $('impact').textContent=draft.replaces?'Onayladığında etkin projenin yerini bu plan alır. Önce saklamak istediğin çizimi ve çıktıları indir.':
-    'Onayladığında bu plan çalışma alanına kaydedilir.'
-  $('finish').textContent=['iso','interior','top'].includes(s.kind)?'Görseli oluştur':
-    'Filmi oluştur'+(s.time?.[s.quality]?' · '+filmMinutes(s.time[s.quality].minutes):'')
-  showCritique(null)
+  $('impact').textContent=draft.replaces?t('flow.approving.replaces.the.active'):
+    t('flow.approving.saves.this.plan')
+  $('finish').textContent=['iso','interior','top'].includes(s.kind)?t('flow.create.image'):
+    t('flow.create.film')+(s.time?.[s.quality]?' · '+filmMinutes(s.time[s.quality].minutes):'')
+  if(enter)showCritique(null)
 }
 $('ack').onchange=controls
 $('preview').onclick=()=>!aiHolds()&&run(async()=>{
-  const prompt=$('prompt').value.trim()
+  const prompt=briefText().trim()
   const options=await scene.prepare()
   if(!prompt&&!Object.keys(options).filter(k=>!['look','opening','pack','pool','film','garden','without'].includes(k)).length)options.kind=$('kind').value
   const variant=source==='upload'?$('variant')?.value:undefined
@@ -1127,14 +1255,16 @@ $('preview').onclick=()=>!aiHolds()&&run(async()=>{
   review()
   if(directed&&!draft.issue){
     if(await dirStart(draft))return
-    $('notices').append(node('p','Bu Studio sürümü model yönetimini desteklemiyor. Yerel önizleme hazırlanıyor.','hint'))
+    $('notices').append(node('p',t('flow.this.version.of.studio'),'hint'))
   }
   await sample(draft)
-},'İsteğin ve planın kontrol ediliyor…')
+},t('flow.checking.your.brief.and'))
 // Sampled Blender frames and the local frame check for one preview ticket.
+let sampling=false
 async function sample(current){
   if(!state.blender||current.issue)return
-  note('loading','Blender taslak kareleri hazırlıyor, görsel eleştirmen inceleyecek…')
+  sampling=true
+  note('loading',t('flow.blender.is.preparing.draft'))
   try{
     const res=await api('flow/frames',{ticket:current.ticket})
     current.frameResult=res
@@ -1142,10 +1272,14 @@ async function sample(current){
     if(images.length)frame(0)
     showCritique(res)
   }catch(e){
-    $('notices').append(node('p',e.message+' Şu an yalnızca planı görüyorsun.','problem'))
-    showCritique({critique:{status:'unavailable',review:true,score:null,issues:['Taslak kareler üretilemedi.'],
-      detail:'Görsel denetim yapılamadı. Görsel başarı doğrulanmadı.'}})
-  }finally{note('loading')}
+    $('notices').append(node('p',e.message+t('flow.only.the.plan.is'),'problem'))
+    showCritique({critique:{status:'unavailable',review:true,score:null,issues:[
+      t('flow.could.not.produce.draft')],
+      detail:t('flow.the.visual.check.could')}})
+  }finally{
+    sampling=false
+    note('loading')
+  }
 }
 
 function artifacts(){
@@ -1169,6 +1303,7 @@ function download(text,url,main=false){
   return [a]
 }
 function output(item){
+  resultItem=item
   const {row,kind,url,film}=item
   resetStage()
   if(film){
@@ -1178,49 +1313,52 @@ function output(item){
     video.playsInline=true
     video.preload='metadata'
     visual(video)
-  }else visual(picture(url,'Üretilen görsel'))
-  $('resultTitle').textContent=film?'Filmin hazır':'Görselin hazır'
+  }else visual(picture(url,t('flow.generated.image')))
+  $('resultTitle').textContent=film?t('flow.your.film.is.ready'):t('flow.your.image.is.ready')
   note('info',[state.plan.name,kinds[kind],film&&sizes[row[kind+'Quality']]].filter(Boolean).join(' · '))
   const all=artifacts()
   const files=$('downloads')
   files.replaceChildren()
   if(all.length>1){
     const select=node('select')
-    select.setAttribute('aria-label','Diğer çıktılar')
+    select.setAttribute('aria-label',t('flow.other.outputs'))
     all.forEach((o,i)=>select.add(new Option(kinds[o.kind]+' · '+state.plan.floors[o.row.floor].name,i,false,o.url===url)))
     select.onchange=()=>output(all[select.value])
     files.append(select)
   }
-  files.append(...download(film?'Filmi indir · MP4':'Görseli indir · PNG',url,true))
-  if(!film)files.append(...download('Blender dosyası · BLEND',row.blend),...download('3B model · GLB',row.glb))
-  if(film&&['clip','orbit'].includes(kind))files.append(...download('Blender dosyası · BLEND',row.motionBlend))
-  if(kind==='assembly')files.append(...download('Blender dosyası · BLEND',row.assemblyBlend))
-  if(film&&row[kind+'Blend'])files.append(...download('Blender sahnesi · BLEND',row[kind+'Blend']))
+  files.append(...download(film?t('flow.download.film.mp4'):t('flow.download.image.png'),url,true))
+  if(!film)files.append(...download(t('flow.blender.file.blend'),row.blend),
+    ...download(t('flow.3d.model.glb'),row.glb))
+  if(film&&['clip','orbit'].includes(kind))files.append(...download(t('flow.blender.file.blend'),
+    row.motionBlend))
+  if(kind==='assembly')files.append(...download(t('flow.blender.file.blend'),row.assemblyBlend))
+  if(film&&row[kind+'Blend'])files.append(...download(t('flow.blender.scene.blend'),row[
+    kind+'Blend']))
 }
 const storageKey='planfilm-flow'
 async function monitor(){
   show(4)
   resetStage()
   $('downloads').replaceChildren()
-  $('resultTitle').textContent='Çıktı hazırlanıyor'
+  $('resultTitle').textContent=t('flow.preparing.output')
   if(!images.length){
     base=state.plan
     planView()
-  }else visual(picture(images[0].src,'Taslak'))
+  }else visual(picture(images[0].src,t('flow.draft')))
   let count=0
   while(state.busy){
     const agent=state.agents.find(a=>a.status==='running')
     const progress=state.progress
-    note('loading',progress?'Kare '+progress.frame+' / '+progress.total:
-      agent?.name==='Çıktı kontrolü'?'Çıktı denetleniyor…':agent?.detail||'Yerel işlem sürüyor…')
-    note('info','Blender bu bilgisayarda çalışıyor. Studio sunucusunu açık tut.')
+    note('loading',progress?t('flow.frame.progress',{frame:progress.frame,total:progress.total}):
+      agent?.id==='output'?t('flow.checking.output'):agent?.detail||t('flow.working.locally'))
+    note('info',t('flow.blender.is.running.on'))
     await new Promise(resolve=>setTimeout(resolve,1500))
     try{state=await api('state');count=0}
     catch(e){
       if(++count>=4){
         note('loading')
-        $('resultTitle').textContent='Bağlantı kesildi'
-        note('info','Sunucuyu kontrol edip sayfayı yenile.')
+        $('resultTitle').textContent=t('flow.connection.lost')
+        note('info',t('flow.check.the.server.and'))
         return
       }
     }
@@ -1230,11 +1368,11 @@ async function monitor(){
   active=null
   sessionStorage.removeItem(storageKey)
   let reason=state.error
-  if(job&&job.revision!==state.revision)reason='Plan başka bir pencerede değişti.'
+  if(job&&job.revision!==state.revision)reason=t('flow.the.plan.changed.in')
   const item=artifacts().find(o=>!job||(o.kind===job.kind&&o.row.floor===job.floor&&o.url!==job.previous))
   if(reason||!item){
-    $('resultTitle').textContent='Üretim tamamlanamadı'
-    note('info',reason||'Bu iş için yeni çıktı bulunamadı. Tekrar deneyebilirsin.')
+    $('resultTitle').textContent=t('flow.production.could.not.finish')
+    note('info',reason||t('flow.no.new.output.was'))
     return
   }
   output(item)
@@ -1248,7 +1386,7 @@ function finish(edit){
     active={revision:state.revision,kind:s.kind,floor:s.floor,previous}
     sessionStorage.setItem(storageKey,JSON.stringify(active))
     await monitor()
-  },edit?'Plan kaydediliyor…':'Üretim başlıyor…')
+  },edit?t('flow.saving.plan'):t('flow.starting.production'))
 }
 $('finish').onclick=()=>finish(false)
 $('edit').onclick=()=>finish(true)
@@ -1257,7 +1395,7 @@ $('recent').onclick=()=>{show(4);output(artifacts()[0])}
 // ---- Optional agents. Local stays the default; nothing leaves this computer without an
 // explicit provider choice and consent in this tab. Preview, gate and render approval are unchanged.
 // Opus and Fable are both served through Claude Code.
-const aiName=p=>p==='codex'?'Codex':'Claude Code'
+const aiName=p=>p==='codex'?t('flow.codex'):t('flow.claude.code')
 const aiPreview=r=>!!pngData(r.preview)
 function aiReady(){
   const s=ai.status?.[ai.provider]
@@ -1278,13 +1416,14 @@ function aiForget(job){
 }
 function aiStop(job,stage,message){
   job.stage=stage
+  job.notice=null
   job.message=message
   job.retrying=false
   aiRender()
   controls()
 }
 // Explicit stop, or a stop with a reason. Local proposals stay; nothing restarts by itself.
-function aiCancel(message='Durduruldu. Yerel önerilerle devam ediliyor.'){
+function aiCancel(message=t('flow.stopped.continuing.with.local')){
   const job=ai.job
   if(!job||aiDone(job.stage))return
   aiStop(job,'cancelled',message)
@@ -1308,16 +1447,17 @@ function aiStart(){
   if(!url||!file||!aiReady()||aiLive())return null
   ai.pending=null
   const job={id:null,provider:ai.provider,file,bound:false,token:null,stage:'architecture',reached:0,
-    seen:new Set(['architecture']),message:'Çizim yeniden örnekleniyor, mimar ajan başlıyor…',failures:0,
+    seen:new Set(['architecture']),message:t('flow.resampling.the.drawing.and'),failures:0,
     retrying:false,result:null,direction:null,variants:{},applied:false,kept:null}
   ai.job=job
   job.started=api('ai/start?provider='+encodeURIComponent(job.provider)+'&consent=1',file).then(res=>{
-    if(typeof res?.job!=='string'||!res.job)throw Error('Ajan işi başlatılamadı.')
+    if(typeof res?.job!=='string'||!res.job)throw Error(t('flow.could.not.start.the'))
     job.id=res.job
     if(ai.job!==job||aiDone(job.stage)){aiForget(job);return}
     aiPoll(job)
   }).catch(e=>{
-    if(ai.job===job&&!aiDone(job.stage))aiStop(job,'error',e.message+' Yerel önerilerle devam edebilirsin.')
+    if(ai.job===job&&!aiDone(job.stage))aiStop(job,'error',
+      e.message+t('flow.you.can.continue.with'))
   })
   aiRender()
   controls()
@@ -1335,13 +1475,13 @@ function aiAuto(next=false){
 // older preview cannot follow, so it stops and says so. Nothing restarts without a button.
 function aiPrepare(reused){
   if(ai.job?.bound&&aiLive())
-    aiCancel('Plan yeniden okunuyor. Önceki öneri eski önizlemeye bağlıydı; yeni önizlemede tekrar başlatabilirsin.')
+    aiCancel(t('flow.reading.the.plan.again'))
   if(!reused)aiAuto(true)
 }
 async function aiBind(analysis){
   const job=ai.job
   if(!job||job.file!==file||job.bound||aiDone(job.stage))return
-  if(analysis.reused){aiCancel('Onaylı kayıt kullanıldı. Ajanlar onaylı planı değiştirmez.');return}
+  if(analysis.reused){aiCancel(t('flow.an.approved.copy.was'));return}
   await job.started
   if(ai.job!==job||aiDone(job.stage)||!job.id)return
   try{
@@ -1350,7 +1490,8 @@ async function aiBind(analysis){
     job.bound=true
     job.token=analysis.token
   }catch(e){
-    if(ai.job===job&&!aiDone(job.stage)){aiStop(job,'error',e.message+' Yerel önerilerle devam ediliyor.');aiForget(job)}
+    if(ai.job===job&&!aiDone(job.stage)){aiStop(job,'error',
+      e.message+t('flow.continuing.with.local.suggestions'));aiForget(job)}
   }
   aiRender()
   controls()
@@ -1364,7 +1505,8 @@ async function aiPoll(job){
     catch(e){
       if(ai.job!==job||aiDone(job.stage))return
       if(++job.failures<4){job.retrying=true;aiRender();continue}
-      aiStop(job,'error',(e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message)+' Yerel öneriler geçerli.')
+      aiStop(job,'error',(e instanceof TypeError?t('flow.could.not.reach.the'):
+        e.message)+t('flow.local.suggestions.remain.active'))
       aiForget(job)
       return
     }
@@ -1377,11 +1519,11 @@ async function aiPoll(job){
 function aiUpdate(job,res){
   const stage=res?.stage
   if(!aiDone(stage)&&!aiOrder.includes(stage)||res.provider!=null&&res.provider!==job.provider){
-    aiStop(job,'error','Ajan yanıtı okunamadı. Yerel öneriler geçerli.')
+    aiStop(job,'error',t('flow.could.not.read.the'))
     aiForget(job)
     return
   }
-  job.message=typeof res.message==='string'?res.message:''
+  job.notice=res
   if(aiOrder.includes(stage)){
     job.reached=Math.max(job.reached,aiOrder.indexOf(stage))
     job.seen.add(stage)
@@ -1440,33 +1582,35 @@ function aiStates(job){
     live?'active':job.stage==='error'?'failed':'stopped')
 }
 function variantLabel(key){
-  if(key==='bare')return 'Boş plan'
+  if(key==='bare')return t('flow.empty.plan')
   return (upload?.direction&&findCandidate(upload.direction,key)?.label)||null
 }
 function aiProposal(job){
   const r=job.result||{},card=node('div',null,'ai-proposal')
   const head=node('div',null,'ai-head')
-  head.append(node('strong','Ajan önerisi'),node('span',AI[job.provider],'source model'))
+  head.append(node('strong',t('flow.agent.proposal')),node('span',AI[job.provider],'source model'))
   card.append(head)
   // The proposal belongs to one preview; after a new preview it is history, not the plan.
   const current=job.applied&&!!upload&&upload.token===job.token
   const applied=current?variantLabel(String(r.variant||'')):null
   if(aiPreview(r)){
     const fig=node('figure')
-    fig.append(picture(r.preview,'Önerinin yerel Blender taslağı'),
-      node('figcaption','Yerel Blender taslağı'+(applied?' · '+applied:'')))
+    fig.append(picture(r.preview,t('flow.local.blender.draft.of')),
+      node('figcaption',t('flow.local.blender.draft')+(applied?' · '+applied:'')))
     card.append(fig)
-  }else card.append(node('p','Blender taslağı yok, eleştirmen kare incelemedi. Önizlemede kendin kontrol et.','warning'))
+  }else card.append(node('p',t('flow.no.blender.draft.was'),'warning'))
   const dl=node('dl')
-  for(const [name,text] of [['Mimar',r.architect],['Tasarım',r.design],['Eleştirmen',r.critic],['Revizyon',r.revision]])
+  for(const [name,text] of [[t('flow.architect'),r.architect],[t('flow.design'),r.design],[
+    t('flow.critic'),r.critic],[t('flow.revision'),r.revision]])
     if(typeof text==='string'&&text.trim())dl.append(node('dt',name),node('dd',text.trim().slice(0,600)))
-  if(applied)dl.append(node('dt','Yerleşim'),node('dd',applied))
+  if(applied)dl.append(node('dt',t('flow.layout')),node('dd',applied))
   if(dl.children.length)card.append(dl)
-  if(!job.applied)card.append(node('p','Öneri bu plana bağlanamadı. Yerel öneriler geçerli.','hint'))
-  else if(!current)card.append(node('p','Bu öneri önceki önizlemeye aitti. Şu anki planda yerel öneriler geçerli.','hint'))
+  if(!job.applied)card.append(node('p',t('flow.the.proposal.could.not'),'hint'))
+  else if(!current)card.append(node('p',t('flow.this.proposal.was.for'),'hint'))
   else if(job.kept&&job.kept!==r.variant)
-    card.append(node('p','Senin seçimin korundu: '+(variantLabel(job.kept)||job.kept)+'. Ajan önerisini “Yerleşim” listesinden seçebilirsin.','hint'))
-  else card.append(node('p','Öneri “Yerleşim” listesinde seçili. Plan, önizleme ve üretim onayın olmadan değişmez.','hint'))
+    card.append(node('p',t('flow.your.choice.was.kept',{name:variantLabel(job.kept)||job.kept}),
+      'hint'))
+  else card.append(node('p',t('flow.the.proposal.is.selected'),'hint'))
   return card
 }
 function aiButton(text,key,fn){
@@ -1487,13 +1631,13 @@ function aiOffer(){
 }
 // Why no start button is shown after a stop or failure.
 function aiWhy(){
-  const where=step===1?'':'1. adımda '
+  const where=step===1?'':t('flow.in.step.1')
   const job=ai.job
   if(step===2&&job?.stage==='done'&&job.provider!==ai.provider&&aiReady())
-    return 'Bu önizleme '+AI[job.provider]+' önerisini kullanıyor. '+AI[ai.provider]+' ile denemek için 1. adımda başlat.'
-  if(!(ai.provider in AI))return 'Yerel seçili. Tekrar başlatmak için '+where+'bir sağlayıcı seç.'
-  if(!ai.consent)return 'Tekrar başlatmak için '+where+'onay ver.'
-  if(!aiReady())return 'Tekrar başlatmak için '+where+aiName(ai.provider)+' oturumunu aç.'
+    return t('flow.this.preview.uses.the',{previous:AI[job.provider],current:AI[ai.provider]})
+  if(!(ai.provider in AI))return t('flow.local.is.selected.to',{where})
+  if(!ai.consent)return t('flow.consent.to.restart',{where})
+  if(!aiReady())return t('flow.sign.in.to.restart',{where,provider:aiName(ai.provider)})
   return null
 }
 // Explicit start or retry with the current provider, drawing and preview. Never old data.
@@ -1509,22 +1653,25 @@ function aiWait(){
   const job=ai.job,box=$('aiWait'),visible=step===2&&aiLive()
   box.hidden=!visible
   if(!visible)return
-  const text=(aiHolds()?'Önizleme '+AI[job.provider]+' önerisini bekliyor':AI[job.provider]+' çalışıyor')+
-    ' · '+(aiStages[job.stage]||'')+(job.retrying?' · bağlantı yeniden deneniyor':'')
-  if(box.dataset.text===text)return
-  box.dataset.text=text
-  const go=button('Durumu gör',()=>$('aiRun').scrollIntoView({block:'start',behavior:'smooth'}))
+  const provider=AI[job.provider]
+  const text=(aiHolds()?t('flow.waiting.for.a.proposal',{provider}):
+    t('flow.agent.is.working',{provider}))+
+    ' · '+(aiStages[job.stage]||'')+(job.retrying?t('flow.reconnecting.suffix'):'')
+  const go=button(t('flow.view.status'),()=>$('aiRun').scrollIntoView({block:'start',behavior:
+    'smooth'}))
   go.type='button'
   box.replaceChildren(node('span',text+'. '),go)
 }
-const stageNote={skipped:' · yapılmadı',stopped:' · durdu'}
+const stageNote=labels({skipped:'flow.failed',stopped:'flow.stopped.step'})
 function aiRender(){
   aiWait()
   dirNote()
   const box=$('aiRun'),job=ai.job,offer=step<=2?aiOffer():null
   const visible=step<=2&&(!!job||!!offer)
-  const key=visible?JSON.stringify([step,offer,ai.provider,aiReady(),locked,upload?.token??null,
-    job&&[job.provider,job.stage,job.reached,[...job.seen].join(),job.message,job.bound,job.retrying,job.applied,job.token]]):''
+  const message=job?.notice?.message??job?.message
+  const key=visible?JSON.stringify([language,step,offer,ai.provider,aiReady(),locked,
+    upload?.token??null,job&&[job.provider,job.stage,job.reached,[...job.seen].join(),
+      message,job.bound,job.retrying,job.applied,job.token]]):''
   if(key===box.dataset.key)return
   box.dataset.key=key
   const focus=document.activeElement?.dataset?.ai
@@ -1537,43 +1684,51 @@ function aiRender(){
   const head=node('div',null,'ai-head')
   const actions=node('div',null,'ai-actions')
   if(!job){
-    head.append(node('strong','Öneri ajanları'),node('span',AI[ai.provider],'source model'))
-    box.append(head,node('p',(step===1?'Bu çizim için ajanlar başlamadı.':'Bu önizleme için ajan önerisi yok.')+
-      ' Başlatırsan çizim, yerleşim şemaları ve Blender taslağı '+aiName(ai.provider)+' hesabına gider.','hint'))
-    actions.append(aiButton('Ajanları başlat · '+AI[ai.provider],'start',aiRun))
+    head.append(node('strong',t('flow.suggestion.agents')),node('span',AI[ai.provider],
+      'source model'))
+    box.append(head,node('p',(step===1?t('flow.agents.did.not.start'):
+      t('flow.no.agent.proposal.for'))+
+      t('flow.starting.sends.the.drawing',{provider:aiName(ai.provider)}),'hint'))
+    actions.append(aiButton(t('flow.start.agents',{provider:AI[ai.provider]}),'start',aiRun))
     box.append(actions)
     if(focus)box.querySelector(`[data-ai="${focus}"]`)?.focus({preventScroll:true})
     return
   }
   const live=!aiDone(job.stage)
-  const badge=live?['Çalışıyor','live']:job.stage==='done'?['Hazır','done']:job.stage==='error'?['Hata','error']:['Durduruldu','skipped']
-  head.append(node('strong','Öneri ajanları'),node('span',AI[job.provider],'source model'),node('span',badge[0],'badge '+badge[1]))
+  const badge=live?[t('flow.running'),'live']:job.stage==='done'?[t('flow.ready'),'done']:
+    job.stage==='error'?[t('flow.error'),'error']:[t('flow.stopped'),'skipped']
+  head.append(node('strong',t('flow.suggestion.agents')),node('span',AI[job.provider],
+    'source model'),node('span',badge[0],'badge '+badge[1]))
   const list=node('ol',null,'ai-stages')
-  list.setAttribute('aria-label','Ajan aşamaları')
+  list.setAttribute('aria-label',t('flow.agent.stages'))
   const states=aiStates(job)
   aiOrder.forEach((k,i)=>{
     const s=states[i]
-    const extra=s==='failed'?(job.stage==='done'?' · yapılamadı':' · hata'):stageNote[s]||''
+    const extra=s==='failed'?(job.stage==='done'?t('flow.failed2'):t('flow.step.error')):stageNote[
+      s]||''
     const li=node('li',aiStages[k]+extra,s)
     if(s==='active')li.setAttribute('aria-current','step')
     list.append(li)
   })
   box.append(head,list)
-  if(job.message)box.append(node('p',job.message,'ai-message'))
-  const hint=job.retrying?'Bağlantı yeniden deneniyor…':
+  if(message)box.append(node('p',message,'ai-message'))
+  const hint=job.retrying?t('flow.reconnecting2'):
     !live?null:
-    job.bound?(step===2?'Önizleme ajan önerisini bekliyor. Bu sırada isteğini yazabilirsin.':
-      'Öneri mevcut önizlemeye bağlı. Aynı genişlikle Devam edersen korunur.'):
-    step===1?'Ajanlar arka planda çalışıyor. Genişliği yazıp Devam et; öneri plana bağlanır.':'Öneri plana bağlanıyor…'
+    job.bound?(step===2?t('flow.the.preview.is.waiting'):
+      t('flow.the.proposal.is.linked')):
+    step===1?t('flow.agents.are.running.in'):t('flow.linking.proposal.to.the')
   if(hint)box.append(node('p',hint,'hint'))
   if(job.stage==='done')box.append(aiProposal(job))
-  if(live)actions.append(aiButton(job.bound?'Durdur · yerel önerilerle devam et':'Durdur · yerel kalsın','stop',()=>aiCancel()))
+  if(live)actions.append(aiButton(job.bound?t('flow.stop.use.local.suggestions'):
+    t('flow.stop.keep.local'),'stop',()=>aiCancel()))
   else{
-    if(job.stage!=='done')box.append(node('p','Yerel öneriler geçerli.','hint'))
+    if(job.stage!=='done')box.append(node('p',t('flow.using.local.suggestions'),'hint'))
     const why=offer?null:job.stage!=='done'||job.provider!==ai.provider?aiWhy():null
     if(why)box.append(node('p',why,'hint'))
-    if(offer)actions.append(aiButton((job.stage==='done'?(step===1?'Yeniden başlat · ':'Bu önizlemede başlat · '):'Tekrar dene · ')+AI[ai.provider],'retry',aiRun))
-    if(job.stage!=='done'&&ai.provider in AI)actions.append(aiButton('Durumu yenile','status',()=>aiStatus()))
+    if(offer)actions.append(aiButton((job.stage==='done'?(step===1?t('flow.restart'):
+      t('flow.start.for.this.preview')):t('flow.try.again'))+AI[ai.provider],'retry',aiRun))
+    if(job.stage!=='done'&&ai.provider in AI)actions.append(aiButton(t('flow.refresh.status'),
+      'status',()=>aiStatus()))
   }
   if(actions.children.length)box.append(actions)
   if(focus)box.querySelector(`[data-ai="${focus}"]`)?.focus({preventScroll:true})
@@ -1588,7 +1743,7 @@ async function aiStatus(){
   }catch(e){
     if(n!==ai.request)return
     ai.status=null
-    ai.statusError=e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message
+    ai.statusError=e instanceof TypeError?t('flow.could.not.reach.the'):e.message
   }
   aiAccount()
   delete $('aiRun').dataset.key
@@ -1604,13 +1759,13 @@ async function aiLogin(){
   $('aiLogin').disabled=true
   try{
     const res=await api('ai/login',{provider})
-    if(res?.started!==true)throw Error('Giriş başlatılamadı.')
+    if(res?.started!==true)throw Error(t('flow.could.not.start.sign'))
     if(watch!==ai.watch||ai.provider!==provider)return
     ai.loginCommand=typeof res.command==='string'?res.command:null
-    ai.loginNote=res.window===false?'Giriş terminalde başlatılamadı. Aşağıdaki komutla giriş yap; durum kendiliğinden yenilenir.':
-      name+' girişi kendi penceresinde açıldı. Orada tamamla; durum kendiliğinden yenilenir.'
+    ai.loginNote=res.window===false?t('flow.could.not.open.a'):
+      t('flow.opened.a.sign.in',{provider:name})
   }catch(e){
-    ai.loginNote=e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message
+    ai.loginNote=e instanceof TypeError?t('flow.could.not.reach.the'):e.message
     aiAccount()
     return
   }
@@ -1636,19 +1791,21 @@ function aiAccount(){
   $('aiLocal').hidden=cloud
   $('aiAccount').hidden=!cloud
   $('privacy').textContent=cloud&&ai.consent?
-    'Plan bu bilgisayarda işlenir · onayınla çizim, yazdığın istek, plan özeti ve Blender kareleri '+AI[p]+' hesabına gider.':
-    'Planın bu bilgisayarda işlenir.'
+    t('flow.the.plan.is.processed',{provider:AI[p]}):
+    t('flow.your.plan.is.processed')
   if(!cloud)return
   const s=ai.status?.[p],installed=s?.installed===true,connected=installed&&s?.connected===true
   $('aiState').className='ai-state '+(connected?'ok':s?'warn':'')
-  $('aiState').textContent=!s?(ai.statusError?'Durum alınamadı':'Durum kontrol ediliyor…'):
-    !installed?aiName(p)+' bu bilgisayarda kurulu değil':!connected?aiName(p)+' kurulu · oturum açılmamış':'Oturum açık · '+AI[p]
+  $('aiState').textContent=!s?(ai.statusError?t('flow.status.unavailable'):
+    t('flow.checking.status')):
+    !installed?t('flow.is.not.installed.on',{provider:aiName(p)}):!connected?
+      t('flow.installed.signed.out',{provider:aiName(p)}):t('flow.signed.in',{provider:AI[p]})
   const message=[ai.statusError,typeof s?.message==='string'?s.message:null,ai.loginNote].filter(Boolean).join(' ')
   note('aiMessage',message)
   const guide=$('aiGuide')
   guide.hidden=!s||installed
   if(!guide.hidden){
-    const [text,href,label]=aiGuides[p],a=node('a',label)
+    const [text,href,label]=aiGuides[p].map((v,i)=>i===1?v:t(v)),a=node('a',label)
     a.href=href
     a.target='_blank'
     a.rel='noopener noreferrer'
@@ -1656,18 +1813,20 @@ function aiAccount(){
   }
   // Always reachable once installed: signing in, or switching to another account.
   $('aiLogin').hidden=!installed
-  $('aiLogin').textContent=connected?'Başka hesapla giriş yap':aiName(p)+' ile giriş yap'
+  $('aiLogin').textContent=connected?t('flow.sign.in.with.another'):t('flow.sign.in2',{
+    provider:aiName(p)})
   $('aiLogin').classList.toggle('quiet',connected)
   $('aiLogin').disabled=locked
   $('aiCommand').hidden=!installed||!ai.loginCommand
-  if($('aiCommandText').textContent!==(ai.loginCommand||'')){
+  if(ai.shownCommand!==ai.loginCommand){
+    ai.shownCommand=ai.loginCommand
     $('aiCommandText').textContent=ai.loginCommand||''
-    $('aiCommandCopy').textContent='Kopyala'
+    $('aiCommandCopy').textContent=t('flow.copy')
   }
   $('aiConsentName').textContent=AI[p]
   $('aiConsent').checked=ai.consent
-  $('aiReady').textContent=aiReady()?'Hazır · seçtiğin JPG/PNG çizimlerde ajanlar kendiliğinden başlar. Önizlemeyi de bu model hazırlar.':
-    !ai.consent?'Onay vermeden hiçbir veri gönderilmez.':'Oturum açıldığında ajanlar başlayabilir.'
+  $('aiReady').textContent=aiReady()?t('flow.ready.agents.start.for'):
+    !ai.consent?t('flow.data.is.sent.only'):t('flow.agents.can.start.once')
 }
 // Status, provider and consent all change aiReady(): the look rows and the director note follow it.
 function aiFollow(){
@@ -1677,7 +1836,7 @@ function aiFollow(){
 for(const r of document.querySelectorAll('input[name="aiProvider"]')){
   r.onchange=()=>{
     if(!r.checked)return
-    if(aiLive()&&ai.job.provider!==r.value)aiCancel('Sağlayıcı değişti. Ajanlar durduruldu; yerel öneriler geçerli.')
+    if(aiLive()&&ai.job.provider!==r.value)aiCancel(t('flow.provider.changed.agents.stopped'))
     // A new provider needs a new consent; the current drawing then starts only by button.
     ai.provider=r.value
     ai.consent=false
@@ -1697,15 +1856,16 @@ $('aiConsent').onchange=()=>{
   // Consent covers drawings chosen from now on; the current one starts only by button.
   if(!ai.consent){
     ai.pending=null
-    aiCancel('Onay geri alındı. Ajanlar durduruldu; yerel öneriler geçerli.')
+    aiCancel(t('flow.consent.withdrawn.agents.stopped'))
   }
   aiAccount()
   aiRender()
 }
 $('aiRefresh').onclick=()=>aiStatus()
 $('aiCommandCopy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('aiCommandText').textContent);$('aiCommandCopy').textContent='Kopyalandı'}
-  catch{$('aiCommandCopy').textContent='Komutu seçip kopyala'}
+  try{await navigator.clipboard.writeText($('aiCommandText').textContent);
+    $('aiCommandCopy').textContent=t('flow.copied')}
+  catch{$('aiCommandCopy').textContent=t('flow.select.and.copy.the')}
 }
 $('aiLogin').onclick=aiLogin
 document.addEventListener('visibilitychange',()=>{
@@ -1714,25 +1874,29 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{
   const job=ai.job
   if(job?.id&&!aiDone(job.stage)&&state)fetch('/api/ai/cancel',{method:'POST',keepalive:true,
-    body:JSON.stringify({job:job.id}),headers:{'If-Match':'"'+state.revision+'"'}}).catch(()=>{})
+    body:JSON.stringify({job:job.id}),headers:requestHeaders({'If-Match':
+      '"'+state.revision+'"'})}).catch(()=>{})
   // The director job too: a reload or a closed tab never leaves it running.
   const d=director.job
   if(d&&!dirDone(d.stage)){
     if(d.id&&state)fetch('/api/ai/direct/cancel',{method:'POST',keepalive:true,
-      body:JSON.stringify({job:d.id}),headers:{'If-Match':'"'+state.revision+'"'}}).catch(()=>{})
+      body:JSON.stringify({job:d.id}),headers:requestHeaders({'If-Match':
+        '"'+state.revision+'"'})}).catch(()=>{})
     // Ends the poll loop; a page restored from the back/forward cache shows the stop.
-    dirStop(d,'cancelled','Sayfadan çıkıldığı için durduruldu. Plan değişmedi.')
+    dirStop(d,'cancelled',t('flow.stopped.when.you.left'))
   }
 })
 
 // ---- Director: the chosen model reads the request, proposes scene changes, looks at a real
 // Blender frame and proposes corrections. Studio applies and checks every change; the user
 // still approves the preview before anything is saved or rendered.
-const dirStages={read:'Okuma',build:'Kurulum',draft:'Blender karesi',review:'İnceleme',fix:'Düzeltme',done:'Bitti'}
+const dirStages=labels({read:'flow.reading',build:'flow.setup',draft:'flow.blender.frame',review:
+  'flow.review',fix:'flow.revision2',done:'flow.done2'})
 const dirOrder=Object.keys(dirStages)
-const dirWaiting={read:'Model isteğini ve planı okuyor…',build:'Studio modelin önerdiği sahneyi kuruyor…',
-  draft:'Studio Blender karesini çiziyor…',review:'Model Blender karesine bakıyor…',fix:'Studio modelin düzeltmelerini uyguluyor…'}
-const dirEnd={error:'Model önizlemeyi tamamlayamadı.',cancelled:'Durduruldu. Plan değişmedi.'}
+const dirWaiting=labels({read:'flow.the.model.is.reading',build:'flow.studio.is.building.the',
+  draft:'flow.studio.is.rendering.the',review:'flow.the.model.is.reviewing',fix:
+    'flow.studio.is.applying.the'})
+const dirEnd=labels({error:'flow.the.model.could.not',cancelled:'flow.stopped.the.plan.is'})
 // supported: false after an older Studio answered without the director routes (this page only).
 const director={job:null,supported:true,loading:false,painted:null}
 const dirDone=stage=>stage==='done'||stage==='error'||stage==='cancelled'
@@ -1744,7 +1908,8 @@ const dirImage=v=>pngData(v)||null
 const dirText=(v,max=1500)=>typeof v==='string'&&v.trim()?v.trim().slice(0,max):''
 const dirLines=v=>Array.isArray(v)?v.map(x=>dirText(x,2000)).filter(Boolean).slice(0,20):[]
 // Film rounds: the tile captions of a contact sheet, in tile order.
-const dirFrames=v=>Array.isArray(v)?v.slice(0,12).map(f=>({label:dirText(f?.label,120),
+const dirFrames=v=>Array.isArray(v)?v.slice(0,12).map(f=>({get label(){return dirText(f?.label,
+  120)},
   seconds:Number.isFinite(f?.seconds)?f.seconds:null})):[]
 // After an applied film fix: the sheet of the re-rendered frames (the model did not look at it).
 function dirFinal(v){
@@ -1755,15 +1920,18 @@ function dirFinal(v){
 function dirRound(r,i){
   const stage=['review','direct','film'].includes(r?.stage)?r.stage:i===0?'direct':'review'
   return {n:Number.isInteger(r?.n)&&r.n>0?r.n:i+1,stage,text:dirText(r?.text),seen:dirLines(r?.seen),
-    applied:dirLines(r?.applied),dropped:dirLines(r?.dropped),error:dirText(r?.error,600)||null,image:dirImage(r?.image),
+    get applied(){return dirLines(r?.applied)},get dropped(){return dirLines(r?.dropped)},
+    get error(){return dirText(r?.error,600)||null},image:dirImage(r?.image),
     frames:dirFrames(r?.frames),final:dirFinal(r?.final)}
 }
 // "1 · Yürüyüş · kare 2 · 15,1 sn"; the seconds part is left out when unknown.
-const dirFrameLine=(f,k)=>[String(k+1),f.label,f.seconds!=null?f.seconds.toFixed(1).replace('.',',')+' sn':''].filter(Boolean).join(' · ')
+const dirFrameLine=(f,k)=>[String(k+1),f.label,f.seconds!=null?
+  decimalText(f.seconds.toFixed(1))+t('flow.sec'):''].filter(Boolean).join(' · ')
 function dirTitle(r){
-  if(r.stage==='direct')return 'Tarifi okudu ve sahneyi kurdu'
-  if(r.stage==='film')return 'Film karelerine baktı'+(r.applied.length?' ve düzeltti':'')
-  return 'Kareye baktı'+(r.applied.length?' ve düzeltti':'')
+  if(r.stage==='direct')return t('flow.read.the.brief.and')
+  if(r.stage==='film')return t('flow.reviewed.film.frames')+(r.applied.length?
+    t('flow.and.revised.them'):'')
+  return t('flow.reviewed.the.frame')+(r.applied.length?t('flow.and.revised.them'):'')
 }
 // Rounds that carry a frame, in order: what the stage shows. film marks a contact sheet.
 function dirShots(){
@@ -1777,8 +1945,7 @@ function dirNote(){
   const box=$('directNote'),on=step===2&&dirAvailable()
   box.hidden=!on
   if(!on)return
-  box.textContent='Önizlemeyi '+aiModel[ai.provider]+' hazırlar: isteğini okur, sahneyi önerir, Blender karesine bakıp '+
-    'düzeltme önerir. Studio her değişikliği uygular ve denetler. İsteğin, plan ve kareler '+aiName(ai.provider)+' hesabına gider.'
+  box.textContent=t('flow.preview.by',{model:aiModel[ai.provider],provider:aiName(ai.provider)})
 }
 function dirForget(d){
   if(d?.id)api('ai/direct/cancel',{job:d.id}).catch(()=>{})
@@ -1805,7 +1972,7 @@ function dirDrop(){
 async function dirStart(first){
   const provider=ai.provider
   // The server stops other model jobs when a director starts; say so here too.
-  if(aiLive())aiCancel('Önizlemeyi model hazırlıyor. Öneri ajanları durduruldu; yerel öneriler geçerli.')
+  if(aiLive())aiCancel(t('flow.the.model.is.preparing'))
   const d={id:null,provider,first,stage:'read',reached:0,message:dirWaiting.read,calls:0,rounds:[],
     failures:0,retrying:false,continued:false,result:null}
   director.job=d
@@ -1817,18 +1984,19 @@ async function dirStart(first){
   }catch(e){
     if(director.job!==d)return true
     // An older Studio answers unknown routes with 404 "Bulunamadı." or with a non-JSON page.
-    if(e instanceof SyntaxError||e.status===405||e.status===501||e.status===404&&e.message==='Bulunamadı.'){
+    if(e instanceof SyntaxError||e.status===405||e.status===501||e.status===404){
       director.supported=false
       director.job=null
       dirRender()
       dirNote()
       return false
     }
-    dirStop(d,'error',e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message)
+    dirStop(d,'error',e instanceof TypeError?t('flow.could.not.reach.the'):e.message)
     return true
   }
   if(director.job!==d||dirDone(d.stage)){d.id=typeof res?.job==='string'?res.job:null;dirForget(d);return true}
-  if(typeof res?.job!=='string'||!res.job){dirStop(d,'error','Model işi başlatılamadı.');return true}
+  if(typeof res?.job!=='string'||!res.job){dirStop(d,'error',t('flow.could.not.start.the2'));
+    return true}
   d.id=res.job
   dirPoll(d)
   return true
@@ -1842,7 +2010,7 @@ async function dirPoll(d){
     catch(e){
       if(director.job!==d||dirDone(d.stage))return
       if(++d.failures<4){d.retrying=true;dirRender();continue}
-      dirStop(d,'error',e instanceof TypeError?'Studio sunucusuna ulaşılamadı.':e.message)
+      dirStop(d,'error',e instanceof TypeError?t('flow.could.not.reach.the'):e.message)
       dirForget(d)
       return
     }
@@ -1856,10 +2024,11 @@ function dirUpdate(d,res){
   const stage=typeof res?.stage==='string'?res.stage:''
   // provider is not checked: Fable runs through Claude Code and may be reported either way.
   if(!Object.hasOwn(dirStages,stage)&&!dirDone(stage)){
-    dirStop(d,'error','Model yanıtı okunamadı.')
+    dirStop(d,'error',t('flow.could.not.read.the2'))
     dirForget(d)
     return
   }
+  d.notice=res
   d.message=dirText(res.message,400)
   if(Number.isFinite(res.calls))d.calls=res.calls
   // Rounds are append-only; images come only for rounds this page does not hold yet.
@@ -1882,12 +2051,12 @@ function dirFinish(d,res){
   const p=res.preview
   const ticket=typeof res.ticket==='string'&&res.ticket?res.ticket:typeof p?.ticket==='string'?p.ticket:''
   if(!p||typeof p!=='object'||!p.settings||!p.plan||!Array.isArray(p.plan.floors)||!ticket){
-    dirStop(d,'error','Model bitirdi ama önizleme okunamadı. Yerel önizlemeyle devam edebilirsin.')
+    dirStop(d,'error',t('flow.the.model.finished.but'))
     return
   }
   d.stage='done'
   d.reached=dirOrder.length-1
-  d.message=d.message||'Hazır.'
+  d.message=d.message||t('flow.ready2')
   d.result={summary:dirText(res.summary,2000),output:res.output,focus:res.focus,look:res.look,style:res.style,opening:res.opening,pack:res.pack,film:res.film===true}
   dirRender()
   const adopt=async()=>{
@@ -1909,7 +2078,7 @@ function dirFinish(d,res){
         frame(0)
         showCritique(null)
       }else await sample(draft)
-    },'Model önizlemeyi hazırladı, plan kontrol ediliyor…')
+    },t('flow.the.model.prepared.the'))
   }
   adopt()
 }
@@ -1923,36 +2092,43 @@ function dirLocal(){
     review()
     dirRender()
     await sample(draft)
-  },'Yerel önizleme hazırlanıyor…')
+  },t('flow.preparing.local.preview'))
 }
 // The stage shows one round frame large, or the first and last frame side by side.
 // i: index into dirShots(), 'pair', or a sheet object {n,src,title} (a film fix's re-rendered frames).
 function dirShow(i){
+  stagePaint=()=>dirShow(i)
   const shots=dirShots(),stills=dirStills(),d=director.job
   if(!shots.length||!d)return
   const pair=i==='pair'&&stills.length>1
   const extra=i&&typeof i==='object'&&dirImage(i.src)?i:null
-  const who='Yönetmen · '+aiModel[d.provider]
+  const who=t('flow.director2',{name:aiModel[d.provider]})
   if(pair){
     const box=node('div',null,'director-pair')
-    for(const [label,s] of [['İlk kare',stills[0]],['Düzeltilmiş kare',stills.at(-1)]]){
+    for(const [label,s] of [[t('flow.first.frame'),stills[0]],[t('flow.revised.frame'),
+      stills.at(-1)]]){
       const fig=node('figure')
-      fig.append(picture(s.src,label+' · Tur '+s.n),node('figcaption',label+' · Tur '+s.n))
+      fig.append(picture(s.src,t('flow.label.round',{label,round:s.n})),node('figcaption',
+        t('flow.label.round',{label,round:s.n})))
       box.append(fig)
     }
-    visual(box,who,'İlk kare ve düzeltilmiş kare')
-  }else if(extra)visual(picture(extra.src,extra.title),who+' · Tur '+extra.n,extra.title)
+    visual(box,who,t('flow.first.and.revised.frames'))
+  }else if(extra)visual(picture(extra.src,extra.title),t('flow.label.round',{label:who,
+    round:extra.n}),extra.title)
   else{
     i=Math.max(0,Math.min(Number(i)||0,shots.length-1))
     const s=shots[i]
-    visual(picture(s.src,s.film?'Tur '+s.n+' film kareleri':'Tur '+s.n+' Blender karesi'),who+' · Tur '+s.n,s.title)
+    visual(picture(s.src,s.film?t('flow.film.frames',{round:s.n}):
+      t('flow.blender.frame2',{round:s.n})),t('flow.label.round',{label:who,round:s.n}),s.title)
   }
   note('loading')
   director.loading=false
-  const tabs=shots.map((s,k)=>tab(s.film?'Film':'Tur '+s.n,()=>dirShow(k),!pair&&!extra&&k===i))
-  if(stills.length>1)tabs.push(tab('İlk · düzeltilmiş',()=>dirShow('pair'),pair))
-  if(images.length)tabs.push(button('Taslak',()=>frame(0)))
-  if(draft)tabs.push(button('Planı gör',()=>planView(floor,true)))
+  const tabs=shots.map((s,k)=>tab(s.film?t('flow.film'):t('flow.round',{round:s.n}),()=>dirShow(k),
+    !pair&&
+    !extra&&k===i))
+  if(stills.length>1)tabs.push(tab(t('flow.first.revised'),()=>dirShow('pair'),pair))
+  if(images.length)tabs.push(button(t('flow.draft'),()=>frame(0)))
+  if(draft)tabs.push(button(t('flow.view.plan'),()=>planView(floor,true)))
   $('tabs').replaceChildren(...tabs)
   $('frames').replaceChildren()
 }
@@ -1969,8 +2145,9 @@ function dirCard(r,index){
   head.append(node('span',String(r.n),'round-n'),node('span',dirTitle(r)))
   card.append(head)
   if(r.text)card.append(node('p',r.text,'director-text'))
-  card.append(...dirList('Gördükleri',r.seen,'seen'),...dirList('Uygulanan',r.applied,'applied'),
-    ...dirList('Uygulanmayan',r.dropped,'dropped'))
+  card.append(...dirList(t('flow.observed'),r.seen,'seen'),...dirList(t('flow.applied'),r.applied,
+    'applied'),
+    ...dirList(t('flow.left.out'),r.dropped,'dropped'))
   if(r.error)card.append(node('p',r.error,'problem'))
   const film=r.stage==='film'
   // One figure: a frame or a contact sheet, clickable to show large, with the tile captions below.
@@ -1979,7 +2156,7 @@ function dirCard(r,index){
     if(src){
       const open=node('button')
       open.type='button'
-      open.title='Büyük göster'
+      open.title=t('flow.enlarge')
       open.onclick=show
       open.append(picture(src,alt))
       fig.append(open)
@@ -1992,11 +2169,13 @@ function dirCard(r,index){
     }
     return fig
   }
-  if(r.image||film&&r.frames.length)card.append(sheet(r.image,film?'Tur '+r.n+' film kareleri':'Tur '+r.n+' Blender karesi',
-    film?'Film kareleri · Tur '+r.n:'Blender karesi · Tur '+r.n,film?r.frames:[],
+  if(r.image||film&&r.frames.length)card.append(sheet(r.image,film?
+    t('flow.film.frames',{round:r.n}):t('flow.blender.frame2',{round:r.n}),
+    film?t('flow.film.frames.round',{round:r.n}):t('flow.blender.frame.round',{round:r.n}),film?
+      r.frames:[],
     ()=>dirShow(dirShots().findIndex(s=>s.src===r.image))))
   if(film&&r.final){
-    const title='Düzeltmeden sonra · model bu karelere bakmadı'
+    const title=t('flow.after.revision.these.frames')
     const fig=sheet(r.final.image,title,title,r.final.frames,()=>dirShow({n:r.n,src:r.final.image,title}))
     fig.classList.add('final')
     card.append(fig)
@@ -2009,28 +2188,29 @@ function dirCompare(shots){
   const side=(label,s,cls)=>{
     const d=node('div',null,cls),open=node('button')
     open.type='button'
-    open.title='Büyük göster'
+    open.title=t('flow.enlarge')
     open.onclick=()=>dirShow('pair')
-    open.append(picture(s.src,label+' · Tur '+s.n))
-    d.append(node('em',label),open,node('span','Tur '+s.n))
+    open.append(picture(s.src,t('flow.label.round',{label,round:s.n})))
+    d.append(node('em',label),open,node('span',t('flow.round',{round:s.n})))
     return d
   }
-  box.append(side('İlk kare',shots[0]),node('i','→'),side('Düzeltilmiş kare',shots.at(-1),'after'))
+  box.append(side(t('flow.first.frame'),shots[0]),node('i','→'),side(t('flow.revised.frame'),
+    shots.at(-1),'after'))
   return box
 }
 function dirFacts(r){
   const dl=node('dl',null,'director-facts'),look=r.look&&typeof r.look==='object'?r.look:{}
   const name=lookLabel
   const add=(k,v)=>{if(v)dl.append(node('dt',k),node('dd',String(v)))}
-  add('Çekim',kinds[r.output])
-  add('Oda',dirText(r.focus?.name,80))
-  add('Zemin',name('floor',look.floor))
-  add('Duvar',name('walls',look.walls))
-  add('Cephe',name('facade',look.facade))
-  add('Işık',name('light',look.light))
-  add('Açılış',openingText(r.opening))
-  add('Mobilya',catalog.furnishing?.[r.style?.furnishing]?.name)
-  add('Mobilya grubu',typeof r.pack==='string'?catalog.pack?.[r.pack]?.label:null)
+  add(t('flow.shot'),kinds[r.output])
+  add(t('flow.room'),dirText(r.focus?.name,80))
+  add(t('flow.flooring2'),name('floor',look.floor))
+  add(t('flow.wall'),name('walls',look.walls))
+  add(t('flow.facade2'),name('facade',look.facade))
+  add(t('flow.light'),name('light',look.light))
+  add(t('flow.opening'),openingText(r.opening))
+  add(t('flow.furniture'),catalog.furnishing?.[r.style?.furnishing]?.name)
+  add(t('flow.furniture.set'),typeof r.pack==='string'?catalog.pack?.[r.pack]?.label:null)
   return dl.children.length?dl:null
 }
 function dirRender(){
@@ -2049,12 +2229,14 @@ function dirRender(){
   }
   const live=!dirDone(d.stage)
   box.classList.toggle('live',live)
-  $('directorTitle').textContent='Yönetmen · '+aiModel[d.provider]
-  const badge=live?['Çalışıyor','live']:d.stage==='done'?['Hazır','done']:d.stage==='error'?['Hata','error']:['Durduruldu','skipped']
+  $('directorTitle').textContent=t('flow.director2',{name:aiModel[d.provider]})
+  const badge=live?[t('flow.running'),'live']:d.stage==='done'?[t('flow.ready'),'done']:
+    d.stage==='error'?[t('flow.error'),'error']:[t('flow.stopped'),'skipped']
   $('directorBadge').textContent=badge[0]
   $('directorBadge').className='badge '+badge[1]
-  const line=d.retrying?'Bağlantı yeniden deneniyor…':d.message||dirWaiting[d.stage]||dirEnd[d.stage]||''
-  $('directorStage').textContent=line+(d.calls?' · '+d.calls+' model çağrısı':'')
+  const message=dirText(d.notice?.message,400)||d.message
+  const line=d.retrying?t('flow.reconnecting2'):message||dirWaiting[d.stage]||dirEnd[d.stage]||''
+  $('directorStage').textContent=line+(d.calls?' · '+tn('flow.count.model.calls',d.calls):'')
   // Progress across read → build → draft → review → fix → done; review and fix may repeat.
   const now=dirOrder.indexOf(d.stage)
   $('directorSteps').replaceChildren(...dirOrder.map((k,i)=>{
@@ -2102,11 +2284,11 @@ function dirRender(){
       if(verdict)end.push(node('p',verdict,'director-summary'))
       const facts=dirFacts(r)
       if(facts)end.push(facts)
-      end.push(node('p','Studio önerileri uyguladı ve planı denetledi. Kareleri kontrol et, sonra onayla.','hint'))
+      end.push(node('p',t('flow.studio.applied.the.suggestions'),'hint'))
     }else if(!live){
-      end.push(node('p',d.message||dirEnd[d.stage],d.stage==='error'?'problem':'warning'))
-      end.push(node('p',d.continued?'Yerel önizleme gösteriliyor. Model turları burada kalır.':
-        'İlk istekle hazırlanan önizleme geçerli. Yerel önizlemeyle devam edebilir ya da isteği değiştirebilirsin.','hint'))
+      end.push(node('p',message||dirEnd[d.stage],d.stage==='error'?'problem':'warning'))
+      end.push(node('p',d.continued?t('flow.showing.the.local.preview'):
+        t('flow.the.preview.from.your'),'hint'))
     }
     $('directorEnd').replaceChildren(...end)
   }
@@ -2123,7 +2305,7 @@ $('directorCancel').onclick=()=>{
   run(async()=>{
     if(d.id)await api('ai/direct/cancel',{job:d.id}).catch(()=>{})
     await requestPage()
-  },'Durduruluyor…')
+  },t('flow.stopping'))
 }
 $('directorLocal').onclick=dirLocal
 
@@ -2134,15 +2316,65 @@ async function init(){
   if(legacy())return
   window.addEventListener('hashchange',legacy)
   ;[state,catalog]=await Promise.all([api('state'),api('catalog')])
-  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,sizes,ownStyles,kinds,textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizChanged})
-  $('engine').textContent=state.blender?'Blender hazır':'Blender bulunamadı'
+  scene=scenePicker({$,node,picture,button,api,planView,catalog,qualities,sizes,ownStyles,kinds,
+    textures:state.textures,busy:()=>locked,ready:aiReady,changed:wizChanged,briefText})
+  $('engine').textContent=state.blender?t('flow.blender.ready'):t('flow.blender.unavailable')
   $('engine').classList.toggle('online',state.blender)
   setupLoad()
   aiRestore()
   aiAccount()
   if(ai.provider in AI)aiStatus()
   active=JSON.parse(sessionStorage.getItem(storageKey)||'null')
-  if(active||state.busy&&state.agents.some(a=>a.status==='running'&&['Blender','Çıktı kontrolü'].includes(a.name)))await monitor()
+  if(active||state.busy&&state.agents.some(a=>a.status==='running'&&['render',
+    'output'].includes(a.id)))await monitor()
   else home()
 }
 run(init)
+
+onLanguage(()=>{
+  if(!state)return
+  if(promptChoice)$('prompt').value=t(promptChoice)
+  paintPickedFile()
+  $('engine').textContent=state.blender?t('flow.blender.ready'):t('flow.blender.unavailable')
+  setupPaint()
+  filmPackPaint()
+  aiAccount()
+  aiRender()
+  if(step===1)homeVisual()
+  if(step===2&&scene){
+    requestLabels(upload,true)
+    scene.language(true)
+    filmPaint()
+    const first=wiz===wizSteps()[0]
+    $('filmStyle').hidden=!first||!filmOffer
+    $('filmKept').hidden=!first||!$('filmKept').dataset.on
+    $('wizName').textContent=$('wizard').querySelector(`.wiz-step[data-wiz="${wiz}"]`).dataset.title
+    wizPaint()
+  }else scene?.language(false)
+  if(step===3){
+    if(sampling)note('loading',t('flow.blender.is.preparing.draft'))
+    if(draft){
+      const accepted=$('ack').checked
+      review(false)
+      showCritique(critiqueResponse)
+      $('ack').checked=accepted
+      stagePaint?.()
+    }
+    if(director.job){director.painted=null;dirRender()}
+  }
+  if(step===4&&state.busy){
+    $('resultTitle').textContent=t('flow.preparing.output')
+    note('info',t('flow.blender.is.running.on'))
+  }
+  if(step===4&&resultItem&&!state.busy){
+    const old=$('visual').querySelector('video')
+    const time=old?.currentTime,playing=old&&!old.paused
+    output(resultItem)
+    const video=$('visual').querySelector('video')
+    if(video&&Number.isFinite(time)){
+      video.currentTime=time
+      if(playing)video.play().catch(()=>{})
+    }
+  }
+  controls()
+})

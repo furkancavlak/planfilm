@@ -1,11 +1,16 @@
+import {t,tn,labels} from './lang.js'
 import {gardenState,gardenOptions,gardenText,paintGarden} from './garden.js'
 // The large catalogue is always a rendered example. Only the approval step
 // displays actual samples from the uploaded geometry.
-export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,busy,sizes={},ownStyles=true,ready=()=>false,changed=()=>{}}){
-  const tabs={plan:'Plan',model:'Mobilya',detail:'Doku',environment:'Çevre',light:'Işık'}
+export function scenePicker({$,node,picture,button,api,planView,catalog,qualities,kinds,textures,
+  busy,sizes={},ownStyles=true,ready=()=>false,changed=()=>{},briefText=()=>$('prompt').value}){
+  const tabs=labels({plan:'scene.plan',model:'scene.furniture',detail:'scene.texture',
+    environment:'scene.surroundings',light:'scene.light'})
   const lights={
-    draft:{name:'Gün ışığı',description:'Geniş ve yumuşak gün ışığı. Taslak ve yüksek kalitede aynı ışık kullanılır.',image:'day'},
-    cinema:{name:'Sinematik',description:'Yönlü güneş, yaprak gölgeleri ve kameraya göre odak. İç mekân görseli ve klibinde kullanılabilir.',image:'cinema'}
+    draft:{get name(){return t('scene.daylight')},
+      get description(){return t('scene.broad.soft.daylight.draft')},image:'day'},
+    cinema:{get name(){return t('scene.cinematic')},
+      get description(){return t('scene.directional.sun.leaf.shadows')},image:'cinema'}
   }
   let base,tab='model',matched,overrides={},request=0,timer,selectedFloor=0
   const planOnly=kind=>['iso','top','orbit','assembly'].includes(kind)
@@ -67,7 +72,8 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   // Look rows: floor, walls, facade, light. No value means "the model chooses" (or "unchanged" without a model).
   let look={}
-  const lookRows=[['floor','lookFloor','Zemin'],['walls','lookWalls','Duvar'],['facade','lookFacade','Cephe'],['light','lookLight','Işık']]
+  const lookRows=[['floor','lookFloor','scene.flooring'],['walls','lookWalls','scene.wall'],
+    ['facade','lookFacade','scene.facade'],['light','lookLight','scene.light']]
   // Opening of the showcase, explore and walk films: '' (model/unchanged), classic or staged,
   // plus the staged camera. Kept across steps; sent only while the chosen film supports it.
   let opening='',openingCamera='auto'
@@ -79,13 +85,13 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   // Ready-made film ("Taş ev"): '' or an id. It sets the shot, the look, the light and the garden.
   let film=''
   function paintPool(){
-    chipRow('lookPool','Havuz',[
-      [true,'Havuz ekle','Giriş yolunun yanına yansıma havuzu kurulur.'],
-      [false,'Havuz olmasın','Bahçe çizimdeki gibi havuzsuz kalır.'],
+    chipRow('lookPool',t('scene.pool'),[
+      [true,t('scene.add.a.pool'),t('scene.adds.a.reflecting.pool')],
+      [false,t('scene.no.pool'),t('scene.the.garden.stays.as')],
     ],pool,v=>{pool=v},'pool')
     $('lookPoolText').textContent=pool?
-      'Giriş yolunun yanına yansıma havuzu kurulur. Önde yer yetmezse havuz kurulmaz.':
-      'Bahçe çizimdeki gibi havuzsuz kalır.'
+      t('scene.adds.a.reflecting.pool2'):
+      t('scene.the.garden.stays.as')
   }
   const packCatalog=()=>catalog.pack&&typeof catalog.pack==='object'&&Object.keys(catalog.pack).length?catalog.pack:null
   const packName=id=>typeof packCatalog()?.[id]?.label==='string'?packCatalog()[id].label:null
@@ -98,7 +104,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const active=activePack()
     const pick=$('pickModel')
     pick.classList.toggle('overridden',!!active)
-    pick.title=active?'Mobilya grubu seçili; mobilyayı bu grup belirler.':''
+    pick.title=active?t('scene.the.selected.furniture.set'):''
     if(!cat)return
     const chips=node('div',null,'look-chips')
     for(const value of ['',...Object.keys(cat).filter(packName)]){
@@ -109,21 +115,21 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       b.setAttribute('aria-pressed',String(on))
       const missing=item&&item.downloaded===false
       if(item)b.title=(typeof item.detail==='string'?item.detail:'')+
-        (missing?' Modeller bu bilgisayarda yok; kodla çizilen mobilya kullanılır.':'')
+        (missing?t('scene.model.files.are.missing'):'')
       // The pack's own sample render; without one, the style card of the same id shows the mood.
       const photo=value&&Array.isArray(catalog.previews)&&catalog.previews.includes('pack-'+value)?'/catalog/preview/pack-'+value+'.webp':
         value&&catalog.furnishing?.[value]?preview('model',value):null
       if(photo){b.classList.add('has-image');b.append(picture(photo,''))}
       b.append(node('span',value?packName(value):auto))
-      if(missing)b.append(node('small','model yok','missing'))
+      if(missing)b.append(node('small',t('scene.models.unavailable'),'missing'))
       chips.append(b)
     }
     const row=$('lookPack')
-    row.setAttribute('aria-label','Mobilya grubu')
-    row.replaceChildren(node('span','Mobilya grubu','look-label'),chips)
+    row.setAttribute('aria-label',t('scene.furniture.set'))
+    row.replaceChildren(node('span',t('scene.furniture.set'),'look-label'),chips)
     $('lookPackText').textContent=active?
-      packName(active)+' seçili: mobilyayı bu grup belirler, mobilya tarzı kartı kullanılmaz. Zemin ve duvar seçimin yine geçerli.':
-      ready()?'Mobilya grubunu model isteğine göre seçer; seçmezse mobilya tarzı kullanılır.':'Mobilya tarzı kartı kullanılır.'
+      t('scene.is.selected.and.determines',{name:packName(active)}):
+      ready()?t('scene.the.model.picks.a'):t('scene.uses.the.furniture.style')
   }
   const openingCatalog=()=>catalog.opening&&typeof catalog.opening==='object'&&catalog.opening.builds?catalog.opening:null
   const openingFilm=kind=>!!kind&&Array.isArray(openingCatalog()?.films)&&openingCatalog().films.includes(kind)
@@ -158,16 +164,17 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   function lookDetail(){
     const id=look.light,v=id?lookCatalog()?.light?.[id]:null
     if(v&&typeof v.detail==='string')return lookName('light',id)+' · '+v.detail
-    return ready()?'Işığı model isteğine göre seçer.':'Işık olduğu gibi kalır.'
+    return ready()?t('scene.the.model.picks.lighting'):t('scene.keeps.the.current.lighting')
   }
   function paintLooks(){
     const cat=lookCatalog()
     $('sceneLook').hidden=!cat
     if(!cat)return
-    const auto=ready()?'Model seçsin':'Değiştirme'
-    $('lookMode').textContent=ready()?'Seçmediğini model belirler':'Seçmediğin görünüş değişmez'
+    const auto=ready()?t('scene.let.the.model.choose'):t('scene.keep.current')
+    $('lookMode').textContent=ready()?t('scene.the.model.fills.in'):t('scene.choices.you.skip.keep')
     const focus=document.activeElement?.dataset?.look
-    for(const [key,id,title] of lookRows){
+    for(const [key,id,titleId] of lookRows){
+      const title=t(titleId)
       const items=cat[key]&&typeof cat[key]==='object'?Object.keys(cat[key]):[]
       const chips=node('div',null,'look-chips')
       for(const value of ['',...items]){
@@ -195,7 +202,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     $('lookLightText').textContent=lookDetail()
     const facade=look.facade?cat.facade?.[look.facade]:null
     $('lookFacadeText').textContent=typeof facade?.detail==='string'?lookName('facade',look.facade)+' · '+facade.detail:
-      ready()?'Cepheyi model isteğine göre seçer.':'Cephe olduğu gibi kalır.'
+      ready()?t('scene.the.model.picks.a2'):t('scene.keeps.the.current.facade')
     paintOpening(auto)
     paintPack(auto)
     paintPool()
@@ -228,13 +235,15 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     if(!shown)return
     const text=v=>typeof v?.label==='string'?v.label:null
     const builds=Object.entries(cat.builds).filter(([,v])=>text(v)).map(([k,v])=>[k,v.label,v.detail])
-    chipRow('lookOpening','Açılış',[['',auto,''],...builds],opening,v=>{opening=v},'opening')
+    chipRow('lookOpening',t('scene.opening'),[['',auto,''],...builds],opening,v=>{opening=v},
+      'opening')
     const cameras=Object.entries(cat.cameras||{}).filter(([,v])=>text(v)).map(([k,v])=>[k,v.label,v.detail])
-    if(opening==='staged'&&camera)chipRow('lookCamera','Kamera',cameras,openingCamera,v=>{openingCamera=v},'camera')
+    if(opening==='staged'&&camera)chipRow('lookCamera',t('scene.camera'),cameras,openingCamera,v=>{
+      openingCamera=v},'camera')
     const detail=opening==='staged'&&camera?cat.cameras?.[openingCamera]?.detail:opening?cat.builds[opening]?.detail:null
     $('lookOpeningText').textContent=opening&&typeof detail==='string'?
       text(cat.builds[opening])+' · '+detail:
-      ready()?'Açılışı model isteğine göre seçer.':'Açılış olduğu gibi kalır.'
+      ready()?t('scene.the.model.picks.an'):t('scene.keeps.the.current.opening')
   }
   function switchTo(next){
     if(busy()||!matched)return
@@ -266,22 +275,25 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   function summary(){
     const {kind,quality,furnishing,environment,gardenActive}=matched
-    tile('pickModel','Mobilya tarzı','model',furnishing,catalog.furnishing[furnishing].name)
-    tile('pickGarden','Çevre','environment',environment,gardenActive?catalog.environment[environment].name:'Seç')
+    tile('pickModel',t('scene.furniture.style'),'model',furnishing,catalog.furnishing[
+      furnishing].name)
+    tile('pickGarden',t('scene.surroundings'),'environment',environment,gardenActive?
+      catalog.environment[environment].name:t('scene.select'))
     $('kind').value=kind
     const cinema=supportsCinema(kind)
     $('quality').replaceChildren(...Object.entries(qualities).filter(([k])=>k!=='cinema'||cinema)
       .map(([k,v])=>new Option(v,k)))
     $('quality').value=quality
     $('sceneHint').textContent=cinema?
-      quality==='cinema'?'Sinematik ışık ve alan derinliği uygulanır.':'Işık sekmesinde gün ışığı ve sinematik çekimi karşılaştır.':
-      planOnly(kind)?'Bu çekimde bahçe görünmez. İç mekân veya tur seçerek çevreyi de gör.':
-      'Turun ışığı ve kamera hareketleri çekime göre ayarlanır.'
-    $('autoScene').textContent=Object.keys(picks()).length?'Metinden seç':'Otomatik'
+      quality==='cinema'?t('scene.uses.cinematic.lighting.and'):
+        t('scene.compare.daylight.and.cinematic'):
+      planOnly(kind)?t('scene.the.garden.is.outside'):
+      t('scene.lighting.and.camera.moves')
+    $('autoScene').textContent=Object.keys(picks()).length?t('scene.use.brief'):t('scene.automatic')
     $('autoScene').classList.toggle('manual',!!Object.keys(picks()).length)
-    $('autoScene').title='Elle seçimleri temizle ve yazdığım isteği kullan'
-    paintOpening(ready()?'Model seçsin':'Değiştirme')
-    paintPack(ready()?'Model seçsin':'Değiştirme')
+    $('autoScene').title=t('scene.clear.manual.choices.and')
+    paintOpening(ready()?t('scene.let.the.model.choose'):t('scene.keep.current'))
+    paintPack(ready()?t('scene.let.the.model.choose'):t('scene.keep.current'))
   }
   function gallery(){
     const key=category()
@@ -289,16 +301,22 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const selected=key==='quality'?(matched.quality==='cinema'?'cinema':'draft'):matched[key]
     const current=entries[selected]
     const src=id=>tab==='environment'&&gardenPhoto(id)||(tab==='light'?preview('light-'+entries[id].image,matched.furnishing):preview(tab,id))
-    const title=tab==='detail'?current.name+' · Döşeme':current.name
+    const title=tab==='detail'?t('scene.upholstery',{name:current.name}):current.name
     const hero=$('hero')
     const caption=node('div')
-    const info=tab==='light'?'Avlu örneği · '+catalog.furnishing[matched.furnishing].name+' · Ege':
-      tab==='environment'&&gardenPhoto(selected)?'Örnek ev · Avlu örneği · Cephe: '+(look.facade?lookName('facade',look.facade):'mevcut')+(pool?' · Havuzlu':''):
-      'Avlu örneği · Blender'
+    const info=tab==='light'?t('scene.avlu.example',{style:catalog.furnishing[
+      matched.furnishing].name,
+        garden:catalog.environment.ege.name}):
+      tab==='environment'&&gardenPhoto(selected)?t('scene.example.house.avlu.facade',{
+        facade:look.facade?
+        lookName('facade',look.facade):t('scene.current')})+(pool?' · '+t('scene.with.pool'):''):
+      t('scene.avlu.example.blender')
     caption.append(node('small',info),node('strong',title))
-    hero.replaceChildren(picture(src(selected),title+' örneği'),caption)
-    $('lookName').textContent=({model:'Mobilya tarzı',detail:'Kumaş ve malzeme',environment:'Çevre tasarımı',light:'Işık karşılaştırması'})[tab]
-    $('lookCount').textContent=Object.keys(entries).length+' seçenek'
+    hero.replaceChildren(picture(src(selected),t('scene.example',{name:title})),caption)
+    $('lookName').textContent=({model:t('scene.furniture.style'),detail:
+      t('scene.fabric.and.materials'),environment:t('scene.surroundings2'),light:
+      t('scene.lighting.comparison')})[tab]
+    $('lookCount').textContent=tn('scene.count.options',Object.keys(entries).length)
     const row=$('swatches')
     row.classList.toggle('lights',key==='quality')
     row.replaceChildren(...Object.entries(entries).map(([id,item])=>{
@@ -315,11 +333,12 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       b.append(picture(src(id),''),node('span',item.name))
       return b
     }))
-    $('lookText').textContent=tab==='detail'?'Döşeme, ahşap ve halı detayı. Kartı seçtiğinde mobilya tarzı da değişir.':current.description
+    $('lookText').textContent=tab==='detail'?t('scene.upholstery.wood.and.rug'):current.description
     // A furniture pack overrides the style cards: dim them and say so in one line.
     const overridden=key==='furnishing'&&!!activePack()
     row.classList.toggle('overridden',overridden)
-    if(overridden)$('lookText').textContent=packName(activePack())+' mobilya grubu seçili; bu tarz mobilyada kullanılmaz.'
+    if(overridden)$('lookText').textContent=t('scene.is.selected.as.the',{
+      name:packName(activePack())})
     const selectedCard=row.querySelector('.active')
     if(selectedCard&&row.scrollWidth>row.clientWidth){
       const offset=selectedCard.getBoundingClientRect().left-row.getBoundingClientRect().left
@@ -353,7 +372,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     const defaults={furnishing:base.furnishing,environment:base.environment}
     let next
     try{
-      next=await api('flow/suggest',{defaults,prompt:$('prompt').value,options:options()})
+      next=await api('flow/suggest',{defaults,prompt:briefText(),options:options()})
     }catch(e){
       if(n===request)throw e
       return
@@ -385,7 +404,12 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     },delay)
   }
   $('prompt').oninput=()=>refresh(180)
-  $('kind').replaceChildren(...Object.entries(kinds).map(([id,title])=>new Option(title,id)))
+  function shotLabels(){
+    const select=$('kind'),chosen=select.value
+    select.replaceChildren(...Object.entries(kinds).map(([id,title])=>new Option(title,id)))
+    if(chosen)select.value=chosen
+  }
+  shotLabels()
   $('kind').onchange=()=>choose('kind',$('kind').value)
   $('quality').onchange=()=>{
     if(supportsCinema(matched.kind))tab='light'
@@ -404,7 +428,7 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   }
   paintLooks()
   $('pack').hidden=textures.complete
-  $('pack').textContent='Katalog taranmış dokularla hazırlandı. Bu kurulumda eksik dokular için yerleşik malzemeler kullanılır.'
+  $('pack').textContent=t('scene.the.catalog.uses.scanned')
   return {
     async film(id){
       film=id
@@ -444,6 +468,18 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
       return options()
     },
     refresh,
+    language(active){
+      const quality=$('quality').value
+      shotLabels()
+      $('pack').textContent=t('scene.the.catalog.uses.scanned')
+      if(active&&matched){
+        const kind=$('kind').value
+        paintLooks()
+        draw()
+        if(kind)$('kind').value=kind
+        if(quality)$('quality').value=quality
+      }
+    },
     // The request wizard shows the gallery that belongs to its current question.
     view(next){
       if(!matched||!Object.hasOwn(tabs,next))return
@@ -452,7 +488,9 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     },
     // Read-only view of the current choices for the wizard summary; options() stays the request.
     picked(){
-      return {matched,film,garden:{...garden,text:gardenText(garden,catalog.garden||{})},look:{...look},pack,pool,active:activePack(),packName,auto:ready()?'Model seçer':'Değişmez'}
+      return {matched,film,garden:{...garden,text:gardenText(garden,catalog.garden||{})},look:{
+        ...look},pack,pool,active:activePack(),packName,auto:ready()?t('scene.model.chooses'):
+        t('scene.keep.current2')}
     },
     // Repaint the look rows when the model status changes ("Model seçsin" / "Değiştirme").
     looks:paintLooks,

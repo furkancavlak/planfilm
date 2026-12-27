@@ -1,4 +1,4 @@
-[Türkçe kılavuz](kullanim.md) · [Back to the PlanFilm README](../README.md) · [Türkçe README](../README.tr.md)
+[Turkish manual](kullanim.md) · [Back to the PlanFilm README](../README.md) · [Turkish README](../README.tr.md)
 
 # PlanFilm user manual
 
@@ -31,7 +31,18 @@ Studio opens at `http://127.0.0.1:8848/`. You can give each project a separate w
 For example, run `python -m planfilm studio --workspace local/ev2 --port 8849 --open`.
 Before changing the plan, export any version and files you want to keep.
 
+On first launch, Studio opens in Turkish if your browser uses Turkish, and in English
+otherwise. The TR / EN switch at the top changes the language and remembers your choice
+in this browser.
+
 ## Textures and light
+
+Open the **Setup** card below the main workspace. It shows the Blender version and path
+when Blender is installed, and whether the optional material pack is ready. The download
+buttons show the download sizes, and the Blender row shows how much free space it needs.
+Studio starts a download only when you click its button and shows progress in the card.
+Click the same button to retry an interrupted download. Studio can use the newly installed
+Blender without a restart.
 
 PlanFilm comes with built-in materials. For the wood, stone, plaster, fabric, rugs and daylight
 in the sample images, download the optional [Poly Haven](https://polyhaven.com/) CC0 pack once.
@@ -44,7 +55,7 @@ python tools/fetch_materials.py --install
 python tools/fetch_materials.py --check
 ```
 
-**Sinematik** (“cinematic”) quality gives interiors sunlight from the side, reflections in the
+**Cinematic** quality gives interiors sunlight from the side, reflections in the
 glass and focus that changes as the camera moves. The
 [Autumn Forest 04](https://polyhaven.com/a/autumn_forest_04) panorama provides a sample setting
 for lighting and reflections. If you have an older pack, run
@@ -53,29 +64,34 @@ PlanFilm uses the available daylight image or its built-in sky. Rendering works 
 
 ## The edited film
 
-Studio starts with **Kurgu filmi** (“edited film”) selected. PlanFilm works out the shots,
+Studio starts with **Edited film** selected. PlanFilm works out the shots,
 sunlight, room exposure, colour, music, and opening and closing titles from the plan. The
-same film treatment applies across façades, settings, furniture and times of day, including
+same film treatment applies across facades, settings, furniture and times of day, including
 one- and two-storey homes and plans with angled walls.
 
-Version 2 offers one look in Studio, **Taş ev** (“stone house”). It brings together stone
+The built-in titles inside the film stay in Turkish when you switch Studio to English.
+To set the closing title when the film ends on an exterior shot, change the top-level
+`name` in the plan JSON. In a custom shot list, `edit.setups[].title` sets the shot label
+in the timeline.
+
+Version 2 offers one look in Studio, **Stone House**. It brings together stone
 walls, a tiled roof, a garden and Mediterranean furniture. Older plans keep their saved
-façade, furniture and garden choices, which Studio lists when you open the plan. You can
+facade, furniture and garden choices, which Studio lists when you open the plan. You can
 switch them to the stone house look. To make the older, simple film without the added
 titles, lighting treatment and music, add `--film sade` to the `tour --edit` command.
 
-In **Bahçe** (“garden”), choose what goes in front of the house. If the full furnishing pack
+In **Garden**, choose what goes in front of the house. If the full furnishing pack
 is available for the chosen look, PlanFilm lays out the garden to fit the house. You can
 turn off the pool, seating area, dining area, flowers, lights, pets and decorations, or
 turn off the whole garden. Without a supported pack, Studio asks only about the pool.
-The same controls are in the editor under **Mobilya ve çevre** (“furniture and surroundings”)
-→ **Bahçe** (“garden”).
+The same controls are in the editor under **Furniture and surroundings**
+→ **Garden**.
 
 The free film pack is separate from the material pack above. It contains textures and
 furniture and takes about 190 MB. Most comes from
 Poly Haven (CC0). The set that furnishes the stone house and its garden comes from PlanFilm's
-GitHub releases (MIT). In **İstek** (“request”), use **Paketi indir** (“download the pack”),
-which also shows the download size, or run the installer command below. PlanFilm checks file
+GitHub releases (MIT). In **Brief**, press **Download pack**, which
+shows the download size, or run the installer command below. PlanFilm checks file
 sizes and SHA-256 checksums and preserves existing files. Without the pack it uses built-in
 textures and fewer furnishings. The second command makes a draft film from the example.
 
@@ -84,7 +100,8 @@ python install.py --film-pack
 python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
-The film comes in **360p taslak** (“360p draft”), **720p**, **1080p** and **4K**. Studio shows an estimate for each before you start. It initially uses timings
+The film comes in **360p draft**, **720p**, **1080p** and **4K**. Studio shows an estimate
+for each before you start. It initially uses timings
 from an RTX 4060 Ti and uses timings from your computer once it has measured a film run.
 Studio shows which estimate it used. A 4K film needs about 15 GB of temporary disk space.
 PlanFilm removes the frames when it finishes. On the command line use a setting such as
@@ -96,49 +113,48 @@ without external sound files.
 
 1. **Plan**. Upload a JPG or PNG and enter the full width in metres of the widest
    floor, including terraces. You can also open a PlanFilm JSON file, resume a saved project,
-   or use **Avlu örneğini dene** (“try the Avlu example”).
-2. **İstek** (“request”). Approve the layout, choose what goes in the garden, and pick a film
+   or use **Try the Avlu example**.
+2. **Brief**. Approve the layout, choose what goes in the garden, and pick a film
    size. Studio shows an estimate beside each size. For a still, walk or short clip, choose
-   from **Çekim** (“shot”). For these shots, you can also type a request such as
+   from **Shot**. For these shots, you can also type a request such as
    “Show the living room looking towards the window.”
-3. **Önizleme** (“preview”). Check the floors, route, matched settings, duration and warnings.
+3. **Preview**. Check the floors, route, matched settings, duration and warnings.
    If Blender is installed, PlanFilm can show one draft frame for a still, usually three for a
    moving shot, or up to five for the finished edited film. Preview quality and sample counts
-   can differ from the final result. You can
-   revise your request while keeping the current plan. A preview is valid for 15 minutes.
-4. **Çıktı** (“output”). Choose **Filmi oluştur** (“create the film”) or **Görseli oluştur**
-   (“create the image”) to save the plan and start work on your computer. Download the MP4
-   or PNG from the output screen. Stills also come with GLB and BLEND files. Keep the Studio
-   server running until the job finishes.
+   can differ from the final result. You can revise your request while keeping the current
+   plan. A preview is valid for 15 minutes.
+4. **Output**. Choose **Create film** or **Create image** to save the plan and start work
+   on your computer. Download the MP4 or PNG from the output screen. Stills also come with
+   GLB and BLEND files. Keep the Studio server running until the job finishes.
 
 PlanFilm applies the choices shown in the preview summary. Free text cannot set a custom
 duration, add speech or music, or create structures missing from the drawing. A continuous
-walk needs a ground-floor route that PlanFilm can verify. Choose **Planı uygula ve editörde aç**
-(“apply the plan and open it in the editor”) to save the previewed plan and draw the route
-yourself. **Editörü aç** (“open the editor”) at the top opens the saved project in a new tab.
+walk needs a ground-floor route that PlanFilm can verify. Choose **Apply plan and open editor**
+to save the previewed plan and draw the route yourself. **Open editor** at the top opens the
+saved project in a new tab.
 Older editor links lead to the same editor.
 
 ## From drawing to presentation in the detailed editor
 
-1. Choose **Plan yükle** (“load a plan”) and select a JPG or PNG. Enter the total width of
-   the widest floor in metres, including terraces. Choose **Planı önizle** (“preview the
-   plan”) to check each floor. You can also open a PlanFilm JSON file.
-2. Use **Çizimle karşılaştır** (“compare with the drawing”) to check the detected walls
+1. Choose **Upload plan** and select a JPG or PNG. Enter the total width of
+   the widest floor in metres, including terraces. Choose **Preview plan** to check each floor.
+   You can also open a PlanFilm JSON file.
+2. Use **Compare with drawing** to check the detected walls
    over the original image. Look closely at the entrance, stair opening, floor order and
-   areas the reader was unsure about. Choose layout, façade windows and passage suggestions
-   separately. **Planı uygula** (“apply the plan”) replaces the active project with your draft.
-3. For optional layout advice, use **Yerleşim öner** (“suggest a layout”). PlanFilm sends
+   areas the reader was unsure about. Choose layout, facade windows and passage suggestions
+   separately. **Apply plan** replaces the active project with your draft.
+3. For optional layout advice, use **Suggest layout**. PlanFilm sends
    the plan and, if available, the source image to your local Ollama service. Review the
    suggested room types and names, furniture and camera settings, then accept or reject them.
    Edit walls and openings yourself.
-4. Open **Render** (“render”), then choose **Üstten** (“top view”), **İzometrik** (“isometric”)
-   or **İç mekân** (“interior”). Use **Render al** (“render the image”) to make a still.
-   Start with **Taslak** (“draft”) to check the framing. **Yüksek** (“high”) renders a
-   1920-pixel-wide still. A **Sinematik** (“cinematic”) interior still is 2304 × 1440 pixels
+4. Open **Render**, then choose **Top view**, **Isometric** or **Interior**.
+   Click **Render** to make a still.
+   Start with **Draft** to check the framing. **High** renders a
+   1920-pixel-wide still. A **Cinematic** interior still is 2304 × 1440 pixels
    with up to 128 samples. The BLEND scene keeps the textures. The GLB is a portable 3D
    preview with simpler materials.
-5. Pick **6 sn kamera hareketi** (“6-second camera move”) or, in the isometric view,
-   **6 sn kurulum animasyonu** (“6-second build animation”). A high-quality or cinematic
+5. Pick **6 sec camera move** or, in the isometric view,
+   **6 sec assembly animation**. A high-quality or cinematic
    clip is a 6-second, 1280 × 720 MP4 at 24 frames per second. The cinematic interior clip
    raises the number of samples per frame from 8 to 32. The build sequence is for presentation.
 
@@ -148,7 +164,7 @@ Older editor links lead to the same editor.
   thresholds again if the initial read leaves the plan open. It looks at entrance arrows,
   door swings and coloured landings. Enter the width between the outer walls for this kind
   of drawing. Including a porch in the width can change the scale of the rooms.
-- On some coloured plans with angled façades, the outside walls and windows can stay angled.
+- On some coloured plans with angled facades, the outside walls and windows can stay angled.
   The floor is made of small rectangles. Angled walls do not support doors or railings.
   Check the corners, partitions and furnishings in the preview. A working tour alone cannot
   tell you whether every room was read correctly.
@@ -174,24 +190,23 @@ Older editor links lead to the same editor.
   Chair marks around a table and two beds side by side can help the reader decide what belongs
   there. Exact furniture models, counts and positions can differ. If the entrance and
   passages can be verified, PlanFilm adds a ground-floor route. This step runs without Blender.
-- The checkbox labelled **Cepheye 2 pencere ekle** (“add 2 façade windows”), for example,
+- The checkbox labelled **Add 2 facade windows**, for example,
   starts off. The number varies with the plan. Orange window suggestions mark exterior
   walls where the reader found no opening and are counted separately. Have your architect
   check dimensions and openings before using the result for construction.
-- The passage checkbox, for example **1 geçiş önerisini ekle** (“add 1 suggested passage”),
-  is independent and also starts off.
+- The passage checkbox, for example **Add 2 suggested passages**, also starts off.
+  Its count varies with the plan.
   If there is space, PlanFilm may suggest a door in the glazing of a wide terrace or a
   passage between a bedroom and dressing room. These suggestions are orange. Adding the
   terrace door turns one glazed opening into a door with a window on each side.
 
-After **Planı önizle** (“preview the plan”), pick a floor and turn on **Çizimle karşılaştır**
-(“compare with the drawing”). Click shaded areas or their names in the list to see where they
-are. A room may be made of several rectangles. The area count includes those pieces separately.
-**Rota** (“route”) shows the ground-floor camera path and numbered stops.
-**Mobilya ve rota önerisini ekle** (“add the suggested furniture and route”), or
-**Yerleşim önerisini ekle** (“add the suggested layout”) when there is no route, is independent
-of the façade and passage checkboxes. Your current project stays in place until you choose
-**Planı uygula** (“apply the plan”).
+After **Preview plan**, pick a floor and turn on **Compare with drawing**. Click a shaded
+area or its name in the list to locate it. The area count includes each rectangle in a room.
+**Route** shows the ground-floor camera path and numbered stops.
+**Add suggested furniture and route**, or
+**Add suggested layout** when there is no route, is independent
+of the facade and passage checkboxes. Your current project stays in place until you choose
+**Apply plan**.
 
 For small, crowded images, PlanFilm first looks for the walls again at a more suitable
 scale. It uses the original resolution for text. Compression can merge nearby windows or
@@ -201,10 +216,10 @@ dialog opens a new preview using the saved scale.
 
 ### Return to the same drawing
 
-To reopen an edited project later using the same JPG or PNG, use **Plan yükle** (“load a plan”)
-→ **Bu çizimi yerelde hatırla** (“remember this drawing locally”). PlanFilm saves the record in
+To reopen an edited project later using the same JPG or PNG, use **Upload plan**
+→ **Remember this drawing locally**. PlanFilm saves the record in
 `approved-plans/` inside the selected workspace. When you choose the same file again, PlanFilm
-finds the saved project and width. Clear **Kayıtlı projeyi kullan** (“use the saved project”)
+finds the saved project and width. Clear **Use saved project**
 for a fresh scan. You can rename the file. Recompressing, cropping or converting it breaks
 the match.
 
@@ -214,22 +229,21 @@ records and output folders out of public repositories.
 
 ![Isometric view of the same home](example-iso.png)
 
-If you keep the same plan and camera and render a new interior still, use **Önce / sonra**
-(“before and after”) to compare the two Blender outputs. The **1×** (“actual size”) button
-cycles through 2× and 4× magnification. Drag the image to examine seams, wood grain and
-reflections.
+If you keep the same plan and camera and render a new interior still, use **Before / after**
+to compare the two Blender outputs. The **1×** button cycles through 2× and 4× magnification.
+Drag the image to examine seams, wood grain and reflections.
 
 For a separate close-up, make a copy of the project JSON and change that floor's `camera`
 setting. Enter the eye and target positions in metres. In Avlu, for instance,
 `"camera": {"eye": [4.42, 6.12, 1.05], "target": [1.92, 5.45, 0.68], "lens": 37}`
 focuses on the sofa. Save the new PNG beside the main interior render, with the same base
-name followed by `-detail.png`. Refresh the page to see **Detay** (“detail”).
+name followed by `-detail.png`. Refresh the page to see **Detail**.
 
-**Fotoğraf denemesi** (“photo comparison”) uses a second image prepared outside Studio.
-Use **Fotoğraf seç** (“choose a photo”), or put the image alongside the render with the same
+**Photo comparison** uses a second image prepared outside Studio.
+Use **Choose photo**, or put the image alongside the render with the same
 base name followed by `-photo.png`. The tool displays the image you provide. A picture
 processed elsewhere can show different scenery, furniture or architectural details. When
-façade, height or material information is missing, treat the result as a design interpretation
+facade, height or material information is missing, treat the result as a design interpretation
 and check the dimensions in the architectural plans before construction.
 
 ## A continuous walk from plan to rooms
@@ -243,39 +257,38 @@ frame 684 (28.5 seconds). It then moves continuously between the points you chos
 
 On Windows, run `avlu.cmd` to open a separate example workspace without replacing your
 usual project. It uses `http://127.0.0.1:8858/` and `local/avlu-studio`. In the guided Studio,
-choose **Avlu örneğini dene** (“try the Avlu example”), then pick **Plandan yürüyüşe**
-(“from plan to walk”) under **Çekim** (“shot”). In the detailed editor,
-**Plandan yürüyüşe** (“from plan to walk”) is ready to use on the example plan. If a previous
+choose **Try the Avlu example**, then pick **From plan to walkthrough** under **Shot**. In the
+detailed editor, **From plan to walkthrough** is ready to use on the example plan. If a previous
 session opens, download any project or outputs you want to keep first.
-**Plan yükle** (“load a plan”) → **Örnek projeyi aç** (“open the example project”)
+**Upload plan** → **Open example project**
 replaces the current work.
 
-In the detailed editor, use **Taslak** (“draft”) and **Plandan yürüyüşe** (“from plan to walk”)
+In the detailed editor, use **Draft** and **From plan to walkthrough**
 to make a silent, 50-second MP4 from the [Avlu example plan](../examples/avlu.json).
 The living room starts at 28.5 seconds, the open kitchen at 35.5 seconds and the bedroom
-at about 45.3 seconds. **Plandan seç** (“choose from the plan”) jumps to a room.
-**Zaman çizelgesi** (“timeline”) downloads the chapter names and frame ranges. Render
+at about 45.3 seconds. **Pick from the plan** jumps to a room.
+**Timeline** downloads the chapter names and frame ranges. Render
 time depends on your hardware.
 
 ### Use your own drawing
 
-1. Choose **Plan yükle** (“load a plan”), pick a JPG or PNG and enter the real width.
+1. Choose **Upload plan**, pick a JPG or PNG and enter the real width.
    Check the detected walls and room floors. Each floor needs at least one room.
-   Add missing windows with **Kapı / pencere (K)** (“door or window, shortcut K”).
-2. Use **Rota çiz** (“draw a route”) and select an exterior door on the ground floor.
+   Add missing windows with **Door / window (K)**.
+2. Use **Draw route** and select an exterior door on the ground floor.
    The entrance can be on any of the four sides. The green arrow shows where the camera
    will go. If there is no door, click the exterior wall to place a 95 cm door in the proposal.
-3. Click your waypoints in walking order. **Kapı ekle** (“add a door”) adds a passage in
-   an interior wall. Leave extra waypoints around corners. **Geri al** (“undo”) reverses
+3. Click your waypoints in walking order. **Add door** adds a passage in
+   an interior wall. Leave extra waypoints around corners. **Undo** reverses
    your last action.
-4. Choose **Rotayı kontrol et** (“check the route”) to see the duration and arrival times.
-   Fix any waypoint flagged for touching walls or furniture. Choose **Rotayı kaydet**
-   (“save the route”) to approve it, then **Plandan yürüyüşe** (“from plan to walk”) to
-   start the shot. Import can suggest openings and a route. Review them or draw your own.
+4. Choose **Check route** to see the duration and arrival times.
+   Fix any waypoint flagged for touching walls or furniture. Choose **Save route** to approve
+   it, then **From plan to walkthrough** to start the shot. Import can suggest openings and a
+   route. Review them or draw your own.
 
 The route editor accepts 1 to 99 stops on the ground floor. A continuous walk between floors
 needs the [advanced route format](contract.txt). On a multi-storey plan,
-**Keşif turu** (“exploration tour”) can move between rooms with cuts. The camera check
+**Exploration tour** can move between rooms with cuts. The camera check
 covers some obstacles. Watch a draft to check furniture edges and door leaves before
 rendering at high quality.
 
@@ -287,25 +300,24 @@ python -m planfilm tour examples/avlu.json --walk --quality draft --out local/ou
 
 ## Furniture and surroundings
 
-Open **Mobilya ve çevre** (“furniture and surroundings”) in the editor.
+Open **Furniture and surroundings** in the editor.
 
-- **Görünüm** (“look”) offers **Taş ev** (“stone house”). Older plans keep their saved look
+- **Look** offers **Stone House**. Older plans keep their saved look
   and Studio lists its choices. If the plan has no look or existing style choices, starting
-  a render writes the stone house look to the plan. Use **Geri al (Ctrl+Z)**
-  (“undo, shortcut Ctrl+Z”) to remove that change.
-- **Bahçe** (“garden”) controls the area in front of the house. With a supported pack you can
+  a render writes the stone house look to the plan. Use **Undo (Ctrl+Z)** to remove that change.
+- **Garden** controls the area in front of the house. With a supported pack you can
   turn the whole garden or individual features on and off. Your choices show in the edited
   film. In tours the pool can appear with the surrounding landscaping.
-- **Oda takımı** (“room furniture set”) has 10 options for furnishing an empty room on the
-  selected floor. Check the proposed placement and choose **Seçimi uygula** (“apply the
-  selection”). Repeat for other rooms. Studio may reject a set that does not fit or blocks a door.
+- **Room set** has 10 options for furnishing an empty room on the selected floor. Check the
+  proposed placement and choose **Apply choice**. Repeat for other rooms. Studio may reject
+  a set that does not fit or blocks a door.
 
 These changes create a new plan revision and remove old outputs from the list.
 Download any files you need before rendering again.
 
 ## Work with your own agent
 
-On the **Plan** screen, under **Öneri ajanları** (“suggestion agents”), choose
+On the **Plan** screen, under **Suggestion agents**, choose
 **Claude Code** with **Opus 5.5**, **Codex** with **Astra 6.3**, or **Fable 5.2**
 (through Claude Code). Sign into the official tool on
 your computer and give permission to share your drawing. When you select a new JPG or PNG,
@@ -319,25 +331,25 @@ Using a model can use your account quota or incur charges.
 ### Control Studio from a separate client
 
 On Windows, first run `setup-mcp.cmd`, then `start.cmd`. On macOS and Linux, run
-`./start.sh --mcp --no-start`, then `./start.sh`. Open **Ajan bağla** (“connect an
-agent”) and use **MCP ayarını kopyala** (“copy the MCP configuration”) to get the settings
-for your MCP client. After you choose **Erişimi aç** (“enable access”), the agent can read
-the saved plan and suggest a route for you to review on the map.
-**Bir rendera izin ver** (“allow one render”) lets the agent start one job for the current
+`./start.sh --mcp --no-start`, then `./start.sh`. Open **Connect agent** and use
+**Copy MCP settings** to get the settings for your MCP client. After you choose
+**Enable access**, the agent can read the saved plan and suggest a route for you to review
+on the map.
+**Approve one render** lets the agent start one job for the current
 revision. Uploading a new plan closes access. If your client uses a cloud service, it may
 send plan data to its provider. [Local MCP setup](mcp.md)
 
 ## An exploration tour from the garden upstairs
 
-On the ground floor, choose **İç mekân** (“interior”) and **Keşif turu** (“exploration tour”).
+On the ground floor, choose **Interior** and **Exploration tour**.
 When the video is ready, use the menu below it to jump straight to a room.
-**Plandan seç** (“choose from the plan”) lets you open a floor and click a shot number.
-Use the arrows to go to the neighbouring chapters, or **Zaman çizelgesi** (“timeline”)
+**Pick from the plan** lets you open a floor and click a shot number.
+Use the arrows to go to the neighbouring chapters, or **Timeline**
 to download chapter names and frame ranges as JSON.
 
 The exploration tour shows the finished home. At the entrance, the camera follows the
 route in the plan. It makes a short move in each room and cuts when it changes location.
-The garden, façade and any reflection pool are built in the same 3D scene. The pool is a
+The garden, facade and any reflection pool are built in the same 3D scene. The pool is a
 landscaping suggestion if there is space beside the entrance path. Its size and position
 are chosen for the scene.
 
@@ -351,18 +363,18 @@ and check the beginning and end of every chapter.
 
 ## A 25-second presentation from plan to living room
 
-In the example project, select the ground floor and **İç mekân** (“interior”). Choose
-**Taslak** (“draft”) and click **25 sn sunum turu** (“25-second presentation tour”).
+In the example project, select the ground floor and **Interior**. Choose
+**Draft** and click **25 sec showcase tour**.
 When the shot is finished, use the chapters under the video to skip to the moment you
-want, or **Zaman çizelgesi** (“timeline”) to download the frame numbers for each move.
+want, or **Timeline** to download the frame numbers for each move.
 
 | Studio control | Command-line option | End of the saved link | Frames |
 | --- | --- | --- | ---: |
-| **Plandan yürüyüşe** (“from plan to walk”) | `--walk` | `#1/interior/walk` | 684 + route frames |
-| **Keşif turu** (“exploration tour”) | `--explore` | `#1/interior/explore` | Depends on plan |
-| **25 sn sunum turu** (“25-second presentation tour”) | `--showcase` | `#1/interior/showcase` | 600 |
-| **15 sn villa turu** (“15-second villa tour”) | Default | `#1/interior/tour` | 360 |
-| **5 sn bahçe çekimi** (“5-second garden shot”) | `--exterior` | `#1/interior/exterior` | 120 |
+| **From plan to walkthrough** | `--walk` | `#1/interior/walk` | 684 + route frames |
+| **Exploration tour** | `--explore` | `#1/interior/explore` | Depends on plan |
+| **25 sec showcase tour** | `--showcase` | `#1/interior/showcase` | 600 |
+| **15 sec villa tour** | Default | `#1/interior/tour` | 360 |
+| **5 sec garden shot** | `--exterior` | `#1/interior/exterior` | 120 |
 
 The five shots and the 6-second camera clip are saved separately for the same revision.
 If you work in two tabs, the older tab cannot overwrite the newer revision. If you see
@@ -399,7 +411,7 @@ for custom camera work.
 
 Checks for walls, openings and cabinets follow the camera's centre. In a draft, also check
 other furniture, door leaves, the lens's field of view and the outside approach.
-The roof, façade, garden, trees, lights, door leaves and any reflection pool are design
+The roof, facade, garden, trees, lights, door leaves and any reflection pool are design
 illustrations. Check the plot boundaries, elevations and actual landscaping separately
 against a site plan.
 

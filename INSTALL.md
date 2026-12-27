@@ -80,7 +80,7 @@ click first.
    warning, because only 4.5 LTS is tested. A Blender installed while Studio runs is picked up
    without a restart.
 
-   In Studio, open **Kurulum** below the main workspace. The card shows the Blender version and
+   In Studio, open **Setup** below the main workspace. The card shows the Blender version and
    path if found. On supported systems, its Blender button shows the download size and required
    free space before you click. The same card offers the optional CC0 material pack and shows
    installation progress. You can retry an interrupted download from the card.

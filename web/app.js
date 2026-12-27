@@ -1,5 +1,8 @@
+import {t,tn,labels,onLanguage,requestHeaders,localized} from './lang.js'
 import {px,groundRoute,paintRoute,importBounds} from './overlay.js'
-import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed,straightened,STRAIGHTENED} from './plan.js'
+import {draw,bbox,length,rooms,items,openings,fmt,escape as esc,mediaURL,decimal,typed,roomName,
+  floorName,
+  straightened,straightenedLabel} from './plan.js'
 import {openRoute} from './route.js'
 import {openDesign,dressed,plain} from './design.js'
 const $=id=>document.getElementById(id), svg=$('drawing')
@@ -24,17 +27,34 @@ const paths={
 }
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
-const toolNames={select:'Seç ve taşı (V)',pan:'Kaydır (H)',walls:'Duvar (D)',rooms:'Oda (O)',openings:'Kapı / pencere (K)',items:'Mobilya (M)',ruler:'Mesafe ölç (R)'}
-const hints={walls:'Duvar çizmek için sürükle',rooms:'Odanın iki köşesi arasında sürükle',openings:'Açıklık eklemek için bir duvara tıkla',items:'Mobilyayı yerleştirmek için plana tıkla',ruler:'Ölçmek için sürükle'}
-$('tools').innerHTML=Object.keys(toolNames).map(t=>(['walls','ruler'].includes(t)?'<hr>':'')+`<button data-tool="${t}" title="${toolNames[t]}"><i>${icon(t)}</i></button>`).join('')
-document.querySelectorAll('button[title]').forEach(b=>b.setAttribute('aria-label',b.title))
-const viewNames={iso:'İzometrik',top:'Üstten',interior:'İç mekân'}
+const toolNames=labels({select:'app.select.and.move.v',pan:'app.pan.h',walls:'app.wall.d',rooms:
+  'app.room.o',openings:'app.door.window.k',items:'app.furniture.m',ruler:'app.measure.distance.r'})
+const hints=labels({walls:'app.drag.to.draw.a',rooms:'app.drag.between.two.corners',openings:
+  'app.click.a.wall.to',items:'app.click.the.plan.to',ruler:'app.drag.to.measure'})
+function toolsPaint(){
+  $('tools').innerHTML=Object.keys(toolNames).map(t=>(['walls','ruler'].includes(t)?'<hr>':
+    '')+`<button data-tool="${t}" title="${toolNames[t]}"><i>${icon(t)}</i></button>`).join('')
+  $('tools').querySelectorAll('button[title]').forEach(b=>b.setAttribute('aria-label',b.title))
+}
+toolsPaint()
+function paintButtonTitles(){
+  document.querySelectorAll('button[title]:not([data-t-aria-label])').forEach(b=>
+    b.setAttribute('aria-label',b.title))
+}
+paintButtonTitles()
+const viewNames=labels({iso:'app.isometric',top:'app.top.view',interior:'app.interior'})
 const scenes={
   iso:'M4 25 32 10 60 25 32 40zM4 25V15l28-14 28 14v10M32 1v9m-17 9 14 8v9m-14-17v9m29-13-8 5v9m8-14v9l-8 5-9-5M4 15l13 7m43-7-8 5v9',
   top:'M8 4h48v34H8zM8 22h17m5 0h4V4m0 15h10m5 0h7M14 9h12v8H14zM40 23h11v11H40zM14 28h12v5H14z',
   interior:'M5 4h54v35H5zM5 4l15 9v15L5 39m54-35-15 9v15l15 11M20 13h24M20 28h24m-18-12h12v8H26zm6 0v8M9 13l7 4v10l-7 5zM35 34v-6l4-3h9l4 4v5z'
 }
-$('views').innerHTML=Object.keys(scenes).map(k=>`<button data-view="${k}"><svg viewBox="0 0 64 44" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none"><path d="${scenes[k]}"/></svg>${viewNames[k]}</button>`).join('')
+function viewsPaint(){
+  $('views').innerHTML=Object.keys(scenes).map(k=>`<button data-view="${k}">`+
+    '<svg viewBox="0 0 64 44" stroke="currentColor" stroke-width="1.5" '+
+    `stroke-linejoin="round" fill="none"><path d="${scenes[k]}"/></svg>`+
+    `${viewNames[k]}</button>`).join('')
+}
+viewsPaint()
 const ui={floor:0,view:'iso',quality:'draft',mode:'plan',tool:'select',zoom:1,dx:0,dy:0,dims:true,labels:true,source:false,selected:null}
 let state={},plan,history=[],future=[],drag,toastTimer,saveTimer,pollTimer,dirty=false,locked=false,saveJob=Promise.resolve(),generation=0
 let proposal=null, proposalRevision=null, compare='after', adviceRequest=null, activeRender=null, adviceStopping=false
@@ -51,8 +71,12 @@ const busy=()=>locked||state.busy||!!proposal
 const canTour=mode=>ui.floor===0&&ui.view==='interior'&&!!plan?.tour&&
   (mode!=='walk'||(Array.isArray(plan.tour.walk)&&plan.tour.walk.length>0))
 const tourModes=['tour','showcase','explore','walk','exterior']
-const mediaNames={still:'Render',clip:'Kamera klibi',assembly:'Kurulum animasyonu',tour:'Villa turu',showcase:'Sunum turu',explore:'Keşif turu',walk:'Yürüyüş',exterior:'Bahçe çekimi'}
-const movieLabels={clip:'Kamera hareketi',assembly:'Kurulum animasyonu',tour:'15 saniyelik villa turu',showcase:'25 saniyelik sunum turu',explore:'Keşif turu',walk:'Plandan başlayan kesintisiz yürüyüş',exterior:'5 saniyelik bahçe çekimi'}
+const mediaNames=labels({still:'app.render',clip:'app.camera.clip',assembly:
+  'app.assembly.animation',tour:'app.villa.tour',showcase:'app.showcase.tour',explore:
+  'app.exploration.tour',walk:'app.walkthrough',exterior:'app.garden.shot'})
+const movieLabels=labels({clip:'app.camera.move',assembly:'app.assembly.animation',tour:
+  'app.15.second.villa.tour',showcase:'app.25.second.showcase.tour',explore:'app.exploration.tour',
+  walk:'app.continuous.walkthrough.starting.from',exterior:'app.5.second.garden.shot'})
 function checkPlan(value){
   // Only numeric geometry may enter SVG attributes. Text is escaped on display.
   const numeric=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isFinite)
@@ -61,14 +85,14 @@ function checkPlan(value){
     if(obj&&typeof obj==='object')return Object.values(obj).every(safe)
     return true
   }
-  if(!value?.floors?.length||!safe(value))throw new Error('Plan biçimini ve metin alanlarını kontrol et.')
+  if(!value?.floors?.length||!safe(value))throw new Error(t('app.check.the.plan.format'))
   for(const f of value.floors){
     const invalid=f.walls.some(w=>!numeric(w,5))||
       f.rooms.some(r=>!numeric(r.rect,4)||typeof r.name!=='string')||
       f.items.some(i=>!numeric(i.rect,4)||!Number.isFinite(i.rotation??0))||
       f.openings.some(o=>!Number.isInteger(o.wall)||!f.walls[o.wall]||!numeric([o.width,o.offset],2))||
       (f.source_box&&!numeric(f.source_box,4))||(f.px_per_m&&!Number.isFinite(f.px_per_m))
-    if(invalid)throw new Error('Geometri bilgileri geçersiz. Planı kontrol et.')
+    if(invalid)throw new Error(t('app.the.geometry.is.invalid'))
   }
   return value
 }
@@ -85,39 +109,47 @@ function message(text){
 async function api(path,body,signal,revision=state.revision){
   const opts=body ? {method:'POST',headers:{'Content-Type':body instanceof File?body.type:'application/json'},body:body instanceof File?body:JSON.stringify(body)}:{cache:'no-store'}
   if(body){
-    if(!revision)throw new Error('Plan sürümü alınamadı. Sayfayı yenile.')
+    if(!revision)throw new Error(t('app.could.not.get.the'))
     opts.headers['If-Match']='"'+revision+'"'
   }
-  const response=await fetch('/api/'+path,{...opts,signal})
-  const value=await response.json()
-  if(!response.ok)throw new Error(value.error||'İşlem başarısız.')
+  const response=await fetch('/api/'+path,{...opts,signal,headers:requestHeaders(opts.headers)})
+  const value=localized(await response.json())
+  if(!response.ok)throw new Error(value.error||t('app.the.operation.failed'))
   return value
 }
 function showTextures(info){
   $('textures').hidden=!info
   if(!info)return
-  const names={oak:'Meşe',veneer:'Ahşap kaplama',stone:'Taş',linen:'Keten',plaster:'Sıva',rug:'Halı'}
+  const names={oak:t('app.oak'),veneer:t('app.wood.veneer'),stone:t('app.stone'),linen:
+    t('app.linen'),plaster:t('app.plaster'),rug:t('app.rug')}
   const {active,complete,custom}=info
   $('textures').classList.toggle('ready',complete)
-  $('textureStatus').textContent=complete?'Doku paketi etkin':active.length?'Doku paketi kısmen etkin':'Varsayılan malzemeler'
-  $('textureList').textContent=active.length?'Yeni renderlarda kullanılabilecek dokular · '+active.map(k=>names[k]).join(', ')+(complete?'':'. Eksik dosyalar için varsayılan ayarlar kullanılır.'):'PlanFilm yüzeyleri yerel olarak oluşturur.'
+  $('textureStatus').textContent=complete?t('app.texture.pack.active'):active.length?
+    t('app.texture.pack.partly.active'):t('app.default.materials')
+  $('textureList').textContent=active.length?t('app.textures.available.for.new',{
+    textures:active.map(k=>names[k]).join(', ')})+(complete?'':t('app.defaults.are.used.for')):
+    t('app.planfilm.creates.surfaces.locally')
   $('textureInstall').hidden=complete
   $('textureCustom').hidden=!custom
 }
 function status(){
   const fail=state.error,loading=busy()
-  $('status').textContent=proposal?'Öneri incelemede':adviceStopping?'Yerel model bekleniyor…':loading?'İşlem sürüyor…':fail?'Uyarı var':dirty?'Kaydediliyor…':'Yerel kayıt güncel'
+  $('status').textContent=proposal?t('app.reviewing.proposal'):adviceStopping?
+    t('app.waiting.for.the.local'):loading?t('app.working'):fail?t('app.warnings'):dirty?
+    t('app.saving'):t('app.saved.locally')
   $('status').className=fail?'bad':(loading||dirty)?'busy':''
   $('error').textContent=fail||''
   $('error').hidden=!fail
   $('start').disabled=loading||!state.blender
   const making=state.busy&&activeRender?.media
-  $('start').querySelector('span').textContent=making==='still'?'Render hazırlanıyor…':'Render al'
+  $('start').querySelector('span').textContent=making==='still'?t('app.rendering'):t('app.render2')
   $('motion').disabled=loading||!state.blender||ui.view==='top'
-  $('motion').querySelector('span').textContent=making==='clip'?'Klip hazırlanıyor…':ui.view==='top'?'Klip için izometrik veya iç mekân seç':'6 sn kamera hareketi'
+  $('motion').querySelector('span').textContent=making==='clip'?t('app.preparing.clip'):
+    ui.view==='top'?t('app.choose.an.isometric.or'):t('app.6.sec.camera.move')
   $('assembly').hidden=ui.view!=='iso'
   $('assembly').disabled=loading||!state.blender||ui.view!=='iso'
-  $('assembly').querySelector('span').textContent=making==='assembly'?'Kurulum hazırlanıyor…':'6 sn kurulum animasyonu'
+  $('assembly').querySelector('span').textContent=making==='assembly'?t('app.preparing.assembly'):
+    t('app.6.sec.assembly.animation')
   $('tourChoices').hidden=$('tourInfo').hidden=!canTour()
   const hasWalk=Array.isArray(plan?.tour?.walk)&&!!plan.tour.walk.length
   $('walk').hidden=!hasWalk
@@ -130,31 +162,36 @@ function status(){
   connectionStatus()
   const seconds=hasWalk&&!walkIssue?(684+plan.tour.walk.reduce((n,p)=>n+(Number(p?.frames)||0),0))/24:0
   $('routeHint').textContent=walkIssue||(hasWalk?
-    (ui.quality==='cinema'?'Yürüyüş için Taslak veya Yüksek seç.':fmt(seconds)+' sn · '+(dirty?'Rota denetleniyor…':state.outputs?.some(o=>o.walk)?'Yürüyüş filmi hazır.':'Rota hazır. Filmi oluşturabilirsin.')):
-    'Zemin katta giriş kapısını ve durakları seç.')
+    (ui.quality==='cinema'?t('app.choose.draft.or.high'):fmt(seconds)+t('route.sec')+' · '+(dirty?
+      t('app.checking.route'):state.outputs?.some(o=>o.walk)?t('app.the.walkthrough.is.ready'):
+      t('app.the.route.is.ready'))):
+    t('app.pick.the.entrance.and'))
   $('routeHint').classList.toggle('danger',!!walkIssue)
-  $('tour').textContent=making==='tour'?'Hazırlanıyor…':'15 sn villa turu'
-  $('showcase').textContent=making==='showcase'?'Hazırlanıyor…':'25 sn sunum turu'
-  $('exterior').textContent=making==='exterior'?'Hazırlanıyor…':'5 sn bahçe çekimi'
-  $('explore').querySelector('span').textContent=making==='explore'?'Hazırlanıyor…':'Keşif turu'
-  $('walk').querySelector('span').textContent=making==='walk'?'Yürüyüş hazırlanıyor…':'Plandan yürüyüşe'
+  $('tour').textContent=making==='tour'?t('app.preparing'):t('app.15.sec.villa.tour')
+  $('showcase').textContent=making==='showcase'?t('app.preparing'):t('app.25.sec.showcase.tour')
+  $('exterior').textContent=making==='exterior'?t('app.preparing'):t('app.5.sec.garden.shot')
+  $('explore').querySelector('span').textContent=making==='explore'?t('app.preparing'):
+    t('app.exploration.tour')
+  $('walk').querySelector('span').textContent=making==='walk'?t('app.preparing.walkthrough'):
+    t('app.from.plan.to.walkthrough')
   $('tourInfo').classList.toggle('danger',!!routeIssue)
-  const tip=canTour('walk')?'Keşif turunda odaları seç. Yürüyüşte plandan başlayıp rotayı kesintisiz izle.':
-    'Keşif turunda katları, odaları ve dış alanları gez. Süre plana göre değişir.'
-  $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?'Tur ve bahçe çekimi için Taslak veya Yüksek seç.':
-    (ui.quality==='draft'?'540p':'1080p')+' · '+tip+' Cephe ve peyzaj temsilidir.'
+  const tip=canTour('walk')?t('app.pick.rooms.for.the'):
+    t('app.explore.floors.rooms.and')
+  $('tourInfo').textContent=routeIssue?routeIssue:ui.quality==='cinema'?
+    t('app.choose.draft.or.high2'):
+    (ui.quality==='draft'?'540p':'1080p')+' · '+tip+t('app.facade.and.landscaping.are')
   // Room-name reading as a whole (Windows reader or Tesseract); shown only when the user can act.
   const ocr = $('ocrStatus')
   if (ocr) {
     const reader = state.ocr && state.ocr.reader, turkish = state.ocr && state.ocr.turkish
-    ocr.textContent = reader === 'none' ? 'Çizimdeki oda adları otomatik okunamıyor; odaları elle adlandırabilirsin. Otomatik okuma için Tesseract kur.'
+    ocr.textContent = reader === 'none' ? t('app.room.names.could.not')
       : turkish !== false ? ''
-      : reader === 'windows' ? 'Oda adlarındaki Türkçe harfler okunamayabilir: Windows Ayarlar > Saat ve dil > Dil bölümünden Türkçe ekle.'
-      : 'Oda adlarındaki Türkçe harfler okunamayabilir: Tesseract için Türkçe dil paketini kur.'
+      : reader === 'windows' ? t('app.turkish.letters.in.room')
+      : t('app.turkish.letters.in.room2')
     ocr.hidden = !ocr.textContent
   }
   $('engine').hidden=!!state.blender
-  $('engine').textContent='Render için Blender kurulumunu kontrol et.'
+  $('engine').textContent=t('app.check.your.blender.installation')
   showTextures(state.textures)
   for(const k of ['load','name','addFloor','example','suggest'])$(k).disabled=loading
   $('review').hidden=!proposal
@@ -165,14 +202,17 @@ function status(){
   $('undo').disabled=loading||!history.length
   $('redo').disabled=loading||!future.length
   $('properties').querySelectorAll('input,select,button').forEach(el=>el.disabled=loading)
-  $('progress').textContent=state.busy?'Çalışıyor':''
+  $('progress').textContent=state.busy?t('app.running'):''
   $('badge').hidden=!state.outputs?.length
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('ready',!!output(b.dataset.view)))
   $('cinemaInfo').hidden=ui.quality!=='cinema'
-  $('cinemaInfo').textContent='2304 × 1440 · Klip 720p / 24 kare/sn. '+(plan?.environment?'Seçtiğin 3B çevre kullanılır.':state.textures?.woodland?'4K orman manzarası temsilidir.':'Mobilya ve çevre bölümünden bahçe seçebilirsin.')
+  $('cinemaInfo').textContent=t('app.2304.1440.clip.720p')+(plan?.environment?
+    t('app.uses.your.chosen.3d'):state.textures?.woodland?t('app.the.4k.forest.view'):
+    t('app.choose.a.garden.under'))
   $('agents').innerHTML=(state.agents||[]).map(a=>{
-    const statusText={done:'Tamam',running:'Çalışıyor',waiting:'Bekliyor',error:'Hata'}[a.status]||a.status
-    const cls=/done|ok|ready|hazır|bitti|tamam|başar/i.test(a.status)?'good':/error|fail|hata/i.test(a.status)?'bad':/run|işle|çalış/i.test(a.status)?'wait':''
+    const statusText={done:t('app.done'),running:t('app.running'),waiting:t('app.waiting'),error:
+      t('app.error')}[a.status]||a.status
+    const cls={done:'good',error:'bad',running:'wait'}[a.status]||''
     return `<div class="agent ${cls}"><i>${icon(cls==='good'?'check':'agent')}</i><span>${esc(a.name)}<small>${esc(a.detail)}</small></span><b>${esc(statusText)}</b></div>`
   }).join('')
 }
@@ -190,7 +230,7 @@ function poll(){
         adviceStopping=false
         state.busy=false
         state.outputs=[]
-        state.error='Plan başka bir sekmede değişti. Güncel plan için sayfayı yenile.'
+        state.error=t('app.the.plan.changed.in')
         refresh()
         message(state.error)
         return
@@ -207,7 +247,7 @@ function poll(){
           ui.media=made.media||Object.keys(fields).find(k=>made[fields[k]]&&made[fields[k]]!==old?.[fields[k]])||'still'
           ui.bounds=bbox(floor())
           ui.mode='render'
-          message(mediaNames[ui.media]+' hazır.')
+          message(t('app.is.ready',{output:mediaNames[ui.media]}))
         }
         activeRender=null
         adviceStopping=false
@@ -234,7 +274,7 @@ function save(){
 async function flushSave(){
   if(dirty&&saveTimer)save()
   await saveJob
-  if(dirty)throw new Error(state.error||'Plan kaydedilemedi.')
+  if(dirty)throw new Error(state.error||t('app.the.plan.could.not'))
 }
 function remember(before){
   history.push(before)
@@ -288,30 +328,50 @@ const input=(title,key,value,type='number',attr='')=>`<label>${title}<input data
 const select=(title,key,map,value)=>`<label class="wide">${title}<select data-field="${key}">${Object.keys(map).map(k=>`<option value="${k}" ${k==value?'selected':''}>${map[k]}</option>`).join('')}</select></label>`
 function properties(){
   const f=floor(),s=ui.selected
-  let title='Kat bilgileri',body='',extra=''
+  let title=t('app.floor.details'),body='',extra=''
   if(!s){
     const area=f.rooms.reduce((sum,r)=>sum+r.rect[2]*r.rect[3],0)
-    const stats=[[fmt(area)+' m²','Toplam alan'],[new Set(f.rooms.map(r=>r.name)).size,'Oda'],[f.walls.length,'Duvar'],[f.items.length,'Eşya']]
+    const stats=[[fmt(area)+' m²',t('app.total.area')],[new Set(f.rooms.map(r=>r.name)).size,
+      t('app.stats.rooms')],[f.walls.length,t('app.stats.walls')],
+      [f.items.length,t('app.stats.items')]]
     extra='<div class="stats">'+stats.map(([n,label])=>`<div><strong>${n}</strong><small>${label}</small></div>`).join('')+'</div>'
-    body=input('Kat adı','name',f.name,'text')+input('Yükseklik (m)','height',f.height)
+    body=input(t('app.floor.name'),'name',floorName(f.name),'text')+
+      input(t('app.height.m'),'height',f.height)
   }else{
     const v=f[s.type][s.index]
-    title={walls:'Duvar',rooms:'Oda',openings:'Açıklık',items:'Mobilya'}[s.type]
+    title={walls:t('app.wall'),rooms:t('app.room'),openings:t('app.opening'),items:
+      t('app.furniture')}[s.type]
     if(v.rect){
-      if(s.type==='rooms')body+=input('Oda adı','name',v.name,'text')
-      else body+=select('Yön','rotation',{0:'0°',90:'90°',180:'180°',270:'270°'},v.rotation||0)
-      body+=select('Tür','kind',s.type==='rooms'?rooms:items,v.kind)
-      body+=['X (m)','Y (m)','En (m)','Boy (m)'].map((k,i)=>input(k,i,v.rect[i])).join('')
+      if(s.type==='rooms')body+=input(t('app.room.name'),'name',roomName(v),'text')
+      else body+=select(t('app.orientation'),'rotation',{0:'0°',90:'90°',180:'180°',270:'270°'},
+        v.rotation||0)
+      body+=select(t('app.type'),'kind',s.type==='rooms'?rooms:items,v.kind)
+      body+=['X (m)','Y (m)',t('app.width.m'),t('app.length.m')].map((k,i)=>input(k,i,v.rect[
+        i])).join('')
     }else if(s.type==='walls'){
-      body=['X₁ (m)','Y₁ (m)','X₂ (m)','Y₂ (m)','Kalınlık (m)'].map((k,i)=>input(k,i,v[i])).join('')+`<span class="label">Uzunluk<strong>${fmt(length(v))} m</strong></span>`
-      body+=select('Yapı elemanı','parapet',{0:'Duvar',1:'Korkuluk'},f.parapets?.includes(s.index)?1:0)
+      body=['X₁ (m)','Y₁ (m)','X₂ (m)','Y₂ (m)',t('app.thickness.m')].map((k,i)=>input(k,i,v[
+        i])).join('')+`<span class="label">${t('app.wall.length')}<strong>${
+        fmt(length(v))} m</strong></span>`
+      body+=select(t('app.building.element'),'parapet',{0:t('app.wall'),1:t('app.railing')},
+        f.parapets?.includes(s.index)?1:0)
     }else{
-      body=select('Tür','kind',openings,v.kind)+input('Merkez (m)','offset',v.offset)+input('Genişlik (m)','width',v.width)+input('Eşik (m)','sill',v.sill??(v.kind==='window'?.86:0))+input('Yükseklik (m)','height',v.height??(v.kind==='window'?1.38:2.18))
+      body=select(t('app.type'),'kind',openings,v.kind)+input(t('app.centre.m'),'offset',
+        v.offset)+input(t('app.width.m2'),'width',v.width)+input(t('app.sill.m'),'sill',
+        v.sill??(v.kind==='window'?.86:0))+input(t('app.height.m'),'height',
+        v.height??(v.kind==='window'?1.38:2.18))
     }
-    body+='<button id="remove" class="plain danger wide"><i>'+icon('delete')+'</i>Seçimi sil</button>'
+    body+=`<button id="remove" class="plain danger wide"><i>${icon('delete')}</i>`+
+      t('app.delete.selection')+'</button>'
   }
-  const notes=Array.isArray(plan.notes)&&plan.notes.length?`<details ${ui.source?'open':''}><summary>Plan notları (${plan.notes.length})</summary>${plan.notes.map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`:''
-  $('properties').innerHTML=`<h2>${title}${s?'<button id="clear" title="Seçimi kaldır"><i>'+icon('close')+'</i></button>':''}</h2>${extra}<div class="fields">${body}</div>${s?'':notes}`
+  const planNotes=state.planNotes??plan.notes
+  const notes=Array.isArray(planNotes)&&planNotes.length
+    ?`<details ${ui.source?'open':''}><summary>${t('app.plan.notes',{count:planNotes.length})}`+
+      `</summary>${planNotes.map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`
+    :''
+  const clear=s?`<button id="clear" title="${t('app.clear.selection')}"><i>`+
+    icon('close')+'</i></button>':''
+  $('properties').innerHTML=`<h2>${title}${clear}</h2>${extra}`+
+    `<div class="fields">${body}</div>${s?'':notes}`
   if(s){
     $('remove').onclick=remove
     $('clear').onclick=()=>{ui.selected=null;refresh()}
@@ -319,7 +379,12 @@ function properties(){
 }
 // The comparison is scoped to this dialog. The selected file never enters
 // application state, a form submission, the project JSON or the HTTP API.
-let photoURL='',photoRequest=0
+let photoURL='',photoRequest=0,photoBefore=false
+let photoHint=()=>t('app.choose.a.jpeg.or')
+function showPhotoHint(id){
+  photoHint=()=>t(id)
+  $('photoHint').textContent=photoHint()
+}
 const detailView={zoom:1,x:0,y:0}
 let dragDetail=null
 function showDetail(zoom){
@@ -333,7 +398,7 @@ function showDetail(zoom){
   }
   $('photoZoom').textContent=zoom+'×'
   $('photoZoom').classList.toggle('on',zoom>1)
-  $('photoZoom').title=zoom===4?'Tam kareye dön':(zoom*2)+' kat büyüt'
+  $('photoZoom').title=zoom===4?t('app.fit.full.frame'):t('app.zoom',{factor:zoom*2})
   $('photoZoom').setAttribute('aria-label',$('photoZoom').title)
 }
 $('photoZoom').onclick=()=>{
@@ -370,7 +435,7 @@ function fitPhoto(){
 }
 new ResizeObserver(fitPhoto).observe($('photoStage'))
 $('photoBase').onload=fitPhoto
-$('photoBase').onerror=()=>{$('photoHint').textContent='Blender görüntüsü açılamadı.'}
+$('photoBase').onerror=()=>{showPhotoHint('app.could.not.open.the')}
 function splitPhoto(){
   const split=$('photoSplit')
   $('photoFrame').style.setProperty('--split',split.value+'%')
@@ -381,8 +446,8 @@ $('photoSplit').oninput=splitPhoto
 async function comparePhoto(src,before=false){
   const request=++photoRequest,image=new Image()
   src=mediaURL(src)
-  if(!src){$('photoHint').textContent='Görsel açılamadı. Bir JPEG veya PNG dosyası seç.';return}
-  $('photoHint').textContent='Görsel açılıyor…'
+  if(!src){showPhotoHint('app.could.not.open.the2');return}
+  showPhotoHint('app.opening.image')
   image.src=src
   try{
     await image.decode()
@@ -396,29 +461,40 @@ async function comparePhoto(src,before=false){
     $('photoSplit').focus({preventScroll:true})
     const base=$('photoBase')
     const crop=base.naturalWidth&&Math.abs(image.naturalWidth/image.naturalHeight-base.naturalWidth/base.naturalHeight)>.01
-    const note=before?'İki kare de aynı planın Blender çıktısı.':'Fotoğraf temsilidir, plandan farklı olabilir.'
-    $('photoHint').textContent='Sürükle veya ok tuşlarını kullan. '+note+(crop?' Karşılaştırma için kenarlar kırpıldı.':'')
+    photoHint=()=>t('app.drag.or.use.the')+
+      (before?t('app.both.frames.are.blender'):t('app.the.photo.is.for'))+
+      (crop?t('app.the.edges.were.cropped'):'')
+    $('photoHint').textContent=photoHint()
   }catch{
-    if(request===photoRequest)$('photoHint').textContent='Görsel açılamadı. Bir JPEG veya PNG dosyası seç.'
+    if(request===photoRequest)showPhotoHint('app.could.not.open.the2')
   }finally{
     if(src.startsWith('blob:')&&src!==photoURL)URL.revokeObjectURL(src)
   }
 }
+function photoLabels(){
+  const before=photoBefore,legend=$('photoLegend')
+  $('photoTitle').textContent=before?t('app.compare.lighting.and.textures'):
+    t('app.photo.comparison')
+  $('photoPick').hidden=before
+  legend.firstElementChild.textContent=before?t('app.before'):t('app.3d.blender')
+  legend.lastElementChild.textContent=before?t('app.after'):t('app.photo.reference')
+  $('photoSplit').setAttribute('aria-label',before?t('app.share.of.the.previous'):
+    t('app.share.of.the.blender'))
+  $('photoBase').alt=before?t('app.previous.render'):t('app.blender.interior.render')
+  $('photoSample').alt=before?t('app.new.render'):t('app.reference.photo')
+  $('photoHint').textContent=photoHint()
+  splitPhoto()
+}
 function openPhoto(out,before=false){
+  photoBefore=before
   showDetail(1)
   $('photoZoomHint').hidden=true
-  const legend=$('photoLegend')
-  $('photoOverlay').hidden=legend.hidden=true
-  $('photoTitle').textContent=before?'Işık ve doku karşılaştırması':'Fotoğraf denemesi'
-  $('photoPick').hidden=before
-  legend.firstElementChild.textContent=before?'Önce':'3B · Blender'
-  legend.lastElementChild.textContent=before?'Sonra':'Fotoğraf · Temsili'
-  $('photoSplit').setAttribute('aria-label',before?'Önceki görüntünün payı':'Blender görüntüsünün payı')
-  $('photoBase').alt=before?'Önceki render':'Blender iç mekân renderı'
-  $('photoSample').alt=before?'Yeni render':'Temsili fotoğraf denemesi'
+  $('photoOverlay').hidden=$('photoLegend').hidden=true
+  showPhotoHint('app.choose.a.jpeg.or')
+  photoLabels()
   const base=mediaURL(before?out.before:out.url)
   if(base)$('photoBase').src=base;else $('photoBase').removeAttribute('src')
-  $('photoHint').textContent='Blender görüntüsüyle karşılaştırmak için JPEG veya PNG seç. Dosya tarayıcında kalır.'
+  showPhotoHint('app.choose.a.jpeg.or')
   $('photoDialog').showModal()
   fitPhoto()
   if(before)return comparePhoto(out.url,true)
@@ -431,7 +507,7 @@ $('photoFile').onchange=e=>{
   e.target.value=''
   if(!file)return
   if(!['image/jpeg','image/png'].includes(file.type)){
-    $('photoHint').textContent='JPEG veya PNG dosyası seç.'
+    showPhotoHint('app.choose.a.jpeg.or2')
     return
   }
   comparePhoto(URL.createObjectURL(file))
@@ -456,7 +532,7 @@ function chapterMap(box,shots,video,seek){
   if(!marked.length)return
   const dialog=$('tourMap'),map=$('tourDrawing'),levels=$('tourLevels'),links=$('tourLinks')
   const open=document.createElement('button')
-  open.innerHTML=icon('layers')+'Plandan seç'
+  open.innerHTML=icon('layers')+t('app.pick.from.the.plan')
   open.setAttribute('aria-haspopup','dialog')
   box.querySelector('.downloads').prepend(open)
   open.onclick=()=>{
@@ -531,7 +607,7 @@ $('tourMapClose').onclick=()=>$('tourMap').close()
 function chapterPicker(strip,shots,seek,title){
   strip.classList.add('explore-chapters')
   const menu=document.createElement('select')
-  menu.setAttribute('aria-label',title+' bölümü')
+  menu.setAttribute('aria-label',t('app.chapter',{title}))
   shots.forEach((shot,i)=>menu.add(new Option(chapterTime(shot)+' · '+(shot.label||shot.name),String(i))))
   const position=document.createElement('span')
   function step(amount,label){
@@ -542,7 +618,7 @@ function chapterPicker(strip,shots,seek,title){
     button.onclick=()=>seek(menu.selectedIndex+amount)
     return button
   }
-  const previous=step(-1,'Önceki bölüm'),next=step(1,'Sonraki bölüm')
+  const previous=step(-1,t('app.previous.chapter')),next=step(1,t('app.next.chapter'))
   menu.onchange=()=>seek(menu.selectedIndex)
   strip.append(previous,menu,position,next)
   return index=>{
@@ -558,10 +634,10 @@ function addChapters(box,events,kind){
   const shots=events.filter(e=>e.object==='shot'&&Number.isInteger(e.start)&&e.start>=1&&e.end>=e.start)
     .sort((a,b)=>a.start-b.start)
   if(!video||!shots.length)return
-  const title={explore:'Keşif',walk:'Yürüyüş',showcase:'Sunum'}[kind]
+  const title={explore:t('app.explore'),walk:t('app.walkthrough'),showcase:t('app.showcase')}[kind]
   const strip=document.createElement('nav')
   strip.className='chapters'
-  strip.setAttribute('aria-label',title+' bölümleri')
+  strip.setAttribute('aria-label',t('app.chapters',{title}))
   function seek(index){
     if(!shots[index])return
     video.currentTime=(shots[index].start-1)/24
@@ -573,8 +649,9 @@ function addChapters(box,events,kind){
     chapterMap(box,shots,video,seek)
   }
   else{
-    const names={plan:'Plan',structure:'Katlar',roof:'Çatı',garden:'Bahçe',approach:'Yaklaşma',
-                 entrance:'Giriş',placement:'Yerleşim',living:'Salon'}
+    const names={plan:t('app.plan'),structure:t('app.floors'),roof:t('app.roof'),garden:
+      t('app.garden'),approach:t('app.approach'),
+                 entrance:t('app.entrance'),placement:t('app.layout'),living:t('app.living.room')}
     shots.forEach((shot,i)=>{
       const button=document.createElement('button')
       button.textContent=names[shot.name]||shot.name
@@ -601,7 +678,7 @@ function addChapters(box,events,kind){
   const timings={fps:24,revision:state.revision,events}
   download.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(timings,null,2))
   download.download={explore:'kesif',walk:'yuruyus',showcase:'sunum'}[kind]+'-olaylari.json'
-  download.textContent='Zaman çizelgesi'
+  download.textContent=t('app.timeline')
   box.querySelector('.downloads').append(download)
 }
 
@@ -611,32 +688,50 @@ function preview(){
   $('renderedQuality').textContent=''
   // Only outputs whose address passes mediaURL() are offered; an invalid one is left out.
   const choices=out?[
-      {id:'still',label:'Görsel',url:out.url,blend:out.blend},
-      {id:'detail',label:'Detay',url:out.detail},
-      {id:'clip',label:out.assembly?'Kamera':'Klip',url:out.movie,blend:out.motionBlend},
-      {id:'tour',label:'Tur',url:out.tour,blend:out.tourBlend},
-      {id:'showcase',label:'Sunum',url:out.showcase,blend:out.showcaseBlend,events:out.showcaseEvents},
-      {id:'explore',label:'Keşif',url:out.explore,blend:out.exploreBlend,events:out.exploreEvents},
-      {id:'walk',label:'Yürüyüş',url:out.walk,blend:out.walkBlend,events:out.walkEvents},
-      {id:'exterior',label:'Bahçe',url:out.exterior,blend:out.exteriorBlend},
-      {id:'assembly',label:'Kurulum',url:out.assembly,blend:out.assemblyBlend}
+      {id:'still',label:t('app.image'),url:out.url,blend:out.blend},
+      {id:'detail',label:t('app.detail'),url:out.detail},
+      {id:'clip',label:out.assembly?t('app.camera'):t('app.clip'),url:out.movie,blend:
+        out.motionBlend},
+      {id:'tour',label:t('app.tour'),url:out.tour,blend:out.tourBlend},
+      {id:'showcase',label:t('app.showcase'),url:out.showcase,blend:out.showcaseBlend,events:
+        out.showcaseEvents},
+      {id:'explore',label:t('app.explore'),url:out.explore,blend:out.exploreBlend,events:
+        out.exploreEvents},
+      {id:'walk',label:t('app.walkthrough'),url:out.walk,blend:out.walkBlend,events:out.walkEvents},
+      {id:'exterior',label:t('app.garden'),url:out.exterior,blend:out.exteriorBlend},
+      {id:'assembly',label:t('app.setup'),url:out.assembly,blend:out.assemblyBlend}
     ].map(item=>({...item,url:mediaURL(item.url),blend:mediaURL(item.blend)})).filter(item=>item.url):[]
   if(choices.length){
     const selected=choices.find(item=>item.id===ui.media)||choices[0]
     const movie=movieLabels[selected.id]
     const quality=out[selected.id+'Quality']||out.quality
-    const label={draft:'Taslak',final:'Yüksek',cinema:'Sinematik'}[quality]||(/^(\d{3,4}p|4k)$/.test(quality)?quality:'')
-    $('renderedQuality').textContent=selected.id==='detail'?'Detay · Yakın plan':label?selected.label+' · '+label:''
-    const tabs=choices.length>1?`<div class="seg media-select" role="group" aria-label="Render çıktıları">${choices.map(item=>`<button data-media="${item.id}">${item.label}</button>`).join('')}</div>`:''
-    const media=movie?`<video src="${esc(selected.url)}" aria-label="${movie}" controls playsinline preload="metadata"></video>`:`<img alt="${viewNames[ui.view]} render" src="${esc(selected.url)}" title="Büyüt">`
-    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:mediaURL(out.glb)]].filter(p=>p[1])
-    box.innerHTML=`${tabs}${media}<div class="downloads"><button data-back>Plana dön</button>${links.map(([n,url])=>`<a href="${esc(url)}" download><i>${icon('download')}</i>${n}</a>`).join('')}</div>`
+    const label={draft:t('app.draft'),final:t('app.high'),cinema:t('app.cinematic')}[quality]||
+      (/^(\d{3,4}p|4k)$/.test(quality)?quality:'')
+    $('renderedQuality').textContent=selected.id==='detail'?t('app.detail.close.up'):label?
+      selected.label+' · '+label:''
+    const tabs=choices.length>1
+      ?`<div class="seg media-select" role="group" aria-label="${t('app.render.outputs')}">`+
+        choices.map(item=>`<button data-media="${item.id}">${
+          item.label}</button>`).join('')+'</div>'
+      :''
+    const media=movie
+      ?`<video src="${esc(selected.url)}" aria-label="${
+        movie}" controls playsinline preload="metadata"></video>`
+      :`<img alt="${t('app.view.render',{view:viewNames[ui.view]})}" src="${esc(selected.url)}"`+
+        ` title="${t('app.enlarge')}">`
+    const links=[[movie?'MP4':'PNG',selected.url],['BLEND',selected.blend],
+      ['GLB',selected.id==='detail'||tourModes.includes(selected.id)?null:mediaURL(out.glb)]]
+    const downloads=links.filter(([,url])=>url).map(([name,url])=>
+      `<a href="${esc(url)}" download><i>${icon('download')}</i>${name}</a>`).join('')
+    box.innerHTML=`${tabs}${media}<div class="downloads">`+
+      `<button data-back>${t('app.back.to.plan')}</button>${downloads}</div>`
     if(selected.events?.length)addChapters(box,selected.events,selected.id)
     if(selected.id==='still'&&out.url&&ui.view==='interior'){
       for(const before of mediaURL(out.before)?[false,true]:[false]){
         const button=document.createElement('button')
         button.id=before?'renderCompare':'photoCompare'
-        button.innerHTML='<i>'+icon('split')+'</i>'+(before?'Önce / sonra':'Fotoğraf denemesi')
+        button.innerHTML='<i>'+icon('split')+'</i>'+(before?t('app.before.after'):
+          t('app.photo.comparison'))
         button.setAttribute('aria-haspopup','dialog')
         button.onclick=()=>openPhoto(out,before)
         box.querySelector('[data-back]').after(button)
@@ -650,8 +745,11 @@ function preview(){
       box.querySelector('[data-media].on')?.focus()
     })
   }else{
-    const waiting=mediaNames[activeRender?.media||'still']+' hazırlanıyor…'
-    box.innerHTML=`<div class="empty"><i>${icon('cube')}</i><h3>${state.busy?waiting:'Bu açı için render yok'}</h3><p>${state.busy?'Bu işlem birkaç dakika sürebilir. Bu sırada kat planına göz atabilirsin.':'Kamera açısını ve kaliteyi seçip “Render al” düğmesine bas.'}</p><button data-back>Kat planına dön</button></div>`
+    const waiting=t('app.in.progress',{output:mediaNames[activeRender?.media||'still']})
+    const title=state.busy?waiting:t('app.no.render.for.this')
+    const detail=state.busy?t('app.this.can.take.a'):t('app.pick.a.camera.view')
+    box.innerHTML=`<div class="empty"><i>${icon('cube')}</i><h3>${title}</h3><p>${detail}</p>`+
+      `<button data-back>${t('app.back.to.floor.plan')}</button></div>`
   }
   box.querySelector('[data-back]').onclick=()=>mode('plan')
 }
@@ -659,7 +757,8 @@ function refresh(){
   if(!plan)return
   const rendering=ui.mode==='render'
   $('name').value=plan.name
-  $('floors').innerHTML=plan.floors.map((f,i)=>`<button data-floor="${i}">${esc(f.name)}</button>`).join('')
+  $('floors').innerHTML=plan.floors.map((f,i)=>
+    `<button data-floor="${i}">${esc(floorName(f.name))}</button>`).join('')
   $('source').hidden=!(ui.url&&floor().source_box)
   $('lower').hidden=ui.floor<1
   $('addFloor').hidden=rendering
@@ -681,8 +780,13 @@ function refresh(){
     const old=plan.floors[ui.floor],next=proposal.floors[ui.floor]
     const changedNames=old.rooms.filter((r,i)=>next.rooms[i]?.name!==r.name||next.rooms[i]?.kind!==r.kind).length
     const camera=proposal.camera_suggestions?.find?.(c=>c.floor===ui.floor)
-    const detail=camera?'Kamera · '+(next.rooms[camera.room]?.name||'İç mekân')+' — '+camera.reason+' ':''
-    $('changes').textContent='Bu katta eşya sayısı '+old.items.length+' → '+next.items.length+'. '+(changedNames?changedNames+' oda güncellendi. ':'')+detail+'Kabul edersen öneri tüm katlara uygulanır.'
+    const detail=camera?t('app.camera2',{room:next.rooms[camera.room]?roomName(next.rooms[
+      camera.room]):
+      t('app.interior'),reason:camera.reason})+' ':''
+    $('changes').textContent=
+      t('app.furniture.on.this.floor',{before:old.items.length,after:next.items.length})+' '+
+        (changedNames?
+      tn('app.count.rooms.updated',changedNames)+' ':'')+detail+t('app.accept.to.apply.the')
   }
   if(rendering)preview()
   else paint()
@@ -738,7 +842,8 @@ $('properties').onchange=e=>{
   const el=e.target,key=el.dataset.field,s=ui.selected
   const before=snapshot(),v=s?floor()[s.type][s.index]:floor()
   let val=['name','kind'].includes(key)?el.value.trim():decimal(el.value)
-  if(typeof val==='string'&&/[<>]/.test(val)){properties();return message('Açılı parantez kullanma.')}
+  if(typeof val==='string'&&/[<>]/.test(val)){properties();
+    return message(t('app.avoid.angle.brackets'))}
   if(val===''||Number.isNaN(val)){properties();return}
   if(key==='parapet'){
     floor().parapets=(floor().parapets||[]).filter(i=>i!==s.index)
@@ -791,7 +896,7 @@ svg.onpointerdown=e=>{
     if(!hit)tool='pan'
   }
   if(tool==='openings'||tool==='items'){
-    if(tool==='openings'&&hit?.type!=='walls')return message('Duvar çizgisini seç.')
+    if(tool==='openings'&&hit?.type!=='walls')return message(t('app.select.a.wall.line'))
     const before=snapshot()
     const obj=tool==='items'?{rect:[snap(p[0]-1),snap(p[1]-.45),2,.9],kind:'sofa',rotation:0}
       :{kind:'door',width:.9,sill:0,height:2.15,wall:hit.index,offset:wallPosition(hit.index,p)}
@@ -823,7 +928,8 @@ svg.onpointermove=e=>{
     else if(s.type==='walls')for(let i=0;i<4;i++)obj[i]=shift(orig[i],i%2?dy:dx)
     else {obj.offset=shift(orig.offset,wallPosition(obj.wall,p)-wallPosition(obj.wall,[x,y]));clampOpening(obj)}
   }else if(tool==='rooms'){
-    drag.obj={name:'Oda '+(floor().rooms.length+1),kind:'other',rect:[Math.min(x,p[0]),Math.min(y,p[1]),Math.abs(dx),Math.abs(dy)]}
+    drag.obj={name:t('plan.room.number',{number:floor().rooms.length+1},'tr'),kind:'other',rect:[
+      Math.min(x,p[0]),Math.min(y,p[1]),Math.abs(dx),Math.abs(dy)]}
     ui.sketch={rect:[drag.obj.rect[0],drag.obj.rect[1],Math.abs(dx),Math.abs(dy)]}
     $('hint').textContent=fmt(Math.abs(dx))+' × '+fmt(Math.abs(dy))+' m'
   }else{
@@ -869,11 +975,11 @@ $('floors').onclick=e=>{
 }
 $('addFloor').onclick=()=>{
   if(!plan||busy())return
-  if(plan.floors.length>=12)return message('En fazla 12 kat eklenebilir.')
+  if(plan.floors.length>=12)return message(t('app.you.can.add.up'))
   const before=snapshot()
   const previous=floor()
   const next=copy(previous)
-  next.name=plan.floors.length+'. Kat'
+  next.name=t('plan.floor.number',{number:plan.floors.length},'tr')
   next.items=[]
   delete next.source_box;delete next.px_per_m;delete next.camera
   plan.floors.push(next)
@@ -881,7 +987,7 @@ $('addFloor').onclick=()=>{
   ui.selected=null
   fit();changed(before)
   $('floors').lastElementChild.scrollIntoView({block:'nearest'})
-  message('Duvar ve oda düzeni yeni kata kopyalandı.')
+  message(t('app.walls.and.rooms.were'))
 }
 $('undo').onclick=()=>undo(history,future)
 $('redo').onclick=()=>undo(future,history)
@@ -890,7 +996,8 @@ $('plus').onclick=()=>zoom(1.2)
 $('minus').onclick=()=>zoom(1/1.2)
 for(const k of ['source','dims','labels','lower'])$(k).onclick=()=>{ui[k]=!ui[k];refresh()}
 $('name').onchange=e=>{
-  if(/[<>]/.test(e.target.value)){e.target.value=plan.name;return message('Açılı parantez kullanma.')}
+  if(/[<>]/.test(e.target.value)){e.target.value=plan.name;
+    return message(t('app.avoid.angle.brackets'))}
   const before=snapshot()
   plan.name=e.target.value.trim()||plan.name
   changed(before)
@@ -939,8 +1046,9 @@ function importText(id,text=''){
 function syncImporter(){
   const file=importFile(), json=importJSON(file), waiting=!!matchingImport||!!readingImport
   const wide=decimal($('width').value)
-  $('width').setCustomValidity($('width').value&&!(wide>=1&&wide<=100)?'Toplam eni 1–100 metre arasında yaz.':'')
-  $('filename').textContent=file?.name||'Dosya seç veya buraya sürükle'
+  $('width').setCustomValidity($('width').value&&!(wide>=1&&wide<=100)?t('app.enter.a.total.width'):
+    '')
+  $('filename').textContent=file?.name||t('app.choose.a.file.or')
   $('file').disabled=writingImport
   $('width').disabled=json||writingImport||!!matchingImport
   $('width').readOnly=!!savedImport&&$('importReuse').checked
@@ -949,11 +1057,13 @@ function syncImporter(){
   $('scale').hidden=json||!!importReview
   $('importBack').hidden=!importReview
   $('importBack').disabled=writingImport
-  $('importTitle').textContent=importReview?(importReview.reused?'Kayıtlı proje':'Çizimden çıkan taslak'):'Plan yükle'
+  $('importTitle').textContent=importReview?(importReview.reused?t('app.saved.project'):
+    t('app.draft.from.drawing')):t('app.upload.plan')
   $('importer').classList.toggle('reviewing',!!importReview)
   $('importKind').hidden=!importReview
   $('importKind').className='import-kind '+(importReview?.reused?'stored':'fresh')
-  $('importKind').textContent=importReview?.reused?'Kayıtlı · değişmeden açılır':'Yeni okuma · uygulamadan önce incele'
+  $('importKind').textContent=importReview?.reused?t('app.saved.opens.as.saved'):
+    t('app.new.reading.review.before')
   $('importReuse').disabled=writingImport
   $('importSuggestions').disabled=writingImport
   $('importWindows').disabled=writingImport
@@ -968,12 +1078,13 @@ function syncImporter(){
   $('importWindowOptions').hidden=!importReview||importReview.reused||!importReview.windowProposals?.some(floor=>floor?.length)
   $('submit').hidden=!!importReview
   $('submit').disabled=!file||waiting||writingImport
-  $('submit').textContent=json?'Planı aç':readingImport?'Çizim okunuyor…':'Planı önizle'
+  $('submit').textContent=json?t('app.open.plan'):readingImport?t('app.reading.drawing'):
+    t('app.preview.plan')
   $('importPreview').hidden=!importReview
   $('importOptions').hidden=!importReview||importReview.reused||!importReview.suggested
   $('applyImport').hidden=!importReview
   $('applyImport').disabled=writingImport
-  $('applyImport').textContent=writingImport?'Plan uygulanıyor…':'Planı uygula'
+  $('applyImport').textContent=writingImport?t('app.applying.plan'):t('app.apply.plan')
   $('example').hidden=!!importReview
   $('example').disabled=waiting||writingImport||busy()
   $('close').disabled=writingImport
@@ -997,9 +1108,9 @@ async function straightenImport(picked,request){
     const file=straightened(await api('straight',picked,request.signal),picked)
     if(file===picked||matchingImport!==request)return ''
     straightImport={from:picked,file}
-    return STRAIGHTENED
+    return straightenedLabel()
   }catch{
-    return 'Çizimin eğikliği kontrol edilemedi. Olduğu gibi okunur.'
+    return t('app.could.not.check.the')
   }
 }
 
@@ -1015,7 +1126,7 @@ async function fileChanged(){
   if(!picked||importJSON(picked)){syncImporter();return}
   const request=new AbortController()
   matchingImport=request
-  importText('importFeedback','Yerel kayıt aranıyor…')
+  importText('importFeedback',t('app.looking.for.a.saved'))
   syncImporter()
   let told=''
   try{
@@ -1027,12 +1138,12 @@ async function fileChanged(){
       savedImport=match
       $('width').value=typed(match.width)
       $('importReuse').checked=true
-      $('importMatchNote').textContent=`“${match.name}” bu bilgisayarda kayıtlı. Seçiliyse kayıtlı plan aynen geri açılır. Çizimi yeniden okumak için işareti kaldır.`
+      $('importMatchNote').textContent=t('app.is.saved.on.this', {name: match.name})
     }
     importText('importFeedback',told)
   }catch(e){
     if(matchingImport!==request)return
-    importText('importFeedback',(told+' Yerel kayıt kontrol edilemedi. Çizimi yeniden okuyabilirsin.').trim())
+    importText('importFeedback',(told+t('app.could.not.check.saved')).trim())
   }finally{
     if(matchingImport===request){matchingImport=null;syncImporter()}
   }
@@ -1062,10 +1173,10 @@ function buildImportChips(source){
     const row=document.createElement('div')
     row.className='import-chip-row'
     row.setAttribute('role','group')
-    row.setAttribute('aria-label',floor.name+' · işlevi belirsiz alanlar')
+    row.setAttribute('aria-label',t('app.unclear.room.functions',{floor:floorName(floor.name)}))
     if(multi){
       const head=document.createElement('p')
-      head.textContent=floor.name
+      head.textContent=floorName(floor.name)
       head.setAttribute('aria-hidden','true')
       row.append(head)
     }
@@ -1074,8 +1185,9 @@ function buildImportChips(source){
       chip.type='button'
       chip.className='import-chip'
       chip.setAttribute('aria-controls','importDrawing')
-      name.textContent=group.name||'Adsız alan'
-      size.textContent=fmt(group.area)+' m²'+(group.cells>1?' · '+group.cells+' parça':'')
+      name.textContent=roomName({name:group.name,kind:'other'})||t('app.unnamed.area')
+      size.textContent=fmt(group.area)+' m²'+(group.cells>1?' · '+tn('app.count.parts',
+        group.cells):'')
       chip.append(name,size)
       chip.onclick=()=>pickUnresolved(group.floor,group.name)
       importView.chips.push({...group,node:chip})
@@ -1113,8 +1225,9 @@ function importLegend(floor,{scale,additions,flagged,marked,compare,route}){
     const size=document.createElement('li')
     size.className='import-size'
     size.textContent=floor.source_box&&floor.px_per_m
-      ?'Çizim alanı '+fmt(floor.source_box[2]/floor.px_per_m)+' × '+fmt(floor.source_box[3]/floor.px_per_m)+' m'
-      :'Dış ölçü '+fmt(x1-x0)+' × '+fmt(y1-y0)+' m'
+      ?t('app.drawing.area',{width:fmt(floor.source_box[2]/floor.px_per_m),
+        height:fmt(floor.source_box[3]/floor.px_per_m)})
+      :t('app.outer.dimensions',{width:fmt(x1-x0),height:fmt(y1-y0)})
     entries.push(size)
   }
   const step=[.5,1,2,5,10,20,50].find(n=>n*scale>=56)||50
@@ -1124,11 +1237,11 @@ function importLegend(floor,{scale,additions,flagged,marked,compare,route}){
   rule.setAttribute('aria-hidden','true')
   bar.append(rule,fmt(step)+' m')
   entries.push(bar)
-  if(compare)add('source','Kaynak çizim')
-  if(additions||floor.openings.some(o=>o.origin==='concept'))add('concept','Tasarım önerisi')
-  if(flagged)add('flag','İşlevi belirsiz')
-  if(marked)add('mark','Seçili alan')
-  if(route)add('route','Rota ve duraklar')
+  if(compare)add('source',t('app.source.drawing'))
+  if(additions||floor.openings.some(o=>o.origin==='concept'))add('concept',t('app.design.proposal'))
+  if(flagged)add('flag',t('app.unclear.function'))
+  if(marked)add('mark',t('app.selected.area'))
+  if(route)add('route',t('app.route.and.stops'))
   $('importLegend').replaceChildren(...entries)
 }
 function importOpenings(source){
@@ -1140,9 +1253,10 @@ function importOpenings(source){
     else other++
   }
   const rows=Object.entries(count).filter(([,n])=>n).map(([kind,n])=>[openings[kind],n,''])
-  if(other)rows.push(['Diğer',other,''])
-  if(concept)rows.push(['Tasarım önerisi',concept,'concept'])
-  $('importOpenings').replaceChildren(...(rows.length?rows:[['Açıklık bulunamadı','','']]).map(([name,n,kind])=>{
+  if(other)rows.push([t('app.other'),other,''])
+  if(concept)rows.push([t('app.design.proposal'),concept,'concept'])
+  $('importOpenings').replaceChildren(...(rows.length?rows:[[t('app.no.openings.found'),'',
+    '']]).map(([name,n,kind])=>{
     const li=document.createElement('li'),label=document.createElement('span'),value=document.createElement('b')
     label.textContent=name;value.textContent=n
     if(kind)li.className=kind
@@ -1183,7 +1297,7 @@ function drawImportFloor(){
   const route=bare?null:groundRoute(current)
   $('importPathField').hidden=!route
   $('importPath').disabled=writingImport||index!==0
-  importText('importPathNote',route&&index!==0?'Rota yalnızca zemin katta gösterilir.':'')
+  importText('importPathNote',route&&index!==0?t('app.the.route.appears.only'):'')
   const showRoute=!!route&&index===0&&$('importPath').checked
   const target=$('importDrawing'),box=target.getBoundingClientRect()
   const width=box.width>80?Math.round(box.width):960,height=box.height>80?Math.round(box.height):600
@@ -1200,8 +1314,11 @@ function drawImportFloor(){
   importView.camera=opts.camera
   for(const cell of target.querySelectorAll('g[data-type="rooms"]'))cell.classList.toggle('import-flag',flagged.includes(+cell.dataset.index))
   if(showRoute)paintRoute(target,route,opts.camera)
-  target.setAttribute('aria-label',`${floor.name} çizimi · ${floor.rooms.length} alan, ${shown.length+additions.length} açıklık`+
-    (flagged.length?`, ${flagged.length} belirsiz hücre`:'')+(compare?' · kaynak çizim altta':'')+(showRoute?' · rota açık':''))
+  target.setAttribute('aria-label',t('app.drawing.areas.openings', {name: floorName(floor.name),
+    length:
+    floor.rooms.length, length3: shown.length+additions.length})+
+    (flagged.length?t('app.unclear.areas', {length: flagged.length}):'')+(compare?
+      t('app.source.drawing.underneath'):'')+(showRoute?t('app.route.visible'):''))
   for(const chip of importView.chips){
     chip.node.setAttribute('aria-pressed',!!active&&chip.floor===active.floor&&chip.name===active.name?'true':'false')
     chip.node.classList.toggle('elsewhere',chip.floor!==index)
@@ -1210,33 +1327,37 @@ function drawImportFloor(){
   $('importUnresolved').hidden=!importView.chips.length
   $('importUnresolvedCount').textContent=importView.chips.length||''
   importText('importCheck',!importView.chips.length?'':flagged.length
-    ?'Bir alanı seç veya çizimde taralı hücreye tıkla. Eşleşen hücreler vurgulanır. Uyguladıktan sonra odayı seçip işlevini belirleyebilirsin.'
-    :'Bu katta belirsiz alan yok. Başka kattaki bir alanı seçersen o kata geçilir.')
+    ?t('app.pick.an.area.or')
+    :t('app.this.floor.has.no'))
   importLegend(floor,{scale:opts.camera.scale,additions:additions.length||changes[index]?.length,flagged:flagged.length,marked:marked.length,compare,route:showRoute})
-  const names=[...new Set(floor.rooms.map(room=>room.name))]
-  $('importRooms').textContent=names.length?names.join(' · '):'Bu katta oda alanı bulunamadı.'
+  const names=[...new Set(floor.rooms.map(roomName))]
+  $('importRooms').textContent=names.length?names.join(' · '):t('app.no.rooms.were.found')
   $('importRoute').hidden=bare||!$('importRoute').textContent
   $('importSuggestionCount').hidden=bare||!$('importSuggestionCount').textContent
-  $('importSuggestionsNote').textContent=bare?'Mobilyalar ve yürüyüş rotası kapalı.':'Kapatırsan mobilyalar ve rota eklenmez.'
+  $('importSuggestionsNote').textContent=bare?t('app.furniture.and.walkthrough.route'):
+    t('app.turn.this.off.to')
 }
-function showImportReview(result){
+function showImportReview(result,keep=false){
   const floors=result.plan.floors
-  $('importCounts').replaceChildren(...[['floors','Kat'],['walls','Duvar'],['rooms','Alan'],['openings','Açıklık'],['items','Eşya']].map(([key,name])=>{
+  $('importCounts').replaceChildren(...[['floors',t('app.floor')],['walls',t('app.wall')],['rooms',
+    t('app.area')],['openings',t('app.opening')],['items',t('app.item')]].map(([key,name])=>{
     const cell=document.createElement('div'), term=document.createElement('dt'), value=document.createElement('dd')
     term.textContent=name;value.dataset.key=key;cell.append(term,value)
     return cell
   }))
   const route=!!result.plan.tour?.walk?.length
-  const additions=route?'Mobilyalar ve yürüyüş rotası öneridir.':'Yerleşim bir öneridir.'
+  const additions=route?t('app.the.furniture.and.walkthrough'):t('app.the.layout.is.a')
   $('importOverview').textContent=result.reused
-    ?'Yerel kayıt bulundu. Plan, ölçek ve düzenlemeler aynen geri açılır.'
-    :'Çizimden çıkarılan duvar ve açıklıkları kontrol et.'+(result.suggested?` ${additions}`:'')
+    ?t('app.a.local.copy.was')
+    :t('app.check.the.walls.and')+(result.suggested?` ${additions}`:'')
   const path=groundRoute(result.plan)
   const stops=path?.stops.map(s=>s.label)||[]
   const metres=path?.metres||0
-  importText('importRoute',!result.reused&&stops.length?'Yürüyüş · '+(metres?fmt(Math.round(metres*10)/10)+' m · ':'')+stops.join(' → '):'')
+  importText('importRoute',!result.reused&&stops.length?t('app.walkthrough2')+(metres?
+    fmt(Math.round(metres*10)/10)+' m · ':'')+stops.join(' → '):'')
   // Detected openings come from the bare draft so suggested doors are never counted as read from the drawing.
-  $('importOpeningsTitle').textContent=result.reused?'Kayıtlı plandaki açıklıklar':'Çizimde bulunan açıklıklar'
+  $('importOpeningsTitle').textContent=result.reused?t('app.openings.in.the.saved'):
+    t('app.openings.found.in.the')
   importOpenings(!result.reused&&result.barePlan?result.barePlan:result.plan)
   const parts=[]
   if(!result.reused&&result.barePlan){
@@ -1248,29 +1369,36 @@ function showImportReview(result){
       const b=result.barePlan.floors[i]
       if(b?.rooms.length===f.rooms.length)f.rooms.forEach((room,j)=>{if(room.kind!==b.rooms[j].kind)named++})
     })
-    if(furniture>0)parts.push(furniture+' mobilya')
-    if(named)parts.push(named+' oda işlevi')
-    if(doors>0)parts.push(doors+' kapı')
+    if(furniture>0)parts.push(tn('app.count.items',furniture))
+    if(named)parts.push(tn('app.count.room.functions',named))
+    if(doors>0)parts.push(tn('app.count.doors',doors))
   }
-  if(!result.reused&&stops.length)parts.push(stops.length+' duraklı yürüyüş')
-  importText('importSuggestionCount',parts.length?'Eklenecekler · '+parts.join(' · '):'')
-  $('importSource').checked=false
-  $('importWindows').checked=false
-  $('importAccess').checked=false
+  if(!result.reused&&stops.length)parts.push(tn('app.count.walkthrough',stops.length))
+  importText('importSuggestionCount',parts.length?t('app.proposed.additions',{
+    items:parts.join(' · ')}):'')
+  if(!keep)$('importSource').checked=false
+  if(!keep)$('importWindows').checked=false
+  if(!keep)$('importAccess').checked=false
   const changes=(result.accessProposals||[]).flatMap((edits,i)=>edits.map(e=>floors[i].name+' · '+e.room))
-  $('importAccessLabel').textContent=`${changes.length} geçiş önerisini ekle`
+  $('importAccessLabel').textContent=t('app.add.suggested.passages', {length: changes.length})
   const hasGlass=(result.accessProposals||[]).flat().some(edit=>edit.replace!=null)
-  $('importAccessNote').textContent=changes.join(', ')+'. Çizimde doğrulanmadı.'+(hasGlass?' Teras kapısı için cam bölünür.':'')
-  $('importPath').checked=true
-  $('importWindowLabel').textContent=`Cepheye ${(result.windowProposals||[]).flat().length} pencere ekle`
-  $('importFloor').replaceChildren(...floors.map((floor,i)=>new Option(floor.name,i)))
+  $('importAccessNote').textContent=t('app.the.drawing.did.not',{changes:changes.join(', ')})+
+    (hasGlass?
+    t('app.the.glazing.is.split'):'')
+  if(!keep)$('importPath').checked=true
+  $('importWindowLabel').textContent=t('app.add.facade.windows', {length: (result.windowProposals||[
+    ]).flat().length})
+  const level=$('importFloor').value
+  $('importFloor').replaceChildren(...floors.map((floor,i)=>new Option(floorName(floor.name),i)))
+  if(keep)$('importFloor').value=level
   $('importFloorField').hidden=floors.length<2
-  $('importSuggestions').checked=true
-  $('importSuggestionsLabel').textContent=route?'Mobilya ve rota önerisini ekle':'Yerleşim önerisini ekle'
-  importView.active=importView.source=null
+  if(!keep)$('importSuggestions').checked=true
+  $('importSuggestionsLabel').textContent=route?t('app.add.suggested.furniture.and'):
+    t('app.add.suggested.layout')
+  if(!keep)importView.active=importView.source=null
   $('importConfirm').querySelector('.import-note').textContent=state.outputs?.length
-    ?'Farklı bir plan uygularsan mevcut renderlar listeden kalkar. Saklamak istediklerini önce indir.'
-    :'Planı uyguladığında mevcut çalışmanın yerini alır. Geçerli çalışmayı JSON olarak indirebilirsin.'
+    ?t('app.applying.a.different.plan')
+    :t('app.applying.the.plan.replaces')
   syncImporter()
   drawImportFloor()
 }
@@ -1284,7 +1412,7 @@ async function readImport(){
   const request=new AbortController()
   readingImport=request
   importText('importError')
-  importText('importFeedback','Çizim okunuyor…')
+  importText('importFeedback',t('app.reading.drawing'))
   syncImporter()
   try{
     await flushSave()
@@ -1293,7 +1421,7 @@ async function readImport(){
     const query=new URLSearchParams({width,reuse:reuse?'1':'0'})
     const result=await api('preview?'+query,file,request.signal,revision)
     if(readingImport!==request)return
-    if(!result.token)throw new Error('Önizleme alınamadı. Tekrar dene.')
+    if(!result.token)throw new Error(t('app.could.not.load.the'))
     importReview={...result,plan:checkPlan(result.plan),barePlan:result.barePlan&&checkPlan(result.barePlan),file,width,revision,url:URL.createObjectURL(file)}
     showImportReview(importReview)
     importText('importFeedback')
@@ -1327,7 +1455,7 @@ async function replacePlan(example,review=null){
     let result
     if(review){
       if(review.revision!==state.revision||review!==importReview||file!==review.file){
-        throw new Error('Plan veya dosya değişti. Çizimi yeniden önizle.')
+        throw new Error(t('app.the.plan.or.file'))
       }
       const bare=!review.reused&&review.suggested&&!$('importSuggestions').checked
       const query=new URLSearchParams({width:review.width,token:review.token,bare:bare?'1':'0',windows:$('importWindows').checked?'1':'0',access:$('importAccess').checked?'1':'0'})
@@ -1351,7 +1479,7 @@ async function replacePlan(example,review=null){
 
 $('load').onclick=()=>{
   $('importForm').reset()
-  $('importConfirm').querySelector('.import-note').textContent='Planı açtığında mevcut çalışmanın yerini alır. Geçerli çalışmayı JSON olarak indirebilirsin.'
+  $('importConfirm').querySelector('.import-note').textContent=t('app.opening.the.plan.replaces')
   importText('importRememberStatus')
   $('importer').showModal()
   fileChanged()
@@ -1415,11 +1543,11 @@ $('example').onclick=()=>replacePlan(true)
 $('rememberDrawing').onclick=async()=>{
   if(!state.source||busy()||writingImport||matchingImport||readingImport)return
   writingImport=locked=true
-  status();syncImporter();importText('importRememberStatus','Yerel kayıt hazırlanıyor…')
+  status();syncImporter();importText('importRememberStatus',t('app.preparing.local.copy'))
   try{
     await flushSave()
     const result=await api('remember',{})
-    importText('importRememberStatus',`“${result.name}” bu çizim için yerelde saklandı.`)
+    importText('importRememberStatus',t('app.was.saved.locally.for', {name: result.name}))
   }catch(e){importText('importRememberStatus',e.message)}
   finally{writingImport=locked=false;status();syncImporter()}
 }
@@ -1430,7 +1558,7 @@ $('suggest').onclick=()=>{
   $('choice').hidden=$('ask').hidden=!models.length
   $('ask').disabled=false
   $('aiStatus').hidden=!!models.length
-  $('aiStatus').textContent='Bu özellik için Ollama çalışıyor olmalı ve bilgisayarında en az bir yerel model kurulu olmalı.'
+  $('aiStatus').textContent=t('app.this.needs.ollama.running')
   $('advisor').showModal()
 }
 $('closeAdvice').onclick=()=>$('advisor').close()
@@ -1444,14 +1572,16 @@ $('adviceForm').onsubmit=async e=>{
   $('ask').disabled=true
   $('choice').hidden=true
   $('aiStatus').hidden=false
-  $('aiStatus').textContent=model+' yerleşimi inceliyor. Bu işlem birkaç dakika sürebilir.'
+  $('aiStatus').textContent=t('app.is.reviewing.the.layout',{model})
   try{
     await flushSave()
     const result=await api('advise',{plan:copy(plan),model},request.signal)
-    if(result.parent!==state.revision)throw new Error('Öneri bu plan sürümüne ait değil.')
+    if(result.parent!==state.revision)throw new Error(t('app.the.proposal.belongs.to'))
     const candidate=checkPlan(result.proposal)
-    if(candidate.floors.length!==plan.floors.length)throw new Error('Önerideki kat sayısı değişti. Plan korunuyor.')
-    if(JSON.stringify(candidate)===JSON.stringify(plan))throw new Error('Model mevcut yerleşimde bir değişiklik önermedi.')
+    if(candidate.floors.length!==plan.floors.length)
+      throw new Error(t('app.the.proposal.changed.the'))
+    if(JSON.stringify(candidate)===JSON.stringify(plan))
+      throw new Error(t('app.the.model.suggested.no'))
     proposal=candidate;proposalRevision=result.parent;compare='after'
     $('advisor').close()
     mode('plan')
@@ -1483,14 +1613,14 @@ $('accept').onclick=async()=>{
     plan=proposal;proposal=null;proposalRevision=null
     state=saved
     refresh()
-    message('Öneri uygulandı. Geri alabilirsin.')
+    message(t('app.proposal.applied.you.can'))
   }catch(e){state.error=e.message;message(e.message)}
   finally{locked=false;status()}
 }
 $('reject').onclick=()=>{
   proposal=null;proposalRevision=null
   refresh()
-  message('Öneri atıldı. Mevcut plan korundu.')
+  message(t('app.proposal.discarded.your.plan'))
 }
 $('start').onclick=()=>produce('still')
 $('motion').onclick=()=>produce('clip')
@@ -1544,11 +1674,13 @@ async function previewCurrentDrawing(){
   $('load').click()
   const request=new AbortController()
   matchingImport=request
-  importText('importFeedback','Kaynak çizim açılıyor…')
+  importText('importFeedback',t('app.opening.source.drawing'))
   syncImporter()
   try{
-    const response=await fetch(state.source,{signal:request.signal,cache:'no-store'})
-    if(!response.ok)throw new Error('Kaynak çizim bulunamadı.')
+    const response=await fetch(state.source,{
+      signal:request.signal,cache:'no-store',headers:requestHeaders()
+    })
+    if(!response.ok)throw new Error(t('app.source.drawing.unavailable'))
     const blob=await response.blob()
     if(matchingImport!==request)return
     const files=new DataTransfer()
@@ -1582,7 +1714,7 @@ function openSavedView(){
     if($('photoDialog').open)$('photoDialog').close()
     if(plan.floors[index]){ui.floor=index;ui.view=view;fit()}
     mode('plan')
-    message(mediaNames[media]+' bu plan ve görünüm için kaydedilmemiş.')
+    message(t('app.is.unavailable.for.this',{output:mediaNames[media]}))
     return
   }
   if(!row||!plan.floors[index])return
@@ -1611,7 +1743,7 @@ $('design').onclick=async()=>{
         remember(snapshot())
         plan=candidate;state=saved;ui.source=false
         fit();mode('plan')
-        message('Seçimler kaydedildi. Yeni görünüm için render alabilirsin.')
+        message(t('app.choices.saved.render.to'))
       }
     })
   }catch(e){message(e.message)}
@@ -1631,7 +1763,7 @@ async function editRoute(review=false){
       reject:async()=>{
         state.connection=await api('connection',{action:'reject'},undefined,revision)
         connectionStatus()
-        message('Öneri reddedildi. Plan korundu.')
+        message(t('app.proposal.rejected.your.plan'))
       },
       apply:async({proposal,parent})=>{
         const updated=checkPlan(proposal)
@@ -1641,7 +1773,7 @@ async function editRoute(review=false){
         ui.floor=0;ui.view='interior';ui.media='still'
         if(ui.quality==='cinema')ui.quality='draft'
         fit();mode('plan')
-        message('Rota kaydedildi. “Plandan yürüyüşe” ile filmi başlatabilirsin.')
+        message(t('app.route.saved.choose.from'))
       }
     })
   }catch(e){message(e.message)}
@@ -1653,18 +1785,20 @@ const agentDialog=$('agentDialog')
 let connecting=false
 function connectionStatus(){
   const c=state.connection||{}
-  $('connect').textContent=c.enabled?'Ajan · Açık':'Ajan bağla'
+  $('connect').textContent=c.enabled?t('app.agent.on'):t('app.connect.agent')
   $('pendingRoute').hidden=!c.pending
   $('pendingRoute').disabled=busy()
   $('connect').classList.toggle('active',!!c.enabled)
   if(!agentDialog.open)return
-  $('agentSwitch').textContent=c.enabled?'Erişimi kapat':'Erişimi aç'
+  $('agentSwitch').textContent=c.enabled?t('app.disable.access'):t('app.enable.access')
   $('agentReview').hidden=!c.pending
   $('agentApprove').hidden=!c.enabled||c.pending
-  $('agentApprove').textContent=c.approved?'Render iznini kaldır':'Bir rendera izin ver'
-  $('agentFeedback').textContent=!c.enabled?'Erişim kapalı.':c.pending?'Yeni rota önerisi var. Kaydetmeden önce haritada incele.':
-    c.busy?'Studio çalışıyor…':c.approved?'Bu sürüm için bir render izni verildi.':
-    'Ajan planı okuyabilir ve rota önerebilir. Render izni bekleniyor.'
+  $('agentApprove').textContent=c.approved?t('app.revoke.render.approval'):
+    t('app.approve.one.render')
+  $('agentFeedback').textContent=!c.enabled?t('app.access.is.off'):c.pending?
+    t('app.a.new.route.was'):
+    c.busy?t('app.studio.is.working'):c.approved?t('app.one.render.is.approved'):
+    t('app.the.agent.can.read')
   for(const id of ['agentReview','agentApprove','agentSwitch'])
     $(id).disabled=connecting||(id!=='agentSwitch'&&(busy()||!state.blender&&id==='agentApprove'))
 }
@@ -1685,8 +1819,8 @@ async function controlAgent(action){
       $('agentSettings').open=!result.enabled&&result.ready
       for(const [id,text] of [['copyConfig',config],['copyCommand',command]]){
         $(id).onclick=async()=>{
-          try{await navigator.clipboard.writeText(text);$(id).textContent='Kopyalandı'}
-          catch{$('agentFeedback').textContent='Yukarıdaki ayarları seçip kopyala.'}
+          try{await navigator.clipboard.writeText(text);$(id).textContent=t('app.copied')}
+          catch{$('agentFeedback').textContent=t('app.select.and.copy.the')}
         }
       }
     }
@@ -1697,9 +1831,9 @@ async function controlAgent(action){
   }
 }
 $('connect').onclick=()=>{
-  if(!plan||dirty&&!saveTimer&&state.error)return message('Önce plandaki kayıt hatasını düzelt.')
-  $('copyConfig').textContent='MCP ayarını kopyala'
-  $('copyCommand').textContent='Komutu kopyala'
+  if(!plan||dirty&&!saveTimer&&state.error)return message(t('app.fix.the.plan.save'))
+  $('copyConfig').textContent=t('app.copy.mcp.settings')
+  $('copyCommand').textContent=t('app.copy.command')
   agentDialog.showModal()
   controlAgent('setup')
 }
@@ -1733,3 +1867,32 @@ setInterval(async()=>{
   }catch{ /* A disconnected Studio is retried on the next tick. */ }
   finally{watching=false}
 },1400)
+
+onLanguage(()=>{
+  toolsPaint()
+  viewsPaint()
+  showTextures(state.textures)
+  const photo=$('photoDialog').open
+  const playback=$('preview').querySelector('video')
+  const time=playback?.currentTime,playing=playback&&!playback.paused
+  refresh()
+  const video=$('preview').querySelector('video')
+  if(video&&Number.isFinite(time)){
+    video.currentTime=time
+    if(playing)video.play().catch(()=>{})
+  }
+  if(photo){
+    photoLabels()
+    showDetail(detailView.zoom)
+  }
+  paintButtonTitles()
+  if(agentDialog.open){
+    $('copyConfig').textContent=t('app.copy.mcp.settings')
+    $('copyCommand').textContent=t('app.copy.command')
+  }
+  if($('importer').open){
+    if(importReview)showImportReview(importReview,true)
+    else syncImporter()
+  }
+  connectionStatus()
+})

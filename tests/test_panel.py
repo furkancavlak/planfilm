@@ -18,16 +18,12 @@ from planfilm.engine import EDIT_QUALITIES, TOUR_QUALITIES, tour_options
 from planfilm.landscape import yard
 from planfilm.studio.server import EXAMPLE, STATIC
 
-WEB = ROOT / "web"
+from web_source import read
 FILM = {"film": "tasev", "kind": "edit", "quality": "360p"}
 # A small set for whole rooms: {model: (kind, size)}.
 MODELS = {
     "kanepe": ("sofa", [2.0, 0.9, 0.8]), "yatak": ("double_bed", [1.6, 2.0, 1.0]), "masa": ("dining_table", [1.6, 0.9, 0.75]),
 }
-
-
-def read(name):
-    return (WEB / name).read_text(encoding="utf-8")
 
 
 class Own(unittest.TestCase):
@@ -241,9 +237,9 @@ class Page(unittest.TestCase):
 
     def test_sizes_and_their_source_are_named(self):
         flow = read("flow.js")
-        listed = re.search(r"const sizes=\{(.*?)\}", flow)[1]
+        listed = re.search(r"const sizes=labels\(\{(.*?)\}\)", flow, re.S)[1]
         self.assertEqual(re.findall(r"'(\w+)':", listed), list(film_style.SIZES))
-        basis = re.search(r"const timeBasis=\{(.*?)\}\n", flow, re.S)[1]
+        basis = re.search(r"const timeBasis=labels\(\{(.*?)\}\)\n", flow, re.S)[1]
         for name in (film_style.HERE, film_style.SCALED, film_style.CARD):
             self.assertRegex(basis, rf"\b{name}:'")
 

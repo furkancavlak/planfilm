@@ -1,16 +1,17 @@
-import {draw,bbox,escape as esc} from './plan.js'
+import {t,labels,onLanguage} from './lang.js'
+import {draw,bbox,roomName,escape as esc} from './plan.js'
 import {gardenState,gardenSite,gardenText,paintGarden} from './garden.js'
 
 const $=id=>document.getElementById(id)
 // Only the stone house is offered for now; the furnishing and garden cards stay in the page,
 // hidden (index.html). A saved plan that uses one keeps it.
-const help={
-  look:'Taş ev mobilyayı, cepheyi, zemini ve ışığı birlikte seçer. Plandaki duvar ve odalar değişmez.',
-  garden:'Kurgu filminde evin önünde ne olacağını seç. İstemediğini kapat.',
-  furnishing:'Kanepe, masa ve döşeme seçimi tüm katlarda geçerli. Plandaki eşya ölçüleri korunur. Boş odaya eşya eklemek için Oda takımı’nı aç.',
-  environment:'Seçtiğin çevre turlarda, bahçe çekiminde ve iç mekânda pencerelerden görünür. Görseller Avlu örneğinden. Havuz yalnız Çevre adımında “Havuz ekle” seçilirse kurulur; önde yeterli alan gerekir.',
-  groups:'Bu katta boş bir oda ve bir takım seç. Eşyaların konumunu planda incele. Yerleştirdikten sonra parçaları tek tek taşıyabilirsin.'
-}
+const help=labels({
+  look:'design.stone.house.combines.furniture',
+  garden:'design.choose.what.goes.in',
+  furnishing:'design.sofa.table.and.upholstery',
+  environment:'design.the.surroundings.appear.in',
+  groups:'design.pick.an.empty.room'
+})
 
 // What the ready-made look writes into a plan. A set or garden of the plan's own goes with it.
 export function dressed(plan,offer){
@@ -29,14 +30,18 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   let garden=newGarden()
   let tab='look',group=null,preview=null,request=0,saving=false,error=''
   const rooms=plan.floors[floor].rooms
-  select.replaceChildren(...rooms.map((r,i)=>new Option((i+1)+' · '+r.name,i)))
+  const roomOptions=()=>select.replaceChildren(
+    ...rooms.map((r,i)=>new Option((i+1)+' · '+roomName(r),i)))
+  roomOptions()
   select.value=String(room)
   function newGarden(){
     return gardenState(plan.site,{planned:!!(look?offer.garden:offer.own?.garden),ready:!!look})
   }
   const lookChanged=()=>!!look&&plan.film!==style
   function summary(){
-    return (look?catalog.film[style].label:'Planın kendi görünümü')+' · Bahçe: '+gardenText(garden,catalog.garden)+
+    return (look?catalog.film[style].label:
+      t('design.current.plan.look'))+' · '+t('design.garden',{garden:gardenText(garden,
+        catalog.garden)})+
       (preview?' · '+catalog.groups[group].name:'')
   }
   function paint(){
@@ -44,7 +49,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     for(const b of list.children)b.setAttribute('aria-pressed',b.dataset.choice===current)
     const pending=group&&!preview
     result.classList.toggle('danger',!!error)
-    result.textContent=error||(pending?'Yerleşim denetleniyor…':summary()+' · Uyguladığında eski çıktılar listeden kalkar.')
+    result.textContent=error||(pending?t('design.checking.layout'):
+      summary()+t('design.applying.this.clears.previous'))
     const changed=lookChanged()||garden.changed||styles.furnishing!==(plan.furnishing||'avlu')||styles.environment!==plan.environment
     $('designApply').disabled=saving||!!pending||(!changed&&!preview)
     $('designCancel').disabled=$('designClose').disabled=saving
@@ -78,7 +84,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     $('designGarden').hidden=k!=='garden'
     const stays=k==='look'&&offer.kept.length&&(!look||plan.film===style)
     $('designKept').hidden=!stays
-    $('designKept').textContent=stays?'Bu plan kayıtlı seçimlerini koruyor: '+offer.kept.map(v=>v.name+': '+v.value).join(' · ')+'.':''
+    $('designKept').textContent=stays?t('design.this.plan.keeps.its',{choices:offer.kept.map(v=>
+      v.name+': '+v.value).join(' · ')}):''
     if(k==='garden'){
       paintGarden($('designGarden'),garden,catalog.garden,paint,()=>saving)
       list.replaceChildren()
@@ -89,7 +96,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
         '<b>'+esc(name)+'</b><small>'+esc(text)+'</small></button>'
       list.innerHTML=card(style,catalog.film[style].label,catalog.film[style].detail,
         catalog.previews.includes('facade-ege')?'/catalog/preview/facade-ege.webp':'')+
-        (own&&plan.film!==style?card('','Planın kendi görünümü','Plan nasıl kaydedildiyse öyle kalır.',''):'')
+        (own&&plan.film!==style?card('',t('design.current.plan.look'),t('design.keep.the.plan.as'),
+          ''):'')
       return paint()
     }
     list.innerHTML=Object.entries(catalog[k]).map(([key,v])=>{
@@ -97,7 +105,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
       const colors=v.colors?.map(c=>(/^#[0-9a-fA-F]{6}$/.test(c)?'<i style="background:'+c+'"></i>':'')).join('')||''
       return '<button data-choice="'+esc(key)+'">'+pic+'<b>'+esc(v.name)+'<span>'+colors+'</span></b><small>'+esc(v.description)+'</small></button>'
     }).join('')
-    if(!rooms.length&&k==='groups')$('designHelp').textContent='Önce kat planı araçlarından Oda ile zemin alanını çiz.'
+    if(!rooms.length&&k==='groups')$('designHelp').textContent=t('design.use.the.room.tool')
     paint()
   }
   $('designTabs').onclick=e=>{
@@ -122,7 +130,17 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   }
   $('designClose').onclick=$('designCancel').onclick=()=>dialog.close()
   dialog.oncancel=e=>{if(saving)e.preventDefault()}
-  dialog.onclose=()=>{request++}
+  const repaint=()=>{
+    const selected=select.value
+    roomOptions()
+    select.value=selected
+    show(tab)
+  }
+  onLanguage(repaint)
+  dialog.onclose=()=>{
+    request++
+    document.removeEventListener('planfilm-language',repaint)
+  }
   $('designApply').onclick=async()=>{
     let next={...(preview||plan)}
     if(lookChanged())next=dressed(next,offer)

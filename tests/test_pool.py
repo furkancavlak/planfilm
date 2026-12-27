@@ -6,13 +6,12 @@ import unittest
 from unittest.mock import patch
 
 from planfilm.agents import brief
-from planfilm.agents.contract import ROOT, digest, read_plan, validate
+from planfilm.agents.contract import digest, read_plan, validate
 from planfilm.camera.explore import shots
 from planfilm.camera.tour import validate_tour
 from planfilm.landscape import explore_site
 from planfilm.studio.server import EXAMPLE, Workspace
-
-WEB = ROOT / "web"
+from web_source import read
 
 
 def avlu():
@@ -85,17 +84,17 @@ class PoolOptionTests(unittest.TestCase):
 
 class WizardPoolQuestionTests(unittest.TestCase):
     def test_cevre_step_asks_and_sends_the_pool_choice(self):
-        html = (WEB / "flow.html").read_text(encoding="utf-8")
+        html = read("flow.html")
         step = re.search(r'data-wiz="5".*?</div>\s*<div class="wiz-step"', html, re.S)[0]
         self.assertIn("Çizimde havuz yok. Havuz ekleyelim mi?", step)
         self.assertIn('id="lookPool"', step)
-        scene = (WEB / "scene.js").read_text(encoding="utf-8")
+        scene = read("scene.js")
         self.assertIn("let pool=false", scene)
         self.assertIn("[true,'Havuz ekle',", scene)
         self.assertIn("[false,'Havuz olmasın',", scene)
         self.assertIn("values.pool=pool", scene)
         self.assertIn("pool=plan?.site?.pool===true", scene)
-        flow = (WEB / "flow.js").read_text(encoding="utf-8")
+        flow = read("flow.js")
         self.assertIn("[5,'Havuz',pool?'Havuz ekle':'Havuz olmasın']", flow)
         self.assertIn("['look','opening','pack','pool','film','garden','without']", flow)
 
