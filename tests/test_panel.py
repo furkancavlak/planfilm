@@ -215,6 +215,30 @@ class Sizes(Own):
         row = film_style.estimate(1200, {"4k": (6.0, film_style.SCALED)})["4k"]
         self.assertEqual(row, {"minutes": 120, "basis": "scaled", "measured": False})
 
+    def test_room_frames_add_time_and_measured_films_pay_for_them_once(self):
+        path = self.folder / "speed.json"
+        path.write_text('{"720p": 3.2}', encoding="utf-8")
+        table = film_style.speeds(path)
+        self.assertEqual(table["720p"], (3.2, film_style.HERE))
+        outside, mixed, inside = [film_style.estimate(1200, table, n) for n in (0, 480, 1200)]
+        for size in table:
+            self.assertLess(outside[size]["minutes"], mixed[size]["minutes"])
+            self.assertLess(mixed[size]["minutes"], inside[size]["minutes"])
+        self.assertEqual(outside["720p"]["minutes"], 64)
+        film_style.note_speed("720p", 7200, 1200, path, rooms=480)
+        again = film_style.estimate(1200, film_style.speeds(path), 480)
+        self.assertEqual(again["720p"], dict(minutes=120, basis="here", measured=True))
+
+    def test_offer_and_preview_count_the_actual_room_frames(self):
+        preview = brief.prepare(self.plan, "", FILM)
+        offer = brief.film_offer(self.plan)
+        cuts = edit.setups(film_style.dress(preview["plan"]))
+        rooms = sum(s.frames for s in cuts if s.room is not None and not s.outside)
+        self.assertGreater(rooms, 0)
+        times = film_style.estimate(sum(s.frames for s in cuts), film_style.speeds(), rooms)
+        self.assertEqual(preview["settings"]["time"], times)
+        self.assertEqual(offer["time"], times)
+
     def test_a_larger_film_never_looks_quicker(self):
         times = [film_style.SPEED[size] for size in film_style.SIZES]
         self.assertEqual(times, sorted(times))

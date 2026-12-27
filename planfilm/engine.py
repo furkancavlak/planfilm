@@ -678,7 +678,9 @@ def render_edit(plan, folder, quality="draft", *, blender=None, onstage=None, wo
     output = folder / f"{uid}.mp4"
     shutil.copyfile(film, output)
     if film_style.enabled(plan) and chosen is None:
-        film_style.note_speed(quality, time.monotonic() - started, frames)
+        film_style.note_speed(
+            quality, time.monotonic() - started, frames, rooms=film_style.room_frames(cuts),
+        )
     timing = {}
     for s in cuts:
         try:

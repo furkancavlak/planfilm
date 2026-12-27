@@ -334,6 +334,7 @@ def main():
     )
     parser.add_argument("--blend", type=Path, help="Also save the film's scene as a .blend")
     parser.add_argument("--frames", help="Comma-separated frame numbers for lighting tests")
+    parser.add_argument("--seed", type=int, help="Cycles seed for edited film frame studies")
     parser.add_argument("--work", type=Path, help="Edited film: folder for the setup frames")
     parser.add_argument("--cuts", type=Path, help="Edited film: resolved setup list (JSON)")
     parser.add_argument("--setups", help="Edited film: comma-separated setup numbers to render")
@@ -348,6 +349,8 @@ def main():
         help="Staged opening with this camera sequence, for frame studies",
     )
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if args.seed is not None and not (args.edit and args.frames):
+        parser.error("--seed requires --edit and --frames")
     if args.dusk and not (args.frames or args.exterior):
         parser.error("--dusk requires --frames or --exterior")
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
@@ -465,7 +468,8 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scene.render.use_persistent_data = True
     scene.render.resolution_y = round(args.width * 9 / 32) * 2
-    scene.cycles.adaptive_min_samples = min(args.samples, 8)
+    base = film_style.base_sampling(args.samples)
+    _, scene.cycles.adaptive_threshold, scene.cycles.adaptive_min_samples = base
     # Retain the thin dimension and furniture lines while looking down at the plan.
     if args.explore:
         scene.cycles.use_denoising = True
@@ -479,15 +483,15 @@ def main():
         key(scene.cycles, "samples", 32, 1)
         key(scene.cycles, "samples", 32, showcase.PLAN_END)
         key(scene.cycles, "samples", args.samples, showcase.PLAN_END + 1)
-    if args.samples <= 16:
-        scene.cycles.adaptive_threshold = 0.042
     if args.edit:
+        # Setups with a different budget mute the opening keys before placing the camera.
         editing.setups.configure(scene, args, plan, cuts)
         if args.frames:
-            editing.setups.frames(scene, cuts, [int(n) for n in args.frames.split(",")], args.out)
+            numbers = [int(n) for n in args.frames.split(",")]
+            editing.setups.frames(scene, cuts, numbers, args.out, base, args.seed)
         else:
             chosen = {int(n) for n in args.setups.split(",")} if args.setups else None
-            editing.setups.render(scene, cuts, args.work, chosen)
+            editing.setups.render(scene, cuts, args.work, base, chosen)
     elif args.frames:
         scene.cycles.use_animated_seed = False
         scene.cycles.max_bounces = 6

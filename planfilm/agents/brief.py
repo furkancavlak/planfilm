@@ -462,6 +462,14 @@ def kept(plan, style="tasev"):
     return out
 
 
+def _film_time(plan):
+    cuts = edit.setups(plan)
+    frames = sum(s.frames for s in cuts)
+    rooms = film_style.room_frames(cuts) if film_style.enabled(plan) else 0
+    times = film_style.estimate(frames, film_style.speeds(), rooms)
+    return frames, times
+
+
 def film_offer(plan):
     """What the Studio shows before a film: the ready-made choice, what the plan keeps
     instead, whether the garden is laid out for the house, and how long each size takes."""
@@ -471,13 +479,13 @@ def film_offer(plan):
     def film(of):
         try:
             dressed = film_style.dress(of)
-            frames = edit.frames(dressed)
+            frames, times = _film_time(dressed)
         except ValueError:
             # No film of this plan yet (no entrance, say): the preview names the reason.
             return dict(frames=None, time=None, garden=False)
         open_garden = {**of, "site": {k: v for k, v in (of.get("site") or {}).items() if k == "pool"}}
         planned = bool(dressed.get("yard") or film_style.dress(open_garden).get("yard"))
-        return dict(frames=frames, time=film_style.estimate(frames, film_style.speeds()), garden=planned)
+        return dict(frames=frames, time=times, garden=planned)
 
     own = kept(plan, style)
     ready = film_style.apply({k: v for k, v in plan.items() if k not in ("pack", "environment", "furnishing")}, style)
@@ -595,6 +603,7 @@ def prepare(base, prompt, options):
     validate(plan)
     issue = None
     frames = TIME.get(kind)
+    times = None
     try:
         if kind in TOURS:
             width, _ = tour_options(
@@ -604,7 +613,9 @@ def prepare(base, prompt, options):
                 walk=kind == "walk",
                 edit=kind == "edit",
             )
-            if kind in ("walk", "explore", "showcase", "edit"):
+            if kind == "edit" and film_style.enabled(plan):
+                frames, times = _film_time(scene)
+            elif kind in ("walk", "explore", "showcase", "edit"):
                 frames = film_length(scene, kind)
         else:
             width, _ = render_options(plan, floor, view, quality, movie=kind in CLIPS)
@@ -630,10 +641,7 @@ def prepare(base, prompt, options):
         opening=_film_opening(kind, plan.get("opening", "classic")),
         pack=plan.get("pack"),
         film=plan.get(film_style.KEY),
-        time=(
-            film_style.estimate(frames, film_style.speeds())
-            if frames and kind == "edit" and film_style.enabled(plan) else None
-        ),
+        time=times,
         pool=bool(scene["yard"]["pool"]) if scene.get("yard") else explore_site.wants_pool(plan),
         # A garden laid out for the house, and the switches that are off in it.
         garden=dict(planned=bool(scene.get("yard")), off=_garden_off(plan)) if kind == "edit" else None,

@@ -100,12 +100,15 @@ python install.py --film-pack
 python -m planfilm tour examples/avlu.json --edit --quality draft --out local/film
 ```
 
-The film comes in **360p draft**, **720p**, **1080p** and **4K**. Studio shows an estimate
-for each before you start. It initially uses timings
-from an RTX 4060 Ti and uses timings from your computer once it has measured a film run.
+The film comes in **360p draft**, **720p**, **1080p** and **4K**. Studio estimates the time
+for each size from the number of room and other frames. It starts with RTX 4060 Ti timings
+and uses timings from your computer once it has measured a film run.
 Studio shows which estimate it used. A 4K film needs about 15 GB of temporary disk space.
 PlanFilm removes the frames when it finishes. On the command line use a setting such as
 `--quality 360p`. The older `draft` (540p) and `final` (1080p) settings also work.
+Room shots and indoor details use up to 16 samples per pixel in either draft, 128 at
+720p and 1080p, and 64 at 4K. The higher pixel density at 4K makes noise finer.
+Outdoor shots keep 12 samples in drafts and 28 at larger sizes.
 PlanFilm composes music to fit the length of each film using `planfilm/editing/music.py`,
 without external sound files.
 

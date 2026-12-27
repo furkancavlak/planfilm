@@ -160,17 +160,42 @@ def apply(plan, style="tasev"):
 # start, the grading and the joining. The slower of two furniture sets counts. Every film
 # made on this computer replaces the number of its size (local/film-speed.json).
 
-# Samples per pixel of the final film: adaptive sampling and denoising hide the rest, and
-# the photographed sky costs more per sample than the plain one.
+# Base samples per pixel, before the camera enters a room.
 SAMPLES = 28
 # {size: (width, samples)}. "draft" (540p) and "final" (1080p) are the older names; saved
 # films, the command line and agents keep using them.
 SIZES = {"360p": (640, 12), "720p": (1280, SAMPLES), "1080p": (1920, SAMPLES), "4k": (3840, SAMPLES)}
+FILM_SIZES = {**SIZES, "draft": (960, 12), "final": SIZES["1080p"]}
+# Four times the pixels of 1080p make the grain finer at the same viewing size.
+ROOM_SAMPLES = {
+    SIZES["360p"]: 16, FILM_SIZES["draft"]: 16, SIZES["720p"]: 128, SIZES["1080p"]: 128, SIZES["4k"]: 64,
+}
 SPEED = {"draft": 1.9, "final": 5.4, "360p": 1.8, "720p": 3.2, "1080p": 5.4, "4k": 17.8}
 SPEED_FILE = Path(__file__).resolve().parent.parent / "local" / "film-speed.json"
 # Where a number comes from: a film of this size made here, a film of another size made
 # here, or the card named above.
 HERE, SCALED, CARD = "here", "scaled", "card"
+
+
+def in_room(setup):
+    return setup.room is not None and not setup.outside
+
+
+def base_sampling(samples):
+    return samples, 0.042 if samples <= 16 else 0.024, min(samples, 8)
+
+
+def sampling(setup, width, samples):
+    """Cycles maximum, noise threshold and minimum for a finished film setup.
+
+    The opening's animated sample floor is applied separately on the build clock.
+    Keep explicit preview and study budgets outside the film presets.
+    """
+    if in_room(setup) and (width, samples) in ROOM_SAMPLES:
+        samples = ROOM_SAMPLES[width, samples]
+        if samples > SAMPLES:
+            return samples, 0.012, 16
+    return base_sampling(samples)
 
 
 def speeds(path=None):
@@ -189,23 +214,40 @@ def speeds(path=None):
     }
 
 
-def note_speed(quality, seconds, frames, path=None):
+def _room_extra(quality):
+    """Extra cost of one room frame in units of a normal frame."""
+    size = FILM_SIZES[quality]
+    # On a 4060, 28 to 128 samples took 1.9 to 4.2 s. Only the part after the
+    # fixed 1.4 s scales with samples. Use each size's own share of that work.
+    cost = SPEED[quality]
+    variable = (cost - 1.4) / cost
+    increase = (4.2 - 1.9) / (1.9 - 1.4)
+    return variable * increase * (ROOM_SAMPLES[size] / size[1] - 1) / (128 / 28 - 1)
+
+
+def room_frames(cuts):
+    return sum(s.frames for s in cuts if in_room(s))
+
+
+def note_speed(quality, seconds, frames, path=None, *, rooms=0):
     """Remember how long a finished film took on this computer. Never fails a film."""
     path = Path(path or SPEED_FILE)
     if quality not in SPEED or frames < 48:
         return
     try:
         own = {k: v for k, (v, basis) in speeds(path).items() if basis == HERE}
-        own[quality] = round(seconds / frames, 3)
+        # Store the old base rate so the next film pays for its own room frames only.
+        own[quality] = round(seconds / (frames + rooms * _room_extra(quality)), 3)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(own) + "\n", encoding="utf-8")
     except OSError:
         pass
 
 
-def estimate(frames, table):
+def estimate(frames, table, rooms=0):
     """{size: {minutes, basis, measured}} of a film; ``measured`` is a film of this size made here."""
-    return {
-        q: dict(minutes=max(1, round(frames * s / 60)), basis=basis, measured=basis == HERE)
-        for q, (s, basis) in table.items()
-    }
+    result = {}
+    for q, (seconds, basis) in table.items():
+        work = frames + rooms * _room_extra(q)
+        result[q] = dict(minutes=max(1, round(work * seconds / 60)), basis=basis, measured=basis == HERE)
+    return result
