@@ -199,6 +199,11 @@ footer svg{width:16px;height:16px}
 .direction label{margin:10px 0 0;font-size:13px}
 .direction select{padding:8px 10px;font-size:14px;margin-top:4px}
 .direction>details{margin-top:4px}
+.unread-plan{border:1px solid #e3c48f;border-radius:10px;padding:16px 18px;margin:14px 0;background:#fcf3e3;color:#5f3f17}
+.unread-plan h2{margin:0 0 6px;font-size:19px}
+.unread-plan p,.unread-plan li{font-size:14px;margin:6px 0}
+.unread-plan ul{margin:8px 0 0;padding-left:18px}
+.plan-unread #request>:not(small,#summary,#unreadPlan){display:none!important}
 #request .room-names{padding:10px 14px}
 .room-names p{margin:8px 0 0;font-size:13px}
 .room-names>strong{display:block;margin-top:14px}

@@ -96,6 +96,13 @@
         <small>02 &nbsp; / &nbsp; İstek</small>
         <h1 tabindex="-1">Nasıl görünsün?</h1>
         <p id="summary"></p>
+        <div id="unreadPlan" class="unread-plan" role="alert" hidden>
+          <h2>Bu çizim büyük olasılıkla yanlış okundu</h2>
+          <p>Böyle devam edersen ev çizimdekinden farklı kurulabilir.</p>
+          <ul id="unreadSigns"></ul>
+          <button type="button" class="primary" id="unreadOther">Başka görsel yükle</button>
+          <button type="button" class="link" id="unreadGo">Yine de devam et</button>
+        </div>
         <p id="outlineNotice" class="warning" role="status" hidden></p>
         <div id="filmStyle" class="film-style" role="group" aria-label="Film seçimi" hidden></div>
         <div id="filmPack" class="film-pack" aria-live="polite" hidden></div>
