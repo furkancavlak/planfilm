@@ -4,7 +4,26 @@ What changed for people who use PlanFilm. The newest version is on top; the main
 
 ## Unreleased
 
-- The one-line installer takes the latest release instead of `main`. `PLANFILM_VERSION` chooses another version.
+## 2.0.0-beta.1 (2026-12-27)
+
+A test release: the one-line installer gives it only to those who ask for it with `PLANFILM_VERSION=v2.0.0-beta.1`.
+
+**New**
+
+- A finished film: own shot list, light, colour, titles and music for every plan, in 360p, 720p, 1080p and 4K, with the expected time before it starts ([#27](https://github.com/furkancavlak/planfilm/pull/27), [#54](https://github.com/furkancavlak/planfilm/pull/54)).
+- Studio offers one look, the stone house. Plans saved with another look still open and keep it ([#54](https://github.com/furkancavlak/planfilm/pull/54)).
+- Every room is furnished with pieces of real size, also L-shaped rooms and rooms with a slanted wall ([#43](https://github.com/furkancavlak/planfilm/pull/43), [#48](https://github.com/furkancavlak/planfilm/pull/48)).
+- A garden that fits the house, each part with its own switch ([#45](https://github.com/furkancavlak/planfilm/pull/45), [#54](https://github.com/furkancavlak/planfilm/pull/54)).
+- The furniture set of the stone house comes with the film pack ([#118](https://github.com/furkancavlak/planfilm/pull/118)).
+- A narrow stair where a wide one does not fit ([#116](https://github.com/furkancavlak/planfilm/pull/116)).
+- Room names can be corrected and a missing front door added before the film ([#92](https://github.com/furkancavlak/planfilm/pull/92)).
+
+**Better**
+
+- Many more drawings are read: hatched, solid and hollow walls, two storeys on one sheet, catalogue pages, photographed and old paper ([#53](https://github.com/furkancavlak/planfilm/pull/53), [#61](https://github.com/furkancavlak/planfilm/pull/61), [#70](https://github.com/furkancavlak/planfilm/pull/70), [#80](https://github.com/furkancavlak/planfilm/pull/80), [#112](https://github.com/furkancavlak/planfilm/pull/112)).
+- Studio says when a drawing was probably read wrong, and why ([#99](https://github.com/furkancavlak/planfilm/pull/99)).
+- The built scene is compared with the plan before rendering ([#47](https://github.com/furkancavlak/planfilm/pull/47)).
+- The one-line installer takes the latest release instead of `main`. `PLANFILM_VERSION` chooses another version ([#23](https://github.com/furkancavlak/planfilm/pull/23)).
 
 ## 1.0.1 (2026-12-25)
 
