@@ -46,41 +46,23 @@ Kendi çizimin olmadan denemek için ilk ekrandaki **Avlu örneğini dene** dü�
 
 ## Plandan filme, tek akış
 
-Kat planının resmini yükle ve evin genişliğini yaz. PlanFilm duvarları, odaları, kapıları ve pencereleri tanır, evi döşer ve içinde gezen bir film çeker.
+Kat planının resmini yükle ve evin genişliğini yaz. PlanFilm duvarları, odaları, kapıları ve pencereleri tanır, evi döşer. Sen planı ve eşyaları kontrol eder, bahçede ne olacağını ve filmin boyutunu seçersin; çekimleri, ışığı, yazıları ve müziği program hazırlar.
 
 <div align="center">
 
-<img src=".github/readme/tr/plandan-filme.webp" width="800" alt="Üç adım: çizimi yükle, tarzı ve bahçeyi seç, filmini al. Solda örnek evin planı duvarlara dönüşüyor, bahçesi kuruluyor ve kamera mutfağa giriyor.">
+<img src=".github/readme/demo.webp" width="800" alt="PlanFilm'in örnek plandan yaptığı 15 saniyelik film: çizim, yükselen tuğla duvarlar, kapanan kiremit çatı, taş evin önündeki havuz, salon ve bahçenin tamamı.">
 
 </div>
 
 [→ Filmin nasıl çekildiğini oku](docs/tur-yapim.md)
 
-## On tarz, on bahçe
+## İçi de dışı da bitmiş bir taş ev
 
-Mobilyalar on tarzdan, bahçe on peyzajdan, evin dışı beş cepheden biriyle döşenir. Aşağıdaki kartlar uygulamanın kendi kataloğundan alındı.
+İkinci sürüm tek bir görünüm sunar ve onu doldurur: kiremit çatı, taş duvar, döşenmiş odalar; bahçede havuz, şezlong, yemek köşesi, çiçekler ve ışıklar. Bir ve iki katlı müstakil evler için yapıldı. Bahçeyi ve her parçasını ayrı ayrı kapatabilirsin.
 
-<div align="center">
+Birinci sürümün on tarzı ve on bahçesiyle kaydettiğin planlar açılmaya devam eder, görünüşleri değişmez.
 
-<img src=".github/readme/tr/tarzlar.webp" width="800" alt="On mobilya tarzı: Avlu, Japandi, İskandinav, Endüstriyel, Retro, Akdeniz, Rustik, Art Deco, Minimal ve Klasik. Her kartta aynı salon o tarzla döşenmiş.">
-
-<img src=".github/readme/tr/bahceler.webp" width="800" alt="Aynı evin çevresinde on bahçe: Avlu, Ege, Lavanta, Japon bahçesi, Dağ evi, Vaha, Sonbahar, Kır bahçesi, Modern bahçe ve Orman korusu.">
-
-</div>
-
-[→ Görünüş ilkelerini oku](docs/art-direction.md)
-
-## Gün ışığı ya da sinematik
-
-Sinematik kalite odayı yandan gelen güneşle, cam yansımalarıyla ve kamera hareketiyle değişen netlikle aydınlatır. Sinematik iç mekân görüntüsü 2304 × 1440 pikseldir.
-
-<div align="center">
-
-<img src=".github/readme/tr/isik.webp" width="800" alt="Aynı salon gün ışığında ve sinematik ışıkta, biri yavaşça öbürüne dönüşüyor.">
-
-</div>
-
-[→ Kılavuzda dokular ve ışık](docs/kullanim.md#dokular-ve-ışık)
+[→ Kılavuzda film](docs/kullanim.md#kurgu-filmi) &nbsp;·&nbsp; [→ Kılavuzda dokular ve ışık](docs/kullanim.md#dokular-ve-ışık)
 
 ## Ajanın mimar, iç mimar ve eleştirmen olsun
 
@@ -135,7 +117,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 
 ## PlanFilm ile yapıldı
 
-Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir: farklı cepheler, bahçeler, tarzlar ve ışık.
+Örnek evin Blender kareleri. Birinci sürümle, farklı cephe, bahçe ve tarzlarla yapıldı; ikinci sürüm taş evi sunar.
 
 <div align="center">
 
@@ -168,13 +150,13 @@ Buradaki her görsel, uygulama kataloğundaki örnek evin bir Blender karesidir:
 
 **Şu an hazır**
 
-- [x] 10 mobilya tarzı ve 10 bahçe seçeneği
+- [x] Odaları döşenmiş, bahçesi dolu taş ev
+- [x] Yazısı ve müziğiyle bitmiş film, 360p taslaktan 1080p'ye (4K seçilebiliyor, o boyda bütün film henüz denenmedi)
 - [x] Blender'da gerçekçi görsel ve ev turu filmi
 - [x] Kendi bilgisayarında çalışır
 - [x] Ajanın mimar, iç mimar ve eleştirmen olarak üç ayrı rol üstlenir
-- [x] 7 soruluk sihirbaz; her tıklamada sahne anında değişir
+- [x] Plandan filme üç kısa adım
 - [x] Boş bir odaya tek tıkla hazır eşya takımı koyar
-- [x] Sabahtan geceye beş ayrı ışık
 
 **Gelecekte eklenecekler**
 
@@ -194,7 +176,7 @@ PlanFilm MIT lisanslıdır: kullanmak, değiştirmek ve paylaşmak, ücretli iş
 
 - Dokular, panoramalar ve modeller [Poly Haven](https://polyhaven.com/license) ve [ambientCG](https://docs.ambientcg.com/license/) kaynaklıdır, CC0 lisanslıdır. İstendiğinde `local/` altına indirilir, bu deponun parçası değildir.
 - Taş evin kendi mobilyaları, bahçe parçaları, halıları, tabloları ve çinileri program gibi MIT lisanslıdır: kullanabilir, değiştirebilir, paylaşabilirsin. Modelleri Furkan Cavlak, yapay zekâ ile çizilmiş ürün görsellerinden [Tripo Studio](https://studio.tripo3d.ai/) ile üretti; halı, tablo ve çiniler de yapay zekâ görselidir. Takımın beş parçası Poly Haven modelidir (CC0). `planfilm/furniture/models/` içindeki her kayıtta kaynağı ve lisansı yazar.
-- Çatı biçimleri, Max Zhao'nun [gingerplan](https://github.com/mzhao1599/gingerplan) projesinden (MIT) aktarılan düz iskelet yöntemini kullanır; lisans notu `planfilm/roofs.py` içindedir.
+- Çatı biçimleri, Max Zhao'nun [gingerplan](https://github.com/mzhao1599/gingerplan) projesinden (MIT) aktarılan düz iskelet yöntemini kullanır; lisans notu `planfilm/building/roofs.py` içindedir.
 - Render işini ayrıca kurduğun [Blender](https://www.blender.org/) yapar.
 
 **Ne değildir.** PlanFilm sunum görseli ve filmi üretir, uygulama projesi üretmez. Yapmadan önce ölçüleri ve bütün açıklıkları mimarınla doğrula; çatıyı, cepheyi, bahçeyi ve havuzu temsili kabul et. Düz ve okunaklı çizimler en iyi sonucu verir; ölçü çizgileri, taramalar, ince duvarlar ve düşük kaliteli taramalar çoğu zaman elle düzeltme ister.
