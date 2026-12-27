@@ -275,7 +275,7 @@ def stair(plan, frames, scene):
         base = sum(f["height"] for f in plan["floors"][:floor])
         best = None
         for item in level.get("items", []):
-            if item["kind"] != "stairs":
+            if item["kind"] != "stairs" or item.get("climb", (0, 1))[0] > 0:
                 continue
             x, y, w, d = item["rect"]
             # A flight climbs from its front to its back.
@@ -287,7 +287,10 @@ def stair(plan, frames, scene):
                 for s in (0.1, 0.8, 1.5, 2.2) if s < run
                 for side in (-0.35 * wide, 0.35 * wide)
             ]
-            for angle in range(-50, 51, 10):
+            # From in front of the foot; beside it only where there is no room in front.
+            for angle in sorted(range(-90, 91, 10), key=abs):
+                if best and abs(angle) > 50:
+                    break
                 c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
                 dx, dy = nx * c - ny * s, nx * s + ny * c
                 for reach in (1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0):

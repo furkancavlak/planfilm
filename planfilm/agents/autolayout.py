@@ -9,9 +9,9 @@ from itertools import combinations, permutations, product
 
 from planfilm.camera import tour, walk
 
-from . import oblique_layout, rooms, route
+from . import oblique_layout, rooms, route, stairs
 from .adviser import _overlap
-from .contract import STAIR_ROOM, approximate, validate, vector
+from .contract import STAIR_ROOM, approximate, takes_two_flights, validate, vector
 
 _GROUPS = {
     "living": "salon",
@@ -1491,6 +1491,22 @@ def _add_stairs(plan, source, existing_walk, approach):
                 break
 
 
+def _add_straight_stairs(plan, approach):
+    """One narrow flight where a stair is drawn and the two flights have no room."""
+    floors = plan["floors"]
+    for floor, (lower, upper) in enumerate(zip(floors, floors[1:])):
+        if approximate(lower) or approximate(upper) or takes_two_flights(lower, upper):
+            continue
+        if any(item["kind"] == "stairs" for item in lower["items"] + upper["items"]):
+            continue
+        ways = [
+            (min(a[0], b[0]) - 0.3, min(a[1], b[1]) - 0.3,
+             abs(a[0] - b[0]) + 0.6, abs(a[1] - b[1]) + 0.6)
+            for a, b in (approach if floor == 0 else ())
+        ]
+        stairs.lay(lower, upper, ways)
+
+
 def suggest_layout(plan):
     """Return a reviewable plan copy with new items for empty rooms and, if possible, a tour."""
     validate(plan)
@@ -1527,12 +1543,19 @@ def suggest_layout(plan):
     approach = [(a, b) for _, path in entries for a, b in zip(path, path[1:])]
     # Furniture placed against true inclined walls, and the dining part of it.
     extras, dining = [], []
+    given = {}
     for floor, level in enumerate(result["floors"]):
         if floor in uncertain:
             continue
-        declared = [cell["kind"] for cell in level["rooms"]]
+        given[floor] = [cell["kind"] for cell in level["rooms"]]
+        _infer(level, floor, list(_room_groups(level)))
+    if "tour" not in plan:
+        _add_straight_stairs(result, approach)
+    for floor, level in enumerate(result["floors"]):
+        if floor in uncertain:
+            continue
+        declared = given[floor] + ["stairs"] * (len(level["rooms"]) - len(given[floor]))
         groups = list(_room_groups(level))
-        _infer(level, floor, groups)
         oblique = level.get("oblique") is True
         owner = {i: n for n, group in enumerate(groups) for i in group}
         entry_terraces = _entry_terraces(level) if floor == 0 else set()

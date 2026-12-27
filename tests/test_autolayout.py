@@ -228,10 +228,12 @@ class AutomaticLayoutTests(unittest.TestCase):
             return inspect(laid)["review"]
 
         def drop(floors):
-            floors[1]["rooms"][0]["kind"] = "hall"
+            for floor in floors:
+                floor["rooms"][0]["kind"] = "hall"
 
         def shrink(floors):
-            floors[0]["rooms"][0]["rect"] = [0, 0, 2.4, 3.1]
+            for floor in floors:
+                floor["rooms"][:] = [dict(floor["rooms"][0], rect=[0, 0, 2.4, 3.1])]
 
         def part(floors):
             floors[1]["rooms"][0]["rect"] = [6, 0, 2.4, 4]

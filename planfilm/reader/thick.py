@@ -696,6 +696,53 @@ def _treads(ink, floor, room):
     return ways[0] != ways[1]
 
 
+def _flights(ink, floor):
+    """Where stairs are drawn: four or more treads one above the other, evenly apart.
+
+    A stair in a hall has no room of its own; its treads still show where it stands."""
+    ppm = floor["px_per_m"]
+    left, top, wide, deep = (round(v) for v in floor["source_box"])
+    part = (ink[top : top + deep, left : left + wide] > 70).astype(np.uint8)
+    # Below 15 pixels a metre the treads of a stair run into one another.
+    if ppm < 15 or min(part.shape) < ppm:
+        return []
+    found = []
+    for turned, field in ((False, part), (True, part.T)):
+        run = cv2.morphologyEx(field, cv2.MORPH_OPEN, np.ones((1, round(0.6 * ppm)), np.uint8))
+        count, _, stats, _ = cv2.connectedComponentsWithStats(run, connectivity=8)
+        lines = sorted(
+            (y + h / 2, x, x + w) for x, y, w, h, _ in stats[1:count]
+            if h <= max(3, 0.09 * ppm) and 0.6 * ppm <= w + 1 and w <= 1.8 * ppm
+        )
+        used = set()
+        for first in range(len(lines)):
+            if first in used:
+                continue
+            chain = [first]
+            for n in range(first + 1, len(lines)):
+                y, a, b = lines[n]
+                last, c, d = lines[chain[-1]]
+                step = (y - last) / ppm
+                if step > 0.36:
+                    break
+                shared = min(b, d) - max(a, c)
+                if step < 0.17 or n in used or shared < 0.75 * max(b - a, d - c):
+                    continue
+                if len(chain) > 1:
+                    before = (last - lines[chain[-2]][0]) / ppm
+                    if abs(step - before) > 0.25 * before:
+                        continue
+                chain.append(n)
+            if len(chain) < 4:
+                continue
+            used.update(chain)
+            low, high = (np.median([lines[n][k] for n in chain]) for k in (1, 2))
+            y, end = lines[chain[0]][0], lines[chain[-1]][0]
+            rect = (y, low, end - y, high - low) if turned else (low, y, high - low, end - y)
+            found.append([round(float(v) / ppm, 3) for v in rect])
+    return found
+
+
 def _by_drawing(ink, floor):
     """Name the rooms without a title that hold a stair or a toilet."""
     rooms = floor["rooms"]
@@ -939,6 +986,9 @@ def read(ink, scale, width_m, hollow=False):
         floor["openings"], sills = _openings(floor, bars, ppm)
         floor["rooms"] = refine(255 - ink, floor, read_rooms(255 - ink, floor, index))
         _by_drawing(ink, floor)
+        flights = _flights(ink, floor)
+        if flights:
+            floor["treads"] = flights
         if not index:
             _living(floor["rooms"])
             _entrance(floor, sills)

@@ -120,7 +120,10 @@ def _cells(level):
 
 
 def _inside(cells, x, y):
-    return any(u <= x <= u + w and v <= y <= v + d for u, v, w, d in cells)
+    # Two cells meet on the line of the wall between them: neither may miss it by a hair.
+    return any(
+        u - 0.01 <= x <= u + w + 0.01 and v - 0.01 <= y <= v + d + 0.01 for u, v, w, d in cells
+    )
 
 
 def skin(model, level, objects, ground=False):

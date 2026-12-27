@@ -18,4 +18,5 @@ __all__ = [
     "providers",  # model programs on this computer
     "rooms",
     "route",  # the way through the house
+    "stairs",  # a place for a narrow stair
 ]

@@ -92,7 +92,10 @@ def mark_outside(objects, rooms):
             n.normalize()
             c = world @ poly.center
             x, y = c.x + n.x * 0.3, -(c.y + n.y * 0.3)
-            inside = any(u <= x <= u + w and v <= y <= v + d for u, v, w, d in cells)
+            # Two cells meet on the line of the wall between them: neither may miss it by a hair.
+            inside = any(
+                u - 0.01 <= x <= u + w + 0.01 and v - 0.01 <= y <= v + d + 0.01 for u, v, w, d in cells
+            )
             values.append(0.0 if inside else 1.0)
         attr = mesh.attributes.new(OUTSIDE, "FLOAT", "FACE")
         attr.data.foreach_set("value", values)
