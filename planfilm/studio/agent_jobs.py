@@ -529,7 +529,7 @@ class AgentJobs:
             upload = self._wait_bind(job)
             self._stage(job, "design")
             with self.ws.lock:
-                self.ws.require_download_idle()
+                # A download never fails a running agent; without Blender it skips its drafts.
                 exe = self.ws.blender()
                 self.drafting += 1
             try:
