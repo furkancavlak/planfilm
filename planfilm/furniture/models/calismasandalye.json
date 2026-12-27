@@ -1,0 +1,27 @@
+{
+ "id": "calismasandalye",
+ "name": "Deri çalışma koltuğu",
+ "types": [
+  "desk_chair"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/calismasandalye.glb",
+ "size_m": [
+  0.62,
+  0.62,
+  0.86
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/calismasandalye.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-calismasandalye.glb",
+   "size": 387152,
+   "sha256": "5a2b7176ffc1c98b53667a3f908b727d74cae9ab33900db3943d9d0c38b91c81"
+  }
+ ]
+}

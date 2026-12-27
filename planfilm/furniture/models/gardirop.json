@@ -1,0 +1,30 @@
+{
+ "id": "gardirop",
+ "name": "Hasır kapaklı gardırop",
+ "types": [
+  "wardrobe"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/gardirop.glb",
+ "size_m": [
+  1.6,
+  0.58,
+  2.1
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/gardirop.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-gardirop.glb",
+   "size": 819176,
+   "sha256": "a742eaaa4553daae4e225bac905ef3d06b2d3702061540c41335bd517236892a"
+  }
+ ]
+}

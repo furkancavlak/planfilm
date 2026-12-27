@@ -41,7 +41,7 @@ Studio şu an tek görünüm sunar: **Taş ev**. Taş duvar, kiremit çatı, bah
 
 **Bahçe** adımında evin önünü seçersiniz. Bütün odaları döşeyen bir mobilya takımı bu bilgisayardaysa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Bu takım yoksa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
 
-Doku ve mobilya paketi ücretsizdir (CC0). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla hazırlanır.
+Doku ve mobilya paketi ücretsizdir, yaklaşık 190 MB yer tutar. Çoğu Poly Haven’dan gelir (CC0); taş evin bütün odaları ve bahçeyi döşeyen takımı PlanFilm’in GitHub sayfasından iner (MIT). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla ve daha az eşyayla hazırlanır.
 
 ```sh
 python install.py --film-pack

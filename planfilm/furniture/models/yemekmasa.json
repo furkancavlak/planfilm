@@ -1,0 +1,29 @@
+{
+ "id": "yemekmasa",
+ "name": "Meşe yemek masası",
+ "types": [
+  "dining_table"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/yemekmasa.glb",
+ "size_m": [
+  2.2,
+  0.95,
+  0.75
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "top": 0.75,
+ "rank": 1,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/yemekmasa.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-yemekmasa.glb",
+   "size": 491096,
+   "sha256": "3a704e103de6a5e082133f7695177fd7befea1e5ae2fe1b301f9030ce497e1e6"
+  }
+ ]
+}

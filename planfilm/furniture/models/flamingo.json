@@ -1,0 +1,32 @@
+{
+ "id": "flamingo",
+ "name": "Flamingo havuz simidi",
+ "types": [
+  "garden_float"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/flamingo.glb",
+ "size_m": [
+  1.124,
+  1.35,
+  1.1
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "tone": [
+  0.483,
+  0.92,
+  1.0
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/flamingo.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-flamingo.glb",
+   "size": 277880,
+   "sha256": "57ab563899cf9bd625efa047f0eca6da985028bf742b5e57eb5d1a3ce464ba8f"
+  }
+ ]
+}

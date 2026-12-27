@@ -1,0 +1,30 @@
+{
+ "id": "soba",
+ "name": "Dökme demir soba",
+ "types": [
+  "stove"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/soba.glb",
+ "size_m": [
+  0.56,
+  0.46,
+  0.8
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "gap": 0.3,
+ "front": 0.6,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/soba.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-soba.glb",
+   "size": 605792,
+   "sha256": "82c09fe7d11e2825c7e092a9843b159afc61dddfdc798d9bec28f507fb6fd37c"
+  }
+ ]
+}

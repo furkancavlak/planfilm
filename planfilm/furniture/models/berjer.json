@@ -1,0 +1,28 @@
+{
+ "id": "berjer",
+ "name": "Taba deri berjer",
+ "types": [
+  "armchair"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/berjer.glb",
+ "size_m": [
+  0.78,
+  0.82,
+  0.8
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "front": 0.5,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/berjer.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-berjer.glb",
+   "size": 703460,
+   "sha256": "fb6870856d50a8503ef23432ecd2860ea9c034287c79933493b32cb04907336f"
+  }
+ ]
+}

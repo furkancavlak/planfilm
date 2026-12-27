@@ -1,0 +1,28 @@
+{
+ "id": "cadir",
+ "name": "Oyun çadırı",
+ "types": [
+  "tent"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/cadir.glb",
+ "size_m": [
+  1.126,
+  1.049,
+  1.58
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "front": 0.4,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/cadir.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cadir.glb",
+   "size": 454208,
+   "sha256": "77f0e9dc08e8c0cf42379a62b49b7433f359ef94449fde2841ec38f433a61c05"
+  }
+ ]
+}

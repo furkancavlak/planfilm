@@ -1,0 +1,30 @@
+{
+ "id": "oyuncakraf",
+ "name": "Oyuncak rafı",
+ "types": [
+  "toy_shelf"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/oyuncakraf.glb",
+ "size_m": [
+  1.25,
+  0.34,
+  0.84
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.5,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/oyuncakraf.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-oyuncakraf.glb",
+   "size": 547812,
+   "sha256": "8bcd0970a8c64eefda2a071b69e7f9d33e353849511bef8647d7f39196f2e410"
+  }
+ ]
+}

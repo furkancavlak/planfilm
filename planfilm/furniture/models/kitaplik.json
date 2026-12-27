@@ -1,0 +1,30 @@
+{
+ "id": "kitaplik",
+ "name": "Dolu ceviz kitaplık",
+ "types": [
+  "bookcase"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/kitaplik.glb",
+ "size_m": [
+  1.0,
+  0.358,
+  2.0
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/kitaplik.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-kitaplik.glb",
+   "size": 574692,
+   "sha256": "3def3a7feb9d19311f381b439594eb6131cf656d0494ce3eaf43aa6b34e583c1"
+  }
+ ]
+}

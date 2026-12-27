@@ -1,0 +1,27 @@
+{
+ "id": "cizme",
+ "name": "Sarı çizmeler ve kova",
+ "types": [
+  "garden_boots"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/cizme.glb",
+ "size_m": [
+  0.763,
+  0.36,
+  0.52
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/cizme.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-cizme.glb",
+   "size": 886228,
+   "sha256": "fc610c9de581f175faa453eb68d5ae7a3b312e7620468549cc02f8d9bbce2bf0"
+  }
+ ]
+}

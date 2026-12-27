@@ -1,0 +1,31 @@
+{
+ "id": "bufe",
+ "name": "Yivli ceviz büfe",
+ "types": [
+  "sideboard"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/bufe.glb",
+ "size_m": [
+  1.6,
+  0.42,
+  0.78
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "top": 0.78,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/bufe.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-bufe.glb",
+   "size": 536400,
+   "sha256": "0e62cb5162287b8c39bbc17675ab2cff39fd7fa56bdaf4a4356621f73c08776e"
+  }
+ ]
+}

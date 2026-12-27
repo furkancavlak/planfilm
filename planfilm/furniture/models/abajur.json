@@ -1,0 +1,27 @@
+{
+ "id": "abajur",
+ "name": "Seramik abajur",
+ "types": [
+  "table_lamp"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/abajur.glb",
+ "size_m": [
+  0.34,
+  0.34,
+  0.5
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/abajur.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-abajur.glb",
+   "size": 1240108,
+   "sha256": "574a67f9cb680463de1cd5099de9ecc8a90c755c980dfd820d1b5ca03ca77c14"
+  }
+ ]
+}

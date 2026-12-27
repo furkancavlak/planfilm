@@ -1,0 +1,32 @@
+{
+ "id": "firin",
+ "name": "Taş odun fırını",
+ "types": [
+  "garden_oven"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/firin.glb",
+ "size_m": [
+  1.2,
+  1.2,
+  2.05
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "fire": [
+  0,
+  -0.28,
+  0.89
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/firin.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-firin.glb",
+   "size": 648156,
+   "sha256": "3eafd2c0b1dc2dfbde756b0f6aa85899cd5728129e01de405873420b2e7503f4"
+  }
+ ]
+}

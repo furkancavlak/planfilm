@@ -1,0 +1,27 @@
+{
+ "id": "meyve",
+ "name": "Meyve kâsesi",
+ "types": [
+  "bowl"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/meyve.glb",
+ "size_m": [
+  0.36,
+  0.359,
+  0.226
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/meyve.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-meyve.glb",
+   "size": 642980,
+   "sha256": "cb1acdeb7d58762f161fe4954cfebcaa098454f241eac8e66c07688d010d822a"
+  }
+ ]
+}

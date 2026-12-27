@@ -1,0 +1,27 @@
+{
+ "id": "ayi",
+ "name": "Oyuncak ayı",
+ "types": [
+  "teddy"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/ayi.glb",
+ "size_m": [
+  0.532,
+  0.454,
+  0.62
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/ayi.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-ayi.glb",
+   "size": 599500,
+   "sha256": "6702184a6c39da0e1a13c0390713bbe77e3bfab55c779bb07bdf49a16f1481dc"
+  }
+ ]
+}

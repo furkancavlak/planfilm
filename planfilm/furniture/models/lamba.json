@@ -1,0 +1,27 @@
+{
+ "id": "lamba",
+ "name": "Üç ayaklı lambader",
+ "types": [
+  "floor_lamp"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/lamba.glb",
+ "size_m": [
+  0.517,
+  0.541,
+  1.55
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/lamba.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-lamba.glb",
+   "size": 451000,
+   "sha256": "9256796e8985f3fe1dbb45538a318f284b34da2f048b7d666d1ecc8bf1a80d74"
+  }
+ ]
+}

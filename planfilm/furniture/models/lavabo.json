@@ -1,0 +1,31 @@
+{
+ "id": "lavabo",
+ "name": "Yivli lavabo dolabı",
+ "types": [
+  "vanity"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/lavabo.glb",
+ "size_m": [
+  1.0,
+  0.5,
+  1.12
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.55,
+ "use": true,
+ "body": 0.9,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/lavabo.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-lavabo.glb",
+   "size": 1102112,
+   "sha256": "bb92c6b4bf0ba8b13dc2484ea5bf64618a56d087c49bcb0389a29cdc16008759"
+  }
+ ]
+}

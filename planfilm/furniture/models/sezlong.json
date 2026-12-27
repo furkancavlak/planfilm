@@ -1,0 +1,32 @@
+{
+ "id": "sezlong",
+ "name": "Tik ağacı şezlong",
+ "types": [
+  "garden_lounger"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sezlong.glb",
+ "size_m": [
+  0.72,
+  2.0,
+  0.88
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "tone": [
+  0.5,
+  1.1,
+  0.92
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/sezlong.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sezlong.glb",
+   "size": 485308,
+   "sha256": "aa5a392d213f6f6e60f44cc36d05422e3e7386c098adb129d6a94a58a2ffabe1"
+  }
+ ]
+}

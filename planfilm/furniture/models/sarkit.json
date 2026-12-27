@@ -1,0 +1,28 @@
+{
+ "id": "sarkit",
+ "name": "Hasır sarkıt lamba",
+ "types": [
+  "pendant"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sarkit.glb",
+ "size_m": [
+  0.72,
+  0.72,
+  0.42
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "mount": "ceiling",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/sarkit.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sarkit.glb",
+   "size": 1055140,
+   "sha256": "08e8092e65b9b7d4101a1c0f1e819a8c30b0d4cc3e7d7d588a096c0b4aaccfb7"
+  }
+ ]
+}

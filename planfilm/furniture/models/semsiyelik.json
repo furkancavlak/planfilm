@@ -1,0 +1,27 @@
+{
+ "id": "semsiyelik",
+ "name": "Şemsiyelik",
+ "types": [
+  "umbrella_stand"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/semsiyelik.glb",
+ "size_m": [
+  0.264,
+  0.231,
+  0.88
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/semsiyelik.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-semsiyelik.glb",
+   "size": 725048,
+   "sha256": "cca588bc1d30b4381c187c6475922d6b7c6a6cec466fe3a200c98a25930f4cd6"
+  }
+ ]
+}

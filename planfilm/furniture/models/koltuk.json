@@ -1,0 +1,30 @@
+{
+ "id": "koltuk",
+ "name": "Yeşil kadife kanepe",
+ "types": [
+  "sofa"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/koltuk.glb",
+ "size_m": [
+  2.2,
+  0.856,
+  0.922
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "top": 0.508,
+ "front": 1.0,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/koltuk.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-koltuk.glb",
+   "size": 404184,
+   "sha256": "0971d655ce2c197f56e448218889da77314e09fc9645f8811b0a67676c440d03"
+  }
+ ]
+}

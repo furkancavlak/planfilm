@@ -1,0 +1,32 @@
+{
+ "id": "elarabasi",
+ "name": "Çiçekli el arabası",
+ "types": [
+  "garden_barrow"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/elarabasi.glb",
+ "size_m": [
+  0.64,
+  1.449,
+  0.879
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "tone": [
+  0.5,
+  1.1,
+  0.95
+ ],
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/elarabasi.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-elarabasi.glb",
+   "size": 886520,
+   "sha256": "8f6b1f79c5ad230a26be0e0f66ec7d9e90c99c5e346b38e7dc20f07bf606b6f3"
+  }
+ ]
+}

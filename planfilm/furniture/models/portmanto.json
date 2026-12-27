@@ -1,0 +1,30 @@
+{
+ "id": "portmanto",
+ "name": "Dolu portmanto",
+ "types": [
+  "coat_rack"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/portmanto.glb",
+ "size_m": [
+  1.25,
+  0.442,
+  1.95
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/portmanto.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-portmanto.glb",
+   "size": 581064,
+   "sha256": "425414a8382e508883efbd194466e579bd0bb4e12d49480b20387683125ec696"
+  }
+ ]
+}

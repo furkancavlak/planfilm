@@ -1,0 +1,28 @@
+{
+ "id": "sehpa",
+ "name": "Yuvarlak meşe sehpa",
+ "types": [
+  "coffee_table"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sehpa.glb",
+ "size_m": [
+  0.95,
+  0.95,
+  0.36
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "top": 0.358,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/sehpa.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sehpa.glb",
+   "size": 621404,
+   "sha256": "784ad29e49f5b7e174bdd84028fa985b842a1fd4344ff465afc0e673a2a5f0b7"
+  }
+ ]
+}

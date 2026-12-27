@@ -1,0 +1,30 @@
+{
+ "id": "tekyatak",
+ "name": "Meşe tek yatak",
+ "types": [
+  "single_bed"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/tekyatak.glb",
+ "size_m": [
+  1.02,
+  2.06,
+  0.95
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.4,
+ "use": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/tekyatak.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-tekyatak.glb",
+   "size": 525196,
+   "sha256": "63245837edb4aa715a14c72d08b1474151c1ebf96c3ba729effa9672a21a9021"
+  }
+ ]
+}

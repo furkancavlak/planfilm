@@ -1,0 +1,31 @@
+{
+ "id": "camasir",
+ "name": "Çamaşır makinesi",
+ "types": [
+  "washer"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/camasir.glb",
+ "size_m": [
+  0.6,
+  0.614,
+  0.85
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "front": 0.6,
+ "use": true,
+ "top": 0.85,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/camasir.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-camasir.glb",
+   "size": 468028,
+   "sha256": "6d048b55410c3782ca1a1acc6ff0569e2e9d3511be6c225cf501b39f7e6c5188"
+  }
+ ]
+}

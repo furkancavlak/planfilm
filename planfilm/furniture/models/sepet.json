@@ -1,0 +1,27 @@
+{
+ "id": "sepet",
+ "name": "Çamaşır sepeti",
+ "types": [
+  "basket"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sepet.glb",
+ "size_m": [
+  0.52,
+  0.44,
+  0.5
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/sepet.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sepet.glb",
+   "size": 1150708,
+   "sha256": "77fba8702c109541909b047b3c617ac3154cbe8bbc1a7db2dc46167548d2f873"
+  }
+ ]
+}

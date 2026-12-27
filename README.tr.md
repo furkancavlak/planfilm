@@ -121,7 +121,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | Python 3.11 veya üzeri | Windows başlatıcısı Python bulamazsa Python 3.12 kurmayı önerir. |
 | Blender 4.5 LTS | Görsel ve film için gerekir, planı düzenlemek için gerekmez. `python install.py --blender` onu proje klasörüne indirir: yaklaşık 400 MB indirme, diskte yaklaşık 1,5 GB, yönetici izni gerekmez. |
 | Ekran kartı | İsteğe bağlı. Desteklenen bir GPU yoksa Blender işlemciyle, yalnızca daha yavaş çizer. |
-| Film paketi | Filmin ücretsiz (CC0) taş, kiremit, kumaş ve mobilyaları. Başlatıcı bir kez sorar; Studio'da da düğmesi vardır ya da `python install.py --film-pack` çalıştır. |
+| Film paketi | Filmin ücretsiz taş, kiremit, kumaş ve mobilyaları, taş evin bütün takımıyla (yaklaşık 190 MB). Başlatıcı bir kez sorar; Studio'da da düğmesi vardır ya da `python install.py --film-pack` çalıştır. |
 | Doku paketi | İsteğe bağlı. `python install.py --materials` CC0 dokuları ekler (yaklaşık 71 MB). |
 
 | Böyle olursa | Şunu yap |
@@ -193,6 +193,7 @@ Sorular [Discussions](https://github.com/furkancavlak/planfilm/discussions) böl
 PlanFilm MIT lisanslıdır: kullanmak, değiştirmek ve paylaşmak, ücretli işte kullanmak da serbesttir; kopyalarda telif satırı ve lisans metni kalır. Furkan Cavlak hazırladı, çalışmalarını [YouTube'da](https://www.youtube.com/@furkancavlak) paylaşıyor.
 
 - Dokular, panoramalar ve modeller [Poly Haven](https://polyhaven.com/license) ve [ambientCG](https://docs.ambientcg.com/license/) kaynaklıdır, CC0 lisanslıdır. İstendiğinde `local/` altına indirilir, bu deponun parçası değildir.
+- Taş evin kendi mobilyaları, bahçe parçaları, halıları, tabloları ve çinileri program gibi MIT lisanslıdır: kullanabilir, değiştirebilir, paylaşabilirsin. Modelleri Furkan Cavlak, yapay zekâ ile çizilmiş ürün görsellerinden [Tripo Studio](https://studio.tripo3d.ai/) ile üretti; halı, tablo ve çiniler de yapay zekâ görselidir. Takımın beş parçası Poly Haven modelidir (CC0). `planfilm/furniture/models/` içindeki her kayıtta kaynağı ve lisansı yazar.
 - Çatı biçimleri, Max Zhao'nun [gingerplan](https://github.com/mzhao1599/gingerplan) projesinden (MIT) aktarılan düz iskelet yöntemini kullanır; lisans notu `planfilm/roofs.py` içindedir.
 - Render işini ayrıca kurduğun [Blender](https://www.blender.org/) yapar.
 

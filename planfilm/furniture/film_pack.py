@@ -1,8 +1,9 @@
 """The free textures and furniture of the finished film, and their download.
 
 ``film_files.json`` lists the room textures and the sky every house uses, a surface, a furniture
-pack and a model name their own files in their records, each with address, size and SHA-256. All of them are CC0 files
-of Poly Haven, fetched straight from its download server; nothing else is contacted,
+pack and a model name their own files in their records, each with address, size and SHA-256.
+Most are CC0 files of Poly Haven, fetched straight from its download server. The stone house's
+own set is MIT like the program and comes from PlanFilm's release page. Nothing else is contacted,
 nothing that is downloaded is run, and a file that is already there is never overwritten.
 Without them the film is still made, with textures and furniture drawn by code.
 
@@ -31,18 +32,22 @@ from . import packs
 
 PACKAGE = Path(__file__).resolve().parent
 LIST = PACKAGE / "film_files.json"
-HOST = "dl.polyhaven.org"
+RELEASES = "/furkancavlak/planfilm/releases/download/"
+# GitHub answers a release address with one on its own file servers.
+STORES = ("release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
 
 class _SameHost(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        _check(newurl)
+        if urlparse(newurl).scheme != "https" or urlparse(newurl).hostname not in STORES:
+            _check(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _check(url):
     parts = urlparse(url)
-    if parts.scheme != "https" or parts.hostname != HOST:
+    ours = parts.hostname == "github.com" and parts.path.startswith(RELEASES) and ".." not in parts.path
+    if parts.scheme != "https" or not (parts.hostname == "dl.polyhaven.org" or ours):
         raise ValueError("İndirme adresi listede değil.")
 
 
@@ -116,7 +121,7 @@ def _fetch(row):
     if path.exists():
         raise ValueError(f"{path.name} başka bir dosyayla dolu. Üzerine yazılmadı.")
     _check(row["url"])
-    request = Request(row["url"], headers={"User-Agent": "PlanFilm/0.1 (local CC0 film pack)"})
+    request = Request(row["url"], headers={"User-Agent": "PlanFilm/0.1 (local film pack)"})
     raw = b""
     for attempt in range(3):
         try:

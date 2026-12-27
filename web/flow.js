@@ -634,7 +634,7 @@ function filmPackPaint(){
   if(p.ready){box.replaceChildren(node('p','Doku ve mobilya paketi hazır.'));return}
   const b=button('Paketi indir · '+mb(p.bytes),filmPackGet)
   b.type='button'
-  box.replaceChildren(node('p','Doku ve mobilya paketi eksik. Ücretsizdir (CC0), Poly Haven’dan iner. Paketsiz film kodla çizilen dokularla hazırlanır ve daha sade görünür.'))
+  box.replaceChildren(node('p','Doku ve mobilya paketi eksik. Ücretsizdir; Poly Haven’dan ve PlanFilm’in GitHub sayfasından iner. Paketsiz film kodla çizilen dokularla hazırlanır ve daha sade görünür.'))
   if(p.error)box.append(node('p',p.error,'problem'))
   box.append(b)
 }

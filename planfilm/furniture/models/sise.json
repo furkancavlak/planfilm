@@ -1,0 +1,27 @@
+{
+ "id": "sise",
+ "name": "Şarap şişesi",
+ "types": [
+  "garden_bottle"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/sise.glb",
+ "size_m": [
+  0.075,
+  0.075,
+  0.298
+ ],
+ "source": "polyhaven",
+ "licence": "CC0-1.0",
+ "page": "https://polyhaven.com/a/wine_bottles_01",
+ "files": [
+  {
+   "path": "tasev/sise.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-sise.glb",
+   "size": 2705164,
+   "sha256": "263935558b25d9c1570667a8690cd924532fe61e0e7004257059aefe0a9f9676"
+  }
+ ]
+}

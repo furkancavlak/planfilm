@@ -1,0 +1,27 @@
+{
+ "id": "vazo",
+ "name": "Okaliptüslü vazo",
+ "types": [
+  "vase"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/vazo.glb",
+ "size_m": [
+  0.527,
+  0.382,
+  0.78
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/vazo.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-vazo.glb",
+   "size": 482572,
+   "sha256": "157d00a8605a5a1d8bcf07a2c24bf0b0962ed34e0876b8bca8f405e6fcdb4c3d"
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "id": "havluluk",
+ "name": "Havlu merdiveni",
+ "types": [
+  "towel_ladder"
+ ],
+ "packs": [
+  "tasev"
+ ],
+ "file": "tasev/havluluk.glb",
+ "size_m": [
+  0.479,
+  0.321,
+  1.551
+ ],
+ "source": "Furkan Cavlak, Tripo Studio",
+ "licence": "MIT",
+ "back": true,
+ "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
+ "files": [
+  {
+   "path": "tasev/havluluk.glb",
+   "url": "https://github.com/furkancavlak/planfilm/releases/download/v2.0.0-beta.1/tasev-havluluk.glb",
+   "size": 609340,
+   "sha256": "d22c622de6b48218fea138071044a0053d5763bd7e675262fde6210b4fc73e65"
+  }
+ ]
+}
