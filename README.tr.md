@@ -2,7 +2,7 @@
 
 <a href="README.md"><img src=".github/readme/lang-en-off.webp" height="36" alt="English"></a>&nbsp;<img src=".github/readme/lang-tr-on.webp" height="36" alt="Türkçe">
 
-<img src=".github/readme/tr/hero.webp" width="800" alt="PlanFilm: kat planından yürüyüş filmine. Örnek evin salonunda ve açık mutfağında yavaşça dönen kamera.">
+<img src=".github/readme/tr/hero.webp" width="800" alt="PlanFilm: kat planından yürüyüş filmine. Örnek filmde pembe flamingolu havuz, açık mutfaklı salon, taş ev ve bahçenin tamamı görünüyor.">
 
 Elindeki kat planı çiziminden döşenmiş bir ev ve o evin içinde gezen bir film çıkaran ücretsiz bir uygulama.
 
@@ -36,7 +36,10 @@ Bilgisayarında Claude Code ya da Codex gibi bir yapay zekâ yardımcısı varsa
 
 <div align="center">
 
-<img src=".github/readme/tr/ajan.webp" width="800" alt="Üç kartlık çizim: cümleyi yapıştırırsın, ajan gerekeni kurar, PlanFilm Studio tarayıcında açılır.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/tr/ajan-mobil.webp">
+  <img src=".github/readme/tr/ajan.webp" width="800" alt="Üç kartta cümleyi ajana yapıştırma, ajanın kurulum listesi ve PlanFilm Studio yükleme ekranı gösteriliyor.">
+</picture>
 
 </div>
 
@@ -51,6 +54,8 @@ Kat planının resmini yükle ve evin genişliğini yaz. PlanFilm duvarları, od
 <div align="center">
 
 <img src=".github/readme/demo.webp" width="800" alt="PlanFilm'in örnek plandan yaptığı 15 saniyelik film: çizim, yükselen tuğla duvarlar, kapanan kiremit çatı, taş evin önündeki havuz, salon ve bahçenin tamamı.">
+
+<img src=".github/readme/tr/studio.webp" width="800" alt="PlanFilm Studio ekran görüntüleri: bahçe, havuz ve dinlenme köşesi düğmeleri, ardından plan düzenleyicide döşenmiş kat planı.">
 
 </div>
 
@@ -70,7 +75,10 @@ Bu bölüm isteğe bağlıdır ve başlangıçta kapalıdır. Claude Code ya da 
 
 <div align="center">
 
-<img src=".github/readme/tr/roller.webp" width="800" alt="Üç rol kartı: mimar çizimi inceler, iç mimar yerleşimleri karşılaştırır, görsel eleştirmen Blender'ın taslak karesine bakar.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/tr/roller-mobil.webp">
+  <img src=".github/readme/tr/roller.webp" width="800" alt="Üç rol kartı: mimar çizimi inceler, iç mimar yerleşimleri karşılaştırır, görsel eleştirmen Blender'ın taslak karesine bakar.">
+</picture>
 
 </div>
 
@@ -84,7 +92,10 @@ Model çağrıları seçtiğin sağlayıcıya gider, hesabının kotasını tük
 
 <div align="center">
 
-<img src=".github/readme/tr/kurulum.webp" width="800" alt="Üç sistem kartı: Windows'ta start.cmd dosyasına, macOS'ta PlanFilm.command dosyasına çift tıkla, Linux'ta ./start.sh çalıştır.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/tr/kurulum-mobil.webp">
+  <img src=".github/readme/tr/kurulum.webp" width="800" alt="Üç sistem kartı: Windows'ta start.cmd dosyasına, macOS'ta PlanFilm.command dosyasına çift tıkla, Linux'ta ./start.sh çalıştır.">
+</picture>
 
 </div>
 
@@ -131,7 +142,10 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 
 <div align="center">
 
-<img src=".github/readme/tr/nasil.webp" width="800" alt="Bir çizgiyle bağlı beş adım: çizim, duvar ve odaların okunması, senin kontrolün, Blender'da 3B sahne, görsel ve film.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/tr/nasil-mobil.webp">
+  <img src=".github/readme/tr/nasil.webp" width="800" alt="Beş adım: çizim, duvar ve odaların okunması, senin kontrolün, Blender'da 3B sahne, görsel ve film.">
+</picture>
 
 </div>
 

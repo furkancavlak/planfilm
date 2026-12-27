@@ -2,7 +2,7 @@
 
 <img src=".github/readme/lang-en-on.webp" height="36" alt="English">&nbsp;<a href="README.tr.md"><img src=".github/readme/lang-tr-off.webp" height="36" alt="Türkçe"></a>
 
-<img src=".github/readme/en/hero.webp" width="800" alt="PlanFilm: from floor plan to walkthrough film. The camera turns slowly across the living room and open kitchen of the example home.">
+<img src=".github/readme/en/hero.webp" width="800" alt="PlanFilm: from floor plan to walkthrough film. The example shows a pool with a pink flamingo float, an open-plan living room and kitchen, and a wide view of the stone house and garden.">
 
 A free app that turns a floor plan drawing into a furnished home and a film that walks through it.
 
@@ -36,7 +36,10 @@ Download this repository, read its INSTALL.md and set PlanFilm up for me: https:
 
 <div align="center">
 
-<img src=".github/readme/en/ajan.webp" width="800" alt="Illustration in three cards: you paste the sentence, the agent installs what is needed, PlanFilm Studio opens in your browser.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/en/ajan-mobil.webp">
+  <img src=".github/readme/en/ajan.webp" width="800" alt="Three cards show pasting a prompt, the agent's setup checklist, and the PlanFilm Studio upload screen.">
+</picture>
 
 </div>
 
@@ -51,6 +54,8 @@ Upload a picture of the floor plan and type how wide the house is. PlanFilm find
 <div align="center">
 
 <img src=".github/readme/demo.webp" width="800" alt="A 15 second film made with PlanFilm from the example plan: the drawing, brick walls going up, the tiled roof closing, the pool in front of the stone house, the living room, the whole garden.">
+
+<img src=".github/readme/en/studio.webp" width="800" alt="PlanFilm Studio screenshots: switches for the garden, pool and seating area, followed by the furnished floor plan in the plan editor.">
 
 </div>
 
@@ -70,7 +75,10 @@ This part is optional and off by default. If you connect Claude Code or Codex wi
 
 <div align="center">
 
-<img src=".github/readme/en/roller.webp" width="800" alt="Three role cards: the architect reviews the drawing, the interior designer compares layouts, the visual critic looks at a Blender draft frame.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/en/roller-mobil.webp">
+  <img src=".github/readme/en/roller.webp" width="800" alt="Three role cards: the architect reviews the drawing, the interior designer compares layouts, the visual critic looks at a Blender draft frame.">
+</picture>
 
 </div>
 
@@ -84,7 +92,10 @@ Download the [latest release](https://github.com/furkancavlak/planfilm/releases/
 
 <div align="center">
 
-<img src=".github/readme/en/kurulum.webp" width="800" alt="Three platform cards: on Windows double-click start.cmd, on macOS double-click PlanFilm.command, on Linux run ./start.sh.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/en/kurulum-mobil.webp">
+  <img src=".github/readme/en/kurulum.webp" width="800" alt="Three platform cards: on Windows double-click start.cmd, on macOS double-click PlanFilm.command, on Linux run ./start.sh.">
+</picture>
 
 </div>
 
@@ -131,7 +142,10 @@ A drawing becomes a plan you can check, and only the plan you approved goes to B
 
 <div align="center">
 
-<img src=".github/readme/en/nasil.webp" width="800" alt="Five steps joined by a line: drawing, reading walls and rooms, your check, the 3D scene in Blender, stills and film.">
+<picture>
+  <source media="(max-width: 600px)" srcset=".github/readme/en/nasil-mobil.webp">
+  <img src=".github/readme/en/nasil.webp" width="800" alt="Five steps: drawing, reading walls and rooms, your check, the 3D scene in Blender, stills and film.">
+</picture>
 
 </div>
 

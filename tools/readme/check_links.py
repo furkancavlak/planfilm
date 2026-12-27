@@ -3,7 +3,7 @@
     python tools/readme/check_links.py [file.md ...]
 
 Default files: README.md, README.tr.md, docs/manual.md, docs/kullanim.md. Checks markdown links,
-markdown images and HTML src/href attributes; skips web addresses and fenced
+markdown images and HTML src, href and srcset attributes; skips web addresses and fenced
 code. A #fragment is checked against the headings of the target markdown file,
 slugged the way GitHub does it.
 """
@@ -17,6 +17,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ["README.md", "README.tr.md", "docs/manual.md", "docs/kullanim.md"]
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|(?:src|href)=\"([^\"]+)\"")
+SRCSET = re.compile(r"""(?<![\w-])srcset\s*=\s*(["'])(.*?)\1""")
+
+
+def srcset_targets(value: str):
+    while value := value.lstrip(" ,\t\n\r\f"):
+        url, *rest = value.split(maxsplit=1)
+        value = rest[0] if rest else ""
+        yield url.rstrip(",")
+        if not url.endswith(","):
+            _, _, value = value.partition(",")
 
 
 def slug(heading: str) -> str:
@@ -52,13 +62,15 @@ def targets(md: Path):
         line = re.sub(r"`[^`]*`", "", line)
         for m in LINK.finditer(line):
             yield no, m.group(1) or m.group(2)
+        for m in SRCSET.finditer(line):
+            yield from ((no, url) for url in srcset_targets(m.group(2)))
 
 
 def check(md: Path) -> list[str]:
     bad = []
     count = 0
     for no, target in targets(md):
-        if re.match(r"[a-z]+:", target):
+        if target.startswith("//") or re.match(r"[a-z]+:", target, re.IGNORECASE):
             continue
         count += 1
         path, _, frag = target.partition("#")
