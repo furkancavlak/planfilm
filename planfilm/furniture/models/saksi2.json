@@ -15,6 +15,11 @@
  ],
  "source": "polyhaven",
  "licence": "CC0-1.0",
+ "surface": [
+  "leaf",
+  "glaze",
+  "wood"
+ ],
  "page": "https://polyhaven.com/a/potted_plant_02",
  "files": [
   {

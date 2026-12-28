@@ -16,6 +16,13 @@
  "source": "Furkan Cavlak, Tripo Studio",
  "licence": "MIT",
  "top": 0.358,
+ "surface": [
+  {
+   "kind": "timber",
+   "scan": "veneer",
+   "tile_m": 0.5
+  }
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

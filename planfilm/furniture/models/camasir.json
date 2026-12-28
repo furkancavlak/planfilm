@@ -19,6 +19,31 @@
  "front": 0.6,
  "use": true,
  "top": 0.85,
+ "surface": [
+  {
+   "kind": "enamel",
+   "sat": [
+    0,
+    1
+   ],
+   "val": [
+    0.75,
+    1
+   ],
+   "roughness": [
+    0.28,
+    0.34
+   ],
+   "relief": 0,
+   "grain": [
+    260,
+    0.00012
+   ],
+   "coat": 0.3
+  },
+  "metal",
+  "dark"
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

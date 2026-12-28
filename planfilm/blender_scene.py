@@ -22,7 +22,7 @@ from planfilm.building import doors
 from planfilm.building.blend import blend_doors, blend_stairs
 from planfilm.lighting import blend as lighting
 from planfilm.materials import looks
-from planfilm.materials.blend import blend_materials
+from planfilm.materials.blend import blend_finish, blend_materials
 from planfilm.shared.rects import subtract
 
 IDENTITY = Matrix.Identity(4)
@@ -615,9 +615,13 @@ def furnish(model, level):
 
 def cycles_materials(model):
     # GLB keeps the portable translucent material. Cycles uses view-dependent reflection.
+    blend_finish.house(model.materials, bpy.context.scene.objects)
+    blend_trim.finish_surfaces()
+    blend_packs.finish_surfaces(model)
     blend_materials.glazing(model.materials["glass"])
+    blend_finish.pane(model.materials["glass"])
     blend_materials.opal(model.materials["opal"])
-    blend_materials.transmission(model.materials["drapery"], 0.29)
+    blend_materials.transmission(model.materials["drapery"], blend_finish.CURTAIN)
     for leaf in ("leaf", "leaf2", "leaf3"):
         blend_materials.transmission(model.materials[leaf], 0.24)
 

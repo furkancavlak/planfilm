@@ -35,8 +35,8 @@ Files are paths relative to the asset root (``PLANFILM_ASSETS`` or ``local/asset
 and may be glTF/GLB from any library or generator. A model record may carry ``yaw_deg``
 (a quarter turn so the front faces -Y), ``scale`` (unit fix), ``mount`` (floor, ceiling),
 ``decimate`` (triangle target), ``fabric`` (which palette colour its cloth takes, and the
-cloth's and the other parts' colours in its picture; see upholstery.py), ``glow`` (material name parts that light up with the
-lamps) and ``light`` (its lamp output, 1 = the code-built pendant). A slot lists candidates in order; the
+cloth's and the other parts' colours in its picture; see upholstery.py), ``surface`` (what it is made of, see skin.py), ``glow`` (material
+name parts that light up with the lamps) and ``light`` (its lamp output, 1 = the code-built pendant). A slot lists candidates in order; the
 first that fits the item's rectangle is used, otherwise the code-built piece is.
 """
 
@@ -80,6 +80,13 @@ COLOURS = set(
 )
 FINISHABLE = set("oak walnut ash marble linen cotton drapery rust velvet seat sofa blanket rug stripe".split())
 OUTDOOR = ("terrace",)
+# What a model may be made of; the values of each kind stand in skin.py.
+SURFACES = ("wood bark paint leaf glaze enamel clay metal dark wicker shade fruit fabric cloth timber").split()
+SCANNED = ("fabric", "cloth", "timber")
+# Ranges run from 0 to 1, a number has its own highest value.
+RANGES = ("hue", "sat", "val", "roughness", "tones")
+AMOUNTS = {"relief": 4, "coat": 1, "through": 1, "inside": 1, "sheen": 1, "depth": 0.02, "crease": 0.02, "contrast": 4,
+           "colourful": 2, "specular": 1, "nap": 0.9}
 
 
 def asset_root():
@@ -171,9 +178,44 @@ def _check_asset(spec, need, label):
         value = spec.get(key)
         need(value is None or (isinstance(value, list) and len(value) == 3 and all(
             type(v) in (int, float) and low <= v <= high for v in value)), label + " " + key)
+    surface = spec.get("surface")
+    need(surface is None or (isinstance(surface, list) and surface and all(map(_part, surface))), label + " surface")
     glow = spec.get("glow", [])
     need(isinstance(glow, list) and all(isinstance(g, str) and g for g in glow), label + " glow")
     need(type(spec.get("light", 0)) in (int, float) and 0 <= spec.get("light", 0) <= 20, label + " light")
+
+
+def _number(value, low, high):
+    return type(value) in (int, float) and low <= value <= high
+
+
+def _part(row):
+    """Whether one entry of a record's ``surface`` is well formed."""
+    if isinstance(row, str):
+        return row in SURFACES and row not in SCANNED
+    if not isinstance(row, dict) or row.get("kind") not in SURFACES:
+        return False
+    if (row["kind"] in SCANNED) != ("scan" in row and "tile_m" in row):
+        return False
+    for key, value in row.items():
+        if key in RANGES:
+            top = 2 if key == "tones" else 1
+            good = isinstance(value, list) and len(value) == 2 and all(_number(v, 0, top) for v in value)
+        elif key == "grain":
+            good = isinstance(value, list) and len(value) == 2 and _number(value[0], 1, 1000) and _number(value[1], 0, 0.02)
+        elif key in AMOUNTS:
+            good = _number(value, 0, AMOUNTS[key])
+        elif key == "metal":
+            good = isinstance(value, bool)
+        elif key == "along":
+            good = value in ("x", "y", "z", "longest")
+        elif key == "tile_m":
+            good = _number(value, 0.02, 10)
+        else:
+            good = key == "kind" or (key == "scan" and isinstance(value, str) and bool(value))
+        if not good:
+            return False
+    return True
 
 
 def _hex(value):
@@ -202,13 +244,14 @@ def check(pack):
     scans = pack.get("scans", {})
     need(isinstance(scans, dict), "scans")
     for name, scan in scans.items():
-        need(isinstance(scan, dict) and _relative(scan.get("color")), "scan " + name)
-        for role in ("roughness", "height"):
+        # A scan without a colour only gives a model's own cloth its threads (see skin.py).
+        need(isinstance(scan, dict) and ("color" in scan or "height" in scan), "scan " + name)
+        for role in ("color", "roughness", "height"):
             need(role not in scan or _relative(scan[role]), "scan " + name + " " + role)
     finishes = pack.get("finishes", {})
     need(isinstance(finishes, dict), "finishes")
     for key, spec in finishes.items():
-        need(key in FINISHABLE and isinstance(spec, dict) and spec.get("scan") in scans, "finish " + key)
+        need(key in FINISHABLE and isinstance(spec, dict) and "color" in scans.get(spec.get("scan"), {}), "finish " + key)
         need(0.05 <= spec.get("tile_m", 1) <= 10, "finish " + key + " tile_m")
         need(0 <= spec.get("contrast", 0) <= 3, "finish " + key + " contrast")
         need("figure" not in spec or _hex(spec["figure"]), "finish " + key + " figure")
@@ -216,6 +259,8 @@ def check(pack):
     need(isinstance(assets, dict), "assets")
     for name, spec in assets.items():
         _check_asset(spec, need, "asset " + name)
+        for row in spec.get("surface") or []:
+            need(isinstance(row, str) or row.get("scan") in (None, *scans), "asset " + name + " surface scan")
     need(pack.get("rooms") in (None, "full"), "rooms")
     images = pack.get("images", {})
     need(isinstance(images, dict) and all(map(_relative, images.values())), "images")

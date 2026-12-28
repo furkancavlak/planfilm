@@ -18,6 +18,34 @@
  "top": 0.508,
  "front": 1.0,
  "use": true,
+ "surface": [
+  {
+   "kind": "cloth",
+   "hue": [
+    0.28,
+    0.56
+   ],
+   "scan": "velvet",
+   "tile_m": 0.28,
+   "roughness": [
+    0.7,
+    0.95
+   ],
+   "depth": 0.0006,
+   "sheen": 0.9,
+   "crease": 0.004,
+   "contrast": 1.5,
+   "colourful": 0.95,
+   "specular": 0.1,
+   "nap": 0.2
+  },
+  {
+   "kind": "timber",
+   "scan": "veneer",
+   "tile_m": 0.5,
+   "along": "z"
+  }
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

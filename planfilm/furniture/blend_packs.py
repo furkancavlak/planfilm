@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from . import packs, placement, upholstery
+from . import blend_skin, packs, placement, upholstery
 
 _TEMPLATES = {}  # asset name -> dict(mesh, size, triangles) or None when unusable
 _SAID = set()
@@ -107,6 +107,14 @@ def template(pack, name, materials=None):
     _remove([o for o in bpy.data.objects if o not in before])
     _TEMPLATES[name] = dict(mesh=mesh, size=tuple(high - low), triangles=triangles)
     return _TEMPLATES[name]
+
+
+def finish_surfaces(model):
+    """Give the models that stand in the house the materials their records name."""
+    for name, info in _TEMPLATES.items():
+        surface = model.pack["assets"].get(name, {}).get("surface") if model.pack else None
+        if info and surface and info["mesh"].users:
+            blend_skin.dress(info["mesh"], surface, model.pack, name, info["size"])
 
 
 def _tone(mesh, tone):
