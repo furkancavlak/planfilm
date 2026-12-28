@@ -2,6 +2,12 @@
 
 What changed for people who use PlanFilm. The newest version is on top; the maintainer updates this file with each [release](https://github.com/furkancavlak/planfilm/releases).
 
+## Unreleased
+
+**Better**
+
+- Studio and the download checker read each furniture model record once per operation. The next request picks up changes to the library. The [performance guide](docs/performance.md) shows how to compare the same workflow across versions ([#136](https://github.com/furkancavlak/planfilm/issues/136)).
+
 ## 2.1.0 (2026-12-28)
 
 **New**

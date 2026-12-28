@@ -2,6 +2,7 @@
 
 import base64
 import csv
+import hashlib
 import io
 import json
 import os
@@ -10,6 +11,8 @@ import shutil
 import subprocess
 import unicodedata
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from functools import lru_cache
@@ -288,20 +291,46 @@ $rows = foreach ($line in $result.Lines) {
 """
 
 
+_WINDOWS_READS = ContextVar("windows_ocr_reads", default=None)
+
+
+@contextmanager
+def reuse_windows_ocr():
+    """Keep recognized words only while trying different tracings of one drawing."""
+    token = _WINDOWS_READS.set({})
+    try:
+        yield
+    finally:
+        _WINDOWS_READS.reset(token)
+
+
 def _windows_lines(png):
     powershell = shutil.which("powershell.exe") if _WINDOWS else None
     if not powershell:
         return []
+    reads = _WINDOWS_READS.get()
+    if reads is not None:
+        # Windows sees only the PNG, not its position on the sheet or Tesseract's psm.
+        key = hashlib.sha256(png).digest()
+        if key in reads:
+            return [list(line) for line in reads[key]]
     script = base64.b64encode(_WINDOWS_OCR.encode("utf-16-le")).decode("ascii")
     result = _run(
         [powershell, "-NoProfile", "-NonInteractive", "-EncodedCommand", script],
         base64.b64encode(png),
     )
-    try:
-        rows = json.loads(result) if result else []
-    except json.JSONDecodeError:
+    if not result:  # A failed process can be retried. A successful "[]" is reusable.
         return []
-    return [[_Word(**word, confidence=60) for word in row["words"]] for row in rows]
+    try:
+        rows = json.loads(result)
+        if not isinstance(rows, list) or any(not isinstance(row["words"], list) for row in rows):
+            return []
+        lines = [[_Word(**word, confidence=60) for word in row["words"]] for row in rows]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return []
+    if reads is not None:
+        reads[key] = tuple(tuple(line) for line in lines)
+    return lines
 
 
 def _ocr_lines(image, psm=11):

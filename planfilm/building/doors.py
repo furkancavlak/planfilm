@@ -20,6 +20,28 @@ GLAZED_AT = 0.8
 LEAF_THICK = 0.04
 OPEN = math.radians(90)
 
+# The front door (blend_facade.leaf): its gap to the posts and the head, and the stop behind it.
+ENTRY_GAP = 0.008
+HEAD_GAP = 0.009
+STOP_LAP = 0.012  # how far the stop reaches behind the leaf
+STOP_DEEP = 0.022
+
+
+def entry_stop(width, top, face):
+    """The strips the closed front door rests against, as boxes ``(x, y, z, w, d, h)``.
+
+    In the hinge frame: the leaf runs from x 0 to ``-width`` and up to ``top``, and ``face`` is
+    the y of its outer side. The door opens inwards (+y), so the strips sit outside it. Without
+    them daylight shines through the gap round the leaf.
+    """
+    side, y = ENTRY_GAP + STOP_LAP, face - 0.002 - STOP_DEEP / 2
+    head = top + HEAD_GAP
+    return [
+        ((ENTRY_GAP - STOP_LAP) / 2, y, 0.009, side, STOP_DEEP, head - 0.009),
+        (-width + (STOP_LAP - ENTRY_GAP) / 2, y, 0.009, side, STOP_DEEP, head - 0.009),
+        (-width / 2, y, top - STOP_LAP, width - 2 * STOP_LAP, STOP_DEEP, HEAD_GAP + STOP_LAP),
+    ]
+
 
 def _along(wall):
     x1, y1, x2, y2, t = wall
