@@ -6,15 +6,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import boards, cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
+from planfilm.agents.contract import number, require, validate
 from planfilm.shared import orient
 from planfilm.shared.image import read_image as _read_image
 
-from planfilm.agents.contract import number, require, validate
+from . import boards, cad_openings, cut_corners, double_lines, hatched_walls, ink_rescue, page, wing
 from .apertures import detect_openings
 from .compact_rooms import refine
 from .overhead import settle
-from .room_reader import name_kitchen, read_rooms
+from .room_reader import name_kitchen, read_rooms, reuse_windows_ocr
 from .structure import Line as _Line
 from .structure import balconies, detail, expanded
 from .symbols import cues
@@ -500,6 +500,7 @@ def _recover_fills(ink, width_m, panels, decks, ppm):
     return updated, balconies, ppm, recovered
 
 
+@reuse_windows_ocr()
 def analyze(path: str | Path, width_m: float = 12.0) -> dict:
     """Trace a drawing, scaling every storey by the widest plan's span."""
     plan = number_twins(_analyze(path, width_m))
