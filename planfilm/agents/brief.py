@@ -16,6 +16,7 @@ from planfilm.furniture import packs
 from .contract import approximate_warnings, require, validate
 from planfilm.engine import render_options, tour_options
 from planfilm.furniture.furnishings import FURNISHINGS
+from planfilm.shared import orient
 
 TOURS = {"showcase", "explore", "walk", "edit", "exterior", "tour"}
 CLIPS = {"orbit", "clip", "assembly"}
@@ -498,7 +499,7 @@ def film_offer(plan):
         # Already the ready-made film; a set or garden of its own stays with it.
         ready = plan
     # Single pictures and tours take the usual set: a set for whole rooms works only in the film.
-    return dict(film(ready), style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], kept=own, own=film(plan) if own and ready is not plan else None)
+    return dict(film(ready), style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], kept=own, front=orient.entry_quarter(plan), own=film(plan) if own and ready is not plan else None)
 
 
 def _film_opening(kind, value):

@@ -9,6 +9,7 @@ __all__ = [
     "explore_site",  # walk, steps and pool before the entrance
     "meadow",  # where the finished film's grass and flowers stand
     "plot",  # the outline the house stands on, its wall and gate
+    "plot_file",  # the outline from a KML, GeoJSON or DXF file
     "site_layout",  # where trees stand and hills rise
     "yard",  # the garden that fits itself to the house, with its toggles and check
     "tree_form",  # how the finished film's trees and bushes grow
