@@ -46,6 +46,27 @@ export function distance(ring,rects,[dx,dy]){
 }
 export const around=(ring,rects,front)=>Object.fromEntries(
   Object.entries(directions(front)).map(([k,d])=>[k,distance(ring,rects,d)]))
+const within=(ring,[x,y])=>sides(ring).reduce((hit,[a,b])=>
+  (a[1]>y)!==(b[1]>y)&&x<(a[0]-b[0])*(y-b[1])/(a[1]-b[1])+b[0]?!hit:hit,false)
+// Whether every room stands on the plot; a wall may touch the outline.
+export function holds(ring,rects){
+  const by=.005
+  return rects.every(([x,y,w,h])=>{
+    const lo=[x+by,y+by],hi=[x+w-by,y+h-by]
+    if(![lo,[hi[0],lo[1]],hi,[lo[0],hi[1]]].every(p=>within(ring,p)))return false
+    // No side of the outline runs through the room, as at a corner that points inwards.
+    return sides(ring).every(([a,b])=>{
+      let from=0,to=1
+      for(const k of [0,1]){
+        const step=b[k]-a[k]
+        if(Math.abs(step)<1e-9){if(a[k]<=lo[k]||a[k]>=hi[k])return true;continue}
+        const [u,v]=[(lo[k]-a[k])/step,(hi[k]-a[k])/step]
+        from=Math.max(from,Math.min(u,v));to=Math.min(to,Math.max(u,v))
+      }
+      return from>=to
+    })
+  })
+}
 // Moves the outline until the house stands these metres from the front and the left.
 export function place(ring,rects,front,want){
   const to=directions(front)
@@ -74,7 +95,7 @@ export function fromSides({front,right,back,left,diagonal}){
 const shown=(v,digits=2)=>fmt(Math.round(v*10**digits)/10**digits)
 const HEIGHT=1.2
 export function plotState(site,level,front=0){
-  const own=site?.plot,state={front,level,rects:level.rooms.map(r=>r.rect),wall:own?.wall??HEIGHT,
+  const own=site?.plot,state={front,level,rects:level.rooms.length?level.rooms.map(r=>r.rect):[bbox(level)],wall:own?.wall??HEIGHT,
     ring:null,base:null,side:0,turn:0,outlines:null,form:{},busy:false,error:'',changed:false}
   if(own){
     const at=middle(own.corners)
@@ -99,32 +120,48 @@ export function settle(state,keep){
   const [x,y]=middle(rects.flatMap(([a,b,w,h])=>[[a,b],[a+w,b+h]])),[u,v]=middle(turned)
   const ring=move(turned,[x-u,y-v]),free=around(ring,rects,front)
   const best={front:Math.min(5,(free.front+free.back)/2),left:(free.left+free.right)/2}
-  state.ring=place(ring,rects,front,keep||best)
+  const usual=Object.values(best).every(Number.isFinite)?place(ring,rects,front,best):ring
+  if(keep&&Object.values(keep).every(Number.isFinite))state.ring=place(usual,rects,front,keep)
+  else state.ring=holds(usual,rects)?usual:roomy(ring,rects,usual)
+}
+// The spot nearest to the usual one where the house fits, for a plot with a corner cut out of it.
+function roomy(ring,rects,usual){
+  const [w,h]=[0,1].map(k=>{const [a,b]=span(ring,k);return b-a}),step=Math.max(.5,w/60,h/60)
+  let best=usual,least=Infinity
+  for(let dx=-w/2;dx<=w/2;dx+=step)for(let dy=-h/2;dy<=h/2;dy+=step){
+    const next=move(ring,[dx,dy]),far=Math.hypot(next[0][0]-usual[0][0],next[0][1]-usual[0][1])
+    if(far<least&&holds(next,rects)){best=next;least=far}
+  }
+  return best
 }
 export const plotSite=state=>state.ring&&{corners:state.ring.map(p=>p.map(v=>Math.round(v*1000)/1000)),wall:state.wall}
 export function plotText(state){
   if(!state.ring)return t('design.plot.none')
-  const least=Math.min(...Object.values(around(state.ring,state.rects,state.front)))
-  return least<-.005?t('design.plot.over'):t('design.plot.fits',{area:shown(Math.abs(area(state.ring)),0)})
+  return !holds(state.ring,state.rects)?t('design.plot.over'):t('design.plot.fits',{area:shown(Math.abs(area(state.ring)),0)})
 }
 
 export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
+  // Typed values change what is on the page without building it anew: a click that ends the
+  // typing still finds its button.
+  const fresh=[]
   const again=focus=>{
     paintPlot(box,state,{changed,upload,disabled})
     if(focus)document.getElementById(focus)?.focus({preventScroll:true})
     changed()
   }
+  const refresh=()=>{fresh.forEach(fn=>fn());changed()}
   const make=(tag,text,cls)=>{
     const el=document.createElement(tag)
     if(text!=null)el.textContent=text
     if(cls)el.className=cls
     return el
   }
-  function field(id,label,value,pick){
-    const row=make('label',label),input=make('input')
+  function field(id,label,read,pick){
+    const row=make('label',label),input=make('input'),show=()=>{input.value=read()??''}
     input.id='plot-'+id;input.type='text';input.inputMode='decimal';input.autocomplete='off'
-    input.value=value??'';input.disabled=disabled()
-    input.onchange=()=>pick(decimal(input.value),input)
+    input.disabled=disabled()
+    input.onchange=()=>{pick(decimal(input.value),input.value);refresh()}
+    show();fresh.push(show)
     row.append(input)
     return row
   }
@@ -135,43 +172,52 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
   }
   function choice(id,label,options,value,pick){
     const row=make('label',label),el=make('select')
-    el.id='plot-'+id;el.disabled=disabled()
+    el.id='plot-'+id;el.disabled=disabled()||state.busy
     el.append(...options.map((text,i)=>new Option(text,i)))
     el.value=String(value);el.onchange=()=>pick(Number(el.value))
     row.append(el)
     return row
   }
   const act=(fn,focus)=>{state.error='';state.changed=true;fn();again(focus)}
+  const edit=fn=>{state.error='';state.changed=true;fn()}
+  async function open(picked,unit,focus){
+    state.busy=true;state.error='';again()
+    try{
+      if(picked.size>10e6)throw new Error(t('design.plot.large'))
+      const read=await upload(picked,unit)
+      Object.assign(state,{outlines:read.outlines,more:read.more,unit:read.unit,file:picked})
+      take(state,read.outlines[0].corners)
+    }catch(e){state.error=e.message}
+    state.busy=false
+    if(box.isConnected)again(focus)
+  }
 
   const source=make('div',null,'plot-source'),file=make('input')
   file.id='plot-file';file.type='file';file.accept='.kml,.geojson,.json,.dxf';file.disabled=disabled()||state.busy
-  file.onchange=async()=>{
-    const picked=file.files[0]
-    if(!picked)return
-    state.busy=true;state.error='';again()
-    try{
-      const {outlines}=await upload(picked)
-      state.outlines=outlines
-      state.file=picked.name
-      take(state,outlines[0].corners)
-    }catch(e){state.error=e.message}
-    state.busy=false
-    if(box.isConnected)again('plot-file')
-  }
+  file.onchange=()=>file.files[0]&&open(file.files[0],null,'plot-file')
   const load=make('label',t('design.plot.file'))
   load.append(file)
-  if(state.outlines)load.append(make('small',t('design.plot.loaded',{file:state.file})))
+  if(state.outlines)load.append(make('small',t('design.plot.loaded',{file:state.file.name})))
   source.append(load)
+  // A drawing does not always say what its lengths are, so what was taken can be changed.
+  if(state.outlines&&state.unit){
+    const names={m:t('design.plot.unit.m'),cm:t('design.plot.unit.cm'),mm:t('design.plot.unit.mm'),
+      ft:t('design.plot.unit.ft'),in:t('design.plot.unit.in')}
+    const units=['m','cm','mm',...['ft','in'].filter(k=>k===state.unit)]
+    source.append(choice('unit',t('design.plot.unit'),units.map(k=>names[k]),units.indexOf(state.unit),
+      i=>open(state.file,units[i],'plot-unit')))
+  }
   if(state.outlines?.length>1)source.append(choice('outline',t('design.plot.outline'),
     state.outlines.map((o,i)=>i+1+' · '+shown(o.area,0)+' m²'+(o.layer?' · '+o.layer:'')),state.outlines.findIndex(o=>o.corners===state.base),
     i=>act(()=>take(state,state.outlines[i].corners),'plot-outline')))
+  if(state.outlines&&state.more)source.append(make('p',t('design.plot.more',{count:state.outlines.length,more:state.more})))
   const measured=make('details'),grid=make('div',null,'plot-fields')
   measured.open=!!state.open
   measured.ontoggle=()=>{state.open=measured.open}
   measured.append(make('summary',t('design.plot.type.sides')),make('p',t('design.plot.type.help')),grid)
   for(const [k,label] of [['front',t('design.plot.front')],['right',t('design.plot.right')],['back',t('design.plot.back')],
     ['left',t('design.plot.left')],['diagonal',t('design.plot.diagonal')]])
-    grid.append(field(k,label,state.form[k],(v,input)=>{state.form[k]=input.value}))
+    grid.append(field(k,label,()=>state.form[k],(v,text)=>{state.form[k]=text}))
   grid.append(button(t('design.plot.draw'),()=>{
     const values={}
     for(const [k,v] of Object.entries(state.form))if(v.trim())values[k]=decimal(v)
@@ -182,36 +228,46 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
   }))
   source.append(measured)
 
-  const parts=[source]
-  if(state.error)parts.push(make('p',state.error,'danger'))
+  const parts=[source],wrong=make('p',null,'danger'),warn=()=>{wrong.textContent=state.error;wrong.hidden=!state.error}
+  warn();fresh.push(warn)
+  parts.push(wrong)
   if(state.ring){
-    const free=around(state.ring,state.rects,state.front),svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    const free=()=>around(state.ring,state.rects,state.front)
     const value=v=>Number.isFinite(v)?typed(Math.round(v*100)/100):''
-    svg.id='plotMap'
-    svg.setAttribute('role','img')
-    svg.setAttribute('aria-label',t('design.plot.map'))
+    const holder=make('div'),paint=()=>{
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+      svg.id='plotMap'
+      svg.setAttribute('role','img')
+      svg.setAttribute('aria-label',t('design.plot.map'))
+      holder.replaceChildren(svg)
+      map(svg,state,refresh,disabled)
+    }
     const where=make('div',null,'plot-fields')
-    const put=(k,v,input)=>{
-      if(!Number.isFinite(v)){input.value=value(free[k]);return}
-      act(()=>{state.ring=place(state.ring,state.rects,state.front,{front:free.front,left:free.left,[k]:v})},'plot-from-'+k)
+    const put=(k,v)=>{
+      if(!Number.isFinite(v))return
+      edit(()=>{
+        // From beside the plot there is no distance to keep, so the house goes back on it first.
+        if(!Object.values(free()).every(Number.isFinite))settle(state)
+        const now=free()
+        state.ring=place(state.ring,state.rects,state.front,{front:now.front,left:now.left,[k]:v})
+      })
     }
     where.append(
       choice('side',t('design.plot.street.side'),lengths(state.base).map((v,i)=>i+1+' · '+shown(v)+' m'),state.side,
         i=>act(()=>{state.side=i;state.turn=0;settle(state)},'plot-side')),
-      field('from-front',t('design.plot.from.front'),value(free.front),(v,i)=>put('front',v,i)),
-      field('from-left',t('design.plot.from.left'),value(free.left),(v,i)=>put('left',v,i)),
-      field('turn',t('design.plot.turn'),typed(Math.round(state.turn*10)/10),(v,input)=>{
-        if(!(Math.abs(v)<=180)){input.value=typed(Math.round(state.turn*10)/10);return}
-        act(()=>{state.turn=v;settle(state,{front:free.front,left:free.left})},'plot-turn')
+      field('from-front',t('design.plot.from.front'),()=>value(free().front),v=>put('front',v)),
+      field('from-left',t('design.plot.from.left'),()=>value(free().left),v=>put('left',v)),
+      field('turn',t('design.plot.turn'),()=>typed(Math.round(state.turn*10)/10),v=>{
+        if(Math.abs(v)<=180)edit(()=>{const {front,left}=free();state.turn=v;settle(state,{front,left})})
       }),
-      field('wall',t('design.plot.wall'),typed(state.wall),(v,input)=>{
-        if(!(v===0||v>=.3&&v<=3)){input.value=typed(state.wall);return}
-        act(()=>{state.wall=v},'plot-wall')
+      field('wall',t('design.plot.wall'),()=>typed(state.wall),v=>{
+        if(v===0||v>=.3&&v<=3)edit(()=>{state.wall=v})
       }),
       button(t('design.plot.remove'),()=>act(()=>{state.ring=state.base=state.outlines=null},'plot-file')))
-    parts.push(svg,where)
+    parts.push(holder,where)
+    fresh.push(paint)
     box.replaceChildren(...parts,make('p',t('design.plot.note'),'garden-note'))
-    return map(svg,state,()=>again(),disabled)
+    return paint()
   }
   box.replaceChildren(...parts,make('p',t('design.plot.note'),'garden-note'))
 }

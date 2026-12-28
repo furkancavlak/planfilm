@@ -452,6 +452,8 @@
   "Bu KML dosyası okunamadı.": "This KML file could not be read.",
   "Bu GeoJSON dosyası okunamadı.": "This GeoJSON file could not be read.",
   "Bu DXF dosyası okunamadı.": "This DXF file could not be read.",
+  "Çizimde arsa olabilecek kapalı bir sınır yok. Sınırı tek kapalı çizgi yap, blok içindeyse patlat.": "The drawing has no closed outline that could be a plot. Make the outline one closed line, and explode it if it is in a block.",
+  "Çizimin ölçü birimini seç.": "Choose the unit of the drawing.",
   "Arsa dosyası en çok 10 MB olabilir.": "A plot file can be at most 10 MB.",
   "Arsa yalnız corners (köşeler) ve wall (duvar yüksekliği) içerebilir.": "A plot can only hold corners and wall (the height of its wall).",
   "Arsanın 3–40 köşesi olmalı. Her köşe metre olarak [x, y] yazılır.": "A plot needs 3–40 corners, each written as [x, y] in metres.",

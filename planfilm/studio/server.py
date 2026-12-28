@@ -1238,7 +1238,9 @@ class Handler(BaseHTTPRequestHandler):
                 from planfilm.landscape import plot_file
 
                 require(size <= PLOT_LIMIT, "Arsa dosyası en çok 10 MB olabilir.")
-                return self.reply(200, plot_file.read(raw))
+                unit = q.get("unit", [None])[0]
+                require(unit is None or unit in plot_file.UNITS, "Çizimin ölçü birimini seç.")
+                return self.reply(200, plot_file.read(raw, unit))
             if p == "/api/straight":
                 return self.reply(200, ws.straighten(raw))
             if p == "/api/preview":

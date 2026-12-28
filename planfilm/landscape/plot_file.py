@@ -12,36 +12,55 @@ from xml.etree import ElementTree
 
 from . import plot
 
-MOST = 40  # outlines listed, largest first
-STRAIGHT = 0.02  # m a corner may lie off a straight side before it counts
+MOST = 200  # outlines listed, largest first
+SLACK = 0.02, 0.05, 0.1, 0.2  # m a left out corner may lie off its side; more only for round outlines
+SHARED = 1.0  # m: how far the corner behind a short bevel may lie from it
 DEGREES = 0.05  # degrees: a longer outline is in metres, not longitude and latitude
-UNITS = {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0}  # $INSUNITS of a DXF
+UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "ft": 0.3048, "in": 0.0254}
+HEADER = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}  # $INSUNITS of a DXF
 ARC = math.radians(15)
 
 
-def read(raw):
-    """{"outlines": [{"corners", "area", "layer"}]}, largest first."""
+def read(raw, unit=None):
+    """{"outlines": [{"corners", "area", "layer"}], "more", "unit"}, largest first.
+
+    ``more`` counts outlines beyond the list. ``unit`` is what the lengths of a DXF were taken
+    for, None for the other files; pass one of ``UNITS`` to read the DXF in that unit."""
     text = _text(raw)
     start = text.lstrip()[:1]
     if start == "<":
-        found = _kml(text)
+        found, unit = _kml(text), None
     elif start in ("{", "["):
-        found = _geojson(text)
+        found, unit = _geojson(text), None
     elif re.match(r"\s*(999\r?\n.*\r?\n\s*)*0\r?\n\s*SECTION", text):
-        found = _dxf(text)
+        found, unit = _dxf(text, unit)
     else:
         raise ValueError("Bu dosya okunamadı. KML, GeoJSON ya da metin biçiminde DXF yükle.")
-    out = []
-    for ring, layer in found:
+    out, seen, refused = [], set(), None
+    for ring, layer in sorted(found, key=lambda entry: -_size(entry[0])):
+        if not plot.AREA[0] * 0.9 <= _size(ring) <= plot.AREA[1] * 1.1:
+            continue
         ring = tidy(ring)
-        if 3 <= len(ring) <= plot.CORNERS and plot.AREA[0] <= abs(plot.area(ring)) <= plot.AREA[1]:
-            entry = {"corners": [list(p) for p in ring], "area": round(abs(plot.area(ring)), 1), "layer": layer[:60]}
-            if entry not in out:
-                out.append(entry)
+        key = tuple(ring), layer
+        if key in seen:
+            continue
+        seen.add(key)
+        entry = {"corners": [list(p) for p in ring], "area": round(_size(ring), 2), "layer": layer[:60]}
+        try:
+            # Only what can be saved is offered.
+            plot.check({"site": {"plot": {"corners": entry["corners"]}}})
+        except ValueError as why:
+            refused = refused or why
+            continue
+        out.append(entry)
+    if not out and refused:
+        raise refused
+    if not out and unit:
+        raise ValueError("Çizimde arsa olabilecek kapalı bir sınır yok. Sınırı tek kapalı çizgi yap, blok içindeyse patlat.")
     if not out:
         raise ValueError("Dosyada arsa olabilecek kapalı bir sınır yok. Sınır 30–10.000 m² ve en çok 40 köşeli olmalı.")
     out.sort(key=lambda entry: -entry["area"])
-    return {"outlines": out[:MOST]}
+    return {"outlines": out[:MOST], "more": max(0, len(out) - MOST), "unit": unit}
 
 
 def _text(raw):
@@ -49,35 +68,89 @@ def _text(raw):
         raise ValueError("Bu dosya sıkıştırılmış. İçindeki KML, GeoJSON ya da DXF dosyasını çıkarıp yükle.")
     if raw[:18] == b"AutoCAD Binary DXF" or raw[:4] == b"AC10":
         raise ValueError("Bu çizim ikili biçimde. Metin biçiminde DXF olarak kaydedip yükle.")
-    for code in ("utf-8-sig", "cp1254", "latin-1"):
+    codes = ("utf-16",) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1254")
+    for code in (*codes, "latin-1"):
         try:
             return raw.decode(code)
         except UnicodeDecodeError:
             continue
 
 
+def _size(ring):
+    if len(ring) < 3:
+        return 0.0
+    x, y = ring[0]  # near zero, where the products keep their digits
+    return abs(plot.area([(p[0] - x, p[1] - y) for p in ring]))
+
+
 def tidy(ring):
-    """The outline round its own middle, without repeated corners and those on a straight side."""
-    ring = [p for i, p in enumerate(ring) if math.dist(p, ring[i - 1]) > 0.01 or len(ring) == 1]
-    changed = True
-    while changed and len(ring) > 3:
-        changed = False
-        for i, p in enumerate(ring):
-            a, b = ring[i - 1], ring[(i + 1) % len(ring)]
-            if a != b and plot._to_side(*p, a, b) < STRAIGHT:
-                del ring[i]
-                changed = True
-                break
+    """The outline round its own middle with the corners that matter, or []."""
+    apart = []
+    for p in ring:
+        if not apart or math.dist(p, apart[-1]) > 0.01:
+            apart.append(p)
+    if len(apart) > 1 and math.dist(apart[0], apart[-1]) <= 0.01:
+        apart.pop()
+    ring = apart
     if len(ring) < 3:
         return []
-    x = (min(p[0] for p in ring) + max(p[0] for p in ring)) / 2
-    y = (min(p[1] for p in ring) + max(p[1] for p in ring)) / 2
-    return [(round(px - x, 3), round(py - y, 3)) for px, py in ring]
+    for slack in SLACK:
+        out = _corners_only(ring, slack)
+        if len(out) <= plot.CORNERS:
+            break
+    out = _no_bevels(out)
+    if len(out) < 3:
+        return []
+    x = (min(p[0] for p in out) + max(p[0] for p in out)) / 2
+    y = (min(p[1] for p in out) + max(p[1] for p in out)) / 2
+    return [(round(px - x, 3), round(py - y, 3)) for px, py in out]
 
 
-def _metres(points):
+def _corners_only(ring, slack):
+    """Without the points that lie on a side (Douglas-Peucker from two far corners)."""
+    first = max(range(len(ring)), key=lambda i: math.dist(ring[0], ring[i]))
+    ring = ring[first:] + ring[:first]
+    far = max(range(len(ring)), key=lambda i: math.dist(ring[0], ring[i]))
+    ring.append(ring[0])
+    keep, stack = {0, far}, [(0, far), (far, len(ring) - 1)]
+    while stack:
+        lo, hi = stack.pop()
+        if hi - lo < 2:
+            continue
+        off, i = max((plot._to_side(*ring[i], ring[lo], ring[hi]), i) for i in range(lo + 1, hi))
+        if off >= slack:
+            keep.add(i)
+            stack += [(lo, i), (i, hi)]
+    return [ring[i] for i in sorted(keep)]
+
+
+def _no_bevels(ring):
+    """Sides too short for a plot become the corner they cut off."""
+    ring = list(ring)
+    while len(ring) > 3:
+        i = min(range(len(ring)), key=lambda i: math.dist(ring[i - 1], ring[i]))
+        a, b = ring[i - 1], ring[i]
+        if math.dist(a, b) >= plot.SIDE + 0.002:
+            break
+        p, q = ring[i - 2], ring[(i + 1) % len(ring)]
+        corner = middle = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        ux, uy, vx, vy = a[0] - p[0], a[1] - p[1], b[0] - q[0], b[1] - q[1]
+        turn = ux * vy - uy * vx
+        if abs(turn) > 1e-9:
+            t = ((q[0] - p[0]) * vy - (q[1] - p[1]) * vx) / turn
+            met = p[0] + ux * t, p[1] + uy * t
+            if math.dist(met, middle) <= SHARED:
+                corner = met
+        ring[i] = corner
+        del ring[i - 1]
+    return ring
+
+
+def _metres(points, mercator=False):
     """Points as (x right, y down) in metres; longitude and latitude are told by their size."""
     points = [(float(p[0]), float(p[1])) for p in points]
+    if mercator:  # the web map's metres grow towards the poles, so back to degrees
+        points = [(math.degrees(x / 6378137.0), math.degrees(math.atan(math.sinh(y / 6378137.0)))) for x, y in points]
     if len(points) < 3 or not all(math.isfinite(v) for p in points for v in p):
         return []
     xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -115,7 +188,7 @@ def _kml(text):
                 continue
             if name in ("LinearRing", "LineString"):
                 found = next((c.text or "" for c in node if kind(c) == "coordinates"), "")
-                points = [p.split(",") for p in found.split()]
+                points = [p.split(",") for p in re.sub(r"\s*,\s*", ",", found).split()]
                 if name == "LinearRing" or len(points) > 3 and points[0][:2] == points[-1][:2]:
                     out.append((_metres(points), ""))
             stack.extend(reversed(node))
@@ -131,6 +204,8 @@ def _geojson(text):
     out = []
     try:
         stack = [json.loads(text)]
+        # Old files may name a coordinate system; the one of web maps is not in true metres.
+        web = isinstance(stack[0], dict) and re.search(r"\b(3857|900913|102100)\b", json.dumps(stack[0].get("crs")))
         while stack:
             node = stack.pop()
             if isinstance(node, list):
@@ -140,13 +215,13 @@ def _geojson(text):
                 continue
             kind, at = node.get("type"), node.get("coordinates")
             if kind == "Polygon":
-                out.append((_metres(at[0]), ""))
+                out.append((_metres(at[0], web), ""))
             elif kind == "MultiPolygon":
-                out.extend((_metres(part[0]), "") for part in at)
+                out.extend((_metres(part[0], web), "") for part in at)
             elif kind == "LineString" and len(at) > 3 and at[0][:2] == at[-1][:2]:
-                out.append((_metres(at), ""))
+                out.append((_metres(at, web), ""))
             stack.extend(node[k] for k in ("geometries", "geometry", "features") if node.get(k))
-    except (ValueError, TypeError, IndexError, KeyError, RecursionError):
+    except (ValueError, TypeError, IndexError, KeyError, OverflowError, RecursionError):
         raise ValueError("Bu GeoJSON dosyası okunamadı.") from None
     return out
 
@@ -166,51 +241,124 @@ def _bulged(a, b, bulge):
     return out
 
 
-def _dxf(text):
+def _dxf(text, unit=None):
     lines = text.splitlines()
     try:
         pairs = [(int(lines[i]), lines[i + 1].strip()) for i in range(0, len(lines) - 1, 2)]
-        unit, rings, section = 0, [], ""
+        header, rings, loose, section = None, [], {}, ""
         i = 0
         while i < len(pairs):
             code, value = pairs[i]
             i += 1
             if code == 9 and value == "$INSUNITS" and i < len(pairs):
-                unit = int(pairs[i][1])
+                header = HEADER.get(int(pairs[i][1]))
             if code != 0:
                 continue
             if value == "SECTION" and i < len(pairs):
                 section = pairs[i][1]
-            if section != "ENTITIES" or value not in ("LWPOLYLINE", "POLYLINE"):
+            if section != "ENTITIES" or value not in ("LWPOLYLINE", "POLYLINE", "LINE"):
                 continue
             end = i
             while end < len(pairs) and pairs[end][0] != 0:
                 end += 1
             own = pairs[i:end]
-            flags = next((int(v) for c, v in own if c == 70), 0)
-            layer = next((v for c, v in own if c == 8), "")
+            first = {}
+            for c, v in own:
+                first.setdefault(c, v)
+            layer = first.get(8, "")
             points = []
             if value == "LWPOLYLINE":
                 _corners(own, points)
-            else:
+            elif value == "POLYLINE":
                 while end < len(pairs) and pairs[end][1] == "VERTEX":
                     start = end = end + 1
                     while end < len(pairs) and pairs[end][0] != 0:
                         end += 1
                     _corners(pairs[start:end], points)
             i = end
-            closed = flags & 1 or len(points) > 3 and math.dist(points[0][:2], points[-1][:2]) < 1e-6
-            if closed and len(points) >= 3:
-                around = zip(points, points[1:] + points[:1])
-                rings.append(([p for a, b in around for p in _bulged(tuple(a[:2]), tuple(b[:2]), a[2])], layer))
-    except (ValueError, IndexError):
+            if int(first.get(67, 0)) == 1:  # the frame and the texts of the printed sheet
+                continue
+            if value == "LINE":
+                a, b = ((float(first[c]), float(first[c + 10])) for c in (10, 11))
+                loose.setdefault(layer, []).append((a, b))
+                continue
+            closed = int(first.get(70, 0)) & 1
+            long = sum(math.dist(a[:2], b[:2]) for a, b in zip(points, points[1:]))
+            if len(points) > 3 and math.dist(points[0][:2], points[-1][:2]) <= long * 1e-4:
+                closed = True
+                points.pop()
+            if len(points) < 2:
+                continue
+            around = list(zip(points, points[1:] + points[:1]))
+            shape = [p for a, b in around[: None if closed else -1] for p in _bulged(tuple(a[:2]), tuple(b[:2]), a[2])]
+            if not closed:
+                shape.append(tuple(points[-1][:2]))
+            if float(first.get(230, 1)) < 0:  # drawn from below: its own x runs the other way
+                shape = [(-x, y) for x, y in shape]
+            if closed:
+                rings.append((shape, layer))
+            else:
+                loose.setdefault(layer, []).extend(zip(shape, shape[1:]))
+        for layer, sides in loose.items():
+            rings += [(ring, layer) for ring in _joined(sides)]
+    except (ValueError, IndexError, KeyError, OverflowError):
         raise ValueError("Bu DXF dosyası okunamadı.") from None
-    # The unit in the header is often left at its default, so it counts only when a plot fits.
-    for scale in dict.fromkeys((UNITS.get(unit, 1.0), 1.0, 0.01, 0.001)):
-        sized = [([((x - r[0][0]) * scale, (r[0][1] - y) * scale) for x, y in r], layer) for r, layer in rings]
-        if any(plot.AREA[0] <= abs(plot.area(r)) <= plot.AREA[1] for r, _ in sized):
-            return sized
-    return []
+    unit = unit or _unit(rings, header)
+    k = UNITS[unit]
+    return [([((x - r[0][0]) * k, (r[0][1] - y) * k) for x, y in r], layer) for r, layer in rings], unit
+
+
+def _joined(sides):
+    """Closed outlines drawn as single lines that meet end to end."""
+    ends = [p for side in sides for p in side]
+    if not all(math.isfinite(v) for p in ends for v in p):
+        raise ValueError
+    grain = max(max(p[k] for p in ends) - min(p[k] for p in ends) for k in (0, 1)) * 1e-5 or 1.0
+    meet, at = {}, {}
+    for a, b in sides:
+        u, v = ((round(p[0] / grain), round(p[1] / grain)) for p in (a, b))
+        if u != v:
+            at.setdefault(u, a)
+            at.setdefault(v, b)
+            meet.setdefault(u, set()).add(v)
+            meet.setdefault(v, set()).add(u)
+    out, done = [], set()
+    for start in meet:
+        if start in done:
+            continue
+        group, stack = {start}, [start]
+        while stack:
+            for near in meet[stack.pop()] - group:
+                group.add(near)
+                stack.append(near)
+        done |= group
+        if len(group) < 3 or any(len(meet[p]) != 2 for p in group):
+            continue
+        ring, before = [start], None
+        while len(ring) < len(group):
+            after = next(p for p in meet[ring[-1]] if p != before)
+            before = ring[-1]
+            ring.append(after)
+        out.append([at[p] for p in ring])
+    return out
+
+
+def _unit(rings, header):
+    """The unit of a DXF. Its header is often left at the default, so sizes decide with it."""
+    if not rings:
+        return header or "m"
+    x, y = rings[0][0][0]
+    if 1e5 <= abs(x) < 1e8 and 1e6 <= abs(y) < 1e7:
+        return "m"  # the eastings and northings of a survey
+    sizes = [_size(ring) for ring, _ in rings]
+    order = dict.fromkeys(([header] if header else []) + ["m", "cm", "mm"])
+
+    def fits(size, name):
+        return plot.AREA[0] <= size * UNITS[name] ** 2 <= plot.AREA[1]
+
+    # The plot is mostly the largest outline; else a frame round the drawing is.
+    return next((u for u in order if fits(max(sizes), u)), None) or next(
+        (u for u in order if any(fits(size, u) for size in sizes)), header or "m")
 
 
 def _corners(pairs, points):

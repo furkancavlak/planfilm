@@ -10,7 +10,7 @@ globalThis.document={documentElement:{dataset:{}},getElementById:()=>node,
 globalThis.localStorage={getItem:()=>'en',setItem(){}}
 globalThis.window={addEventListener(){}}
 globalThis.fetch=async()=>({ok:true,json:async()=>({})})
-const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,take,settle}=await import('../web/plot.js')
+const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle}=await import('../web/plot.js')
 const near=(a,b,by=1e-6)=>assert.ok(Math.abs(a-b)<by,a+' is not '+b)
 
 // Four sides: a rectangle, a square corner that is not there, and a measured diagonal.
@@ -47,6 +47,28 @@ const sheet=place(square,rects,0,{front:5,left:2})
 near(Math.max(...sheet.map(p=>p[1])),11+5);near(Math.min(...sheet.map(p=>p[0])),4-2)
 const top=place(square,rects,2,{front:5,left:2})
 near(Math.min(...top.map(p=>p[1])),2-5);near(Math.max(...top.map(p=>p[0])),14+2)
+
+// The house counts as on the plot only when all of it is.
+const free=plotState(null,level,0)
+take(free,box,0)
+assert.ok(holds(free.ring,rects))
+const usual=free.ring
+for(const by of [[40,0],[0,40],[-9,0]]){
+  free.ring=usual.map(p=>[p[0]+by[0],p[1]+by[1]])
+  assert.ok(!holds(free.ring,rects))
+}
+assert.ok(holds([[4,2],[14,2],[14,11],[4,11]],rects),'walls may stand on the outline')
+// A plot with a corner cut out of it: the house starts on the ground that is left.
+const cut=[[0,0],[30,0],[30,30],[20,30],[20,10],[0,10]],small={rooms:[{rect:[3,3,8,8]}]}
+for(let front=0;front<4;front++)for(let side=0;side<6;side++){
+  const state=plotState(null,small,front)
+  take(state,cut,side)
+  assert.ok(holds(state.ring,[[3,3,8,8]]),'front '+front+', side '+side)
+}
+// A floor without rooms does not break the page.
+const bare=plotState(null,{rooms:[],walls:[[0,0,8,0],[8,0,8,6]],items:[]},0)
+take(bare,box,0)
+assert.ok(plotSite(bare).corners.flat().every(Number.isFinite))
 
 // A plot of the plan comes back as it was, and holds nothing but its corners and wall.
 const own={corners:[[0,-3],[20,-3],[20,20],[-1,18]],wall:0}

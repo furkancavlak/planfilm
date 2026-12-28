@@ -97,8 +97,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
       return paint()
     }
     if(k==='plot'){
-      paintPlot($('designPlot'),plot,{changed:paint,disabled:()=>saving,
-        upload:file=>api('plot',file,undefined,revision)})
+      paintPlot($('designPlot'),plot,{changed:()=>{error='';paint()},disabled:()=>saving,
+        upload:(file,unit)=>api('plot'+(unit?'?unit='+unit:''),file,undefined,revision)})
       list.replaceChildren()
       return paint()
     }

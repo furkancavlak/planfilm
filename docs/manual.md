@@ -313,7 +313,8 @@ Open **Furniture and surroundings** in the editor.
   film. In tours the pool can appear with the surrounding landscaping.
 - **Plot** puts the house on its own plot. Load the outline from a KML, GeoJSON or DXF
   file, or type the four measured sides. Choose the side facing the street, then drag the
-  plot or type the distances. The wall and its gate follow the outline. The file is read on
+  plot or type the distances. The wall and its gate follow the outline. A DXF does not always say its unit; if the
+  area looks wrong, change **Unit of the drawing**. The file is read on
   your computer and only the shape in metres is saved. PDF drawings are not read, the ground
   is level, and the outline does not replace the official boundary.
 - **Room set** has 10 options for furnishing an empty room on the selected floor. Check the
