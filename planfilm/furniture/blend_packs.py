@@ -102,8 +102,8 @@ def template(pack, name, materials=None):
     if spec.get("tone"):
         _tone(mesh, spec["tone"])
     for mat in mesh.materials:
-        if mat and any(part.lower() in mat.name.lower() for part in spec.get("glow", [])):
-            _glow(mat, False)
+        if glows(mat, spec):
+            glow(mat, False)
     _remove([o for o in bpy.data.objects if o not in before])
     _TEMPLATES[name] = dict(mesh=mesh, size=tuple(high - low), triangles=triangles)
     return _TEMPLATES[name]
@@ -209,7 +209,13 @@ def _dye(mat, colour, grey, where):
     return mat
 
 
-def _glow(mat, on, strength=4.0):
+def glows(mat, spec):
+    """Whether the model record names this material as part of the light."""
+    return mat is not None and any(p.lower() in mat.name.lower() for p in spec.get("glow", []))
+
+
+def glow(mat, on, strength=4.0, tint=(1.0, 0.72, 0.45)):
+    """Keep an imported emission map, or supply a warm colour for an unpainted bulb."""
     bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
     if bsdf is None:
         return
@@ -217,8 +223,9 @@ def _glow(mat, on, strength=4.0):
         mat.cycles.emission_sampling = "NONE"  # the added lamp lights the room
     colour = bsdf.inputs["Emission Color"]
     if on and not colour.is_linked:
-        colour.default_value = (1.0, 0.72, 0.45, 1)
+        colour.default_value = (*tint, 1)
     bsdf.inputs["Emission Strength"].default_value = strength if on else 0.0
+    return bsdf
 
 
 def _stats(model):
@@ -281,7 +288,8 @@ def place(model, level, index, item, w, d, room):
 def exact(model, item):
     """A piece the arranger chose and measured: it stands as the item says, or not at all."""
     name = item["model"]
-    info = template(model.pack, name, model.materials) if model.pack and name in model.pack["assets"] else None
+    known = model.pack and name in model.pack["assets"]
+    info = template(model.pack, name, model.materials) if known else None
     if info is None:
         say(f"piece {name} missing, its place stays free")
         return None
@@ -289,8 +297,12 @@ def exact(model, item):
     turn = item.get("yaw", item.get("rotation", 0))
     k = item.get("scale", 1.0)
     size = [k * v for v in item.get("stretch") or (1, 1, 1)]
-    matrix = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0))) @ Matrix.Rotation(-math.radians(turn), 4, "Z")
+    origin = Matrix.Translation((x + w / 2, -y - d / 2, item.get("z", 0.0)))
+    matrix = origin @ Matrix.Rotation(-math.radians(turn), 4, "Z")
     obj = _instance(model, name, info, matrix @ Matrix.Diagonal((*size, 1)))
+    if model.film and "item_id" in obj:
+        # Only actual placements can light a room. _hang has its own lights.
+        obj["film_model"] = name
     if "tall" in item:
         points = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
         _STOOD[_place(item)] = placement.astray(item, [(p.x, -p.y, p.z) for p in points])
@@ -382,8 +394,8 @@ def light(model, preset):
     on = bool(preset.spot_power)
     for obj, spec, info in stats["lamps"]:
         for mat in obj.data.materials:
-            if mat and any(p.lower() in mat.name.lower() for p in spec.get("glow", [])):
-                _glow(mat, on)
+            if glows(mat, spec):
+                glow(mat, on)
         if not on:
             continue
         data = bpy.data.lights.new("Pack lamp", "POINT")
