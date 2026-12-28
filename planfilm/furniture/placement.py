@@ -439,6 +439,15 @@ class Floor:
                 line = o.strip(o.thick / 2 + self.walk / 2 + STEP, (o.high - o.low) / 2 - 0.01)
                 free |= {c for c in self._near(line, STEP * 0.75, x0, y0)
                          if room_at(self.level, x0 + c[0] * STEP, y0 + c[1] * STEP) is not None}
+            # Only the furniture changes between trials. Number the walkable cells once
+            # so that each step of a search uses list indices instead of coordinate pairs.
+            index = {cell: n for n, cell in enumerate(free)}
+            self._index = index
+            self._neighbors = [
+                tuple(index[q] for q in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)) if q in index)
+                for i, j in index
+            ]
+            self._doors = list(self._door_cells(x0, y0))
             self.grid = free, x0, y0
         return self.grid
 
@@ -461,36 +470,50 @@ class Floor:
         _, x0, y0 = self._cells()
         return self._near(corners(item), self.walk / 2 - 0.02, x0, y0)
 
+    def _door_cells(self, x0, y0):
+        """The room and nearby cell indices on each indoor side of a door or passage."""
+        for _, opening in self.zones:
+            for sign in (-1, 1):
+                point = opening.off(sign * (opening.thick / 2 + self.walk / 2))
+                room = room_at(self.level, *point)
+                if room is not None:
+                    yield room, [self._index[c] for c in self._around(point, x0, y0) if c in self._index]
+
+    def _components(self, taken):
+        """Label each connected part of the floor by the index of its first cell."""
+        neighbors = self._neighbors
+        labels = [None] * len(neighbors)  # unvisited
+        for cell in taken:
+            n = self._index.get(cell)
+            if n is not None:
+                labels[n] = -1  # blocked
+        for start, label in enumerate(labels):
+            if label is not None:
+                continue
+            labels[start] = start
+            stack = [start]
+            while stack:
+                for q in neighbors[stack.pop()]:
+                    if labels[q] is None:
+                        labels[q] = start
+                        stack.append(q)
+        return labels
+
+    @property
+    def parts(self):
+        """The last search by coordinate, built only when inspecting the whole floor."""
+        return {cell: label for cell, label in zip(self._index, self._labels) if label != -1}
+
     def ways(self, taken):
         """Faults of the ways when the cells in ``taken`` are blocked: (kind, room, text)."""
-        free, x0, y0 = self._cells()
-        free = free - taken
-        parts, seen = {}, set()
-        for cell in free:
-            if cell in seen:
-                continue
-            number, stack = len(seen), [cell]
-            seen.add(cell)
-            while stack:
-                i, j = stack.pop()
-                parts[i, j] = number
-                for q in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
-                    if q in free and q not in seen:
-                        seen.add(q)
-                        stack.append(q)
-        self.parts = parts
+        self._cells()
+        labels = self._labels = self._components(taken)
         found = set()
-        for zone, o in self.zones:
-            here = set()
-            for s in (-1, 1):
-                q = o.off(s * (o.thick / 2 + self.walk / 2))
-                if room_at(self.level, *q) is None:
-                    continue
-                cells = [parts[c] for c in self._around(q, x0, y0) if c in parts]
-                if not cells:
-                    yield "way", room_at(self.level, *q), "kapıdan geçilmiyor"
-                here |= set(cells)
-            found |= here
+        for room, nearby in self._doors:
+            cells = {labels[i] for i in nearby if labels[i] != -1}
+            if not cells:
+                yield "way", room, "kapıdan geçilmiyor"
+            found.update(cells)
         self.ways_found = found
         if len(found) > 1:
             yield "way", None, "kapılar arasında yol kapalı"
@@ -512,7 +535,8 @@ class Floor:
             for s in (-1, 1):
                 for q in (-0.3, 0, 0.3):
                     spots.append((cx + fy * s * (w / 2 + ahead) + fx * q * w, cy + fx * s * (d / 2 + ahead) + fy * q * d))
-        return any(self.parts.get(c) in self.ways_found for p in spots for c in self._around(p, x0, y0))
+        return any((i := self._index.get(c)) is not None and self._labels[i] in self.ways_found
+                   for p in spots for c in self._around(p, x0, y0))
 
 
 def astray(item, points, slack=0.02):
