@@ -43,6 +43,9 @@ first that fits the item's rectangle is used, otherwise the code-built piece is.
 import json
 import math
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import copy, deepcopy
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent
@@ -124,8 +127,51 @@ def available():
     return sorted(_files("packs"))
 
 
+_MODEL_READS = ContextVar("model_reads", default=None)
+
+
+@contextmanager
+def model_reads():
+    """Share checked records within one operation, even when its checks load several packs.
+
+    Each Studio request gets its own lazy snapshot. Never keep it across requests:
+    users can edit their own records or install a new model while Studio is running.
+    """
+    if _MODEL_READS.get() is not None:
+        yield
+        return
+    token = _MODEL_READS.set({})
+    try:
+        yield
+    finally:
+        _MODEL_READS.reset(token)
+
+
+def _records():
+    shared = _MODEL_READS.get()
+    if shared is None:
+        return _read_models()
+    key = MODELS, own_folder()
+    if key not in shared:
+        try:
+            shared[key] = _read_models()
+        except (ValueError, OSError) as error:
+            # Studio tries each pack even if a local record is broken. Report the
+            # failure consistently without keeping a traceback or scanning again.
+            shared[key] = copy(error)
+            raise
+    if isinstance(shared[key], Exception):
+        raise copy(shared[key])
+    return shared[key]
+
+
 def models():
     """{id: record} of every model, shipped and own. ValueError names a broken record."""
+    records = _records()
+    return deepcopy(records) if _MODEL_READS.get() is not None else records
+
+
+def _read_models():
     out = {}
     for name, path in _files("models").items():
         try:
@@ -284,13 +330,16 @@ def load(plan):
         raise ValueError("Mobilya paketi bulunamadı: " + str(name))
     pack = json.loads(files[name].read_text(encoding="utf-8"))
     slots, assets = {k: list(v) for k, v in pack.get("slots", {}).items()}, dict(pack.get("assets", {}))
-    known = models()
+    known = _records()
     for key, record in known.items():
         for slot_name in record["types"] if name in record["packs"] else ():
             if key not in slots.setdefault(slot_name, []):
                 slots[slot_name].append(key)
+    # A caller may edit the returned pack. Copy only the records that pack uses.
+    shared = _MODEL_READS.get() is not None
     for key in {k for names in slots.values() for k in names if k in known}:
-        assets.setdefault(key, known[key])
+        if key not in assets:
+            assets[key] = deepcopy(known[key]) if shared else known[key]
     return check({**pack, "slots": slots, "assets": assets})
 
 

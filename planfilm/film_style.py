@@ -65,6 +65,7 @@ def clean(value):
     return value
 
 
+@packs.model_reads()
 def pack(style):
     """Furniture set of a ready-made choice on this computer."""
     preset = PRESETS[style]
@@ -105,6 +106,7 @@ def complete(plan):
     return out
 
 
+@packs.model_reads()
 def settled(plan):
     """The plan to check and to save: ``dress`` without the pieces of a set that lays whole
     rooms. Those exist only in the film; the saved plan keeps the owner's furniture."""
@@ -112,6 +114,7 @@ def settled(plan):
     return out if enabled(plan) and packs.full(out) else dress(plan)
 
 
+@packs.model_reads()
 def dress(plan):
     """The plan as its edited film is made: what the owner left open gets a value.
 
