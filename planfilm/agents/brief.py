@@ -65,6 +65,7 @@ PACKS = {
 }
 
 
+@packs.model_reads()
 def pack_catalog():
     """Studio rows for the furniture packs shipped with the program.
 
@@ -472,6 +473,7 @@ def _film_time(plan):
     return frames, times
 
 
+@packs.model_reads()
 def film_offer(plan):
     """What the Studio shows before a film: the ready-made choice, what the plan keeps
     instead, whether the garden is laid out for the house, and how long each size takes."""
@@ -548,6 +550,7 @@ def suggest(body):
     return settings
 
 
+@packs.model_reads()
 def prepare(base, prompt, options):
     validate(base)
     require(
