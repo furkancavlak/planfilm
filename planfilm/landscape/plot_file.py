@@ -8,7 +8,8 @@ right and y down the sheet, like the plan, so north in the file is up.
 import json
 import math
 import re
-from xml.etree import ElementTree
+from xml.etree.ElementTree import TreeBuilder
+from xml.parsers import expat
 
 from . import plot
 
@@ -32,7 +33,7 @@ def read(raw, unit=None):
         found, unit = _kml(text), None
     elif start in ("{", "["):
         found, unit = _geojson(text), None
-    elif re.match(r"\s*(999\r?\n.*\r?\n\s*)*0\r?\n\s*SECTION", text):
+    elif _starts_dxf(text):
         found, unit = _dxf(text, unit)
     else:
         raise ValueError("Bu dosya okunamadı. KML, GeoJSON ya da metin biçiminde DXF yükle.")
@@ -166,12 +167,37 @@ def _metres(points, mercator=False):
     return [((x - east) * kx, (north - y) * ky) for x, y in points]
 
 
-def _kml(text):
-    if re.search(r"<!(DOCTYPE|ENTITY)", text, re.I):
+def _starts_dxf(text):
+    """Whether the first pair of lines after the comments (999) opens a section."""
+    lines = iter(text.lstrip().splitlines())
+    for code in lines:
+        value = next(lines, "")
+        if code.strip() != "999":
+            return code.strip() == "0" and value.strip() == "SECTION"
+    return False
+
+
+def _tree(text):
+    """The root of an XML text. The parser stops at a document type, so that no entity in it
+    can grow."""
+    def refuse(*_):
         raise ValueError("Bu KML dosyası okunamadı.")
+
+    builder = TreeBuilder()
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.buffer_text = True
+    parser.StartDoctypeDeclHandler = parser.EntityDeclHandler = refuse
+    parser.StartElementHandler = builder.start
+    parser.EndElementHandler = builder.end
+    parser.CharacterDataHandler = builder.data
+    parser.Parse(text, True)
+    return builder.close()
+
+
+def _kml(text):
     try:
-        root = ElementTree.fromstring(text.lstrip())
-    except (ElementTree.ParseError, ValueError):
+        root = _tree(text.lstrip())
+    except (expat.ExpatError, ValueError):
         raise ValueError("Bu KML dosyası okunamadı.") from None
 
     def kind(node):
@@ -188,7 +214,7 @@ def _kml(text):
                 continue
             if name in ("LinearRing", "LineString"):
                 found = next((c.text or "" for c in node if kind(c) == "coordinates"), "")
-                points = [p.split(",") for p in re.sub(r"\s*,\s*", ",", found).split()]
+                points = [p.split(",") for p in ",".join(part.strip() for part in found.split(",")).split()]
                 if name == "LinearRing" or len(points) > 3 and points[0][:2] == points[-1][:2]:
                     out.append((_metres(points), ""))
             stack.extend(reversed(node))

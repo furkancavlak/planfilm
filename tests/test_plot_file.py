@@ -4,6 +4,7 @@ import json
 import math
 import shutil
 import subprocess
+import time
 import unittest
 from pathlib import Path
 
@@ -216,6 +217,22 @@ class PlotFile(unittest.TestCase):
         for name, raw in bad.items():
             with self.subTest(name), self.assertRaises(ValueError):
                 plot_file.read(raw)
+
+    def test_comments_before_the_first_section(self):
+        self.same(b"999\r\nmade by hand\r\n999\r\n\r\n" + dxf([("PLOT", SHAPE)]))
+
+    def test_files_made_to_be_slow(self):
+        grow = '<!DOCTYPE k [<!ENTITY a0 "x">' + "".join(f'<!ENTITY a{i} "{f"&a{i - 1};" * 10}">' for i in range(1, 12)) + "]><kml>&a11;</kml>"
+        slow = {
+            "comments": b"999\n\n" * 300000, "spaces": b"999\n" + b" " * 2000000, "entities": grow.encode(),
+            "gaps": b"<kml><LinearRing><coordinates>1" + b" " * 2000000 + b"2</coordinates></LinearRing></kml>",
+        }
+        for name, raw in slow.items():
+            with self.subTest(name):
+                start = time.perf_counter()
+                with self.assertRaises(ValueError):
+                    plot_file.read(raw)
+                self.assertLess(time.perf_counter() - start, 5)
 
     @unittest.skipUnless(NODE, "node is not on PATH; the web checks need Node.js (CI runners have it)")
     def test_the_panel_places_the_house(self):
