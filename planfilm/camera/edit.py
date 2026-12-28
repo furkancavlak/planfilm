@@ -26,7 +26,7 @@ from typing import NamedTuple
 from planfilm import film_style
 from planfilm.building import showcase, staging
 from planfilm.furniture import decor
-from planfilm.landscape import site_layout
+from planfilm.landscape import plot, site_layout
 from planfilm.shared import orient
 
 from . import cinematography, opening_camera, tour
@@ -227,6 +227,9 @@ def _crosses_wall(level, a, b, margin=0.12):
     return False
 
 
+WALL_AWAY = 3.5  # m a camera at eye height keeps from the outside of the plot's wall
+
+
 class Site:
     """The finished house and its trees, for exterior and build setups."""
 
@@ -237,7 +240,8 @@ class Site:
         self.entry = tour.validate_tour(plan)
         self.house = opening_camera.House(plan, self.entry, self.height)
         self.site = site_layout.bounds(self.levels)
-        self.trees = site_layout.planting(self.site)
+        self.ground = plot.ground(plan)
+        self.trees = plot.woods(plan)
         self.film = film_style.enabled(plan)
 
     def trees_clear(self, eye):
@@ -251,8 +255,24 @@ class Site:
                 return False
         return True
 
+    def wall_clear(self, eye):
+        """A low camera stands inside the wall of the plot; outside it would see only stone."""
+        ring, high = plot.corners(self.plan), plot.height(self.plan)
+        if not ring or not high or eye[2] > plot.GROUND + high + 0.3:
+            return True
+        return plot.room(ring, eye[0], eye[1]) > plot.THICK + 0.25
+
+    def over_wall(self, eye):
+        """From outside, the coping stays low in the picture: the camera is far or high enough."""
+        ring, high = plot.corners(self.plan), plot.height(self.plan)
+        if not ring or not high:
+            return True
+        return plot.room(ring, eye[0], eye[1]) > -0.2 or eye[2] > plot.GROUND + high + 1.5 or (
+            plot.room(ring, eye[0], eye[1]) < -WALL_AWAY)
+
     def clear(self, frame, eye):
-        return self.house.clear(frame, eye) and self.trees_clear(eye)
+        return (self.house.clear(frame, eye) and self.trees_clear(eye)
+                and self.wall_clear(eye) and self.over_wall(eye))
 
 
 # ---------------------------------------------------------------------------
@@ -306,6 +326,9 @@ def problems(plan, cuts, site=None):
                     break
                 if not site.trees_clear(eye):
                     out.append(f"{where} bir ağacın içinden geçiyor.")
+                    break
+                if not site.wall_clear(eye):
+                    out.append(f"{where} bahçe duvarının arkasında kalıyor.")
                     break
         if previous is not None and _same_framing(previous, s):
             out.append(f"{previous.number}. ve {s.number}. çekimin kadrajı neredeyse aynı.")
@@ -545,6 +568,17 @@ def _exterior(site, number, frames, title, variant, scene):
         # A pergola beside the walk may not stand between the lens and the door.
         posts = ((site.plan.get("yard") or {}).get("pergola") or {}).get("posts", ())
         options.sort(key=lambda s: _before_door(s, (x, y), posts))
+        ring, push = plot.corners(site.plan), AMOUNTS[True]["push"]
+        out = plot.way_out(ring, x, y) if ring else None
+        if out is not None:
+            # The wall is near: from the street, through the open gate.
+            for more in (0.3, 1.2, 2.4):
+                over = plot.GROUND + plot.height(site.plan) + 0.4  # a tall wall lifts the camera
+                eye, target = (x, out + WALL_AWAY + push + more, max(1.65, over)), (x, y, 1.3)
+                options.append(
+                    _build(number, title, "exterior", "push", frames, _moved(eye, target, "push", push), 28,
+                           outside=True, exposure=EXTERIOR_EXPOSURE, sun=EXTERIOR_SUN, scene=scene)
+                )
     else:
         for side in (-1, 1):
             for radius, z in ((0.8 * span + 3, 2.6), (0.65 * span + 2.5, 2.2), (span + 4, 3.4)):

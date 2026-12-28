@@ -112,19 +112,24 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "site" in plan:
-        from planfilm.landscape import yard
+        from planfilm.landscape import plot, yard
 
         site = plan["site"]
         require(
             isinstance(site, dict)
-            and set(site) <= {"pool", "garden", "without"}
+            and set(site) <= {"pool", "garden", "without", "plot"}
             and isinstance(site.get("pool", False), bool)
             and isinstance(site.get("garden", True), bool)
             and isinstance(site.get("without", []), list)
             and all(isinstance(v, str) and v in yard.PARTS for v in site.get("without", [])),
-            "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false) ile without "
-            "(bahçede istenmeyen parçalar) içerebilir.",
+            "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false), without "
+            "(bahçede istenmeyen parçalar) ve plot (arsa sınırı) içerebilir.",
         )
+        if "plot" in site:
+            try:
+                plot.check(plan)
+            except ValueError as exc:
+                require(False, str(exc))
     floors = plan.get("floors")
     require(isinstance(floors, list) and 1 <= len(floors) <= 12, "Projede 1–12 kat olmalı.")
     notes = plan.get("notes", [])
@@ -342,6 +347,12 @@ def inspect(plan):
             # Keep the plan editable even if its tour can no longer be rendered.
             route_issue = str(error)
             issues.append(route_issue)
+    if (plan.get("site") or {}).get("plot"):
+        from planfilm.landscape import plot
+
+        issues += [
+            f"Ev arsanın {side}. kenarını {f'{deep:.2f}'.replace('.', ',')} m aşıyor." for side, deep in plot.outside(plan)
+        ]
     for f in plan["floors"]:
         if approximate(f):
             issues.append(approximate_warning(f))

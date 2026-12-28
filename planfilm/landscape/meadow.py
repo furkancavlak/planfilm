@@ -7,7 +7,7 @@ of ``(x, y, turn, scale, pick)``; ``pick`` numbers the tuft the renderer places 
 import math
 import random
 
-from . import site_layout
+from . import plot, site_layout
 
 # Side of one mown patch, and of one tall tuft before scaling, in metres.
 PATCH = 0.5
@@ -23,16 +23,26 @@ def away(site, x, y):
     return math.hypot(max(0, left - x, x - right), max(0, rear - y, y - front - 12))
 
 
-def lawn(site, free=lambda x, y, reach: True, cover=1.0):
-    """Mown patches over the level garden. ``free`` refuses paths, beds, water and walls."""
+def _beyond(site, ring, x, y):
+    """Metres from the mown ground: from the level garden's box, or from the wall of a plot."""
+    return away(site, x, y) if not ring else 2.3 - plot.room(ring, x, y)
+
+
+def lawn(site, free=lambda x, y, reach: True, cover=1.0, ring=None):
+    """Mown patches over the level garden. ``free`` refuses paths, beds, water and walls.
+
+    With the outline ``ring`` of a plot the lawn fills the plot instead."""
     left, rear, right, front = site
+    if ring:
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        left, rear, right, front = min(xs) + 3, min(ys) + 3, max(xs) - 3, max(ys) - 15
     rng = random.Random(3107)
     out = []
     for i in range(math.ceil((right - left + 6) / PATCH)):
         for j in range(math.ceil((front - rear + 18) / PATCH)):
             x, y = left - 3 + (i + 0.5) * PATCH, rear - 3 + (j + 0.5) * PATCH
             turn, scale, keep = rng.randrange(4) * math.pi / 2, rng.uniform(0.8, 1.25), rng.random()
-            if away(site, x, y) > 2.9 or keep >= cover:
+            if keep >= cover or (plot.room(ring, x, y) < plot.THICK + 0.22 if ring else away(site, x, y) > 2.9):
                 continue
             if free(x, y, 0.29):
                 out.append((x, y, turn, scale, rng.randrange(KINDS)))
@@ -44,7 +54,7 @@ def lawn(site, free=lambda x, y, reach: True, cover=1.0):
     return out
 
 
-def tall(site, cover=1.0):
+def tall(site, cover=1.0, ring=None):
     """Tufts of long grass from the garden's edge to the trees, thinner with distance."""
     left, rear, right, front = site
     side, back, street = REACH
@@ -54,7 +64,9 @@ def tall(site, cover=1.0):
     for _ in range(round(4.2 * width * depth * min(1.0, cover))):
         x, y = left - side + rng.random() * width, rear - back + rng.random() * depth
         turn, scale, keep, pick = rng.uniform(0, math.tau), rng.uniform(0.7, 1.35), rng.random(), rng.randrange(KINDS)
-        d = away(site, x, y)
+        if keep > 1.05:
+            continue
+        d = _beyond(site, ring, x, y)
         if d < 2.3 or keep > max(0.3, 1.15 - d / 22):
             continue
         # Lower at the mown edge, so the lawn runs into the meadow without a step.
@@ -62,7 +74,7 @@ def tall(site, cover=1.0):
     return out
 
 
-def flowers(site, cover=1.0):
+def flowers(site, cover=1.0, ring=None):
     """Drifts of field flowers in the meadow; ``pick`` tells the two sorts apart."""
     left, rear, right, front = site
     side, back, street = REACH
@@ -74,7 +86,7 @@ def flowers(site, cover=1.0):
         for _ in range(26):
             x, y = rng.gauss(cx, 1.5), rng.gauss(cy, 1.2)
             turn, scale, keep = rng.uniform(0, math.tau), rng.uniform(0.8, 1.3), rng.random()
-            if away(site, x, y) > 2.6 and keep < cover:
+            if keep < cover and _beyond(site, ring, x, y) > 2.6:
                 out.append((x, y, turn, scale, 2 * (drift % 2) + rng.randrange(2)))
     return out
 

@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from . import site_layout
+from . import plot, site_layout
 
 
 class Pool(NamedTuple):
@@ -24,9 +24,22 @@ class Forecourt(NamedTuple):
 def wants_pool(plan):
     """True only when the plan opts in with site.pool; plans carry no pool by default.
 
-    The plan reader never finds a drawn pool, so the user is asked instead."""
+    The plan reader never finds a drawn pool, so the user is asked instead. A pool that
+    does not fit on the plan's plot is left out."""
     site = plan.get("site") if isinstance(plan, dict) else None
-    return isinstance(site, dict) and site.get("pool") is True
+    if not isinstance(site, dict) or site.get("pool") is not True:
+        return False
+    ring = plot.corners(plan)
+    if not ring:
+        return True
+    from . import yard
+
+    entry = yard.entrance(plan)
+    water = pool_bounds(plan["floors"], (*entry, 0), True) if entry else None
+    if water is None:
+        return False
+    x, y, u, v = water
+    return plot.holds(ring, plot.box(x, y, u - x, v - y), plot.THICK + plot.ROOM)
 
 
 def forecourt(levels, entry, pool=False):

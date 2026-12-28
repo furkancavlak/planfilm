@@ -177,6 +177,10 @@ class Frame:
                 for key in ("eye", "target"):
                     if key in camera:
                         camera[key] = self._list(camera[key])
+        site = result.get("site")
+        own = site.get("plot") if isinstance(site, dict) else None
+        if isinstance(own, dict) and isinstance(own.get("corners"), list):
+            own["corners"] = [self._list(p) for p in own["corners"]]
         shots = result.get("edit")
         for shot in (shots.get("setups") or []) if isinstance(shots, dict) else []:
             for key in ("eye", "target"):
