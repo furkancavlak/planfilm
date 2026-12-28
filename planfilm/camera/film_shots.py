@@ -23,6 +23,7 @@ ASPECT = 9 / 16
 PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (96, 72, 84, 96), 96, 144, 72, 72
 ROOMS = 5
 GARDEN_SHOT = 96  # each near view of a planned garden
+ENTRY, EYE = 84, 1.5  # frames of the way in, and the height of the lens
 # Metres of front garden the closing view shows, and the half frame it may fill.
 GARDEN, WHOLE = 6.0, 0.94
 EDGE = 0.86  # radians from the aim at which a post is out of the 20 mm picture, with the slide
@@ -608,6 +609,44 @@ def garden(plan, scene):
     return out
 
 
+def entry(plan, scene):
+    """Up to the front door while it opens, and in. None where something stands in the way."""
+    site, level = edit.Site(plan), plan["floors"][0]
+    (x, line, width, _), laid = site.entry, plan.get("yard")
+    index = plan["tour"]["entry"]
+    room = next((i for i, r in enumerate(level["rooms"]) if r["kind"] != "terrace"
+                 and r["rect"][0] < x < r["rect"][0] + r["rect"][2] and abs(r["rect"][1] + r["rect"][3] - line) < 0.3), None)
+    if room is None or level["openings"][index]["kind"] != "door" or width < 0.8:
+        return None
+    x -= 0.04  # a little away from the open leaf
+    best = None
+    for near in (1.7, 1.4, 1.1, 0.85):
+        eye = (x, line - near, EYE)
+        for turn in (0, -12, 12, -24, 24):
+            a = math.radians(turn)
+            look = (eye[0] + 3.2 * math.sin(a), eye[1] - 3.2 * math.cos(a), EYE - 0.22)
+            for far in (2.5, 2.1):
+                s = edit._build(0, "Ön kapıdan içeri", "entry", "push", ENTRY,
+                                ((x, line + far, EYE), eye, (x, line - near - 3.2, EYE - 0.12), look), 22, outside=True,
+                                exposure=edit.EXTERIOR_EXPOSURE, sun=edit.EXTERIOR_SUN, scene=scene, floor=0, room=room)
+                speed, sweep = edit.roughness(s)
+                if speed > edit.LIMITS[True][0] or sweep > edit.LIMITS[True][1] or not edit.enters(plan, s):
+                    continue
+                eyes = [edit.pose(s, i).eye[:2] for i in range(0, s.frames, 8)]
+                if laid and any(kind == "camera" for kind, _ in yards.faults(plan, laid, eyes)):
+                    continue
+                if not site.trees_clear(s.eye0) or not site.wall_clear(s.eye0):
+                    continue
+                blank = cinematography.assess(level, eye, turn, 22, level["rooms"][room])["blank"]
+                if blank > 0.55:
+                    continue
+                score = blank + 0.004 * abs(turn) - 0.1 * near
+                if best is None or score < best[0]:
+                    best = score, s
+                break
+    return best and best[1]
+
+
 def side_of(plan, cuts):
     """1 when the film's last view stands left of the house, -1 when it stands right."""
     return -1 if cuts and cuts[-1].outside and cuts[-1].eye0[0] > edit.Site(plan).house.cx else 1
@@ -656,6 +695,9 @@ def generated(plan):
         if s is not None:
             rooms.append(s)
             avoid = s.move
+    way = entry(plan, slot(ENTRY))
+    if way and not (rooms and edit._crossed(way, rooms[0])):
+        finished.append(way)  # else the next view would look back at the door
     seen = {(s.floor, s.room) for s in rooms}
     detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
     climb = stair(plan, STAIR, slot(STAIR))

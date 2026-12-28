@@ -140,14 +140,21 @@ keeps its 32-sample minimum and denoising off through scene frame 48. Rooms and 
 use 16 samples in both drafts, 128 at 720p and 1080p (including final), and 64 at 4k. Above
 draft size their noise threshold is 0.012 with at least 16 samples. Metering uses the base budget.
 Run python tools/noise_check.py --quality 720p to compare two seeds of the same ungraded frame.
-The shot list (film_shots.generated: plan, build, front, up to five rooms, one close detail of a kitchen or
+The shot list (film_shots.generated: plan, build, front, the way in, up to five rooms, one close detail of a kitchen or
 another piece of furniture, closing view; a kitchen that no place shows without much bare wall is left out,
 and a house with storeys gets three seconds of its stair, seen from beside its foot, between the storeys it
 joins when it has one, about 45 to 60 seconds) shows a room that looks the same on two storeys once, hides
 woodland trees that would cover the house or the lens, stands the garden tree where it hides at most 5 % of
 the walls in the outside views when such a place exists and keeps its crown outside them, and the opening,
 building and closing carry titles (grading/titles.py, letters from Blender's own Inter font; without it the
-film is refused before anything is rendered). The joined film has a stereo AAC track composed for the exact
+film is refused before anything is rendered). The way in (subject entry, made by the program only: a plan's own
+edit list cannot ask for it) goes up to the front door while it opens (edit.door_open) and stops in the room
+behind. It is an outside view that ends inside: the light is metered before the door and in the room, and
+settings.indoors moves the exposure and the white balance from one to the other as the lens passes. It is the only view
+with motion blur (a half open shutter), because the lens passes close to the door. The door stays shut in every other
+view. The film has no such view where edit.enters finds a wall, a piece of furniture or the leaf in
+the way, where the door is no hinged door or narrower than 0.8 m, or where the next view would look straight back at
+it. The joined film has a stereo AAC track composed for the exact
 length of the cut (film_music, no audio files) and fades to black over its last 16 frames.
 
 Film in Studio. Without a written request and a picked shot Studio asks for the edited film. flow/suggest
