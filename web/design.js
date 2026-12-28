@@ -1,6 +1,7 @@
 import {t,labels,onLanguage} from './lang.js'
 import {draw,bbox,roomName,escape as esc} from './plan.js'
 import {gardenState,gardenSite,gardenText,paintGarden} from './garden.js'
+import {plotState,plotSite,plotText,paintPlot} from './plot.js'
 
 const $=id=>document.getElementById(id)
 // Only the stone house is offered for now; the furnishing and garden cards stay in the page,
@@ -8,6 +9,7 @@ const $=id=>document.getElementById(id)
 const help=labels({
   look:'design.stone.house.combines.furniture',
   garden:'design.choose.what.goes.in',
+  plot:'design.plot.help',
   furnishing:'design.sofa.table.and.upholstery',
   environment:'design.the.surroundings.appear.in',
   groups:'design.pick.an.empty.room'
@@ -28,6 +30,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   // The look the plan has; a plan without one gets the ready-made one.
   let look=plan.film===style||!offer.kept.length?style:''
   let garden=newGarden()
+  const plot=plotState(plan.site,plan.floors[0],offer.front)
   let tab='look',group=null,preview=null,request=0,saving=false,error=''
   const rooms=plan.floors[floor].rooms
   const roomOptions=()=>select.replaceChildren(
@@ -42,6 +45,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     return (look?catalog.film[style].label:
       t('design.current.plan.look'))+' · '+t('design.garden',{garden:gardenText(garden,
         catalog.garden)})+
+      (plot.ring||plot.changed?' · '+t('design.plot.name',{plot:plotText(plot)}):'')+
       (preview?' · '+catalog.groups[group].name:'')
   }
   function paint(){
@@ -51,8 +55,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     result.classList.toggle('danger',!!error)
     result.textContent=error||(pending?t('design.checking.layout'):
       summary()+t('design.applying.this.clears.previous'))
-    const changed=lookChanged()||garden.changed||styles.furnishing!==(plan.furnishing||'avlu')||styles.environment!==plan.environment
-    $('designApply').disabled=saving||!!pending||(!changed&&!preview)
+    const changed=lookChanged()||garden.changed||plot.changed||styles.furnishing!==(plan.furnishing||'avlu')||styles.environment!==plan.environment
+    $('designApply').disabled=saving||plot.busy||!!pending||(!changed&&!preview)
     $('designCancel').disabled=$('designClose').disabled=saving
     if(tab!=='groups')return
     const svg=$('roomMap'),level=(preview||plan).floors[floor]
@@ -80,7 +84,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     }
     $('designHelp').textContent=help[k]
     $('roomChoice').hidden=k!=='groups'
-    list.hidden=k==='garden'
+    list.hidden=k==='garden'||k==='plot'
+    $('designPlot').hidden=k!=='plot'
     $('designGarden').hidden=k!=='garden'
     const stays=k==='look'&&offer.kept.length&&(!look||plan.film===style)
     $('designKept').hidden=!stays
@@ -88,6 +93,12 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
       v.name+': '+v.value).join(' · ')}):''
     if(k==='garden'){
       paintGarden($('designGarden'),garden,catalog.garden,paint,()=>saving)
+      list.replaceChildren()
+      return paint()
+    }
+    if(k==='plot'){
+      paintPlot($('designPlot'),plot,{changed:paint,disabled:()=>saving,
+        upload:file=>api('plot',file,undefined,revision)})
       list.replaceChildren()
       return paint()
     }
@@ -144,7 +155,12 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   $('designApply').onclick=async()=>{
     let next={...(preview||plan)}
     if(lookChanged())next=dressed(next,offer)
-    if(garden.changed)next.site=gardenSite(garden)
+    // The garden switches and the plot share the plan's site; each keeps what the other wrote.
+    if(garden.changed)next.site={...gardenSite(garden),...(next.site?.plot&&{plot:next.site.plot})}
+    if(plot.changed){
+      const {plot:_,...site}=next.site||{},own=plotSite(plot)
+      next.site=own?{...site,plot:own}:site
+    }
     if(styles.furnishing!==(plan.furnishing||'avlu'))next.furnishing=styles.furnishing
     if(styles.environment&&!lookChanged())next.environment=styles.environment
     saving=true;paint()
