@@ -194,7 +194,7 @@ def sampling(setup, width, samples):
     The opening's animated sample floor is applied separately on the build clock.
     Keep explicit preview and study budgets outside the film presets.
     """
-    if in_room(setup) and (width, samples) in ROOM_SAMPLES:
+    if (in_room(setup) or setup.subject == "entry") and (width, samples) in ROOM_SAMPLES:
         samples = ROOM_SAMPLES[width, samples]
         if samples > SAMPLES:
             return samples, 0.012, 16

@@ -12,8 +12,9 @@ per setup and joins the clips into one MP4.
 """
 
 import json
+import math
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import bpy
@@ -51,7 +52,7 @@ def prepare(scene, model, plan, args, cuts):
     blend_walk._reveal(scene, model, plan, args)
     door = scene.objects.get("Entry | hinge")
     if door:
-        # A closed front door in every finished view.
+        # A closed front door in every finished view but the one through it.
         door.animation_data_clear()
         door.rotation_euler.z = 0
     cam = scene.camera
@@ -109,6 +110,23 @@ def _start(scene, setup, base):
         return target
 
 
+def _show(yard, closing=None):
+    """Camera and garden of a frame. What lies on the water moves in the garden views only, and
+    in the closing view of an evening the bulbs come on one after another."""
+    from planfilm.landscape.blend import blend_yard
+
+    def show(scene, setup, i):
+        camera.place_upright(scene, setup, i)
+        outside = setup.outside and setup.subject not in ("plan", "build")
+        blend_yard.move(yard, (setup.scene0 + i) / 24 if outside else None)
+        last = outside and setup.number == closing
+        door = scene.objects.get("Entry | hinge")
+        if door:
+            door.rotation_euler.z = -0.5 * math.pi * edit.door_open(setup, i) if setup.subject == "entry" else 0.0
+        blend_yard.light(*((i / 24, setup.frames // 2 / 24) if last else ()))
+    return show
+
+
 def _frame(scene, setup, i, base=None):
     """Place a frame; the finished film also lights it."""
     if FILM is None:
@@ -123,6 +141,42 @@ def _frame(scene, setup, i, base=None):
         _samples(scene.cycles, target)
 
 
+@contextmanager
+def _shutter(scene, setup, i):
+    """Motion blur of a half open shutter, for the way in through the door only.
+
+    The lens passes close to the frame of the door and what grows round it; without blur they
+    jump from picture to picture. Every other move of the film is slow and far enough."""
+    if FILM is None or setup.subject != "entry":
+        yield
+        return
+    moving = [scene.camera, *filter(None, [scene.objects.get("Entry | hinge")])]
+    now, ways = scene.frame_current, []
+    for j in (i - 1, i + 1, i):  # the frame itself last, so that all stays as it was placed
+        FILM.show(scene, setup, min(max(j, 0), setup.frames - 1))
+        ways.append([(o.location.copy(), o.rotation_euler.copy()) for o in moving])
+    for (_, before), (_, after), (_, turn) in zip(*ways):  # never the long way round
+        before.make_compatible(turn)
+        after.make_compatible(turn)
+    try:
+        for frame, way in zip((now - 1, now + 1, now), ways):
+            for obj, (place, turn) in zip(moving, way):
+                obj.location, obj.rotation_euler = place, turn
+                obj.keyframe_insert("location", frame=frame)
+                obj.keyframe_insert("rotation_euler", frame=frame)
+        for obj in moving:
+            for curve in curves(obj):
+                for point in curve.keyframe_points:
+                    point.interpolation = "LINEAR"
+        scene.frame_set(now)
+        scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, 0.5
+        yield
+    finally:
+        scene.render.use_motion_blur = False
+        for obj in moving:
+            obj.animation_data_clear()
+
+
 def _still(scene, path):
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
@@ -135,7 +189,7 @@ def configure(scene, args, plan=None, cuts=()):
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
-        FILM = lighting.Film(scene, plan, camera.place_upright, film_shots.side_of(plan, cuts))
+        FILM = lighting.Film(scene, plan, _show(plan.get("yard"), cuts[-1].number if cuts else None), film_shots.side_of(plan, cuts))
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2
@@ -159,13 +213,15 @@ def frames(scene, cuts, film_frames, out, base, seed=None):
         # A noise study changes only the final render, never the meter pictures.
         path = out.resolve().with_suffix(f".{n:03}.png")
         if seed is None:
-            _still(scene, path)
+            with _shutter(scene, setup, i):
+                _still(scene, path)
             continue
         previous = scene.cycles.seed
         scene.cycles.seed = seed
         began = time.monotonic()
         try:
-            _still(scene, path)
+            with _shutter(scene, setup, i):
+                _still(scene, path)
         finally:
             scene.cycles.seed = previous
         print(f"PlanFilm: render seconds {time.monotonic() - began:.3f}", flush=True)
@@ -208,7 +264,8 @@ def render(scene, cuts, work, base, chosen=None):
                 if i:
                     _frame(scene, s, i)
                 frame = folder / f"{i + 1:04}.png"
-                _still(scene, frame)
+                with _shutter(scene, s, i):
+                    _still(scene, frame)
                 if not complete_png(frame):
                     # A full disk truncates the file without an error from the writer.
                     raise RuntimeError(f"Setup {s.number}: frame {i + 1} was not written completely")

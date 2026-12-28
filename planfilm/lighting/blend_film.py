@@ -51,6 +51,7 @@ class Film:
         self.lit = None
         self.panels = None
         self.added = None
+        self.way = None  # exposures outside and inside, of the view through the front door
 
 
 def _direction(bearing, elevation):
@@ -339,12 +340,47 @@ def _light(scene, film, setup, light, yaw):
     return _lamps(scene, film, light, room, bearing is not None)
 
 
+def _enter(scene, film, setup, i):
+    """The view through the front door: the garden's light, measured before the door and again in
+    the hall. Between the two the exposure follows the lens, as an eye would."""
+    out, inn = (settings.scene_light(film.plan, inside) for inside in (False, True))
+    view = scene.view_settings
+    if film.number != setup.number:
+        film.number = None
+        _clear_keys(scene, "cycles.film_exposure")
+        film.show(scene, setup, 0)
+        _light(scene, film, setup, out, -math.degrees(scene.camera.rotation_euler.z))
+        panels = _lamps(scene, film, inn, True, True)
+        scene.cycles.film_exposure = out["exposure"]
+        _, stops = _meter(scene, out, False, panels)
+        film.show(scene, setup, setup.frames - 1)
+        share, inside = _meter(scene, inn, True, panels)
+        _windows(panels, share)
+        film.way = math.log2(out["exposure"]) + stops, math.log2(inn["exposure"]) + inside
+        film.number = setup.number
+        print(f"PlanFilm: kapı pozlaması {film.way[0]:.2f} → {film.way[1]:.2f}", flush=True)
+    film.show(scene, setup, i)
+    line = film.plan["floors"][0]["walls"][film.plan["floors"][0]["openings"][film.plan["tour"]["entry"]]["wall"]][1]
+    used = settings.indoors(line + scene.camera.location.y)
+    view.exposure = 0.0
+    scene.cycles.film_exposure = 2 ** (film.way[0] + (film.way[1] - film.way[0]) * used)
+    if hasattr(view, "use_white_balance"):
+        # From daylight to the setting of the rooms.
+        evening = "target" in inn
+        view.use_white_balance = True
+        view.white_balance_temperature = 6500 + ((4000 if evening else 4800) - 6500) * used
+        view.white_balance_tint = 10 - 2 * used
+
+
 def place(scene, film, setup, i):
     """Show and light local frame ``i`` of a setup.
 
     A setup is lit and measured once, at its middle, so every frame of it is alike."""
     if setup.subject == "plan":
         film.show(scene, setup, i)
+        return
+    if setup.subject == "entry":
+        _enter(scene, film, setup, i)
         return
     room = setup.room is not None and not setup.outside
     light = settings.scene_light(film.plan, room)
