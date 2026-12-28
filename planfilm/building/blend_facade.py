@@ -7,6 +7,7 @@ from mathutils import Matrix
 
 from planfilm.shared.blend import area
 
+from . import doors
 from .showcase import DOOR_TRAVEL
 
 
@@ -339,6 +340,11 @@ def leaf(model, entrance, parent, opened):
         pieces = _styled_leaf(b, width, h, *style)
     else:
         pieces = _leaf_pieces(b, width, h)
+    boarded = not style or style[0] == "plank"  # boards stand proud of the slab
+    for x_, y_, z, w_, d, high in doors.entry_stop(width, h - 0.059, -0.0545 if boarded else -0.033):
+        strip = b(x_, y_, z, w_, d, high, "oak", 0.002)
+        if strip:
+            strip.parent = parent
     for obj in pieces:
         obj.parent = hinge
         obj.matrix_parent_inverse = Matrix.Translation(pivot).inverted()
