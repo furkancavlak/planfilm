@@ -120,9 +120,12 @@ garden (environment), then of the time of day (look.light). Each setup is lit an
 middle frame. Outside: one sun on the side from which the film sees the house (left of the front, or right
 when the garden shows better from there), and trees that would shade the house or the front garden keep
 their leaves and lose their shadow. In a room: a sun that enters through one of that room's outside windows,
-chosen from the wall it stands on and the camera heading. Exposure comes from small test pictures: rooms are
-brought to a target brightness, and anywhere it is lowered until at most about 2.5 % of the picture is
-burnt. Views tilted less than 14 degrees keep a level camera and shift the lens, so verticals stay vertical.
+chosen from the wall it stands on and the camera heading. Exposure comes from small test pictures. In
+a room by day the large ceiling panels are off, unless it has no outside window, and two pictures (without and
+with the window panels) give the share of those panels it needs to reach its target brightness within
++2.8 stops (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is
+burnt. A floor built without
+window panels gets its own for its rooms. Rooms carry their exposure in the render (cycles.film_exposure), outside views in the view. Views tilted less than 14 degrees keep a level camera and shift the lens, so verticals stay vertical.
 The sky is materials/daylight/afternoon.hdr when installed, otherwise a gradient, in the colours of that
 light. After rendering, the grading section finishes the PNG frames of each new setup once (done.json gains
 graded: true) before the clips are joined.

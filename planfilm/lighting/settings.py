@@ -17,7 +17,7 @@ OUTSIDE = dict(
     sky=1.0, tint=(1.0, 1.0, 1.0), depth=1.2, exposure=0.95, lamps=0.6,
 )
 INSIDE = dict(
-    elevation=28, power=8.0, color=(1.0, 0.86, 0.68),
+    elevation=27, power=2.6, color=(1.0, 0.90, 0.76),
     sky=1.3, tint=(1.0, 1.0, 1.0), depth=1.0, exposure=1.35, lamps=1.6,
 )
 # What each garden changes, outside and inside. A garden that is not here has the common light.
@@ -47,7 +47,9 @@ TIMES = {
     "day": {},
     "morning": dict(elevation=13, color=(1.0, 0.84, 0.66), tint=(0.92, 0.99, 1.10), depth=1.1),
     "golden": dict(elevation=9, color=(1.0, 0.56, 0.26), tint=(1.28, 0.95, 0.70), depth=1.3),
-    "dusk": dict(power=0.0, sky=0.95, tint=(1.12, 0.90, 0.90), depth=1.2, exposure=2.6, lamps=1.1, target=0.64),
+    "dusk": dict(
+        power=0.0, sky=0.95, tint=(1.12, 0.90, 0.90), depth=1.2, exposure=2.6, lamps=1.1, target=0.64,
+    ),
     "night": dict(
         elevation=35, power=0.16, color=(0.55, 0.70, 1.0), sky=0.05, tint=(0.40, 0.60, 1.20),
         depth=1.4, exposure=2.4, lamps=1.2, target=0.50,
@@ -62,7 +64,13 @@ METER = dict(
     quantile=0.85, target=0.80, peak=0.975, limit=0.84, out_peak=0.93, out_limit=0.79,
     gain=4.0, step=1.5, low=-1.5, high=2.5,
 )
-
+# Above this lift over the day exposure, deep shade gets noisy. Add window light instead.
+DAY_STOPS = 2.8
+# Keep the median within two stops of the bright end, even across a wide sun patch.
+ROOM_RANGE = 4.0
+# Scene-linear greys for the PNG meter targets, from Blender 4.5's AgX High Contrast
+# neutral ramp (sRGB display). The final PNG checks the coloured highlights too.
+LINEAR_TARGET = {0.50: 0.204, 0.64: 0.337, 0.80: 0.722}
 
 # An outside setup with less than this share of its walls in the sun counts as shaded. A
 # side wall in shadow has the garden beside it in shadow too: a dark third of the picture.
@@ -76,6 +84,8 @@ def scene_light(plan, inside):
     out.update(GARDENS.get(plan.get("environment", "avlu"), {}))
     out.update(TIMES[time])
     if inside:
+        # The stronger facade sun clips nearby furniture at the room exposure.
+        out["power"] = min(out["power"], INSIDE["power"])
         # A low sun would only reach the far wall; rooms keep it above the furniture.
         out["elevation"] = max(20, min(34, out["elevation"]))
     return out
@@ -238,17 +248,57 @@ def sun_side(level, eye, yaw, lens, light, side):
     return -side if own < SHADED and share(-side) > own + 0.25 else side
 
 
+def _quantile(ordered, fraction):
+    return ordered[min(len(ordered) - 1, int(len(ordered) * fraction))]
+
+
+def _panel_share(base, panels, floor, fraction):
+    # Pixels change rank as the panels come up. The brightest reach the floor
+    # first, so the required shares rank in reverse order of brightness.
+    shares = []
+    for value, fill in zip(base, panels, strict=True):
+        if value >= floor:
+            shares.append(0.0)
+        elif fill > 0:
+            shares.append((floor - value) / fill)
+        else:
+            shares.append(math.inf)
+    shares.sort(reverse=True)
+    return _quantile(shares, fraction)
+
+
+def room_balance(base, panels, light):
+    """Window share and stops over the preset, from two aligned linear luminance lists.
+
+    For fixed lighting (windowless rooms and evening presets), pass the lit picture
+    and None. A share of one keeps those lamps at their preset strengths.
+    """
+    target = LINEAR_TARGET[light.get("target", METER["target"])] / light["exposure"]
+    high = METER["high"] if "target" in light else DAY_STOPS
+
+    ordered = sorted(base)
+    bright = _quantile(ordered, METER["quantile"])
+    brightness = min(bright, ROOM_RANGE * _quantile(ordered, 0.5))
+    needed = target / 2 ** high
+    if panels is not None and brightness < needed:
+        bright_share = _panel_share(base, panels, needed, METER["quantile"])
+        middle_share = _panel_share(base, panels, needed / ROOM_RANGE, 0.5)
+        return min(1.0, max(bright_share, middle_share)), high
+
+    stops = math.log2(target / brightness) if brightness > 0 else high
+    share = 1.0 if panels is None else 0.0
+    return share, max(METER["low"], min(high, stops))
+
+
 def meter(values, exposure, target=METER["target"]):
     """Next exposure (stops) from the brightness of a small test picture.
 
     With ``target`` None only the burnt share is corrected, never the brightness."""
     ordered = sorted(values)
 
-    def at(quantile):
-        return ordered[min(len(ordered) - 1, int(len(ordered) * quantile))]
-
     peak, limit = ("out_peak", "out_limit") if target is None else ("peak", "limit")
-    over = (METER[limit] - at(METER[peak])) * METER["gain"]
-    step = min(0.0, over) if target is None else min(over, (target - at(METER["quantile"])) * METER["gain"])
+    over = (METER[limit] - _quantile(ordered, METER[peak])) * METER["gain"]
+    aim = 0.0 if target is None else (target - _quantile(ordered, METER["quantile"])) * METER["gain"]
+    step = min(over, aim)
     step = max(-METER["step"], min(METER["step"], step))
     return max(METER["low"], min(METER["high"], exposure + step))

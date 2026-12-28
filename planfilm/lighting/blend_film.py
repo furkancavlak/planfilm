@@ -7,6 +7,7 @@ replaces the sky, the sun and the exposure of each camera setup.
 import math
 import os
 import tempfile
+import types
 from pathlib import Path
 
 import bpy
@@ -48,6 +49,7 @@ class Film:
                 ]
                 self.lamps[obj.name] = max([obj.data.energy, *keyed])
         self.lit = None
+        self.added = None
 
 
 def _direction(bearing, elevation):
@@ -122,7 +124,7 @@ def sky(scene, light, side=1):
     scene.world = world
 
 
-def sun(scene, film, bearing, elevation, power, color):
+def sun(scene, film, bearing, elevation, power, color, angle):
     """One sun. Trees that would shade the house keep their leaves but lose the shadow."""
     towards = _direction(bearing or 0, elevation)
     lamp = None
@@ -138,7 +140,7 @@ def sun(scene, film, bearing, elevation, power, color):
     lamp.rotation_euler = (-towards).to_track_quat("-Z", "Y").to_euler()
     lamp.data.energy = 0 if bearing is None else power
     lamp.data.color = color
-    lamp.data.angle = math.radians(0.8)
+    lamp.data.angle = math.radians(angle)
     left, back, right, front = film.box
     points = [
         Vector((x, -y, z))
@@ -164,40 +166,148 @@ def sun(scene, film, bearing, elevation, power, color):
         )
 
 
-def _meter(scene, film, target):
-    """Set the exposure from small test pictures: rooms to ``target``, outside only down."""
+def _picture(scene, folder, filename):
+    scene.render.filepath = os.path.join(folder, filename)
+    bpy.ops.render.render(write_still=True)
+    image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+    try:
+        px = image.pixels[:]
+    finally:
+        bpy.data.images.remove(image)
+    return [
+        0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]
+        for k in range(0, len(px), 4)
+    ]
+
+
+def _windows(panels, share):
+    for lamp, energy in panels:
+        lamp.energy = energy * share
+
+
+def _room_meter(scene, folder, light, panels):
+    image = scene.render.image_settings
+    saved = image.file_format, image.color_mode, image.color_depth
+    scene.view_settings.exposure = 0.0
+    scene.cycles.film_exposure = 1.0
+    scene.cycles.use_denoising = True
+    try:
+        image.file_format = "OPEN_EXR"
+        image.color_depth = "32"
+        _windows(panels, 0.0)
+        base = _picture(scene, folder, "base.exr")
+        fill = None
+        if panels:
+            # Subtraction isolates the panels without counting emissive surfaces twice.
+            _windows(panels, 1.0)
+            full = _picture(scene, folder, "full.exr")
+            fill = [max(0.0, b - a) for a, b in zip(base, full, strict=True)]
+    finally:
+        image.file_format, image.color_mode, image.color_depth = saved
+
+    share, stops = settings.room_balance(base, fill, light)
+    _windows(panels, share)
+    scene.cycles.film_exposure = light["exposure"] * 2 ** stops
+    checked = _picture(scene, folder, "meter.png")
+    # A target of white leaves only the room's peak limit in play. Even a white
+    # window therefore costs at most (1 - limit) * gain stops.
+    correction = min(0.0, settings.meter(checked, 0.0, target=1.0))
+    return share, max(settings.METER["low"], stops + correction)
+
+
+def _meter(scene, light, room, panels):
+    """Rooms use up to three small pictures. Outside only the burnt share is corrected."""
     render, view = scene.render, scene.view_settings
     saved = render.resolution_percentage, render.filepath
-    stops, steps = 0.0, 3 if target else 2
-    with tempfile.TemporaryDirectory(prefix="planfilm-") as folder:
-        render.resolution_percentage = max(1, round(24000 / render.resolution_x))
-        render.filepath = os.path.join(folder, "meter.png")
-        for _ in range(steps):
-            view.exposure = stops
-            bpy.ops.render.render(write_still=True)
-            image = bpy.data.images.load(render.filepath, check_existing=False)
-            px = image.pixels[:]
-            bpy.data.images.remove(image)
-            light = [
-                0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]
-                for k in range(0, len(px), 4)
-            ]
-            stops = settings.meter(light, stops, target)
-    render.resolution_percentage, render.filepath = saved
-    film.exposure = stops
-    print(f"PlanFilm: pozlama {stops:.2f}", flush=True)
+    cycles = scene.cycles
+    exposure = cycles.film_exposure, view.exposure, cycles.use_denoising
+    try:
+        with tempfile.TemporaryDirectory(prefix="planfilm-") as folder:
+            render.resolution_percentage = max(1, round(24000 / render.resolution_x))
+            if room:
+                return _room_meter(scene, folder, light, panels)
+            stops = 0.0
+            for _ in range(2):
+                view.exposure = stops
+                stops = settings.meter(_picture(scene, folder, "meter.png"), stops, None)
+            return 1.0, stops
+    finally:
+        render.resolution_percentage, render.filepath = saved
+        cycles.film_exposure, view.exposure, cycles.use_denoising = exposure
+        _windows(panels, 1.0)
+
+
+def _add_window_panels(scene, film):
+    """Give every floor built without window panels its own, so that all rooms can be metered.
+
+    A tour has them only on the ground floor, and only when its plan names a time of day.
+    Outside setups keep the added ones off."""
+    film.added = set()
+    heights = [scene.objects[name].location.z for name in film.lamps if name.startswith("Window sky")]
+    from . import blend_rooms
+
+    preset = blend_rooms.LIGHT_PRESETS[(film.plan.get("look") or {}).get("light") or "day"]
+    group = bpy.data.collections.new("Film window panels")
+    scene.collection.children.link(group)
+    base = 0.0
+    for level in film.plan["floors"]:
+        if any(base <= z < base + level["height"] for z in heights):
+            base += level["height"]
+            continue
+        known = {obj.name for obj in group.objects}
+        blend_rooms.window_sky(types.SimpleNamespace(group=group), level, blend_rooms.SKY_FILL["skyline"])
+        for obj in group.objects:
+            if obj.name in known:
+                continue
+            obj.location.z += base
+            obj.data.color = preset.sky_color
+            film.lamps[obj.name] = obj.data.energy * preset.window_gain
+            film.added.add(obj.name)
+        base += level["height"]
+    bpy.context.view_layer.update()
+
+
+def _lamps(scene, film, light, room, window):
+    """Reset lamp strengths and collect the panels the meter can vary."""
+    if not room and film.lit == light["lamps"]:
+        return []
+    if film.added is None:
+        _add_window_panels(scene, film)
+    panels = []
+    for name, energy in film.lamps.items():
+        lamp = scene.objects[name].data
+        lamp.animation_data_clear()
+        lamp.energy = energy * light["lamps"]
+        if not room and name in film.added:
+            lamp.energy = 0.0
+        if not room or "target" in light:
+            continue
+        if name.startswith("Window sky"):
+            if window:
+                panels.append((lamp, lamp.energy))
+            else:
+                lamp.energy = 0.0
+        elif window and name.startswith("Softbox") and lamp.size > 0.5:
+            # The small Softboxes are the lights inside downlights and pendants.
+            lamp.energy = 0.0
+    # Room shares belong to one camera setup, even when the next preset is the same.
+    film.lit = None if room else light["lamps"]
+    return panels
 
 
 def _light(scene, film, setup, light, yaw):
     room = setup.room is not None and not setup.outside
     side = film.side
     view = scene.view_settings
-    view.look = "AgX - Medium High Contrast"
+    # Evening rooms are dark enough already; the stronger look would sink the furniture.
+    evening = "target" in light
+    view.look = "AgX - High Contrast" if room and not evening else "AgX - Medium High Contrast"
     if hasattr(view, "use_white_balance"):
         view.use_white_balance = room
         if room:
-            view.white_balance_temperature = 5600
-            view.white_balance_tint = 10
+            # Closer to the lamps in the evening, or the wood turns orange.
+            view.white_balance_temperature = 4000 if evening else 4800
+            view.white_balance_tint = 8
     if room:
         level = film.plan["floors"][setup.floor or 0]
         bearing = settings.room_sun(level, setup.room, yaw)
@@ -206,13 +316,13 @@ def _light(scene, film, setup, light, yaw):
         side = settings.sun_side(film.plan["floors"][0], (eye.x, -eye.y), yaw, lens, light, side)
         bearing = light["bearing"] if side > 0 else 360 - light["bearing"]
     sky(scene, light, side)
-    sun(scene, film, bearing if light["power"] else None, light["elevation"], light["power"], light["color"])
-    if setup.subject != "build" and film.lit != light["lamps"]:
-        for name, energy in film.lamps.items():
-            lamp = scene.objects[name].data
-            lamp.animation_data_clear()
-            lamp.energy = energy * light["lamps"]
-        film.lit = light["lamps"]
+    sun(
+        scene, film, bearing if light["power"] else None, light["elevation"], light["power"],
+        light["color"], 0.53 if room else 0.8,
+    )
+    if setup.subject == "build":
+        return []
+    return _lamps(scene, film, light, room, bearing is not None)
 
 
 def place(scene, film, setup, i):
@@ -225,13 +335,17 @@ def place(scene, film, setup, i):
     room = setup.room is not None and not setup.outside
     light = settings.scene_light(film.plan, room)
     if film.number != setup.number:
-        film.number = setup.number
+        film.number = None
         middle = setup.frames // 2
         film.show(scene, setup, middle)
         _clear_keys(scene, "cycles.film_exposure")
         scene.cycles.film_exposure = light["exposure"]
-        _light(scene, film, setup, light, -math.degrees(scene.camera.rotation_euler.z))
-        _meter(scene, film, light.get("target", settings.METER["target"]) if room else None)
+        panels = _light(scene, film, setup, light, -math.degrees(scene.camera.rotation_euler.z))
+        share, film.exposure = _meter(scene, light, room, panels)
+        _windows(panels, share)
+        film.number = setup.number
+        fill = f", pencere desteği %{100 * share:.1f}" if panels else ""
+        print(f"PlanFilm: pozlama {film.exposure:.2f}{fill}", flush=True)
     film.show(scene, setup, i)
-    scene.cycles.film_exposure = light["exposure"]
-    scene.view_settings.exposure = film.exposure
+    scene.cycles.film_exposure = light["exposure"] * 2 ** film.exposure if room else light["exposure"]
+    scene.view_settings.exposure = 0.0 if room else film.exposure
