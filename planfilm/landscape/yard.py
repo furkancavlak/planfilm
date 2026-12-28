@@ -15,6 +15,8 @@ import math
 
 from planfilm.furniture import placement
 
+from . import plot
+
 GROUND = -0.43
 PAVED = GROUND + 0.055  # top of the terraces
 WATER = -0.51
@@ -87,6 +89,11 @@ class Yard:
         if porch:
             self.steps = (porch[0] - 0.3, start, porch[2] + 0.6, STEPS)
         self.path = (x - (wide + 0.18) / 2, start + STEPS, wide + 0.18, max(self.front + 9.5, start + STEPS + 7) - start - STEPS)
+        self.ring = plot.corners(plan)
+        if self.ring:
+            end = plot.walk_end(self.ring, self.path[0], self.path[2], self.path[1])
+            if end is not None:
+                self.path = (*self.path[:3], end - self.path[1])
         self.zones = [zone for zone, _ in placement.zones(self.level)]
         self.pool = None
         self.paving = []
@@ -98,6 +105,24 @@ class Yard:
         rects = [*self.rooms, self.steps] if min(x1, x + w) - max(x0, x) > 0.7 else self.rooms
         return max((y + d for x, y, w, d in rects if x < x1 - 0.01 and x + w > x0 + 0.01), default=None)
 
+    def held(self, x0, x1, y0, y1):
+        """Whether this ground lies on the plot, clear of its wall. Without a plot all of it does."""
+        return not self.ring or x1 > x0 and y1 > y0 and plot.holds(
+            self.ring, plot.box(x0, y0, x1 - x0, y1 - y0), plot.THICK + plot.ROOM)
+
+    def across(self, x0, x1, y0, y1):
+        """The part of x0..x1 that fits on the plot from y0 to y1, cut at the end away from the door."""
+        step = 0.05 if x0 >= self.door else -0.05
+        while x1 - x0 > 0.5 and not self.held(x0, x1, y0, y1):
+            x0, x1 = (x0, x1 - step) if step > 0 else (x0 - step, x1)
+        return x0, x1
+
+    def deep(self, x0, x1, y0, y1):
+        """How far down from y0 the ground may go, at most to y1."""
+        while y1 > y0 and not self.held(x0, x1, y0, y1):
+            y1 -= 0.05
+        return max(y0, y1)
+
     def shape(self, item):
         return placement.corners(item)
 
@@ -106,6 +131,8 @@ class Yard:
         shape = self.shape(item)
         x0, y0, x1, y1 = placement.box(shape)
         if x0 < self.left - REACH - 0.6 or x1 > self.right + REACH + 0.6 or y1 > self.path[1] + self.path[3]:
+            return False
+        if self.ring and not plot.holds(self.ring, shape, plot.THICK + 0.05):
             return False
         solid = [(r, 0.1) for r in self.rooms] + [(self.steps, 0.02), (self.path, 0.02)]
         if self.pool and item["kind"] != "garden_float":
@@ -165,6 +192,9 @@ def _sides(yard, parts):
     """((x0, x1) of the pool's place, (x0, x1) of the table's place); None without room."""
     left = (yard.left - REACH, yard.path[0] - BESIDE)
     right = (yard.path[0] + yard.path[2] + BESIDE, yard.right + REACH)
+    if yard.ring:
+        # The paved places end where the plot does; on a short plot they are less deep.
+        left, right = (yard.across(*s, yard.front - 0.1, yard.front + 1.6) for s in (left, right))
     big, small = sorted((left, right), key=lambda s: s[0] - s[1])
     least, table = POOL[0] + 2 * COPING, TABLES[-1][0] + 1.6
     if big[1] - big[0] < least:
@@ -223,11 +253,29 @@ def _water(yard, parts, place):
     ends = max(a, x - 0.9), b if b - x - wide < 1.6 else x + wide + 0.9
     wall = yard.wall(*ends)
     wall = yard.front if wall is None else wall
-    edge = wall + TERRACE
+    edge = yard.deep(*ends, wall, wall + TERRACE)
     if "pool" in parts:
-        yard.pool = (x, edge + COPING, wide, deep)
+        yard.pool = _basin(yard, a, b, x, edge, wide, deep)
     _pave(yard, *ends, edge, "terrace")
     return ends, wall, edge
+
+
+def _basin(yard, a, b, x, edge, wide, deep):
+    """The water before the terrace, smaller where the plot is; None where it does not fit."""
+    if not yard.ring:
+        return x, edge + COPING, wide, deep
+    for d in (deep, 2.8, 2.4):
+        w = wide
+        while w >= POOL[0]:
+            usual = x + (wide - w) / 2
+            for left in [usual, *_near(usual, a + COPING, b - COPING - w, 0.2)]:
+                water = placement.rect(left - 1, edge + COPING - 1, left + w + 1, edge + COPING + d + 1)
+                if any(placement.depth(water, placement.rect(u, v, u + p, v + q)) > 0 for u, v, p, q in yard.rooms):
+                    continue  # a metre of ground stays between the water and the house
+                if yard.held(left - COPING, left + w + COPING, edge, edge + d + 2 * COPING):
+                    return left, edge + COPING, w, d
+            w -= 0.4
+    return None
 
 
 def _rest(yard, parts, ends, wall, edge):
@@ -291,9 +339,11 @@ def _table(yard, parts, place):
         b = min(b, a + PERGOLA)
     wall = yard.wall(a, b)
     wall = yard.front if wall is None else wall
-    edge = wall + DINING
+    edge = yard.deep(a, b, wall, wall + DINING)
+    if edge - wall < 2.6:
+        return None, None  # no room for a table and its chairs before the wall of the plot
     _pave(yard, a, b, edge, "dining")
-    roof = (a, wall, b - a, DINING)
+    roof = (a, wall, b - a, edge - wall)
     pergola = _pergola(yard, roof) if "pergola" in parts else None
     c, d = a, b
     if "oven" in parts and b - a > 4.4:
@@ -400,6 +450,20 @@ def _palm_fits(yard, place):
     return yard.free(yard.item("garden_palm", x, y, size=(0.5, 0.5, tall), z=GROUND), 0.1) and not _paved(yard, x, y)
 
 
+def _on_plot(yard, beds):
+    """The beds, shortened to the plot; one that no longer looks like a bed is left out."""
+    out = []
+    for x, y, w, d in beds:
+        if w > d:
+            while w > 0.8 and not yard.held(x, x + w, y, y + d):
+                x, w = x + 0.05, w - 0.1
+        else:
+            d = yard.deep(x, x + w, y, y + d) - y
+        if yard.held(x, x + w, y, y + d) and max(w, d) > 0.8:
+            out.append([x, y, w, d])
+    return out
+
+
 def _plants(yard, parts, roof):
     """(beds, palms, boxes): flower strips, palm trees and the boxes under the front windows."""
     beds, palms, boxes = [], [], []
@@ -418,7 +482,7 @@ def _plants(yard, parts, roof):
         if roof:
             outer = roof[0] + roof[2] + 0.2 if roof[0] > yard.door else roof[0] - 0.95
             beds.append([outer, roof[1] + 0.4, 0.75, roof[3] - 0.6])
-        beds = [[round(v, 4) for v in b] for b in beds]
+        beds = [[round(v, 4) for v in b] for b in _on_plot(yard, beds)]
         for o in placement.openings(yard.level):
             if o.kind == "window" and o.flat and 0.5 < o.sill < 1.4 and yard.wall(o.low, o.high) <= o.line + o.thick / 2 + 0.05:
                 boxes.append([round(v, 4) for v in ((o.low + o.high) / 2, o.line + o.thick / 2, o.high - o.low + 0.1, o.sill)])
@@ -532,8 +596,9 @@ def looks_out(level):
     return out
 
 
-def hedge(level, rng):
-    """(x, y, radius, light) of the bushes at the sides and behind, none where one looks or walks out."""
+def hedge(level, rng, ring=None):
+    """(x, y, radius, light) of the bushes at the sides and behind, none where one looks or walks
+    out, nor beyond the wall of the plot ``ring``."""
     rooms = [r["rect"] for r in level["rooms"]]
     x0, y0 = min(r[0] for r in rooms), min(r[1] for r in rooms)
     x1, y1 = max(r[0] + r[2] for r in rooms), max(r[1] + r[3] for r in rooms)
@@ -542,6 +607,8 @@ def hedge(level, rng):
         for j in range(math.ceil((y1 - 2.4 - y0 + 3.1) / 0.91)):
             out.append((x + rng.uniform(-0.38, 0.38), y0 - 3.1 + j * 0.91, rng.uniform(0.74, 1.18), j % 2 == 0))
     views = looks_out(level)
+    if ring:
+        out = [p for p in out if plot.room(ring, p[0], p[1]) > plot.THICK + 0.7 * p[2]]
     return [p for p in out if not any(a - p[2] < p[0] < c + p[2] and b - p[2] < p[1] < d + p[2] for a, b, c, d in views)]
 
 
@@ -565,6 +632,14 @@ def faults(plan, yard, eyes=()):
     def hits(shape, r, room=0.0):
         return placement.depth(shape, placement.rect(r[0] - room, r[1] - room, r[0] + r[2] + room, r[1] + r[3] + room)) > 0.01
 
+    ring = plot.corners(plan)
+    if ring:
+        ground = [*((p["name"], placement.rect(p["rect"][0], p["rect"][1], p["rect"][0] + p["rect"][2], p["rect"][1] + p["rect"][3])) for p in yard["paving"]),
+                  *(("bed", placement.rect(x, y, x + w, y + d)) for x, y, w, d in yard["beds"]), *((i["kind"], s) for i, s in shapes)]
+        if yard["pool"]:
+            x, y, w, d = yard["pool"]
+            ground.append(("havuz", placement.rect(x - COPING, y - COPING, x + w + COPING, y + d + COPING)))
+        out += [("plot", f"{name} arsa duvarının üstünde") for name, shape in ground if not plot.holds(ring, shape, plot.THICK)]
     if yard["pool"]:
         x, y, w, d = yard["pool"]
         basin = placement.rect(x, y, x + w, y + d)

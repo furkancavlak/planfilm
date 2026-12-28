@@ -21,7 +21,7 @@ from planfilm.building.showcase import (
     floor_end,
 )
 from planfilm.building.showcase import walls_end as storey_walls_end
-from planfilm.landscape import explore_site
+from planfilm.landscape import explore_site, plot
 from planfilm.landscape.blend import blend_estate, blend_landscape, blend_yard
 from planfilm.shared.rects import subtract
 
@@ -264,6 +264,18 @@ def _grow_in(trees, start, end):
             _key(tree, "scale", whole * max(0.001, _ease(t, first - 1, end)), t)
 
 
+def _raise(objects, start, end):
+    """The wall of the plot comes up out of the ground. It shares its stone with the house,
+    so its material cannot be faded."""
+    for obj in objects:
+        x, y, foot = obj.location
+        _show(obj, start)
+        for t in range(start, end + 1):
+            u = max(0.001, _ease(t, start - 1, end))
+            _key(obj, "scale", (1, 1, u), t)
+            _key(obj, "location", (x, y, plot.GROUND + (foot - plot.GROUND) * u), t)
+
+
 def _fade_in(objects, start, end):
     """Fade the objects' materials in from transparent; fully opaque, as before, after end."""
     for obj in objects:
@@ -301,9 +313,18 @@ def _plot(model, levels):
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
     w, d = max(xs) - min(xs), max(ys) - min(ys)
     z = blend_estate.LAWN_Z
+    ring = plot.corners(model.plan)
+
+    def margin(usual):
+        """The patch ends before the wall of the plot."""
+        while ring and usual > 0 and not plot.holds(ring, plot.box(min(xs) - usual, min(ys) - usual, w + 2 * usual, d + 2 * usual), plot.THICK):
+            usual -= 0.1
+        return 2 * max(usual, 0.0)
+
+    earth, gravel = margin(2.1), margin(0.8)
     pieces = [
-        model.box(cx, -cy, z - 0.02, w + 4.2, d + 4.2, 0.03, "plot_earth", 0.0),
-        model.box(cx, -cy, z - 0.02, w + 1.6, d + 1.6, 0.036, "plot_gravel", 0.0),
+        model.box(cx, -cy, z - 0.02, w + earth, d + earth, 0.03, "plot_earth", 0.0),
+        model.box(cx, -cy, z - 0.02, w + gravel, d + gravel, 0.036, "plot_gravel", 0.0),
     ]
     a, b = ROOF_END + 1, GARDEN_END - 44
     for obj in pieces:
@@ -341,7 +362,8 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         root = scene.objects.get("Forest reveal")
         if root is not None:
             # They come while the paper dissolves, instead of popping up over it.
-            woods, end = root.children_recursive, PLAN_END + PLOT_DISSOLVE
+            woods, end = [o for o in root.children_recursive if "wall" not in o], PLAN_END + PLOT_DISSOLVE
+            _raise([o for o in root.children_recursive if "wall" in o], PLAN_END + 1, end)
             _fade_in([o for o in woods if "tree" not in o], PLAN_END + 1, end)
             _grow_in([o for o in woods if "tree" in o], PLAN_END + 1, end)
         _plot(model, levels)

@@ -6,7 +6,7 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
-from . import blend_crown
+from . import blend_crown, plot
 from .blend_woodland import needles, specimen
 from .environments import CROWNS, GARDENS, environment, outside, tones
 from .tree_form import Habit
@@ -220,6 +220,9 @@ def grove(model, site):
             spread *= garden.spread
         if getattr(model, "film", False):
             x, y = outside((x, y), site.bounds, CROWNS[shape][0] * height)
+        ring = plot.corners(model.plan)
+        if ring and plot.room(ring, x, y) < plot.THICK + 0.3:
+            continue  # no room for this tree between the house and the wall of the plot
         model.collection(f"Grove {index:02d} | {name}")
         root = bpy.data.objects.new(name, None)
         model.group.objects.link(root)

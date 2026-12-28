@@ -3,6 +3,8 @@
 import math
 import random
 
+APRON = 12  # the ground stays level this far before the house
+
 
 def bounds(levels):
     rooms = [r["rect"] for level in levels for r in level["rooms"]]
@@ -18,7 +20,7 @@ def rise(site, x, y):
     """Keep the garden level. Raise a forest floor and a distant asymmetric ridgeline."""
     left, rear, right, front = site
     u, v = x - (left + right) / 2, y - (rear + front) / 2
-    d = math.hypot(max(0, left - x, x - right), max(0, rear - y, y - front - 12))
+    d = math.hypot(max(0, left - x, x - right), max(0, rear - y, y - front - APRON))
     if d <= 2.5:
         return 0.0
     waves = (

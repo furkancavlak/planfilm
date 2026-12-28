@@ -5,7 +5,7 @@ import math
 import bpy
 from mathutils import Matrix
 
-from . import blend_meadow, site_layout
+from . import blend_meadow, blend_plot, plot, site_layout
 from .blend_estate import LAWN_Z, _turf
 from .blend_woodland import choose, prototypes
 from .environments import GARDENS, environment, woodland
@@ -38,7 +38,7 @@ def window_view(model, levels, floor):
 
 def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     """Place linked tree meshes once. Their shadows, silhouettes and reflections agree."""
-    site = site_layout.bounds(levels)
+    site = plot.ground(model.plan, levels)
     key = environment(model)
     slope = GARDENS[key].slope
     model.collection("13 | Spring woodland" if key == "avlu" else f"13 | {GARDENS[key].name}")
@@ -54,9 +54,11 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     if model.film:
         for grass in blend_meadow.field(model, site, slope, LAWN_Z):
             grass.parent = root
+    for piece in blend_plot.wall(model, levels, reveal is None):
+        piece.parent = root
     models = prototypes(model)
     used = set()
-    for number, (x, y, h, width, yaw, species) in enumerate(woodland(key, site_layout.planting(site))):
+    for number, (x, y, h, width, yaw, species) in enumerate(woodland(key, plot.woods(model.plan, levels))):
         z = LAWN_Z + slope * site_layout.rise(site, x, y) - 0.21
         for source in choose(models[species], number, h):
             obj = source

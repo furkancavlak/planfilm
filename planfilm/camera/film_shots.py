@@ -12,7 +12,7 @@ import math
 
 from planfilm import film_style
 from planfilm.building import staging
-from planfilm.landscape import environments, explore_site, site_layout
+from planfilm.landscape import environments, explore_site, plot, site_layout
 from planfilm.landscape import yard as yards
 
 from . import cinematography, edit, tour
@@ -129,7 +129,7 @@ def framed(site, bearing, elevation, lens, fill, drop=0.0, near=()):
         middle = (s[2] + WHOLE) * 0.4 if near else (s[2] + s[3]) / 2 + drop
         target[2] += middle * ASPECT * 18 / lens * high
     eye = tuple(t + d * high for t, d in zip(target, away))
-    ground = LAWN + site_layout.rise(site.site, eye[0], eye[1])
+    ground = LAWN + site_layout.rise(site.ground, eye[0], eye[1])
     return (eye[0], eye[1], max(eye[2], ground + 1.5)), tuple(target)
 
 
@@ -139,7 +139,7 @@ def open_ground(site, eye, target):
         u = i / 20
         x, y = eye[0] + (target[0] - eye[0]) * u, eye[1] + (target[1] - eye[1]) * u
         z = eye[2] + (0.3 - eye[2]) * u
-        if z < LAWN + site_layout.rise(site.site, x, y) + 0.15:
+        if z < LAWN + site_layout.rise(site.ground, x, y) + 0.15:
             return False
     return True
 
@@ -510,7 +510,10 @@ def tree_place(plan, cuts, usual=None):
     laid = plan.get("yard")
     used = [*yards.taken(laid), *laid["beds"], *([x - 1, y - 1, 2, 2] for x, y, _ in laid["palms"])] if laid else []
     best = None
+    ring = plot.corners(plan)
     for place in [usual, *places]:
+        if ring and plot.room(ring, *place) < plot.THICK + 0.3:
+            continue
         if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
             continue  # its branches would come through the wall
         if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:

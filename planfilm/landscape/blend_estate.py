@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import transmission
 
-from . import blend_crown, blend_meadow, explore_site
+from . import blend_crown, blend_meadow, explore_site, plot
 from .environments import GARDENS, borders, environment, outside, paving, tones
 
 LAWN_Z = -0.43
@@ -104,6 +104,8 @@ def _site_palette(model):
 
 
 def _bollard(model, x, y):
+    if not _on_plot(model, x, y):
+        return
     if environment(model) == "japon":
         # The wider cap still sits outside the path, 19 cm from its edge.
         for z, width, height in (
@@ -134,11 +136,18 @@ def _bollard(model, x, y):
     model.group.objects.link(obj)
 
 
+def _on_plot(model, x, y, gap=0.25):
+    """Whether something small may stand there: anywhere, or on the plan's own plot."""
+    ring = plot.corners(model.plan)
+    return not ring or plot.room(ring, x, y) > plot.THICK + gap
+
+
 class Planting:
     """Batch tapered twigs and folded leaf silhouettes by material."""
 
-    def __init__(self, rng, density=1.0, house=()):
+    def __init__(self, rng, density=1.0, house=(), ring=None):
         self.rng = rng
+        self.ring = ring  # outline of the plot; nothing is planted on or beyond its wall
         self.house = house  # room rects no twig or leaf may reach into
         self.density = density
         self.selection = random.Random(981)
@@ -210,6 +219,8 @@ class Planting:
             )
 
     def shrub(self, x, y, radius, material):
+        if self.ring and plot.room(self.ring, x, y) < plot.THICK + 0.8 * radius:
+            return
         if self.density < 1 and self.selection.random() >= self.density:
             return
         self.roots.append((x, y, radius))
@@ -329,7 +340,7 @@ def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_s
         y = rng.uniform(front + 0.07, path_end - 0.04)
         if abs(x - path_x) < path_width / 2 + 0.02:
             continue
-        if pond and pond[0] < x < pond[1] and 0.83 < y - front < 4.11:
+        if pond and pond[0] < x < pond[1] and 0.83 < y - front < 4.11 or not _on_plot(model, x, y, 0.02):
             continue
         height = rng.uniform(0.016, 0.042) * max(1.0, cover * cover)
         for i in range(4):
@@ -503,6 +514,8 @@ def _approach(model, planting, rng, site, path_start):
             r *= 1.43
         x = path_x + path_width / 2 + px
         y = front + py
+        if not _on_plot(model, x, y, 1.2 * r):
+            continue
         boulder = model.round(
             x,
             -y,
@@ -549,6 +562,8 @@ def _borders(model, key, site):
         faces.extend(((i, i + 1, i + 2), (i + 2, i + 3, i)))
 
     for x, y in borders(key, site):
+        if not _on_plot(model, x, y, 0.4):
+            continue
         if key == "modern":
             model.box(x, -y, LAWN_Z, 0.83, 1.54, 0.2, "estate_metal", 0.017)
             model.box(x, -y, LAWN_Z + 0.16, 0.79, 1.48, 0.46, "estate_shrub", 0.085)
@@ -609,7 +624,7 @@ def _planned(model, planting, rng, site, yard, levels, before):
     blend_yard.build(model, yard)
     grove(model, site)
     model.collection("09 | Perennial borders")
-    for x, y, radius, light in ground.hedge(levels[0], rng):
+    for x, y, radius, light in ground.hedge(levels[0], rng, plot.corners(model.plan)):
         planting.shrub(x, y, radius, "estate_sage" if light else "estate_shrub")
     planting.build(model)
     _beds(model, rng, planting.roots)
@@ -638,7 +653,8 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     garden = GARDENS[key]
     before = set(bpy.data.objects)
     indoors = [r["rect"] for r in levels[0]["rooms"] if r["kind"] != "terrace"]
-    planting = Planting(rng, garden.shrubs, indoors)
+    ring = plot.corners(model.plan)
+    planting = Planting(rng, garden.shrubs, indoors, ring)
     _site_palette(model)
     if key == "koru":
         _material(model, "boardwalk", (0.11, 0.051, 0.018), (0.43, 0.22, 0.071), 8)
@@ -674,6 +690,8 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
 
     path_start = step_start + 2 * step_run
     path_end = max(front + 9.5, path_start + 7)
+    if ring:
+        path_end = plot.walk_end(ring, path_x - path_width / 2, path_width, path_start) or path_end
     model.box(
         path_x,
         -(path_start + path_end) / 2,
@@ -695,16 +713,17 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
             "boardwalk" if key == "koru" else "estate_stone",
             0.006,
         )
-    model.box(
-        (min_x + max_x) / 2,
-        -(path_end + 1.24),
-        LAWN_Z - 0.014,
-        max_x - min_x + 18,
-        2.48,
-        0.046,
-        "estate_paver",
-        0.005,
-    )
+    if not ring:  # the lane; a plot has its wall there
+        model.box(
+            (min_x + max_x) / 2,
+            -(path_end + 1.24),
+            LAWN_Z - 0.014,
+            max_x - min_x + 18,
+            2.48,
+            0.046,
+            "estate_paver",
+            0.005,
+        )
 
     grass_positions, blooms, pond = _approach(model, planting, rng, site, path_start)
     from .blend_grove import grove
@@ -743,6 +762,8 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
                 rng.uniform(0.74, 1.18),
                 "estate_shrub" if j % 2 else "estate_sage",
             )
+    if ring:
+        grass_positions, blooms = ([p for p in points if _on_plot(model, *p)] for points in (grass_positions, blooms))
     planting.build(model)
     if key != "avlu" and garden.grass < 1:
         pick = random.Random(502)

@@ -193,7 +193,7 @@ def lawn(model, levels, objects, level_z, taken=()):
     """Mown grass over the level garden, up to the edges of what was built there.
 
     ``taken`` are further rectangles without grass."""
-    from . import site_layout
+    from . import plot, site_layout
 
     cover = GARDENS[environment(model)].grass
     if not cover:
@@ -202,13 +202,16 @@ def lawn(model, levels, objects, level_z, taken=()):
     look = dict(height=(0.035, 0.085), lean=0.7, width=(0.0016, 0.0032))
     sources = [_tuft("lawn", mat, 100 + q, meadow.PATCH, 640, **look) for q in range(meadow.KINDS)]
     sources += [_tuft("lawn edge", mat, 200 + q, meadow.PATCH / 2, 160, **look) for q in range(meadow.KINDS)]
-    places = meadow.lawn(site_layout.bounds(levels), _clear(levels, objects, level_z, taken), min(1.0, cover * 1.3))
+    places = meadow.lawn(
+        site_layout.bounds(levels), _clear(levels, objects, level_z, taken), min(1.0, cover * 1.3), plot.corners(model.plan))
     return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
 
 
 def field(model, site, slope, level_z):
     """Long grass and field flowers on the rising ground around the garden."""
-    garden = GARDENS[environment(model)]
+    from . import plot
+
+    garden, ring = GARDENS[environment(model)], plot.corners(model.plan)
     if not garden.grass:
         return []
     mat = _material(model, "meadow_tall", _shades(model, False))
@@ -219,9 +222,9 @@ def field(model, site, slope, level_z):
     def height(x, y):
         return meadow.ground(site, slope, x, y, level_z)
 
-    made = [scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass), height, mat)]
+    made = [scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass, ring), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
-    made.append(scatter(model, "Meadow | flowers", heads, meadow.flowers(site, garden.grass), height, pale))
+    made.append(scatter(model, "Meadow | flowers", heads, meadow.flowers(site, garden.grass, ring), height, pale))
     return [obj for obj in made if obj]

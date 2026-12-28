@@ -4,6 +4,7 @@ __all__ = [
     "doors",  # which way each door turns
     "facades",  # the four facades and their parts
     "footprint",  # outline of a storey
+    "laying",  # how facing stones are laid on a wall
     "roofs",  # roof surfaces over an outline
     "showcase",  # the clock of the building scene, in frames
     "staging",  # the staged opening: brick by brick, plaster, roof
