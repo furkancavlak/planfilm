@@ -94,6 +94,12 @@ class Yard:
             end = plot.walk_end(self.ring, self.path[0], self.path[2], self.path[1])
             if end is not None:
                 self.path = (*self.path[:3], end - self.path[1])
+        # Steps to a lower or higher street, with the low walls beside them.
+        steps = plot.stairs(plan, self.path[0], self.path[2], self.path[1])
+        self.stairs = None
+        if steps and steps["fits"]:
+            x, y, w, d = steps["rect"]
+            self.stairs = (x - plot.CHEEK, y, w + 2 * plot.CHEEK, d)
         self.zones = [zone for zone, _ in placement.zones(self.level)]
         self.pool = None
         self.paving = []
@@ -135,6 +141,8 @@ class Yard:
         if self.ring and not plot.holds(self.ring, shape, plot.THICK + 0.05):
             return False
         solid = [(r, 0.1) for r in self.rooms] + [(self.steps, 0.02), (self.path, 0.02)]
+        if self.stairs:
+            solid.append((self.stairs, 0.02))
         if self.pool and item["kind"] != "garden_float":
             x, y, w, d = self.pool
             solid.append(((x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING), -0.12))
@@ -572,6 +580,7 @@ def lay(plan, records):
     return {
         "pool": [round(v, 4) for v in yard.pool] if yard.pool else None,
         "path": [round(v, 4) for v in yard.path], "steps": [round(v, 4) for v in yard.steps],
+        **({"stairs": [round(v, 4) for v in yard.stairs]} if yard.stairs else {}),
         "paving": yard.paving, "pergola": pergola, "items": yard.items, "beds": beds, "palms": palms,
         "boxes": boxes, "strings": _strings(yard, parts, ends, wall, roof, pergola),
         "vines": _vines(yard, parts, pergola, wall),
@@ -612,9 +621,15 @@ def hedge(level, rng, ring=None):
     return [p for p in out if not any(a - p[2] < p[0] < c + p[2] and b - p[2] < p[1] < d + p[2] for a, b, c, d in views)]
 
 
+def level_walk(yard):
+    """[x, y, w, d] of the walk up to the steps that lead to a lower or higher street."""
+    x, y, w, d = yard["path"]
+    return [x, y, w, yard["stairs"][1] - y] if yard.get("stairs") else [x, y, w, d]
+
+
 def taken(yard):
     """[x, y, w, d] of the ground the garden uses: nothing else is planted there."""
-    out = [p["rect"] for p in yard["paving"]] + [yard["path"], yard["steps"]]
+    out = [p["rect"] for p in yard["paving"]] + [yard["path"], yard["steps"], *([yard["stairs"]] if yard.get("stairs") else [])]
     if yard["pool"]:
         x, y, w, d = yard["pool"]
         out.append([x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING])
@@ -655,7 +670,7 @@ def faults(plan, yard, eyes=()):
             out.append(("house", f"{name} duvarın içinde"))
         if any(placement.depth(shape, z) > 0.01 for z in zones):
             out.append(("door", f"{name} kapının önünde"))
-        if hits(shape, yard["path"]) or hits(shape, yard["steps"]):
+        if hits(shape, yard["path"]) or hits(shape, yard["steps"]) or yard.get("stairs") and hits(shape, yard["stairs"]):
             out.append(("path", f"{name} yolun üstünde"))
         if yard["pool"]:
             x, y, w, d = yard["pool"]

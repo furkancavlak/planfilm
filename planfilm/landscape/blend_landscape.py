@@ -11,7 +11,7 @@ from .blend_woodland import choose, prototypes
 from .environments import GARDENS, environment, woodland
 
 
-def _landform(model, site, slope):
+def _landform(model, site, slope, land=None):
     x1, y1, x2, y2 = site
     width, depth = x2 - x1 + 154, y2 - y1 + 168
     nx, ny = min(220, math.ceil(width)), min(220, math.ceil(depth))
@@ -19,10 +19,19 @@ def _landform(model, site, slope):
     for j in range(ny + 1):
         for i in range(nx + 1):
             x, y = x1 - 77 + i * width / nx, y1 - 77 + j * depth / ny
+            if land:
+                points.append((x, y))
+                continue
             points.append((x, -y, LAWN_Z - 0.034 + slope * site_layout.rise(site, x, y)))
             if i and j:
                 k = len(points) - 1
                 faces.append((k, k - nx - 1, k - nx - 2, k - 1))
+    if land:
+        # A sloping plot: the land is cut along its wall, and the garden inside stays level.
+        steps = plot.walk_stairs(model.plan)
+        points, faces = blend_plot.surface(
+            blend_plot.middle(plot.corners(model.plan)), points, [steps["rect"]] if steps and steps["rise"] < 0 else [],
+            lambda x, y: LAWN_Z - 0.034 + land(x, y) + slope * site_layout.rise(site, x, y), LAWN_Z - 0.034)
     return model.mesh(
         points, faces, "Woodland floor", Matrix.Identity(4), "estate_lawn", smooth=True
     )
@@ -45,21 +54,22 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     model.datum = Matrix.Identity(4)
     root = bpy.data.objects.new("Window landscape" if reveal is None else "Forest reveal", None)
     model.group.objects.link(root)
-    floor = _landform(model, site, slope)
+    land = plot.land(model.plan) if model.film else None
+    floor = _landform(model, site, slope, land)
     floor.parent = root
     if model.film and model.plan.get("yard"):
         from .blend_yard import dig
 
         dig(model.plan["yard"], floor)
     if model.film:
-        for grass in blend_meadow.field(model, site, slope, LAWN_Z):
+        for grass in blend_meadow.field(model, site, slope, LAWN_Z, land):
             grass.parent = root
     for piece in blend_plot.wall(model, levels, reveal is None):
         piece.parent = root
     models = prototypes(model)
     used = set()
     for number, (x, y, h, width, yaw, species) in enumerate(woodland(key, plot.woods(model.plan, levels))):
-        z = LAWN_Z + slope * site_layout.rise(site, x, y) - 0.21
+        z = LAWN_Z + slope * site_layout.rise(site, x, y) - 0.21 + (land(x, y) if land else 0.0)
         for source in choose(models[species], number, h):
             obj = source
             if source in used:

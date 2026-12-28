@@ -2,7 +2,8 @@ import {t} from './lang.js'
 import {draw,bbox,fmt,decimal,typed} from './plan.js'
 // The plot under the house (the plan's site.plot). A file is read by the local server and comes
 // back as a shape in metres round its own middle; no map coordinate reaches this page. All
-// points are plan metres: x to the right, y down the sheet.
+// points are plan metres: x to the right, y down the sheet. Heights may be a surveyor's own;
+// the plan only gets how far each corner lies above or below the garden.
 
 // ---------------------------------------------------------------- shapes, without a page
 const NORMALS=[[0,1],[1,0],[0,-1],[-1,0]] // outward normal of the front, as in shared/orient.py
@@ -96,19 +97,23 @@ const shown=(v,digits=2)=>fmt(Math.round(v*10**digits)/10**digits)
 const HEIGHT=1.2
 export function plotState(site,level,front=0){
   const own=site?.plot,state={front,level,rects:level.rooms.length?level.rooms.map(r=>r.rect):[bbox(level)],wall:own?.wall??HEIGHT,
-    ring:null,base:null,side:0,turn:0,outlines:null,form:{},busy:false,error:'',changed:false}
+    ring:null,base:null,side:0,turn:0,heights:[],ground:0,outlines:null,form:{},busy:false,error:'',changed:false}
   if(own){
     const at=middle(own.corners)
     state.base=move(own.corners,at.map(v=>-v))
     state.ring=own.corners.map(p=>[...p])
+    state.heights=own.heights?[...own.heights]:[]
     const turns=state.base.map((_,i)=>facing(state.base,i,front))
     state.side=turns.reduce((best,v,i)=>Math.abs(v)<Math.abs(turns[best])?i:best,0)
     state.turn=-turns[state.side]
   }
   return state
 }
-export function take(state,ring,side){
+export function take(state,ring,side,heights){
   state.base=ring
+  state.heights=heights?[...heights]:[]
+  // Until the owner says how high the garden lies, it takes as much ground as it gives.
+  state.ground=heights?Math.round(heights.reduce((a,b)=>a+b)/heights.length*10)/10:0
   // The longest side is the first guess for the street of an outline from a file.
   state.side=side??lengths(ring).reduce((best,v,i,all)=>v>all[best]?i:best,0)
   state.turn=0;state.ring=null;state.changed=true
@@ -134,7 +139,17 @@ function roomy(ring,rects,usual){
   }
   return best
 }
-export const plotSite=state=>state.ring&&{corners:state.ring.map(p=>p.map(v=>Math.round(v*1000)/1000)),wall:state.wall}
+// Heights of the corners above the garden, null while one is missing or on level land.
+export function slope(state){
+  const own=state.ring?.map((_,i)=>state.heights[i])||[]
+  if(!own.length||!own.every(Number.isFinite))return null
+  const by=own.map(v=>Math.round((v-state.ground)*100)/100+0)
+  return by.some(v=>v)?by:null
+}
+// Some corners have a height and others do not.
+export const partly=state=>!!state.ring&&state.heights.some(Number.isFinite)&&!state.ring.every((_,i)=>Number.isFinite(state.heights[i]))
+export const plotSite=state=>state.ring&&{corners:state.ring.map(p=>p.map(v=>Math.round(v*1000)/1000)),wall:state.wall,
+  ...(slope(state)&&{heights:slope(state)})}
 export function plotText(state){
   if(!state.ring)return t('design.plot.none')
   return !holds(state.ring,state.rects)?t('design.plot.over'):t('design.plot.fits',{area:shown(Math.abs(area(state.ring)),0)})
@@ -186,7 +201,7 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
       if(picked.size>10e6)throw new Error(t('design.plot.large'))
       const read=await upload(picked,unit)
       Object.assign(state,{outlines:read.outlines,more:read.more,unit:read.unit,file:picked})
-      take(state,read.outlines[0].corners)
+      take(state,read.outlines[0].corners,undefined,read.outlines[0].heights)
     }catch(e){state.error=e.message}
     state.busy=false
     if(box.isConnected)again(focus)
@@ -209,7 +224,7 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
   }
   if(state.outlines?.length>1)source.append(choice('outline',t('design.plot.outline'),
     state.outlines.map((o,i)=>i+1+' · '+shown(o.area,0)+' m²'+(o.layer?' · '+o.layer:'')),state.outlines.findIndex(o=>o.corners===state.base),
-    i=>act(()=>take(state,state.outlines[i].corners),'plot-outline')))
+    i=>act(()=>take(state,state.outlines[i].corners,undefined,state.outlines[i].heights),'plot-outline')))
   if(state.outlines&&state.more)source.append(make('p',t('design.plot.more',{count:state.outlines.length,more:state.more})))
   const measured=make('details'),grid=make('div',null,'plot-fields')
   measured.open=!!state.open
@@ -264,7 +279,22 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
         if(v===0||v>=.3&&v<=3)edit(()=>{state.wall=v})
       }),
       button(t('design.plot.remove'),()=>act(()=>{state.ring=state.base=state.outlines=null},'plot-file')))
-    parts.push(holder,where)
+    const relief=make('div',null,'plot-source'),land=make('details'),steps=make('div',null,'plot-fields'),lack=make('p',t('design.plot.heights.partly'),'danger')
+    land.open=state.slope??state.heights.length>0
+    land.ontoggle=()=>{if(state.slope!==land.open){state.slope=land.open;paint()}}
+    relief.append(land)
+    land.append(make('summary',t('design.plot.slope')),make('p',t('design.plot.slope.help')),steps,lack)
+    steps.append(field('ground',t('design.plot.ground'),()=>typed(state.ground),v=>{
+      if(Number.isFinite(v)&&Math.abs(v)<10000)edit(()=>{state.ground=v})
+    }))
+    state.ring.forEach((_,i)=>steps.append(field('height-'+i,t('design.plot.corner',{number:i+1}),
+      ()=>Number.isFinite(state.heights[i])?typed(state.heights[i]):'',(v,text)=>{
+        if(!text.trim())edit(()=>{state.heights[i]=null})
+        else if(Number.isFinite(v)&&Math.abs(v)<10000)edit(()=>{state.heights[i]=v})
+      })))
+    const miss=()=>{lack.hidden=!partly(state)}
+    miss();fresh.push(miss)
+    parts.push(holder,where,relief)
     fresh.push(paint)
     box.replaceChildren(...parts,make('p',t('design.plot.note'),'garden-note'))
     return paint()
@@ -294,6 +324,11 @@ function map(svg,state,done,disabled){
     const mx=(u+m)/2,my=(v+n)/2,out=Math.hypot(mx-cx,my-cy)||1
     add('text',{x:mx+(mx-cx)/out*(street?60:44),y:my+(my-cy)/out*22,'text-anchor':'middle','dominant-baseline':'middle'},
       shown(long[i])+' m'+(street?' · '+t('design.plot.street'):''))
+  })
+  // The numbers the heights are typed by.
+  if(state.slope??state.heights.length>0)state.ring.forEach((p,i)=>{
+    const [u,v]=at(p),out=Math.hypot(u-cx,v-cy)||1
+    add('text',{x:u+(u-cx)/out*26,y:v+(v-cy)/out*20,class:'plot-corner','text-anchor':'middle','dominant-baseline':'middle'},String(i+1))
   })
   svg.append(layer)
   svg.onpointerdown=e=>{

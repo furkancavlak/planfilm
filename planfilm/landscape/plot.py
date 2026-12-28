@@ -1,9 +1,11 @@
 """The plot the house stands on: its outline, the wall round it and what fits inside.
 
 Pure data, no Blender. The plan's optional ``site.plot`` is ``{"corners": [[x, y], ...],
-"wall": 1.2}``: the outline in plan metres, the same coordinates as the rooms, in either
-direction, and the height of the boundary wall (0 for none). No address, plot number or map
-coordinate belongs there. A plan without it keeps the open garden.
+"wall": 1.2, "heights": [0.4, ...]}``: the outline in plan metres, the same coordinates as the
+rooms, in either direction, the height of the boundary wall (0 for none) and, on a slope, how
+far the natural land at each corner lies above the garden (negative below it). The garden itself
+stays level. No address, plot number, map coordinate or height above the sea belongs there. A
+plan without it keeps the open garden.
 """
 
 import math
@@ -20,6 +22,12 @@ THICK = 0.3  # the wall stands inside the outline
 ROOM = 0.15  # free ground between the wall and what stands in the garden
 LOW = -0.55  # foot of the wall, a little under the lawn
 GROUND = -0.43
+DROP = 8.0  # the land at a corner is at most this far above or below the garden
+STEEP = 1.0  # metres of height for a metre of outline
+FLAT = 0.1  # a difference one walks over without a step
+BANK = 0.25  # a wall that holds the higher land stands this far above it
+RISER, TREAD, LANDING = 0.17, 0.3, 0.9
+CHEEK = 0.2  # walls beside steps that go down
 
 
 # ---------------------------------------------------------------- shapes
@@ -39,6 +47,11 @@ def _to_side(x, y, a, b):
     t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)
     t = min(1.0, max(0.0, t))
     return math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
+
+
+def side_at(ring, x, y):
+    """Number of the side nearest to a point."""
+    return min(range(len(ring)), key=lambda i: _to_side(x, y, *_sides(ring)[i]))
 
 
 def _within(ring, x, y):
@@ -124,11 +137,17 @@ def height(plan):
     return float(((plan.get("site") or {}).get("plot") or {}).get("wall", HEIGHT))
 
 
+def heights(plan):
+    """How far the natural land at each corner lies above the garden, or None on level land."""
+    own = ((plan.get("site") or {}).get("plot") or {}).get("heights")
+    return [float(v) for v in own] if own and any(abs(v) > FLAT for v in own) else None
+
+
 def check(plan):
     """Refuse a plot that is no plot, or one the ground floor does not fit on."""
     own = plan["site"]["plot"]
-    if not isinstance(own, dict) or not set(own) <= {"corners", "wall"}:
-        raise ValueError("Arsa yalnız corners (köşeler) ve wall (duvar yüksekliği) içerebilir.")
+    if not isinstance(own, dict) or not set(own) <= {"corners", "wall", "heights"}:
+        raise ValueError("Arsa yalnız corners (köşeler), wall (duvar yüksekliği) ve heights (köşe yükseklikleri) içerebilir.")
     ring, wall = own.get("corners"), own.get("wall", HEIGHT)
     if not isinstance(ring, list) or not 3 <= len(ring) <= CORNERS or not all(
         isinstance(p, list) and len(p) == 2 and all(_number(v) and abs(v) <= 1000 for v in p) for p in ring
@@ -150,6 +169,13 @@ def check(plan):
             raise ValueError("Arsanın bir köşesi çok sivri. Köşeleri denetle.")
     if not AREA[0] <= abs(area(ring)) <= AREA[1]:
         raise ValueError("Arsa 30–10.000 m² olmalı.")
+    if "heights" not in own:
+        return
+    land = own["heights"]
+    if not isinstance(land, list) or len(land) != len(ring) or not all(_number(v) and abs(v) <= DROP for v in land):
+        raise ValueError("Her köşeye bir yükseklik yazılmalı. Arazi bahçeden en çok 8 m yüksek ya da alçak olabilir.")
+    if any(abs(u - v) > STEEP * math.dist(a, b) for (a, b), u, v in zip(sides, land, land[1:] + land[:1])):
+        raise ValueError("Arsanın bir kenarı 45 dereceden dik çıkıyor. Köşe yüksekliklerini denetle.")
 
 
 def outside(plan):
@@ -195,6 +221,114 @@ def woods(plan, levels=None):
     if not ring:
         return trees
     return [t for t in trees if -room(ring, t[0], t[1]) > (1.2 if t[2] > 6 else 0.3 + 0.5 * t[3])]
+
+
+# ---------------------------------------------------------------- the slope
+
+
+class Land:
+    """Height of the natural land above the garden, anywhere outside the outline.
+
+    It has the given heights along the outline. Further away it follows the plane that fits the
+    corners best, and levels out before it becomes a mountain or a pit."""
+
+    FAR = 12.0
+
+    def __init__(self, ring, high):
+        self.ring, self.high = ring, high
+        n = len(ring)
+        self.x, self.y = sum(p[0] for p in ring) / n, sum(p[1] for p in ring) / n
+        self.z = sum(high) / n
+        xx = sum((p[0] - self.x) ** 2 for p in ring)
+        yy = sum((p[1] - self.y) ** 2 for p in ring)
+        xy = sum((p[0] - self.x) * (p[1] - self.y) for p in ring)
+        xz = sum((p[0] - self.x) * h for p, h in zip(ring, high))
+        yz = sum((p[1] - self.y) * h for p, h in zip(ring, high))
+        det = xx * yy - xy * xy
+        self.u, self.v = (xz * yy - yz * xy) / det, (yz * xx - xz * xy) / det
+        self.knots = []
+        for side, (a, b) in enumerate(_sides(ring)):
+            count = max(1, round(math.dist(a, b)))
+            for i in range(count):
+                t = i / count
+                x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                self.knots.append((x, y, self.along(side, t) - self._plane(x, y)))
+
+    def along(self, side, share):
+        """Height at a share of a side, 0 at its first corner."""
+        a, b = self.high[side], self.high[(side + 1) % len(self.high)]
+        return a + (b - a) * share
+
+    def _plane(self, x, y):
+        z = self.z + self.u * (x - self.x) + self.v * (y - self.y)
+        return self.FAR * math.tanh(z / self.FAR)
+
+    def __call__(self, x, y):
+        near, at = min((_to_side(x, y, a, b), i) for i, (a, b) in enumerate(_sides(self.ring)))
+        if near < 0.02:
+            a, b = _sides(self.ring)[at]
+            return self.along(at, min(1.0, math.dist(a, (x, y)) / math.dist(a, b)))
+        total = off = 0.0
+        for u, v, rest in self.knots:
+            weight = 1 / ((x - u) ** 2 + (y - v) ** 2 + 1e-6) ** 1.5
+            total, off = total + weight, off + weight * rest
+        return self._plane(x, y) + off / total * math.exp(-near / 9)
+
+
+def land(plan):
+    """The natural land round the plot, or None when it is as level as the garden."""
+    ring, high = corners(plan), heights(plan)
+    return Land(ring, high) if ring and high else None
+
+
+def rising(plan):
+    """``rise(x, y)`` of the ground in the finished film: the level garden, the natural land
+    round it and the hills behind."""
+    slope, box = land(plan), ground(plan)
+
+    def rise(x, y):
+        out = site_layout.rise(box, x, y)
+        return out + slope(x, y) if slope and room(slope.ring, x, y) < 0 else out
+
+    return rise
+
+
+def level(plan):
+    """The plan with its plot on level land, for the films that keep the level garden all round."""
+    if not heights(plan):
+        return plan
+    own = {k: v for k, v in plan["site"]["plot"].items() if k != "heights"}
+    return {**plan, "site": {**plan["site"], "plot": own}}
+
+
+def crest(plan):
+    """Top of the highest piece of the wall above the garden, 0 without a wall."""
+    slope, high = land(plan), height(plan)
+    if not slope:
+        return high
+    return max(high, max(slope.high) + BANK if max(slope.high) > FLAT else 0.0)
+
+
+def stairs(plan, x, width, y):
+    """Steps of the front walk between the gate and the garden, or None where none are needed.
+
+    ``x``, ``width`` and ``y`` are the walk and where it begins at the house. The result has
+    ``rect`` (the ground they take up, to the outline and a little beyond), ``count``, ``rise``
+    (height of the street above the garden) and ``fits``; steps that do not fit leave no gate."""
+    slope = land(plan)
+    if not slope:
+        return None
+    at, end = way_out(slope.ring, x + width / 2, y), walk_end(slope.ring, x, width, y)
+    if at is None or end is None:
+        return None
+    rise = slope(x + width / 2, at)
+    if abs(rise) <= FLAT:
+        return None
+    count = max(1, math.ceil(abs(rise) / RISER))
+    near = min(v for v in (way_out(slope.ring, x + width * k, y) for k in (0.0, 0.5, 1.0)) if v is not None)
+    start = near - THICK - LANDING - count * TREAD
+    fits = start >= y + 0.6 and holds(slope.ring, box(x - CHEEK, start, width + 2 * CHEEK, near - THICK - 0.1 - start), THICK)
+    return {"rect": (x, start, width, end - start), "count": count, "rise": rise, "fits": fits, "gate": near - THICK}
 
 
 # ---------------------------------------------------------------- wall and gate
@@ -264,13 +398,15 @@ def closed(ring, rects, step=0.1):
     return out
 
 
-def stretches(ring, cuts, grow=0.0):
+def stretches(ring, cuts, grow=0.0, only=None):
     """The wall seen from above, as four-cornered pieces between the ``cuts``.
 
-    ``grow`` widens it to both sides, for the coping."""
+    ``grow`` widens it to both sides, for the coping; ``only`` gives the pieces of one side."""
     outer, inner = inset(ring, -grow) if grow else ring, inset(ring, THICK + grow)
     sign, out = 1 if area(ring) > 0 else -1, []
     for side, (a, b) in enumerate(_sides(ring)):
+        if only not in (None, side):
+            continue
         long, after = math.dist(a, b), (side + 1) % len(ring)
         dx, dy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
 
@@ -302,20 +438,48 @@ def openings(ring, cuts):
     return out
 
 
-def wall(plan):
-    """What to build round the plot, or None: outline, height, cuts and the gate's cut."""
-    ring, high = corners(plan), height(plan)
-    if not ring or not high:
-        return None
+def front_walk(plan):
+    """(x, y, width) of the walk from the house to the street, or None."""
     from . import explore_site, yard
 
-    entry, walk, way = yard.entrance(plan), None, None
+    entry = yard.entrance(plan)
     if (plan.get("yard") or {}).get("path"):
-        walk = plan["yard"]["path"][:3]
-    elif entry:
-        court = explore_site.forecourt(plan["floors"], (*entry, 0))
-        walk = court.path_x - court.path_width / 2, court.step_start + 0.78, court.path_width
-    corner = []
+        return tuple(plan["yard"]["path"][:3])
+    if not entry:
+        return None
+    court = explore_site.forecourt(plan["floors"], (*entry, 0))
+    return court.path_x - court.path_width / 2, court.step_start + 0.78, court.path_width
+
+
+def walk_stairs(plan):
+    """The steps between gate and garden that are really built, or None."""
+    walk = front_walk(plan) if heights(plan) else None
+    steps = stairs(plan, walk[0], walk[2], walk[1]) if walk else None
+    return steps if steps and steps["fits"] else None
+
+
+def shut(plan):
+    """Whether the steps to the street find no room, so that the wall has no gate."""
+    from planfilm.shared import orient
+
+    try:
+        turned, _ = orient.canonical(plan)
+        walk = front_walk(turned)
+    except (ValueError, KeyError, IndexError, TypeError):
+        return False  # without a front door there is no walk
+    steps = stairs(turned, walk[0], walk[2], walk[1]) if walk else None
+    return bool(steps and not steps["fits"])
+
+
+def wall(plan):
+    """What to build round the plot, or None: outline, height, cuts and the gate's cut.
+
+    On a slope also ``sides``, the foot and the top of each side above the garden, and
+    ``stairs``. A side is None where neither a wall is wanted nor land has to be held."""
+    ring, high, slope = corners(plan), height(plan), land(plan)
+    if not ring or not high and not slope:
+        return None
+    walk, way, corner = front_walk(plan), None, []
     if walk:
         x, y, w = walk
         way = gate(ring, x, w, y)
@@ -323,8 +487,23 @@ def wall(plan):
         if way and end:
             corner = _under(ring, (x - 0.2, y, w + 0.4, end - y + 0.2))
     cuts = closed(ring, [r["rect"] for r in plan["floors"][0]["rooms"]])
+    more = {}
+    if slope:
+        steps = stairs(plan, walk[0], walk[2], walk[1]) if walk else None
+        more = {"sides": [_held(slope, side, high) for side in range(len(ring))], "stairs": steps if steps and steps["fits"] else None}
+        if steps and not steps["fits"]:
+            return {"ring": ring, "height": high, "cuts": cuts, "gate": None, **more}
     if way and any(c[0] == way[0] and c[1] < way[2] and way[1] < c[2] for c in cuts):
         way = None  # the house stands on the pavement: its door is the gate
     if way and len(corner) > 1:  # the outline turns within the walk: open, without a gate
-        return {"ring": ring, "height": high, "cuts": cuts + corner, "gate": None}
-    return {"ring": ring, "height": high, "cuts": cuts + ([way] if way else []), "gate": way}
+        return {"ring": ring, "height": high, "cuts": cuts + corner, "gate": None, **more}
+    return {"ring": ring, "height": high, "cuts": cuts + ([way] if way else []), "gate": way, **more}
+
+
+def _held(slope, side, high):
+    """(foot, top) of a side above the garden, or None."""
+    a, b = sorted((slope.along(side, 0), slope.along(side, 1)))
+    low, top = min(a, 0.0), max(high, b + BANK if b > FLAT else 0.0)
+    if not top and low < -FLAT:
+        top = 0.08  # the edge of a garden that is held up
+    return (low, top) if top else None
