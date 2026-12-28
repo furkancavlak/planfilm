@@ -2,17 +2,24 @@
 
 What changed for people who use PlanFilm. The newest version is on top; the maintainer updates this file with each [release](https://github.com/furkancavlak/planfilm/releases).
 
-## Unreleased
+## 2.1.0 (2026-12-28)
 
 **New**
 
-- Studio in English, with a TR / EN switch at the top.
-- A setup card in Studio: it shows whether Blender and the optional texture pack are there and downloads what is missing.
-- The user manual in English, `docs/manual.md`.
+- Studio in English, with a TR / EN switch at the top ([#123](https://github.com/furkancavlak/planfilm/pull/123)).
+- A setup card in Studio: it shows whether Blender and the optional texture pack are there and downloads what is missing ([#122](https://github.com/furkancavlak/planfilm/pull/122)).
+- The user manual in English, `docs/manual.md` ([#121](https://github.com/furkancavlak/planfilm/pull/121)).
 
 **Better**
 
-- Walls, floors, wood, glass, cloth and plants have relief and a shine of their own instead of one smooth surface ([#133](https://github.com/furkancavlak/planfilm/issues/133)).
+- Rooms get their daylight from the sun and the windows instead of large hidden lamps ([#130](https://github.com/furkancavlak/planfilm/pull/130)).
+- For every room shot the program places the sun so that its light falls where the camera looks ([#131](https://github.com/furkancavlak/planfilm/pull/131)).
+- In the evening and at night the lamps in the room are lit ([#132](https://github.com/furkancavlak/planfilm/pull/132)).
+- Walls, floors, wood, glass, cloth and plants have relief and a shine of their own instead of one smooth surface ([#134](https://github.com/furkancavlak/planfilm/pull/134)).
+
+**Slower**
+
+- Room shots at 720p and 1080p use 128 samples per pixel so that the new light does not flicker, so a film takes longer than with 2.0.0. The time shown before a film starts counts this ([#129](https://github.com/furkancavlak/planfilm/pull/129)).
 
 ## 2.0.0 (2026-12-27)
 
