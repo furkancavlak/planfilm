@@ -403,6 +403,8 @@ class Builder:
                 if "on" in item:
                     z = lift.get(item["on"], z)
                 obj = self.note(blend_packs.exact(self.model, {**item, "z": z}), when, fall=0.5)
+                if obj and kind == "garden_float":
+                    obj["floats"] = True
                 if obj and any(other.get("on") == index for other in self.yard["items"]):
                     guest = next(other for other in self.yard["items"] if other.get("on") == index)
                     lift[index] = self.surface(obj, *placement_middle(guest)) or z
@@ -598,6 +600,20 @@ def build(model, yard):
         step()
     blend_packs.audit(yard["items"], lambda item: "Bahçe:")
     return builder.made
+
+
+def move(yard, second=None):
+    """Put the thing on the water where it is at a second of the film, or back in its place.
+
+    Only its offsets are set. They are not keyed, so frames of a room cost what they did."""
+    obj = next((o for o in bpy.data.objects if o.get("floats")), None)
+    way = yard and obj and (0.0, 0.0, 0.0, 0.0) if second is None else yard and obj and ground.drift(yard, second)
+    if not way:
+        return
+    x, y, z, turn = way
+    if tuple(obj.delta_location) != (x, -y, z):
+        obj.delta_location = (x, -y, z)
+        obj.delta_rotation_euler.z = -math.radians(turn)
 
 
 def animate(objects, start, end):

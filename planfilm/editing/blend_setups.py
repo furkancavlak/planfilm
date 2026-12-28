@@ -109,6 +109,17 @@ def _start(scene, setup, base):
         return target
 
 
+def _show(yard):
+    """Camera and garden of a frame. What lies on the water moves in the garden views only."""
+    from planfilm.landscape.blend import blend_yard
+
+    def show(scene, setup, i):
+        camera.place_upright(scene, setup, i)
+        outside = setup.outside and setup.subject not in ("plan", "build")
+        blend_yard.move(yard, (setup.scene0 + i) / 24 if outside else None)
+    return show
+
+
 def _frame(scene, setup, i, base=None):
     """Place a frame; the finished film also lights it."""
     if FILM is None:
@@ -135,7 +146,7 @@ def configure(scene, args, plan=None, cuts=()):
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
-        FILM = lighting.Film(scene, plan, camera.place_upright, film_shots.side_of(plan, cuts))
+        FILM = lighting.Film(scene, plan, _show(plan.get("yard")), film_shots.side_of(plan, cuts))
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2
