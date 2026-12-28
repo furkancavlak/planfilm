@@ -18,6 +18,64 @@
  "back": true,
  "front": 0.4,
  "use": true,
+ "surface": [
+  {
+   "kind": "fabric",
+   "hue": [
+    0.95,
+    0.055
+   ],
+   "sat": [
+    0.45,
+    1
+   ],
+   "scan": "herringbone",
+   "tile_m": 0.5,
+   "depth": 0.0022,
+   "relief": 1.5
+  },
+  {
+   "kind": "fabric",
+   "sat": [
+    0,
+    0.1
+   ],
+   "val": [
+    0.55,
+    1
+   ],
+   "scan": "linen",
+   "tile_m": 0.32,
+   "depth": 0.0011,
+   "relief": 0.35
+  },
+  {
+   "kind": "fabric",
+   "hue": [
+    0.17,
+    0.48
+   ],
+   "sat": [
+    0.14,
+    1
+   ],
+   "scan": "linen",
+   "tile_m": 0.3,
+   "depth": 0.0016,
+   "relief": 1
+  },
+  {
+   "kind": "fabric",
+   "scan": "boucle",
+   "tile_m": 0.3,
+   "depth": 0.0016,
+   "relief": 0.8,
+   "tones": [
+    0.95,
+    1.2
+   ]
+  }
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

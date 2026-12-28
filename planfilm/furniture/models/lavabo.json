@@ -19,6 +19,43 @@
  "front": 0.55,
  "use": true,
  "body": 0.9,
+ "surface": [
+  {
+   "kind": "wood",
+   "roughness": [
+    0.34,
+    0.62
+   ],
+   "relief": 1.2,
+   "grain": [
+    70,
+    0.0004
+   ],
+   "coat": 0.1
+  },
+  {
+   "kind": "fabric",
+   "hue": [
+    0.17,
+    0.48
+   ],
+   "sat": [
+    0.14,
+    1
+   ],
+   "scan": "boucle",
+   "tile_m": 0.16,
+   "depth": 0.002,
+   "relief": 1.2,
+   "tones": [
+    0.95,
+    1.2
+   ]
+  },
+  "glaze",
+  "metal",
+  "dark"
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

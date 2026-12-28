@@ -18,6 +18,10 @@
  "back": true,
  "gap": 0.3,
  "front": 0.6,
+ "surface": [
+  "dark",
+  "metal"
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

@@ -9,8 +9,8 @@ Kod işine göre bölümlere ayrılır. Her bölüm `planfilm/` içinde bir klas
 | `camera/` | Çekim listesi, her karenin kamerası, turların yolu | Filmde `film_shots.py`, turlarda modülün başındaki sabitler | `test_film_flow.py`, `test_cinematography.py`, `test_tour.py` |
 | `building/` | Evin kendisi: kat sınırı, çatı, cephe, kapı, merdiven, inşa sırası | `facades.py` (dört cephe), `laying.py` (kiremit, taş, tuğla dizimi), `showcase.py` (inşa saati) | `test_facades.py`, `test_roofs.py`, `test_staging.py` |
 | `landscape/` | Bahçe ve çevre: zemin, ağaç, yatak, yol, havuz, uzak manzara | `environments.py` (on bahçe); eve göre kurulan bahçede `yard.py` | `test_environments.py`, `test_site_layout.py`, `test_yard.py` |
-| `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `surfaces/<ad>.json` (her kaplama ayrı kayıt), `looks.py`, `blend_cladding.py` | `test_looks.py`, `test_facades.py` |
-| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py`; odayı baştan dizen takımda `arrange.py` | `test_packs.py`, `test_furnishings.py` |
+| `materials/` | Yüzeyler: oda boyası ve zemini, dış kaplama, cam, yaprak | `surfaces/<ad>.json` (her kaplama ayrı kayıt), `looks.py`, `blend_cladding.py`, `blend_finish.py` | `test_looks.py`, `test_facades.py` |
+| `furniture/` | Mobilya: kodla çizilen takımlar, model paketleri, indirme listesi, masa üstü küçük eşya | `models/<ad>.json` (her model ayrı kayıt), `packs/<paket>.json`, `furnishings.py`; odayı baştan dizen takımda `arrange.py`; modelin malzemeleri `skin.py` | `test_packs.py`, `test_skin.py`, `test_furnishings.py` |
 | `editing/` | Kareleri çizer, klipleri birleştirir, müziği besteler | `music.py`, `blend_join.py` | `test_edit.py` |
 | `reader/` | Çizimi okur: duvar, oda, kapı, pencere, yazı | modüllerin başındaki sabitler | `test_vision.py`, `test_structure.py`, `test_room_reader.py`, `test_straight.py`, `test_panes.py` |
 | `agents/` | Planın kuralları, yazılı istek, yerleşim önerisi, eleştiri, model programları | `contract.py`, `brief.py` | `test_workflow.py`, `test_flow.py`, `test_autolayout.py`, `test_stairs.py` |
@@ -51,6 +51,21 @@ Kuralları Blender olmadan `python -m unittest tests.test_lamps` ile sınayabili
 ## Hazır modelin kumaşı
 
 Kumaşı ile ahşabı tek resimde duran bir model, kaydına `fabric` yazılınca paketin rengini alır: `key` paketteki renk adı, `like` kumaşın o resimdeki renkleri, `unlike` ahşabın ve metalin renkleri. Ayırmayı `furniture/upholstery.py` yapar; yeni renk ya da paket için modele yeniden dokunulmaz.
+
+## Modelin malzemeleri
+
+Hazır bir model çoğu zaman her yerinde aynı parlaklıkla gelir: kumaşı da ahşabı da plastik gibi durur. Kaydına `surface` yazılınca her malzeme kendi parlaklığını ve kabartmasını alır:
+
+```json
+"surface": ["wood", "metal", {"kind": "fabric", "scan": "linen", "tile_m": 0.3, "sat": [0, 0.1]}]
+```
+
+- Malzemeler sırayla aranır ve modelin kendi resmindeki renginden bulunur. Bir nokta, kendisine uyan ilk malzemeye gider. Türler ve değerleri `furniture/skin.py` başındadır.
+- Yalnız ad yazılırsa o türün hazır değerleri kullanılır. Ayraç içinde yazılan değer hazır değerin yerine geçer: `hue`, `sat`, `val` renk aralığıdır, `roughness` donukluk, `relief` kabartmadır.
+- `fabric`, `cloth` ve `timber` bir taramayı kullanır. Tarama paketin `scans` listesinde, indirme adresi `files` listesinde yazar. Tarama bilgisayarda yoksa model kendi resmiyle kalır.
+- `surface` yazmayan model eskisi gibi çizilir. Dışa aktarılan GLB dosyası değişmez.
+
+Evin kendi yüzeyleri (duvar, zemin, doğrama, cam, perde) `materials/blend_finish.py` içindedir ve her evde çalışır. Duvar karosu, halı ve tablo camı `furniture/blend_trim.py` içindedir.
 
 ## Kontrol panosu
 

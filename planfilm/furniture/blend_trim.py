@@ -223,6 +223,35 @@ def screen(model, spec):
     model.box(0, -0.05, 0.008, w - 0.016, 0.004, h - 0.016, "screen", 0)
 
 
+def finish_surfaces():
+    """Glaze the wall tiles, thicken the rugs and put glass before the pictures."""
+    from planfilm.materials.blend import blend_finish
+
+    for mat in list(bpy.data.materials):
+        kind = mat.name.split(" ")[0]
+        if kind not in ("Tiles", "Rug", "Picture") or not mat.node_tree or not mat.users:
+            continue
+        n = blend_finish.Finish(mat)
+        p, colour = n.metres(), n.now("Base Color")
+        if kind == "Tiles":
+            normal = n.bump(n.noise(p, 14, 2), 0.0035)
+            normal = n.bump(n.grey(colour), 0.003, normal)
+            n.put("Normal", n.bump(n.noise(p, 120, 2), 0.0002, normal))
+            n.put("Roughness", n.remap(n.noise(p, 22, 3), 0.3, 0.7, 0.08, 0.3))
+            n.put("Coat Weight", 0.4)
+            n.put("Coat Roughness", 0.06)
+        elif kind == "Rug":
+            normal = n.bump(n.noise(p, 420, 2, 0.7), 0.004, n.now("Normal"))
+            n.put("Normal", n.bump(n.noise(p, 28, 3), 0.006, normal))
+            n.put("Base Color", n.times(colour, n.remap(n.noise(p, 260, 2, 0.8), 0.3, 0.7, 0.72, 1.2)))
+            n.put("Specular IOR Level", 0.05)
+            n.put("Sheen Weight", 0.35)
+            n.put("Sheen Roughness", 0.5)
+        else:
+            n.put("Coat Weight", 0.6)
+            n.put("Coat Roughness", 0.03)
+
+
 def dress(model, level):
     """Build a floor's ``dressing``; each part moves with the piece it belongs to."""
     for i, spec in enumerate(level.get("dressing", [])):

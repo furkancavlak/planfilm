@@ -15,6 +15,37 @@
  ],
  "source": "Furkan Cavlak, Tripo Studio",
  "licence": "MIT",
+ "surface": [
+  {
+   "kind": "cloth",
+   "hue": [
+    0.93,
+    0.062
+   ],
+   "sat": [
+    0.25,
+    1
+   ],
+   "scan": "herringbone",
+   "tile_m": 0.62,
+   "roughness": [
+    0.85,
+    1
+   ],
+   "depth": 0.002,
+   "sheen": 0.3,
+   "crease": 0.0035,
+   "contrast": 2.0,
+   "colourful": 0.97,
+   "specular": 0.08
+  },
+  {
+   "kind": "timber",
+   "scan": "veneer",
+   "tile_m": 0.5,
+   "along": "z"
+  }
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

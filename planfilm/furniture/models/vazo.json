@@ -15,6 +15,11 @@
  ],
  "source": "Furkan Cavlak, Tripo Studio",
  "licence": "MIT",
+ "surface": [
+  "leaf",
+  "glaze",
+  "wood"
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

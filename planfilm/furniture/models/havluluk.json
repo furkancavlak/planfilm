@@ -16,6 +16,81 @@
  "source": "Furkan Cavlak, Tripo Studio",
  "licence": "MIT",
  "back": true,
+ "surface": [
+  {
+   "kind": "fabric",
+   "hue": [
+    0.95,
+    0.055
+   ],
+   "sat": [
+    0.45,
+    1
+   ],
+   "scan": "boucle",
+   "tile_m": 0.14,
+   "depth": 0.003,
+   "relief": 1.2,
+   "tones": [
+    0.95,
+    1.2
+   ]
+  },
+  {
+   "kind": "fabric",
+   "sat": [
+    0,
+    0.1
+   ],
+   "val": [
+    0.6,
+    1
+   ],
+   "scan": "boucle",
+   "tile_m": 0.14,
+   "depth": 0.003,
+   "relief": 1,
+   "tones": [
+    0.95,
+    1.2
+   ]
+  },
+  {
+   "kind": "fabric",
+   "sat": [
+    0,
+    0.3
+   ],
+   "scan": "boucle",
+   "tile_m": 0.14,
+   "depth": 0.003,
+   "relief": 1.2,
+   "tones": [
+    0.95,
+    1.2
+   ]
+  },
+  {
+   "kind": "wood",
+   "hue": [
+    0,
+    1
+   ],
+   "sat": [
+    0,
+    1
+   ],
+   "roughness": [
+    0.4,
+    0.72
+   ],
+   "relief": 1.3,
+   "grain": [
+    70,
+    0.0005
+   ]
+  }
+ ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",
  "files": [
   {

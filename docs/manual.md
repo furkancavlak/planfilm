@@ -88,7 +88,7 @@ The same controls are in the editor under **Furniture and surroundings**
 → **Garden**.
 
 The free film pack is separate from the material pack above. It contains textures and
-furniture and takes about 190 MB. Most comes from
+furniture and takes about 200 MB. Most comes from
 Poly Haven (CC0). The set that furnishes the stone house and its garden comes from PlanFilm's
 GitHub releases (MIT). In **Brief**, press **Download pack**, which
 shows the download size, or run the installer command below. PlanFilm checks file

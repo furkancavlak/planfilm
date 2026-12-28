@@ -72,6 +72,36 @@
    "licence": "CC0-1.0",
    "roughness": "polyhaven/floral_jacquard/floral_jacquard_rough_1k.jpg",
    "height": "polyhaven/floral_jacquard/floral_jacquard_disp_1k.jpg"
+  },
+  "herringbone": {
+   "color": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "tile_m": 0.2701,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "height": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg"
+  },
+  "leather": {
+   "color": "polyhaven/fabric_leather_02/fabric_leather_02_diff_2k.jpg",
+   "tile_m": 0.5,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/fabric_leather_02/fabric_leather_02_rough_2k.jpg",
+   "height": "polyhaven/fabric_leather_02/fabric_leather_02_disp_2k.jpg"
+  },
+  "veneer": {
+   "color": "polyhaven/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "tile_m": 0.5,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "roughness": "polyhaven/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "height": "polyhaven/white_oak_veneer/white_oak_veneer_disp_1k.jpg"
+  },
+  "boucle": {
+   "tile_m": 0.3148,
+   "source": "polyhaven",
+   "licence": "CC0-1.0",
+   "height": "polyhaven/wool_boucle/wool_boucle_disp_1k.jpg"
   }
  },
  "slots": {
@@ -277,6 +307,76 @@
    "size": 438411,
    "sha256": "2c58729b5579522fe0dbcdde9e31893694f3792654f68852815149f9b524e133",
    "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg",
+   "size": 942966,
+   "sha256": "fd889a46f617efd331e522e36b8ad2548e16e1cb018c001872f17537d7666af5",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg",
+   "size": 857426,
+   "sha256": "028b4fb92c322a31b5374171f62f43af2cfd6a012748be175fd44dbf1109903c",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  },
+  {
+   "path": "polyhaven/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_disp_1k.jpg",
+   "size": 955851,
+   "sha256": "25b1d66d55f917c9100cb19a097c0d57931f95f902ab79ffc5e5ebb5bb03b80d",
+   "page": "https://polyhaven.com/a/poly_wool_herringbone"
+  },
+  {
+   "path": "polyhaven/fabric_leather_02/fabric_leather_02_diff_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_leather_02/fabric_leather_02_diff_2k.jpg",
+   "size": 2938354,
+   "sha256": "d2cd2e14face20b152dffd1d59a48d91bbef7b516242bc39c401c09d018e7eb8",
+   "page": "https://polyhaven.com/a/fabric_leather_02"
+  },
+  {
+   "path": "polyhaven/fabric_leather_02/fabric_leather_02_rough_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_leather_02/fabric_leather_02_rough_2k.jpg",
+   "size": 2709020,
+   "sha256": "36af9f3299a221608de05e4a7e2eac59c70f7a725e7de690361d2e1478d1e16f",
+   "page": "https://polyhaven.com/a/fabric_leather_02"
+  },
+  {
+   "path": "polyhaven/fabric_leather_02/fabric_leather_02_disp_2k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_leather_02/fabric_leather_02_disp_2k.jpg",
+   "size": 379823,
+   "sha256": "7f6c67f74cb0b40636e6da4cc0befcac576320ad91f84417952cf6e506775cd9",
+   "page": "https://polyhaven.com/a/fabric_leather_02"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_diff_1k.jpg",
+   "size": 595257,
+   "sha256": "8fdec14fd3c06de907693c9c3241037dc93327ad907296371a2f74a0becd8187",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_rough_1k.jpg",
+   "size": 520649,
+   "sha256": "a8670e80f203bd031ac3c80f0f606383be51a0ee108e016fa19cad6b9bd373e7",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/white_oak_veneer/white_oak_veneer_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_oak_veneer/white_oak_veneer_disp_1k.jpg",
+   "size": 193120,
+   "sha256": "c6c22a442c4d99b69800915aa3b540fd0a9f06c00a469e00002bab2d7b55535a",
+   "page": "https://polyhaven.com/a/white_oak_veneer"
+  },
+  {
+   "path": "polyhaven/wool_boucle/wool_boucle_disp_1k.jpg",
+   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_disp_1k.jpg",
+   "size": 836173,
+   "sha256": "d3c4a5dc4869cb63a57a38839879c992666531d32d2b3a5676a2b13f292c0239",
+   "page": "https://polyhaven.com/a/wool_boucle"
   }
  ],
  "images": {
