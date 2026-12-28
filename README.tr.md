@@ -114,7 +114,7 @@ irm https://raw.githubusercontent.com/furkancavlak/planfilm/main/kur.ps1 | iex
 | Python 3.11 veya üzeri | Windows başlatıcısı Python bulamazsa Python 3.12 kurmayı önerir. |
 | Blender 4.5 LTS | Görsel ve film için gerekir, planı düzenlemek için gerekmez. `python install.py --blender` onu proje klasörüne indirir: yaklaşık 400 MB indirme, diskte yaklaşık 1,5 GB, yönetici izni gerekmez. |
 | Ekran kartı | İsteğe bağlı. Desteklenen bir GPU yoksa Blender işlemciyle, yalnızca daha yavaş çizer. |
-| Film paketi | Filmin ücretsiz taş, kiremit, kumaş ve mobilyaları, taş evin bütün takımıyla (yaklaşık 190 MB). Başlatıcı bir kez sorar; Studio'da da düğmesi vardır ya da `python install.py --film-pack` çalıştır. |
+| Film paketi | Filmin ücretsiz taş, kiremit, kumaş ve mobilyaları, taş evin bütün takımıyla (yaklaşık 200 MB). Başlatıcı bir kez sorar; Studio'da da düğmesi vardır ya da `python install.py --film-pack` çalıştır. |
 | Doku paketi | İsteğe bağlı. `python install.py --materials` CC0 dokuları ekler (yaklaşık 71 MB). |
 
 | Böyle olursa | Şunu yap |

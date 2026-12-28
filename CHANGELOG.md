@@ -10,6 +10,10 @@ What changed for people who use PlanFilm. The newest version is on top; the main
 - A setup card in Studio: it shows whether Blender and the optional texture pack are there and downloads what is missing.
 - The user manual in English, `docs/manual.md`.
 
+**Better**
+
+- Walls, floors, wood, glass, cloth and plants have relief and a shine of their own instead of one smooth surface ([#133](https://github.com/furkancavlak/planfilm/issues/133)).
+
 ## 2.0.0 (2026-12-27)
 
 The same program as the test release `2.0.0-beta.1` of the same day; only the step counter in Studio and the READMEs changed after it.

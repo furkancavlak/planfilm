@@ -86,7 +86,7 @@ click first.
    installation progress. You can retry an interrupted download from the card.
 
 6. **Optional extras, only if the user asks.**
-   - `python install.py --film-pack`: the free textures and furniture of the film (about 190 MB,
+   - `python install.py --film-pack`: the free textures and furniture of the film (about 200 MB,
      from Poly Haven and PlanFilm's release page). `film_pack` in the report is `ready` or `missing`. Without it the film is
      still made, with textures drawn by code, so offer it when the user wants to make a film.
    - `python install.py --materials`: CC0 material pack from Poly Haven (about 71 MB download).
