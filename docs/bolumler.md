@@ -69,6 +69,8 @@ Evin kendi yüzeyleri (duvar, zemin, doğrama, cam, perde) `materials/blend_fini
 
 ## Kontrol panosu
 
+Plan okuma, yerleşim, kamera, ışık ölçümü ve kare sürelerini aynı girdilerle karşılaştırmak için [hız ölçümünü](performance.md) kullanın. Yeni özellik eklerken ortak işlemin ürettiği sonucu da karşılaştırın.
+
 Işığa, renge, malzemeye, bahçeye ya da kameraya dokunan her değişiklikten önce ve sonra aynı 12 kareyi çizin:
 
 ```sh

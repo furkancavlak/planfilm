@@ -70,6 +70,7 @@ def target(path):
     return root.joinpath(*parts)
 
 
+@packs.model_reads()
 def listing(pack=None, model=None, surface=None):
     """What the films need: with every shipped pack, with one ``pack``, or one ``model`` or
     one ``surface`` alone."""
