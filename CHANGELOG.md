@@ -6,6 +6,7 @@ What changed for people who use PlanFilm. The newest version is on top; the main
 
 **Better**
 
+- Interior shots can now reuse geometry after the house finishes assembling. The renderer restores the build animation after each shot and keeps the same lighting and sampling settings ([#148](https://github.com/furkancavlak/planfilm/issues/148)).
 - Studio and the download checker read each furniture model record once per operation. The next request picks up changes to the library. The [performance guide](docs/performance.md) shows how to compare the same workflow across versions ([#136](https://github.com/furkancavlak/planfilm/issues/136)).
 
 ## 2.1.0 (2026-12-28)

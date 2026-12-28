@@ -13,6 +13,7 @@ per setup and joins the clips into one MP4.
 
 import json
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import bpy
@@ -22,6 +23,8 @@ from planfilm.building import showcase
 from planfilm.camera import blend as camera
 from planfilm.camera import edit, film_shots
 from planfilm.shared.blend import curves
+
+from .blend_static import static_room
 
 FILM = None  # set by configure() unless the plan asks for the plain film
 
@@ -199,18 +202,21 @@ def render(scene, cuts, work, base, chosen=None):
         clip.unlink(missing_ok=True)
         (folder / "done.json").unlink(missing_ok=True)
         began = time.monotonic()
-        for i in range(s.frames):
-            _frame(scene, s, i, base if i == 0 else None)
-            frame = folder / f"{i + 1:04}.png"
-            _still(scene, frame)
-            if not complete_png(frame):
-                # A full disk truncates the file without an error from the writer.
-                raise RuntimeError(f"Setup {s.number}: frame {i + 1} was not written completely")
-            done += 1
-            # Film frame for the Studio progress reader.
-            print(f"PlanFilm kare {start + i}", flush=True)
-            if done % 12 == 0:
-                print(f"PlanFilm: {done} / {total}", flush=True)
+        _frame(scene, s, 0, base)
+        with static_room(scene, s) if FILM is not None else nullcontext():
+            for i in range(s.frames):
+                if i:
+                    _frame(scene, s, i)
+                frame = folder / f"{i + 1:04}.png"
+                _still(scene, frame)
+                if not complete_png(frame):
+                    # A full disk truncates the file without an error from the writer.
+                    raise RuntimeError(f"Setup {s.number}: frame {i + 1} was not written completely")
+                done += 1
+                # Film frame for the Studio progress reader.
+                print(f"PlanFilm kare {start + i}", flush=True)
+                if done % 12 == 0:
+                    print(f"PlanFilm: {done} / {total}", flush=True)
         seconds = round(time.monotonic() - began, 1)
         (folder / "done.json").write_text(
             json.dumps({"number": s.number, "frames": s.frames, "seconds": seconds}),
