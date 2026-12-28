@@ -1,0 +1,83 @@
+// Run by tests/test_plot_file.py: node tests/web_plot.mjs
+// Checks the arithmetic of the Plot tab without a page. Prints "ok" and exits 0, or throws.
+import assert from 'node:assert/strict'
+
+const node={setAttribute(){},focus(){}}
+globalThis.location={origin:'http://127.0.0.1:8871'}
+globalThis.NodeFilter={SHOW_COMMENT:128}
+globalThis.document={documentElement:{dataset:{}},getElementById:()=>node,
+  createTreeWalker:()=>({nextNode:()=>false}),querySelectorAll:()=>[],dispatchEvent(){},addEventListener(){}}
+globalThis.localStorage={getItem:()=>'en',setItem(){}}
+globalThis.window={addEventListener(){}}
+globalThis.fetch=async()=>({ok:true,json:async()=>({})})
+const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle}=await import('../web/plot.js')
+const near=(a,b,by=1e-6)=>assert.ok(Math.abs(a-b)<by,a+' is not '+b)
+
+// Four sides: a rectangle, a square corner that is not there, and a measured diagonal.
+const box=fromSides({front:20,right:30,back:20,left:30})
+near(Math.abs(area(box)),600)
+lengths(box).forEach((v,i)=>near(v,[20,30,20,30][i]))
+near(box[0][1],15);near(box[1][1],15) // the street is at the bottom of the sheet
+near(box[0][0],-10)                   // and the first side runs from left to right
+const odd=fromSides({front:20,right:31,back:18,left:28,diagonal:36})
+lengths(odd).forEach((v,i)=>near(v,[20,31,18,28][i]))
+near(Math.hypot(odd[2][0]-odd[0][0],odd[2][1]-odd[0][1]),36)
+for(const bad of [{},{front:20,right:30,back:20},{front:20,right:30,back:1,left:1},{front:NaN,right:1,back:1,left:1},
+  {front:20,right:30,back:20,left:30,diagonal:90},{front:-20,right:30,back:20,left:30}])assert.equal(fromSides(bad),null)
+
+// Any side can face the street, whichever way the corners run and wherever the entrance is.
+const level={rooms:[{rect:[4,2,10,6]},{rect:[4,8,5,3]}]},rects=level.rooms.map(r=>r.rect)
+for(const ring of [odd,[...odd].reverse()])for(let front=0;front<4;front++)for(let side=0;side<4;side++){
+  const state=plotState(null,level,front)
+  take(state,ring,side)
+  const [a,b]=[state.ring[side],state.ring[(side+1)%4]],k=front%2?0:1
+  near(a[k],b[k])
+  const other=state.ring[(side+2)%4][k]
+  assert.equal(Math.sign(a[k]-other),[1,1,-1,-1][front],'the street lies before the entrance')
+  near(Math.abs(area(state.ring)),Math.abs(area(odd)))
+  state.ring=place(state.ring,rects,front,{front:4,left:2.5})
+  const free=around(state.ring,rects,front)
+  near(free.front,4,1e-3);near(free.left,2.5,1e-3)
+  state.turn=8;settle(state)
+  near(facing(state.ring,side,front),-8)
+}
+// Left is left as seen from the street.
+const square=turn(box,0)
+const sheet=place(square,rects,0,{front:5,left:2})
+near(Math.max(...sheet.map(p=>p[1])),11+5);near(Math.min(...sheet.map(p=>p[0])),4-2)
+const top=place(square,rects,2,{front:5,left:2})
+near(Math.min(...top.map(p=>p[1])),2-5);near(Math.max(...top.map(p=>p[0])),14+2)
+
+// The house counts as on the plot only when all of it is.
+const free=plotState(null,level,0)
+take(free,box,0)
+assert.ok(holds(free.ring,rects))
+const usual=free.ring
+for(const by of [[40,0],[0,40],[-9,0]]){
+  free.ring=usual.map(p=>[p[0]+by[0],p[1]+by[1]])
+  assert.ok(!holds(free.ring,rects))
+}
+assert.ok(holds([[4,2],[14,2],[14,11],[4,11]],rects),'walls may stand on the outline')
+// A plot with a corner cut out of it: the house starts on the ground that is left.
+const cut=[[0,0],[30,0],[30,30],[20,30],[20,10],[0,10]],small={rooms:[{rect:[3,3,8,8]}]}
+for(let front=0;front<4;front++)for(let side=0;side<6;side++){
+  const state=plotState(null,small,front)
+  take(state,cut,side)
+  assert.ok(holds(state.ring,[[3,3,8,8]]),'front '+front+', side '+side)
+}
+// A floor without rooms does not break the page.
+const bare=plotState(null,{rooms:[],walls:[[0,0,8,0],[8,0,8,6]],items:[]},0)
+take(bare,box,0)
+assert.ok(plotSite(bare).corners.flat().every(Number.isFinite))
+
+// A plot of the plan comes back as it was, and holds nothing but its corners and wall.
+const own={corners:[[0,-3],[20,-3],[20,20],[-1,18]],wall:0}
+assert.deepEqual(plotSite(plotState({plot:own},level,0)),own)
+assert.ok(!plotSite(plotState({},level,0)))
+const odder=plotState({plot:own},level,0)
+odder.side=2;odder.turn=0;settle(odder)
+near(odder.ring[2][1],odder.ring[3][1])
+odder.turn=6;settle(odder,{front:4,left:3})
+const kept=around(odder.ring,rects,0)
+near(kept.front,4,1e-3);near(kept.left,3,1e-3)
+console.log('ok')

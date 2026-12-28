@@ -41,10 +41,12 @@ COMPANIONS = ("photo", "before", "detail")
 PRESENTATION_TOURS = ("showcase", "explore", "walk", "edit")
 TOUR_VARIANTS = ("exterior", *PRESENTATION_TOURS)
 UPLOAD_PREVIEW_LIMIT = 8
+PLOT_LIMIT = 10_000_000  # bytes of a file with the outline of a plot
 UPLOAD_PREVIEW_SECONDS = 15 * 60
 RAW_UPLOAD_ROUTES = (
     "/api/analyze",
     "/api/match",
+    "/api/plot",
     "/api/preview",
     "/api/straight",
     "/api/flow/finish",
@@ -62,6 +64,7 @@ STATIC = {
     "/lang/en.json": "lang/en.json",
     "/scene.js": "scene.js",
     "/garden.js": "garden.js",
+    "/plot.js": "plot.js",
     "/flow.css": "flow.css",
     "/overlay.js": "overlay.js",
     "/editor": "index.html",
@@ -1231,6 +1234,13 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/match":
                 width = float(q["width"][0]) if "width" in q else None
                 return self.reply(200, ws.match_upload(raw, width))
+            if p == "/api/plot":
+                from planfilm.landscape import plot_file
+
+                require(size <= PLOT_LIMIT, "Arsa dosyası en çok 10 MB olabilir.")
+                unit = q.get("unit", [None])[0]
+                require(unit is None or unit in plot_file.UNITS, "Çizimin ölçü birimini seç.")
+                return self.reply(200, plot_file.read(raw, unit))
             if p == "/api/straight":
                 return self.reply(200, ws.straighten(raw))
             if p == "/api/preview":

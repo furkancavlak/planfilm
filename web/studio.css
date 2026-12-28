@@ -498,3 +498,16 @@ aside #walk{height:auto;min-height:33px;padding-block:5px}
 #routeChoices,#assistant .actions{flex-wrap:wrap}
 #preview .media-select{max-width:calc(100% - 40px);overflow-x:auto}
 @media(max-width:720px){header .project{min-width:0}}
+/* The plot (plot.js) */
+#designPlot[hidden]{display:none}
+.plot-source{display:grid;gap:10px;margin:12px 0}
+.plot-source details{border:1px solid var(--line);border-radius:10px;padding:10px 13px}
+.plot-source summary{font-weight:600;cursor:pointer;color:var(--teal)}
+.plot-source p{color:var(--dim);font-size:13px}
+.plot-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end;margin:10px 0}
+#plotMap{display:block;width:100%;height:clamp(200px,42dvh,430px);background:var(--stone);border-radius:12px;user-select:none;cursor:move;touch-action:none}
+#plotMap *{pointer-events:none}
+.plot-area{fill:#8fae7a33}
+.plot-side,.plot-street{stroke:var(--teal);stroke-width:3;stroke-linecap:round}
+.plot-street{stroke:var(--rust);stroke-width:6}
+#plotMap text{font-size:15px;fill:var(--teal)}
