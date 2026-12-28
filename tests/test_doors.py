@@ -55,6 +55,45 @@ class DoorLayout(unittest.TestCase):
             self.assertIsNone(doors.hang(level, 0, {"kind": kind, "offset": 3, "width": 1}))
 
 
+class EntryStop(unittest.TestCase):
+    """The strips behind the closed front door."""
+
+    WIDTH, TOP, FACE = 0.9, 2.12, -0.0545
+
+    def boxes(self):
+        return [
+            ((x - w / 2, x + w / 2), (y - d / 2, y + d / 2), (z, z + h))
+            for x, y, z, w, d, h in doors.entry_stop(self.WIDTH, self.TOP, self.FACE)
+        ]
+
+    def test_the_gap_round_the_leaf_is_covered(self):
+        gap = doors.ENTRY_GAP
+        hinge, free, head = self.boxes()
+        self.assertAlmostEqual(hinge[0][1], gap)
+        self.assertLess(hinge[0][0], 0)
+        self.assertAlmostEqual(free[0][0], -self.WIDTH - gap)
+        self.assertGreater(free[0][1], -self.WIDTH)
+        self.assertAlmostEqual(head[2][1], self.TOP + doors.HEAD_GAP)
+        self.assertLess(head[2][0], self.TOP)
+        for post in (hinge, free):
+            self.assertAlmostEqual(post[2][1], self.TOP + doors.HEAD_GAP)
+            self.assertLess(post[2][0], 0.012)  # below the leaf's foot
+        self.assertAlmostEqual(head[0][0], free[0][1])
+        self.assertAlmostEqual(head[0][1], hinge[0][0])
+
+    def test_the_opening_door_never_touches_them(self):
+        # Every corner of the leaf, boards included, on its way in from closed to 90 degrees.
+        boxes = self.boxes()
+        for step in range(91):
+            turn = -math.radians(step)
+            for x in (0.0, -0.0035, -0.02, -self.WIDTH / 2, -self.WIDTH):
+                for y in (self.FACE, 0.0, 0.033):
+                    px = x * math.cos(turn) - y * math.sin(turn)
+                    py = x * math.sin(turn) + y * math.cos(turn)
+                    for (x0, x1), (y0, y1), _ in boxes:
+                        self.assertFalse(x0 < px < x1 and y0 < py < y1, (step, x, y))
+
+
 class StagedTimeline(unittest.TestCase):
     def test_plan_is_gone_before_windows_open_in_the_masonry(self):
         for count in (1, 2, 3):
