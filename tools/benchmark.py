@@ -158,14 +158,7 @@ def run(folder, repeats, renders):
             target = folder / f"stills-{n + 1}"
             print(f"Rendering pair {n + 1} of {renders}", flush=True)
             samples.append(benchmark_render.render_once(exe, film, target))
-            lines = (target / "blender.log").read_text(encoding="utf-8").splitlines()
-            version = next((line for line in lines if line.startswith("Blender ") and
-                            line[8:9].isdigit()), "unknown")
-            devices = {"OPTIX", "CUDA", "HIP", "METAL", "ONEAPI", "CPU"}
-            backend = next((line.split()[-1] for line in lines if line.startswith("PlanFilm: ")
-                            and line[10:] in devices), "unknown")
-            settings = dict(version=version, backend=backend, seed=benchmark_render.SEED,
-                            preset=list(film_style.FILM_SIZES[benchmark_render.QUALITY]))
+            settings = benchmark_render.conditions(target)
             if conditions.setdefault("renderer", settings) != settings:
                 raise ValueError("Blender settings changed during the run.")
         stages.update(summarize(samples))

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +13,9 @@ from planfilm.agents.contract import read_plan
 from planfilm.camera import edit
 from tools import benchmark_render as bench
 
-LOG = """PlanFilm: meter meter.png 1.5
+LOG = """Blender 4.5.14 LTS
+PlanFilm: OPTIX
+PlanFilm: meter meter.png 1.5
 PlanFilm: meter meter.png 0.5
 PlanFilm: render seconds 2.5
 PlanFilm: meter base.exr 0.5
@@ -55,6 +58,14 @@ class RenderBenchmark(unittest.TestCase):
             self.assertEqual(result["render/room"], (9, hashes["room"]))
             self.assertEqual(result["meter/exterior"][0], 2.0)
             self.assertEqual(result["meter/room"][0], 1.5)
+            with patch.dict(os.environ, PLANFILM_DENOISE="CPU"):
+                actual = bench.conditions(folder)
+            self.assertEqual(actual["denoise"], "CPU")
+            self.assertEqual(actual["backend"], "OPTIX")
+            self.assertEqual(actual["sampling"]["room"], [128, 0.012, 16])
+            self.assertEqual(actual["sampling"]["exterior"], [28, 0.024, 8])
+            with patch.dict(os.environ, PLANFILM_DENOISE=""):
+                self.assertEqual(bench.conditions(folder)["denoise"], "GPU")
             self.assertNotEqual(result["render/process"][1], result["grading"][1])
             self.assertEqual(len(list(folder.glob("*.png"))), 4)
             with self.assertRaises(FileExistsError):

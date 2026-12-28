@@ -76,6 +76,15 @@ class ModelReads(unittest.TestCase):
                 self.assertEqual(name(), "First")
         self.assertEqual(name(), "Other")
 
+    def test_one_broken_record_does_not_restart_the_scan_for_every_pack(self):
+        self.own.write_text("{", encoding="utf-8")
+        with patch.object(packs, "_read_models", wraps=packs._read_models) as scan:
+            self.assertEqual(brief.pack_catalog(), {})
+            self.assertEqual(scan.call_count, 1)
+            self.own.write_text(json.dumps(self.record), encoding="utf-8")
+            self.assertIn("klasik", brief.pack_catalog())
+            self.assertEqual(scan.call_count, 2)
+
     def test_broken_record_is_reported_and_repair_is_visible_on_the_next_call(self):
         before = film_pack.listing(pack="klasik")
         for text in ("{", json.dumps(dict(self.record, file="../unsafe.glb"))):

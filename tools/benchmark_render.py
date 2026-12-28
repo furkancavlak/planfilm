@@ -3,18 +3,38 @@
 import hashlib
 import json
 import math
+import os
 import time
 from pathlib import Path
 
 from PIL import Image
 
-from planfilm import engine, film_style, grading
+from planfilm import engine, film_style, grading, render_device
 from planfilm.camera import edit
 
 ROOT = Path(__file__).resolve().parents[1]
 QUALITY = "720p"
 SEED = 1
 SUBJECTS = ("exterior", "room")
+
+
+def conditions(folder):
+    """Use the resolved shots, since a room can override the base sampling preset."""
+    lines = (folder / "blender.log").read_text(encoding="utf-8").splitlines()
+    version = next((line for line in lines if line.startswith("Blender ") and line[8:9].isdigit()), None)
+    backend = next((key for key in (*render_device.BACKENDS, "CPU") if f"PlanFilm: {key}" in lines), None)
+    if not version or not backend:
+        raise ValueError("Blender version or render device missing in the log.")
+    cpu = backend == "CPU" or os.getenv("PLANFILM_DENOISE", "").strip().upper() == "CPU"
+    cpu |= any(line.startswith("PlanFilm: denoising stays on the CPU") for line in lines)
+    cuts = edit.from_json(json.loads((folder / "cuts.json").read_text(encoding="utf-8")))
+    preset = film_style.FILM_SIZES[QUALITY]
+    sampling = {}
+    for subject in SUBJECTS:
+        shot = next(s for s in cuts if s.subject == subject)
+        sampling[subject] = list(film_style.sampling(shot, *preset))
+    return dict(version=version, backend=backend, seed=SEED, preset=list(preset),
+                sampling=sampling, denoise="CPU" if cpu else "GPU")
 
 
 def _times(log):

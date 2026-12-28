@@ -45,7 +45,7 @@ import math
 import os
 from contextlib import contextmanager
 from contextvars import ContextVar
-from copy import deepcopy
+from copy import copy, deepcopy
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent
@@ -153,7 +153,15 @@ def _records():
         return _read_models()
     key = MODELS, own_folder()
     if key not in shared:
-        shared[key] = _read_models()
+        try:
+            shared[key] = _read_models()
+        except (ValueError, OSError) as error:
+            # Studio tries each pack even if a local record is broken. Report the
+            # failure consistently without keeping a traceback or scanning again.
+            shared[key] = copy(error)
+            raise
+    if isinstance(shared[key], Exception):
+        raise copy(shared[key])
     return shared[key]
 
 
