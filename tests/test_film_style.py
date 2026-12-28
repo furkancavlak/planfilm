@@ -1,5 +1,6 @@
 import copy
 import json
+import math
 import tempfile
 import types
 import unittest
@@ -239,7 +240,10 @@ class RoomSetup(unittest.TestCase):
                        filepath="frame.png"),
             cycles=obj(film_exposure=1.35, use_denoising=False),
             view_settings=obj(exposure=0.3, use_white_balance=False),
-            camera=obj(rotation_euler=obj(z=0.0)),
+            camera=obj(
+                location=obj(x=1.0, y=-1.0, z=1.5), rotation_euler=obj(x=math.pi / 2, z=0.0),
+                data=obj(lens=24.0, shift_y=0.0),
+            ),
             objects={},
         )
         sizes = {"Window sky": 1.5, "Softbox": 2.1, "Softbox.001": 0.115, "Softbox.002": 0.19}

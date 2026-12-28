@@ -15,7 +15,7 @@ from mathutils import Vector
 
 from planfilm.shared.blend import curves
 
-from . import settings
+from . import settings, sun_path
 
 SKY = "daylight/afternoon.hdr"
 # Horizontal position of the brightest cloud in that sky, in degrees of the picture.
@@ -308,16 +308,24 @@ def _light(scene, film, setup, light, yaw):
             # Closer to the lamps in the evening, or the wood turns orange.
             view.white_balance_temperature = 4000 if evening else 4800
             view.white_balance_tint = 8
+    elevation = light["elevation"]
     if room:
         level = film.plan["floors"][setup.floor or 0]
-        bearing = settings.room_sun(level, setup.room, yaw)
+        base = sum(f["height"] for f in film.plan["floors"][:setup.floor or 0])
+        camera = scene.camera
+        eye = camera.location
+        direction = sun_path.room_light(
+            level, setup.room, (eye.x, -eye.y, eye.z - base), yaw, camera.data.lens, elevation,
+            pitch=math.degrees(camera.rotation_euler.x) - 90, shift=camera.data.shift_y,
+        )
+        bearing, elevation = direction or (None, elevation)
     else:
         eye, lens = scene.camera.location, scene.camera.data.lens
         side = settings.sun_side(film.plan["floors"][0], (eye.x, -eye.y), yaw, lens, light, side)
         bearing = light["bearing"] if side > 0 else 360 - light["bearing"]
     sky(scene, light, side)
     sun(
-        scene, film, bearing if light["power"] else None, light["elevation"], light["power"],
+        scene, film, bearing if light["power"] else None, elevation, light["power"],
         light["color"], 0.53 if room else 0.8,
     )
     if setup.subject == "build":

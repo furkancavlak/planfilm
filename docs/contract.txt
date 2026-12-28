@@ -120,7 +120,8 @@ garden (environment), then of the time of day (look.light). Each setup is lit an
 middle frame. Outside: one sun on the side from which the film sees the house (left of the front, or right
 when the garden shows better from there), and trees that would shade the house or the front garden keep
 their leaves and lose their shadow. In a room: a sun that enters through one of that room's outside windows,
-chosen from the wall it stands on and the camera heading. Exposure comes from small test pictures. In
+in the direction whose light lands best in the middle frame between the walls and the furniture
+(lighting/sun_path.py, elevation within 3 degrees of the preset). Exposure comes from small test pictures. In
 a room by day the large ceiling panels are off, unless it has no outside window, and two pictures (without and
 with the window panels) give the share of those panels it needs to reach its target brightness within
 +2.8 stops (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is

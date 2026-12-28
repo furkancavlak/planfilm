@@ -27,5 +27,6 @@ __all__ = [
     "room_balance",
     "room_sun",
     "scene_light",
+    "sun_path",
     "sun_side",
 ]
