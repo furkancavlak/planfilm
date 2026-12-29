@@ -98,6 +98,13 @@ class Masks(unittest.TestCase):
         (red,) = skin.masks(quarters((0.8, 0.2, 0.22), (0.8, 0.22, 0.2), GREEN, (0.2, 0.2, 0.8)), np.zeros((64, 64)), rows)
         self.assertEqual([round(middle(red, k)) for k in range(4)], [1, 1, 0, 0])
 
+    def test_the_orange_towel_is_cloth_all_over_and_its_ladder_stays_wood(self):
+        record = json.loads((packs.PACKAGE / "models" / "havluluk.json").read_text(encoding="utf-8"))
+        shades = [(0.75, 0.75 * (0.4 + 3.6 * hue), 0.3) for hue in (0.048, 0.058, 0.068, 0.099)]  # saturation 0.6
+        cloth, *_, wood = skin.masks(quarters(*shades), np.zeros((64, 64), np.float32), skin.parts(record["surface"]))
+        self.assertEqual([round(middle(cloth, k)) for k in range(4)], [1, 1, 1, 0])
+        self.assertEqual([round(middle(wood, k)) for k in range(4)], [0, 0, 0, 1])
+
     def test_metal_is_read_from_the_metal_map_not_from_the_colour(self):
         metal = np.zeros((64, 64), np.float32)
         metal[:32, :32] = 1
