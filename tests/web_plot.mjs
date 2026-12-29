@@ -105,6 +105,9 @@ const here=[[0,0],[20,0],[20,15],[0,15]]
 assert.deepEqual(follow(round,here,here),round)
 assert.deepEqual(follow(round,here,here.map(([x,y])=>[x+2,y-1])).houses[0],{corners:[[-18,-1],[-8,-1],[-8,7]],storeys:3})
 assert.deepEqual(follow(round,here,here.map(([x,y])=>[-y,x])).roads[0],{line:[[-20,-30],[-20,30]],width:5})
+const seen={view:[{kind:'sea',from:300,to:40,distance:600,drop:50}]}
+assert.deepEqual(follow(seen,here,here),seen)
+assert.deepEqual(follow(seen,here,here.map(([x,y])=>[-y,x])).view[0],{...seen.view[0],from:30,to:130})
 assert.equal(follow(round,here,[[0,0],[25,0],[25,15],[0,15]]),null,'another plot has other neighbours')
 assert.equal(follow(round,here,undefined),null)
 assert.equal(follow(undefined,here,here),null)

@@ -1083,8 +1083,6 @@
   "Kaplama kaydı okunamadı: {part1}": "The surface record could not be read: {part1}",
   "Kaplama kaydı {part1}: {part3}": "Surface record {part1}: {part3}",
   "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false), without (bahçede istenmeyen parçalar), plot (arsa sınırı) ve around (komşu evler ve yollar) içerebilir.": "Invalid site choice. Use pool and garden (true or false), without for garden items to omit, plot for the outline of the plot, and around for neighbouring houses and roads.",
-  "Çevre yalnız houses (komşu evler) ve roads (yollar) içerebilir.": "The surroundings may hold only houses (neighbouring houses) and roads.",
-  "Komşu evler ve yollar için önce arsanın sınırı gerekir.": "Neighbouring houses and roads need the outline of the plot first.",
   "Çevrede en çok {part1} ev ve {part2} yol olabilir.": "There may be at most {part1} houses and {part2} roads around the plot.",
   "{part1}. komşu evin bilgileri yalnız corners, storeys, roof ve wall olabilir.": "Neighbouring house {part1}: only corners, storeys, roof and wall are known.",
   "{part1}. komşu evin 3–40 köşesi olmalı. Her köşe metre olarak [x, y] yazılır.": "Neighbouring house {part1}: it needs 3–40 corners, each written as [x, y] in metres.",
@@ -1098,5 +1096,15 @@
   "{part1}. yolun çizgisi 2–60 noktadan oluşmalı. Her nokta metre olarak [x, y] yazılır.": "Road {part1}: its line needs 2–60 points, each written as [x, y] in metres.",
   "{part1}. yolun genişliği 2–30 m olmalı.": "Road {part1}: it must be 2–30 m wide.",
   "{part1}. yolun kaldırımı 0–{part2} m olmalı.": "Road {part1}: its pavement must be 0–{part2} m wide.",
-  "{part1}. yolun kenarı arsanın içine giriyor.": "Road {part1}: its edge reaches into the plot."
+  "{part1}. yolun kenarı arsanın içine giriyor.": "Road {part1}: its edge reaches into the plot.",
+  "Çevre yalnız houses (komşu evler), roads (yollar) ve view (dağ ve deniz) içerebilir.": "The surroundings may hold only houses (neighbouring houses), roads, and view (mountains and the sea).",
+  "Komşu evler, yollar ve manzara için önce arsanın sınırı gerekir.": "Neighbouring houses, roads and the far view need the outline of the plot first.",
+  "Uzaktaki manzara en çok {part1} dağ ve denizden oluşan bir liste olmalı.": "The far view must be a list of at most {part1} mountains and seas.",
+  "{part1}. manzaranın bilgileri eksik ya da fazla: dağda (mountain) from, to, distance, height; denizde (sea) from, to, distance, drop.": "Far view {part1}: a value is missing or not known. A mountain has from, to, distance and height; a sea has from, to, distance and drop.",
+  "{part1}. manzaranın değerleri sayı olmalı.": "Far view {part1}: every value must be a number.",
+  "{part1}. manzaranın yönü 0–360 derece ve en az 5 derece geniş olmalı.": "Far view {part1}: the angles must be 0–360 degrees and at least 5 degrees apart.",
+  "{part1}. manzaranın uzaklığı {part2}–{part3} m olmalı.": "Far view {part1}: the distance must be {part2}–{part3} m.",
+  "{part1}. manzaranın yüksekliği 10–{part2} m olmalı ve uzaklığını geçmemeli.": "Far view {part1}: the height must be 10–{part2} m and no more than the distance.",
+  "{part1}. manzaranın alçaklığı (drop) 2–{part2} m olmalı ve uzaklığının yarısını geçmemeli.": "Far view {part1}: the drop must be 2–{part2} m and no more than half the distance.",
+  "Denizlerin hepsi aynı alçaklıkta (drop) olmalı.": "All seas must have the same drop."
 }

@@ -163,7 +163,8 @@ export function follow(near,before,after){
   })
   if(put(before).some((p,i)=>Math.hypot(p[0]-after[i][0],p[1]-after[i][1])>.05))return null
   return {...near,...(near.houses&&{houses:near.houses.map(h=>({...h,corners:put(h.corners)}))}),
-    ...(near.roads&&{roads:near.roads.map(r=>({...r,line:put(r.line)}))})}
+    ...(near.roads&&{roads:near.roads.map(r=>({...r,line:put(r.line)}))}),
+    ...(near.view&&{view:near.view.map(v=>({...v,...Object.fromEntries(['from','to'].map(k=>[k,Math.round((((v[k]+by*180/Math.PI)%360)+360)%360*10)/10]))}))})}
 }
 export function plotText(state){
   if(!state.ring)return t('design.plot.none')

@@ -23,6 +23,7 @@ from planfilm import film_style
 from planfilm.building import showcase
 from planfilm.camera import blend as camera
 from planfilm.camera import edit, film_shots
+from planfilm.landscape import horizon
 from planfilm.shared.blend import curves
 
 from .blend_static import static_room
@@ -60,7 +61,8 @@ def prepare(scene, model, plan, args, cuts):
     if cam.data.animation_data:
         cam.data.animation_data_clear()
     cam.data.clip_start = 0.035
-    cam.data.clip_end = 350
+    # Mountains and the sea of the plan lie kilometres away.
+    cam.data.clip_end = 20000 if horizon.views(plan) else 350
     cam.data.dof.use_dof = True
     west = bpy.data.lights["West light"]
     # The build keeps the opening's own exposure and sun; after the garden the scene

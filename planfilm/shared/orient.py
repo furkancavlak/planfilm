@@ -185,6 +185,9 @@ class Frame:
         for group, key in (("houses", "corners"), ("roads", "line")):
             for thing in (near.get(group) or []) if isinstance(near, dict) else []:
                 thing[key] = [self._list(p) for p in thing[key]]
+        for view in (near.get("view") or []) if isinstance(near, dict) else []:
+            for key in ("from", "to"):
+                view[key] = (view[key] + self.turn) % 360
         shots = result.get("edit")
         for shot in (shots.get("setups") or []) if isinstance(shots, dict) else []:
             for key in ("eye", "target"):
