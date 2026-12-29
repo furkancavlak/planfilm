@@ -257,5 +257,118 @@ class Garden(unittest.TestCase):
         self.assertLess(site.ground[0], site.site[0])
 
 
+# Down to the street, up from it, across, and steep both ways; the corners as ``around`` gives them.
+SLOPES = {
+    "down": [1.2, 1.2, -1.6, -1.6], "up": [-1.5, -1.5, 1.3, 1.3], "across": [-1.4, 1.4, 1.2, -1.6],
+    "steep down": [3, 3, -4, -4], "steep up": [-3, -3, 4, 4],
+}
+
+
+class Slope(unittest.TestCase):
+    def setUp(self):
+        self.plan = {**json.loads(EXAMPLE.read_text(encoding="utf-8")), "film": "tasev"}
+        self.ring = around(self.plan, 7, 6, 10)
+
+    def sloping(self, name, **more):
+        return on(self.plan, self.ring, heights=SLOPES[name], **more)
+
+    def test_heights_are_checked(self):
+        for name in SLOPES:
+            contract.validate(self.sloping(name))
+        for heights, why in (([1, 1, 1], "Her köşeye"), ([1, 1, 1, "1"], "Her köşeye"), ([1, 1, 1, True], "Her köşeye"),
+                             ([0, 0, 0, 9], "Her köşeye"), ([0, 0, 0, float("nan")], "Her köşeye")):
+            with self.assertRaises(ValueError) as caught:
+                contract.validate(on(self.plan, self.ring, heights=heights))
+            self.assertIn(why, str(caught.exception))
+        with self.assertRaises(ValueError) as caught:
+            contract.validate(on(self.plan, [[0, 0], [7, 0], [7, 20], [0, 20]], heights=[-4, 4, 4, -4]))
+        self.assertIn("45 dereceden", str(caught.exception))
+
+    def test_level_land_builds_what_it_built(self):
+        plain = on(self.plan, self.ring)
+        for heights in (None, [0, 0, 0, 0], [0.05, -0.08, 0, 0.1]):
+            plan = on(self.plan, self.ring, **({"heights": heights} if heights else {}))
+            self.assertIsNone(plot.land(plan))
+            self.assertEqual(plot.wall(plan), plot.wall(plain))
+            self.assertEqual(yard.lay(plan, RECORDS), yard.lay(plain, RECORDS))
+        self.assertEqual(plot.wall(plot.level(self.sloping("down"))), plot.wall(plain))
+
+    def test_the_land_has_the_given_heights_and_goes_on(self):
+        for name, heights in SLOPES.items():
+            land = plot.land(self.sloping(name))
+            for (x, y), high in zip(self.ring, heights):
+                self.assertAlmostEqual(land(x, y), high, delta=0.01)
+            for i in range(4):
+                (ax, ay), (bx, by) = self.ring[i], self.ring[(i + 1) % 4]
+                for t in (0.1, 0.37, 0.5, 0.83):
+                    x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                    # Just beyond the wall the ground is where the side says it is.
+                    out = max(((x + u, y + v) for u in (-0.1, 0.1) for v in (-0.1, 0.1)), key=lambda p: -plot.room(self.ring, *p))
+                    self.assertAlmostEqual(land(*out), land.along(i, t), delta=0.12)
+            far = [land(x, y) for x in (-90, 0, 90) for y in (-90, 0, 90)]
+            self.assertLess(max(map(abs, far)), 12.5)
+            for x in range(-60, 60, 3):  # no cliffs in the open
+                for y in (-40, 45):
+                    self.assertLess(abs(land(x + 0.5, y) - land(x, y)), 0.5)
+        down = plot.land(self.sloping("down"))
+        self.assertGreater(down(5, -20), down(5, 40))
+
+    def test_the_wall_holds_the_higher_ground(self):
+        for name in SLOPES:
+            for wall in (0, 1.2):
+                plan = self.sloping(name, wall=wall)
+                spec, land = plot.wall(plan), plot.land(plan)
+                for side, held in enumerate(spec["sides"]):
+                    ends = land.along(side, 0), land.along(side, 1)
+                    if held is None:
+                        self.assertLessEqual(max(map(abs, ends)), plot.FLAT)
+                        continue
+                    self.assertLessEqual(held[0], min(*ends, 0))
+                    self.assertGreaterEqual(held[1], max(wall, *(v for v in (*ends, 0) if v <= 0 or v > plot.FLAT)))
+                self.assertGreaterEqual(plot.crest(plan), max(held[1] for held in spec["sides"] if held and held[1] > 0.1) if any(
+                    held and held[1] > 0.1 for held in spec["sides"]) else 0)
+
+    def test_steps_lead_to_the_gate(self):
+        for name, rise in (("down", -1.6), ("up", 1.3), ("steep down", -4), ("steep up", 4)):
+            plan = self.sloping(name)
+            plan["yard"] = yard.lay(plan, RECORDS)
+            spec = plot.wall(plan)
+            steps = spec["stairs"]
+            self.assertTrue(spec["gate"])
+            self.assertAlmostEqual(steps["rise"], rise, delta=0.05)
+            self.assertLessEqual(abs(steps["rise"]) / steps["count"], plot.RISER)
+            x, y, w, d = steps["rect"]
+            self.assertGreaterEqual(steps["gate"] - y - steps["count"] * plot.TREAD, plot.LANDING - 0.01)
+            walk = yard.level_walk(plan["yard"])
+            self.assertAlmostEqual(walk[1] + walk[3], y, places=3)
+            self.assertEqual(yard.faults(plan, plan["yard"]), [])
+        self.assertIsNone(plot.wall(self.sloping("across"))["stairs"])
+
+    def test_no_room_for_steps_means_no_gate_and_a_word(self):
+        plan = on(self.plan, around(self.plan, 7, 6, 3.5), heights=[2, 2, -3, -3])
+        self.assertIsNone(plot.wall(plan)["gate"])
+        self.assertTrue(plot.shut(plan))
+        self.assertTrue(any("merdivene yer yok" in v for v in contract.inspect(plan)["review"]))
+        self.assertFalse(any("merdiven" in v for v in contract.inspect(self.sloping("down"))["review"]))
+
+    def test_cameras_stand_on_the_slope(self):
+        for name in SLOPES:
+            with self.subTest(name):
+                plan = self.sloping(name)
+                plan["yard"] = yard.lay(plan, RECORDS)
+                site, cuts = edit.Site(plan), edit.setups(plan)
+                self.assertEqual(edit.problems(plan, cuts), [])
+                self.assertGreater(sum(s.outside for s in cuts), 4)
+                for s in cuts:
+                    if s.outside and s.subject != "plan":
+                        for i in range(0, s.frames, 6):
+                            self.assertTrue(site.above_ground(edit.pose(s, i).eye), s.title)
+
+    def test_the_heights_turn_with_the_house(self):
+        plan = self.sloping("across")
+        turned = orient.Frame.of(plan, 1).plan(plan)
+        self.assertEqual(turned["site"]["plot"]["heights"], SLOPES["across"])
+
+
 if __name__ == "__main__":
     unittest.main()

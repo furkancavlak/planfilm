@@ -269,6 +269,13 @@ class Site:
         self.ground = plot.ground(plan)
         self.trees = plot.woods(plan)
         self.film = film_style.enabled(plan)
+        self.crest = plot.crest(plan) if self.film else plot.height(plan)
+        self.sloping = self.film and bool(plot.heights(plan))
+        self.rise = plot.rising(plan if self.film else plot.level(plan))
+
+    def above_ground(self, eye):
+        """On a slope no camera stands in the higher land beyond the wall."""
+        return not self.sloping or eye[2] > plot.GROUND + self.rise(eye[0], eye[1]) + 0.9
 
     def trees_clear(self, eye):
         if self.film:
@@ -283,14 +290,14 @@ class Site:
 
     def wall_clear(self, eye):
         """A low camera stands inside the wall of the plot; outside it would see only stone."""
-        ring, high = plot.corners(self.plan), plot.height(self.plan)
+        ring, high = plot.corners(self.plan), self.crest
         if not ring or not high or eye[2] > plot.GROUND + high + 0.3:
             return True
         return plot.room(ring, eye[0], eye[1]) > plot.THICK + 0.25
 
     def over_wall(self, eye):
         """From outside, the coping stays low in the picture: the camera is far or high enough."""
-        ring, high = plot.corners(self.plan), plot.height(self.plan)
+        ring, high = plot.corners(self.plan), self.crest
         if not ring or not high:
             return True
         return plot.room(ring, eye[0], eye[1]) > -0.2 or eye[2] > plot.GROUND + high + 1.5 or (
@@ -298,7 +305,7 @@ class Site:
 
     def clear(self, frame, eye):
         return (self.house.clear(frame, eye) and self.trees_clear(eye)
-                and self.wall_clear(eye) and self.over_wall(eye))
+                and self.wall_clear(eye) and self.over_wall(eye) and self.above_ground(eye))
 
 
 # ---------------------------------------------------------------------------
@@ -599,10 +606,10 @@ def _exterior(site, number, frames, title, variant, scene):
         options.sort(key=lambda s: _before_door(s, (x, y), posts))
         ring, push = plot.corners(site.plan), AMOUNTS[True]["push"]
         out = plot.way_out(ring, x, y) if ring else None
-        if out is not None:
+        if out is not None and not (site.sloping and plot.shut(site.plan)):
             # The wall is near: from the street, through the open gate.
             for more in (0.3, 1.2, 2.4):
-                over = plot.GROUND + plot.height(site.plan) + 0.4  # a tall wall lifts the camera
+                over = plot.GROUND + site.crest + 0.4  # a tall wall lifts the camera
                 eye, target = (x, out + WALL_AWAY + push + more, max(1.65, over)), (x, y, 1.3)
                 options.append(
                     _build(number, title, "exterior", "push", frames, _moved(eye, target, "push", push), 28,

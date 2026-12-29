@@ -130,7 +130,7 @@ def framed(site, bearing, elevation, lens, fill, drop=0.0, near=()):
         middle = (s[2] + WHOLE) * 0.4 if near else (s[2] + s[3]) / 2 + drop
         target[2] += middle * ASPECT * 18 / lens * high
     eye = tuple(t + d * high for t, d in zip(target, away))
-    ground = LAWN + site_layout.rise(site.ground, eye[0], eye[1])
+    ground = LAWN + site.rise(eye[0], eye[1])
     return (eye[0], eye[1], max(eye[2], ground + 1.5)), tuple(target)
 
 
@@ -140,7 +140,7 @@ def open_ground(site, eye, target):
         u = i / 20
         x, y = eye[0] + (target[0] - eye[0]) * u, eye[1] + (target[1] - eye[1]) * u
         z = eye[2] + (0.3 - eye[2]) * u
-        if z < LAWN + site_layout.rise(site.ground, x, y) + 0.15:
+        if z < LAWN + site.rise(x, y) + 0.15:
             return False
     return True
 

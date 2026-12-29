@@ -315,8 +315,12 @@ Open **Furniture and surroundings** in the editor.
   file, or type the four measured sides. Choose the side facing the street, then drag the
   plot or type the distances. The wall and its gate follow the outline. A DXF does not always say its unit; if the
   area looks wrong, change **Unit of the drawing**. The file is read on
-  your computer and only the shape in metres is saved. PDF drawings are not read, the ground
-  is level, and the outline does not replace the official boundary.
+  your computer and only the shape in metres and the slope are saved. PDF drawings are not
+  read, and the outline does not replace the official boundary.
+- **Sloping land**, in the same tab, takes the height of the land at each corner and of the
+  garden. You can type a surveyor's heights as they are; a DXF that has them at the corners
+  fills them in. In the edited film the garden stays level behind a retaining wall, the land
+  beyond it slopes, and steps lead to the gate. The other films keep level land.
 - **Room set** has 10 options for furnishing an empty room on the selected floor. Check the
   proposed placement and choose **Apply choice**. Repeat for other rooms. Studio may reject
   a set that does not fit or blocks a door.
