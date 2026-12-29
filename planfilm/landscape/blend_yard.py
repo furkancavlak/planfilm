@@ -508,7 +508,8 @@ class Builder:
     def beds(self):
         rng, places, soil = random.Random(77), [], Shape()
         for number, (x, y, w, d) in enumerate(self.yard["beds"]):
-            soil.box(x, x + w, -y - d, -y, ground.GROUND - 0.02, ground.GROUND + 0.02, self.mats["garden soil"])
+            a, b, c, e = ground.soil((x, y, w, d))
+            soil.box(a, a + c, -b - e, -b, ground.GROUND - 0.02, ground.GROUND + 0.02, self.mats["garden soil"])
             rows, along = max(1, round(min(w, d) / 0.4)), max(1, round(max(w, d) / 0.42))
             for i in range(along):
                 for j in range(rows):

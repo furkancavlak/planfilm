@@ -11,6 +11,8 @@ from . import plot
 
 # Side of one mown patch, and of one tall tuft before scaling, in metres.
 PATCH = 0.5
+# How near to an edge the middle of the smallest tufts may stand, in metres.
+EDGE = 0.06
 TUFT = 0.7
 KINDS = 4
 # How far the meadow reaches past the house: sides, rear and street.
@@ -36,7 +38,7 @@ def lawn(site, free=lambda x, y, reach: True, cover=1.0, ring=None):
     if ring:
         xs, ys = [p[0] for p in ring], [p[1] for p in ring]
         left, rear, right, front = min(xs) + 3, min(ys) + 3, max(xs) - 3, max(ys) - 15
-    rng = random.Random(3107)
+    rng, small = random.Random(3107), random.Random(3109)
     out = []
     for i in range(math.ceil((right - left + 6) / PATCH)):
         for j in range(math.ceil((front - rear + 18) / PATCH)):
@@ -47,10 +49,15 @@ def lawn(site, free=lambda x, y, reach: True, cover=1.0, ring=None):
             if free(x, y, 0.29):
                 out.append((x, y, turn, scale, rng.randrange(KINDS)))
                 continue
-            # A quarter patch each where an edge crosses: the grass follows the path.
+            # A quarter patch each where an edge crosses, and small tufts where not even that
+            # fits: the grass follows the path right up to the stone.
             for dx, dy in ((-0.125, -0.125), (0.125, -0.125), (-0.125, 0.125), (0.125, 0.125)):
                 if free(x + dx, y + dy, 0.13):
                     out.append((x + dx, y + dy, turn, scale, KINDS + rng.randrange(KINDS)))
+                    continue
+                for ex, ey in ((-0.0625, -0.0625), (0.0625, -0.0625), (-0.0625, 0.0625), (0.0625, 0.0625)):
+                    if free(x + dx + ex, y + dy + ey, EDGE):
+                        out.append((x + dx + ex, y + dy + ey, small.randrange(4) * math.pi / 2, small.uniform(0.46, 0.62), KINDS + small.randrange(KINDS)))
     return out
 
 

@@ -144,7 +144,7 @@ def curtain_rows(level, wall):
 
 
 def outer_windows(level, rects):
-    """(width, bearing) of the outside windows of a room given by its rectangles."""
+    """(width, bearing) of the outside windows and glazed doors of a room given by its rectangles."""
     left, back, right, front = box(level)
     interior = [r["rect"] for r in level["rooms"] if r["kind"] not in ("terrace", "balcony")]
 
@@ -152,8 +152,8 @@ def outer_windows(level, rects):
         return any(a <= x <= a + w and b <= y <= b + d for a, b, w, d in interior)
 
     out = []
-    for o in level["openings"]:
-        if o["kind"] != "window":
+    for k, o in enumerate(level["openings"]):
+        if o["kind"] != "window" and k not in level.get("glass", ()):
             continue
         x, y, u, v, thickness = level["walls"][o["wall"]]
         length = math.hypot(u - x, v - y)
