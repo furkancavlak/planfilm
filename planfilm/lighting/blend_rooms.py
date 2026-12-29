@@ -507,7 +507,7 @@ SKY_TOTAL_LIMIT = 300.0
 
 
 def window_sky(model, level, density):
-    """Soft skylight just inside each real window, facing into its room.
+    """Soft skylight just inside each real window and glazed outside door, facing into its room.
 
     Only the plan's own glazing receives a source, so no light appears behind
     a solid wall. The panels are invisible to the camera, to reflections and
@@ -516,7 +516,7 @@ def window_sky(model, level, density):
     from planfilm.camera import cinematography
 
     total = 0.0
-    for w in cinematography.windows(level):
+    for w in cinematography.windows(level, doors=True):
         cx, cy = w["centre"]
         nx, ny = w["inward"]
         tall = w["head"] - w["sill"]

@@ -542,18 +542,23 @@ def _room_at(level, x, y):
     return None
 
 
-def windows(level):
+def windows(level, doors=False):
     """Glazing that daylights an indoor room, from the plan's own openings.
 
     Each entry gives the plan centre on the wall axis, the unit normal pointing
     into the room, width, sill, head, wall thickness and room index. Windows
     whose indoor side is ambiguous (indoor or outdoor on both faces) are left
-    out rather than guessed.
+    out rather than guessed. ``doors`` adds the outside doors built with glass, after the windows.
     """
     found = []
     walls = level.get("walls", [])
-    for op in level.get("openings", []):
-        if op.get("kind") != "window" or not 0 <= op.get("wall", -1) < len(walls):
+    openings = level.get("openings", [])
+    glazed = [op for op in openings if op.get("kind") == "window"]
+    if doors:
+        glazed += [openings[k] for k in level.get("glass", ())]
+    for op in glazed:
+        door = op.get("kind") == "door"
+        if not 0 <= op.get("wall", -1) < len(walls):
             continue
         x1, y1, x2, y2, t = walls[op["wall"]]
         length = math.hypot(x2 - x1, y2 - y1)
@@ -571,8 +576,8 @@ def windows(level):
         if len(sides) != 1:
             continue
         nx, ny, room = sides[0]
-        sill = op.get("sill", 0.86)
-        head = min(level["height"] - 0.05, sill + op.get("height", 1.38))
+        sill = op.get("sill", 0 if door else 0.86)
+        head = min(level["height"] - 0.05, sill + op.get("height", 2.18 if door else 1.38))
         if head - sill < 0.2 or op["width"] < 0.2:
             continue
         found.append(
