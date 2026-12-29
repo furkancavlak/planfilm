@@ -239,7 +239,7 @@ def room_light(level, room, eye, yaw, lens, elevation, *, pitch=0, shift=0):
         if r["name"] == target["name"] and r["kind"] == target["kind"]
     ]
     rects = [level["rooms"][i]["rect"] for i in parts]
-    windows = [w for w in cinematography.windows(level) if w["room"] in parts]
+    windows = [w for w in cinematography.windows(level, doors=True) if w["room"] in parts]
     walls = _walls(level)
     boxes = _boxes(level)
     weight = _view(walls, rects, eye, yaw, lens, pitch, shift, boxes)

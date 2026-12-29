@@ -6,6 +6,7 @@ import time
 import unittest
 from pathlib import Path
 
+from planfilm.building import doors
 from planfilm.camera import cinematography
 from planfilm.lighting import room_sun, sun_path
 
@@ -194,6 +195,27 @@ class SunPath(unittest.TestCase):
         level = room()
         level["openings"].clear()
         self.assertIsNone(sun_path.room_light(level, 0, (4, 4, 1.5), 0, 24, 27))
+
+    def test_wide_outside_doors_have_glass_and_the_front_door_has_not(self):
+        level = room()
+        level["openings"] = [dict(kind="door", wall=0, offset=2, width=w) for w in (1.6, 0.7, 0.9)] + level["openings"]
+        self.assertEqual(doors.glass({"floors": [level]}), [[0, 2]])
+        self.assertEqual(doors.glass({"floors": [level, level], "tour": {"entry": 0}}), [[2], [0, 2]])
+
+    def test_sun_comes_through_a_glazed_garden_door_only(self):
+        level = room()
+        window = level["openings"][0]
+        level["openings"] = [dict(kind="door", wall=0, offset=2, width=1.6)]
+        view = (level, 0, (4, 4, 1.5), 0, 24, 27)
+        self.assertIsNone(sun_path.room_light(*view))
+        level["glass"] = [0]
+        self.assertIsNotNone(sun_path.room_light(*view))
+        (door,) = cinematography.windows(level, doors=True)
+        self.assertEqual((door["sill"], door["head"]), (0, 2.18))
+        self.assertEqual(cinematography.windows(level), [])
+        # The windows come first, so a door never takes their share of the soft daylight.
+        level["openings"].append({**window, "offset": 5})
+        self.assertEqual([w["sill"] for w in cinematography.windows(level, doors=True)], [0.86, 0])
 
     def test_daylight_leaves_most_of_the_living_room_floor_in_shade(self):
         level = avlu()
