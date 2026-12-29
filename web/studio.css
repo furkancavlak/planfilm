@@ -510,4 +510,5 @@ aside #walk{height:auto;min-height:33px;padding-block:5px}
 .plot-area{fill:#8fae7a33}
 .plot-side,.plot-street{stroke:var(--teal);stroke-width:3;stroke-linecap:round}
 .plot-street{stroke:var(--rust);stroke-width:6}
+#plotMap .plot-corner{font-weight:700;fill:var(--teal)}
 #plotMap text{font-size:15px;fill:var(--teal)}

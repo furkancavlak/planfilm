@@ -91,6 +91,12 @@ def scene_light(plan, inside):
     return out
 
 
+def indoors(depth):
+    """How far the eye has got used to the house, 0 to 1; ``depth`` is metres behind the front door."""
+    u = max(0.0, min(1.0, (depth + 1.3) / 2.0))
+    return u * u * (3 - 2 * u)
+
+
 def box(level):
     """(left, back, right, front) of the walls' centre lines."""
     walls = level["walls"]
