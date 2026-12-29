@@ -16,6 +16,10 @@
  "source": "Furkan Cavlak, Tripo Studio",
  "licence": "MIT",
  "top": 0.508,
+ "seat": [
+  0.2,
+  0.28
+ ],
  "front": 1.0,
  "use": true,
  "surface": [

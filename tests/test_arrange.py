@@ -66,6 +66,15 @@ class CheckerTests(unittest.TestCase):
     def test_two_pieces_in_each_other(self):
         self.assertIn("overlap", kinds(self.good, piece("side_table", 4.6, 2.0)))
 
+    def test_a_cat_on_the_arm_or_the_back_of_the_sofa(self):
+        for turn in (0, 90, 180, 270):
+            fx, fy = placement.FRONT[turn]
+            for right, front, wrong in ((0.5, 0.14, False), (1.0, 0.14, True), (0.5, -0.2, True)):
+                sofa = piece("sofa", 2.5, 2.0, turn)
+                cat = piece("cat", 2.5 + fy * right + fx * front, 2.0 - fx * right + fy * front, turn, z=RECORDS["sofa"]["top"])
+                with self.subTest(turn=turn, right=right, front=front):
+                    self.assertEqual("overlap" in kinds(sofa, cat), wrong)
+
     def test_a_small_turned_piece_in_another(self):
         self.assertIn("overlap", kinds(piece("sofa", 2.5, 2.4), piece("armchair", 3.7, 2.4, 0, yaw=30)))
 
@@ -155,6 +164,27 @@ class ArrangeTests(unittest.TestCase):
 
     def test_the_example(self):
         self.check(AVLU)
+
+    def test_the_cat_lies_on_the_sofa_between_its_arms(self):
+        for seed in range(6):
+            for level in laid_house(seed)["floors"]:
+                for sofa in [i for i in level["items"] if i.get("model") == "sofa"]:
+                    n = level["items"].index(sofa)
+                    cats = [i for i in level["items"] if i.get("model") == "cat" and i.get("on") == n]
+                    self.assertEqual(len(cats), 1, seed)
+                    seat = placement.Floor(level, RECORDS).seat(sofa)
+                    for x, y in placement.corners(cats[0]):
+                        self.assertLess(placement.distance(x, y, seat), placement.TOUCH)
+
+    def test_no_sideboard_is_bare(self):
+        seen = 0
+        for seed in range(12):
+            for level in laid_house(seed)["floors"]:
+                for n, item in enumerate(level["items"]):
+                    if item.get("model") == "sideboard":
+                        seen += 1
+                        self.assertTrue(any(i.get("on") == n for i in level["items"]), seed)
+        self.assertTrue(seen)
 
     def test_the_owners_plan_is_not_changed(self):
         plan = copy.deepcopy(AVLU)
