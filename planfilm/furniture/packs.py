@@ -89,7 +89,7 @@ SCANNED = ("fabric", "cloth", "timber")
 # Ranges run from 0 to 1, a number has its own highest value.
 RANGES = ("hue", "sat", "val", "roughness", "tones")
 AMOUNTS = {"relief": 4, "coat": 1, "through": 1, "inside": 1, "sheen": 1, "depth": 0.02, "crease": 0.02, "contrast": 4,
-           "colourful": 2, "specular": 1, "nap": 0.9}
+           "colourful": 2, "specular": 1, "nap": 0.9, "legs": 3}
 
 
 def asset_root():
