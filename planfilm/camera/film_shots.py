@@ -149,7 +149,7 @@ def _outside(site, number, title, subject, frames, scene, options, move, amount,
     """First option (bearing, elevation, lens, fill) with a clear, calm camera."""
     for bearing, elevation, lens, fill in options:
         eye, target = framed(site, bearing, elevation, lens, fill, drop, near)
-        if not open_ground(site, eye, target):
+        if not open_ground(site, eye, target) or site.hidden(eye, target):
             continue
         # A sideways or rising move has the composed frame in its middle.
         start = edit._moved(eye, target, move, amount)

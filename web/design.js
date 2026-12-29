@@ -1,7 +1,7 @@
 import {t,labels,onLanguage} from './lang.js'
 import {draw,bbox,roomName,escape as esc} from './plan.js'
 import {gardenState,gardenSite,gardenText,paintGarden} from './garden.js'
-import {plotState,plotSite,plotText,paintPlot} from './plot.js'
+import {plotState,plotSite,plotText,paintPlot,follow} from './plot.js'
 
 const $=id=>document.getElementById(id)
 // Only the stone house is offered for now; the furnishing and garden cards stay in the page,
@@ -156,10 +156,10 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     let next={...(preview||plan)}
     if(lookChanged())next=dressed(next,offer)
     // The garden switches and the plot share the plan's site; each keeps what the other wrote.
-    if(garden.changed)next.site={...gardenSite(garden),...(next.site?.plot&&{plot:next.site.plot})}
+    if(garden.changed)next.site={...gardenSite(garden),...(next.site?.plot&&{plot:next.site.plot}),...(next.site?.around&&{around:next.site.around})}
     if(plot.changed){
-      const {plot:_,...site}=next.site||{},own=plotSite(plot)
-      next.site=own?{...site,plot:own}:site
+      const {plot:before,around,...site}=next.site||{},own=plotSite(plot),near=follow(around,before?.corners,own?.corners)
+      next.site={...site,...(own&&{plot:own}),...(near&&{around:near})}
     }
     if(styles.furnishing!==(plan.furnishing||'avlu'))next.furnishing=styles.furnishing
     if(styles.environment&&!lookChanged())next.environment=styles.environment

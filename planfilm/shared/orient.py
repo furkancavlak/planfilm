@@ -181,6 +181,10 @@ class Frame:
         own = site.get("plot") if isinstance(site, dict) else None
         if isinstance(own, dict) and isinstance(own.get("corners"), list):
             own["corners"] = [self._list(p) for p in own["corners"]]
+        near = site.get("around") if isinstance(site, dict) else None
+        for group, key in (("houses", "corners"), ("roads", "line")):
+            for thing in (near.get(group) or []) if isinstance(near, dict) else []:
+                thing[key] = [self._list(p) for p in thing[key]]
         shots = result.get("edit")
         for shot in (shots.get("setups") or []) if isinstance(shots, dict) else []:
             for key in ("eye", "target"):

@@ -7,7 +7,7 @@ of ``(x, y, turn, scale, pick)``; ``pick`` numbers the tuft the renderer places 
 import math
 import random
 
-from . import plot, site_layout
+from . import plot
 
 # Side of one mown patch, and of one tall tuft before scaling, in metres.
 PATCH = 0.5
@@ -91,10 +91,10 @@ def flowers(site, cover=1.0, ring=None):
     return out
 
 
-def ground(site, slope, x, y, level, land=None):
+def ground(rise, x, y, level, sloping=False):
     """Height of the ground: the flat lawn, or the forest floor where that is higher.
 
-    ``land`` is the height of the natural land round a plot on a slope."""
-    if land:
-        return level - 0.034 + land(x, y) + slope * site_layout.rise(site, x, y)
-    return max(level, level - 0.034 + slope * site_layout.rise(site, x, y))
+    ``rise(x, y)`` is the height of the land above the garden; on a ``sloping`` plot the land
+    may also lie lower."""
+    high = level - 0.034 + rise(x, y)
+    return high if sloping else max(level, high)

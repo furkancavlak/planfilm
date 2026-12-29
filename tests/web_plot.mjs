@@ -10,7 +10,7 @@ globalThis.document={documentElement:{dataset:{}},getElementById:()=>node,
 globalThis.localStorage={getItem:()=>'en',setItem(){}}
 globalThis.window={addEventListener(){}}
 globalThis.fetch=async()=>({ok:true,json:async()=>({})})
-const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle,partly}=await import('../web/plot.js')
+const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle,partly,follow}=await import('../web/plot.js')
 const near=(a,b,by=1e-6)=>assert.ok(Math.abs(a-b)<by,a+' is not '+b)
 
 // Four sides: a rectangle, a square corner that is not there, and a measured diagonal.
@@ -98,4 +98,14 @@ const hill={...own,heights:[.5,0,-1.2,-1]}
 assert.deepEqual(plotSite(plotState({plot:hill},level,0)),hill)
 take(sloped,box,0)
 assert.ok(!partly(sloped)&&!('heights' in plotSite(sloped)),'another outline starts level')
+
+// The neighbours keep their place beside the plot when it moves or turns under the house.
+const round={houses:[{corners:[[-20,0],[-10,0],[-10,8]],storeys:3}],roads:[{line:[[-30,20],[30,20]],width:5}]}
+const here=[[0,0],[20,0],[20,15],[0,15]]
+assert.deepEqual(follow(round,here,here),round)
+assert.deepEqual(follow(round,here,here.map(([x,y])=>[x+2,y-1])).houses[0],{corners:[[-18,-1],[-8,-1],[-8,7]],storeys:3})
+assert.deepEqual(follow(round,here,here.map(([x,y])=>[-y,x])).roads[0],{line:[[-20,-30],[-20,30]],width:5})
+assert.equal(follow(round,here,[[0,0],[25,0],[25,15],[0,15]]),null,'another plot has other neighbours')
+assert.equal(follow(round,here,undefined),null)
+assert.equal(follow(undefined,here,here),null)
 console.log('ok')

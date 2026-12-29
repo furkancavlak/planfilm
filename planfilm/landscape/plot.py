@@ -220,7 +220,11 @@ def woods(plan, levels=None):
     trees, ring = site_layout.planting(ground(plan, levels)), corners(plan)
     if not ring:
         return trees
-    return [t for t in trees if -room(ring, t[0], t[1]) > (1.2 if t[2] > 6 else 0.3 + 0.5 * t[3])]
+    from . import around
+
+    free = around.free(plan)
+    return [t for t in trees if -room(ring, t[0], t[1]) > (1.2 if t[2] > 6 else 0.3 + 0.5 * t[3])
+            and free(t[0], t[1], 0.4 + 0.3 * t[3], 0.4 + (0.1 if t[2] > 6 else 0.4) * t[3])]
 
 
 # ---------------------------------------------------------------- the slope
@@ -284,21 +288,25 @@ def land(plan):
 def rising(plan):
     """``rise(x, y)`` of the ground in the finished film: the level garden, the natural land
     round it and the hills behind."""
-    slope, box = land(plan), ground(plan)
+    from . import around
+
+    slope, box, calm = land(plan), ground(plan), around.calm(plan)
 
     def rise(x, y):
-        out = site_layout.rise(box, x, y)
+        out = site_layout.rise(box, x, y) * calm(x, y)
         return out + slope(x, y) if slope and room(slope.ring, x, y) < 0 else out
 
-    return rise
+    return around.over(plan, rise)
 
 
 def level(plan):
-    """The plan with its plot on level land, for the films that keep the level garden all round."""
-    if not heights(plan):
+    """The plan with its plot alone on level land, for the films that show no surroundings."""
+    from . import around
+
+    if not heights(plan) and not around.given(plan):
         return plan
     own = {k: v for k, v in plan["site"]["plot"].items() if k != "heights"}
-    return {**plan, "site": {**plan["site"], "plot": own}}
+    return {**plan, "site": {**{k: v for k, v in plan["site"].items() if k != "around"}, "plot": own}}
 
 
 def crest(plan):

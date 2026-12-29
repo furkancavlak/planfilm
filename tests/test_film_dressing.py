@@ -130,7 +130,7 @@ class Meadow(unittest.TestCase):
     def test_ground_is_never_below_the_lawn(self):
         site = site_layout.bounds(AVLU["floors"])
         for x, y, *_ in meadow.tall(site)[:800]:
-            self.assertGreaterEqual(meadow.ground(site, 1.0, x, y, -0.43), -0.43)
+            self.assertGreaterEqual(meadow.ground(lambda u, v: site_layout.rise(site, u, v), x, y, -0.43), -0.43)
 
 
 if __name__ == "__main__":
