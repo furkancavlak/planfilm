@@ -20,6 +20,7 @@ from . import plot
 GROUND = -0.43
 PAVED = GROUND + 0.055  # top of the terraces
 WATER = -0.51
+SOIL = 0.11  # how far the earth of a bed stays inside the bed
 PARTS = {
     "pool": "Havuz", "float": "Deniz yatağı", "loungers": "Şezlonglar", "parasol": "Şemsiye", "swing": "Salıncak",
     "dining": "Bahçe masası", "pergola": "Pergola", "oven": "Taş fırın", "bicycle": "Bisiklet", "dog": "Köpek",
@@ -610,6 +611,13 @@ def hedge(level, rng, ring=None):
     if ring:
         out = [p for p in out if plot.room(ring, p[0], p[1]) > plot.THICK + 0.7 * p[2]]
     return [p for p in out if not any(a - p[2] < p[0] < c + p[2] and b - p[2] < p[1] < d + p[2] for a, b, c, d in views)]
+
+
+def soil(bed):
+    """The bare earth of a bed: a hand's width inside it, so that its edge lies under the plants."""
+    x, y, w, d = bed
+    rim = min(SOIL, w / 4, d / 4)
+    return [round(v, 4) for v in (x + rim, y + rim, w - 2 * rim, d - 2 * rim)]
 
 
 def taken(yard):

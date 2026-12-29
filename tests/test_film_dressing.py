@@ -11,7 +11,7 @@ import scene_stubs
 from planfilm import film_style
 from planfilm.agents import contract as agents
 from planfilm.furniture import decor, styling
-from planfilm.landscape import meadow, site_layout
+from planfilm.landscape import meadow, site_layout, yard
 
 AVLU = json.loads((Path(__file__).parents[1] / "examples" / "avlu.json").read_text(encoding="utf-8"))
 
@@ -126,6 +126,20 @@ class Meadow(unittest.TestCase):
         self.assertGreaterEqual(min(meadow.away(site, x, y) for x, y, *_ in tall), 2.3)
         self.assertEqual(meadow.tall(site), tall)
         self.assertLess(len(meadow.tall(site, 0.4)), len(tall) * 0.5)
+
+    def test_grass_reaches_the_edge_of_a_path_and_no_further(self):
+        site = site_layout.bounds(AVLU["floors"])
+        for left in (3.0, 3.07, 3.14, 3.21, 3.28, 3.35, 3.42):
+            path = [left, 8.5, 1.2, 9]
+            lawn = meadow.lawn(site, lambda x, y, r: not styling.overlap([x - r, y - r, 2 * r, 2 * r], path))
+            beside = [(left - x, scale, pick) for x, y, _, scale, pick in lawn if 9 < y < 17 and x < left]
+            self.assertGreaterEqual(min(d for d, *_ in beside), meadow.EDGE)
+            half = [0.25 if pick < meadow.KINDS else 0.125 * min(1, scale) for _, scale, pick in beside]
+            self.assertLess(min(d - h for (d, *_), h in zip(beside, half)), 0.13)
+
+    def test_the_soil_of_a_bed_ends_under_its_plants(self):
+        self.assertEqual(yard.soil([1, 2, 3, 0.8]), [1.11, 2.11, 2.78, 0.58])
+        self.assertEqual(yard.soil([0, 0, 0.2, 2]), [0.05, 0.05, 0.1, 1.9])
 
     def test_ground_is_never_below_the_lawn(self):
         site = site_layout.bounds(AVLU["floors"])

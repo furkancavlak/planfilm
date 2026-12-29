@@ -628,7 +628,7 @@ def _planned(model, planting, rng, site, yard, levels, before):
         planting.shrub(x, y, radius, "estate_sage" if light else "estate_shrub")
     planting.build(model)
     _beds(model, rng, planting.roots)
-    blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z, [*ground.taken(yard), *yard["beds"]])
+    blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z, [*ground.taken(yard), *map(ground.soil, yard["beds"])])
     model.datum = Matrix.Identity(4)
 
 
