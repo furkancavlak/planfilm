@@ -25,7 +25,7 @@ RECORDS = {
     "cat": {"types": ["cat"], "size_m": [0.44, 0.41, 0.23], "rank": {"cat": 0}},
     "bookcase": {"types": ["bookcase"], "size_m": [1.0, 0.36, 2.0], "rank": {"bookcase": 0}, "back": True, "front": 0.6, "use": True},
     "toilet": {"types": ["toilet"], "size_m": [0.38, 0.66, 0.8], "rank": {"toilet": 0}, "back": True, "front": 0.45, "use": True},
-    "sofa": {"types": ["sofa"], "size_m": [2.2, 0.86, 0.92], "rank": {"sofa": 0}, "front": 1.0, "use": True, "top": 0.508},
+    "sofa": {"types": ["sofa"], "size_m": [2.2, 0.86, 0.92], "rank": {"sofa": 0}, "front": 1.0, "use": True, "top": 0.508, "seat": [0.2, 0.28]},
     "nightstand": {"types": ["nightstand"], "size_m": [0.48, 0.4, 0.54], "rank": {"nightstand": 0}, "back": True, "front": 0.3, "top": 0.54},
     "console": {"types": ["console"], "size_m": [1.5, 0.34, 1.22], "rank": {"console": 0}, "gap": 9},
     "floor_lamp": {"types": ["floor_lamp"], "size_m": [0.52, 0.54, 1.55], "rank": {"floor_lamp": 0}},
