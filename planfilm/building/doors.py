@@ -148,6 +148,18 @@ def standing(plan):
     return out
 
 
+def glass(plan):
+    """[[opening index, ...], ...] of every floor's outside doors that are built with glass."""
+    entry = ((plan or {}).get("tour") or {}).get("entry")
+    return [
+        [
+            k for k, op in enumerate(level.get("openings", []))
+            if not (f == 0 and k == entry) and (hang(level, op["wall"], op) or {}).get("glazed")
+        ]
+        for f, level in enumerate(plan["floors"])
+    ]
+
+
 def hang(level, index, op, plan=None, ground=False):
     """Leaf layout of the door ``op`` on wall ``index`` of ``level``, or None.
 

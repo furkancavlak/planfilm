@@ -127,10 +127,11 @@ def dress(plan):
         # The rooms, their walls and the garden are laid in the frame they are built in:
         # the front door towards the street, on whichever side the drawing has it.
         out = arrange.dress(orient.canonical(out)[0], records)
-        # Open door leaves are in the way of a camera like any wall.
+        # Open door leaves are in the way of a camera like any wall, and daylight comes in
+        # through a door built with glass.
         out["floors"] = [
-            {**level, "leaves": leaves}
-            for level, leaves in zip(out["floors"], doors.standing(out))
+            {**level, "leaves": leaves, "glass": glass}
+            for level, leaves, glass in zip(out["floors"], doors.standing(out), doors.glass(out))
         ]
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
