@@ -1105,5 +1105,6 @@
   "{part1}. manzaranın yönü 0–360 derece ve en az 5 derece geniş olmalı.": "Far view {part1}: the angles must be 0–360 degrees and at least 5 degrees apart.",
   "{part1}. manzaranın uzaklığı {part2}–{part3} m olmalı.": "Far view {part1}: the distance must be {part2}–{part3} m.",
   "{part1}. manzaranın yüksekliği 10–{part2} m olmalı ve uzaklığını geçmemeli.": "Far view {part1}: the height must be 10–{part2} m and no more than the distance.",
-  "{part1}. manzaranın alçaklığı (drop) 2–{part2} m olmalı ve uzaklığının yarısını geçmemeli.": "Far view {part1}: the drop must be 2–{part2} m and no more than half the distance."
+  "{part1}. manzaranın alçaklığı (drop) 2–{part2} m olmalı ve uzaklığının yarısını geçmemeli.": "Far view {part1}: the drop must be 2–{part2} m and no more than half the distance.",
+  "Denizlerin hepsi aynı alçaklıkta (drop) olmalı.": "All seas must have the same drop."
 }

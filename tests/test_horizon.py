@@ -48,6 +48,7 @@ class Horizon(unittest.TestCase):
         self.assertIn("yüksekliği", self.refused({**MOUNTAIN, "distance": 300, "height": 900}))
         self.assertIn("alçaklığı", self.refused({**SEA, "drop": 0}))
         self.assertIn("değerleri sayı", self.refused({**SEA, "drop": "50"}))
+        self.assertIn("aynı alçaklıkta", self.refused(SEA, {**SEA, "from": 250, "to": 300, "drop": 20}))
         self.assertIn("en çok 8", self.refused(*[SEA] * 9))
         with self.assertRaisesRegex(ValueError, "arsanın sınırı gerekir"):
             contract.validate({**self.plan, "site": {"around": {"view": [SEA]}}})
@@ -78,6 +79,17 @@ class Horizon(unittest.TestCase):
             for distance in range(100, 6000, 100):
                 if far(*at(far, bearing, distance)) < level:
                     self.assertTrue(begin <= bearing <= end and distance >= near, (bearing, distance))
+
+    def test_no_two_water_surfaces_cover_the_same_spot(self):
+        def angles(*seas):
+            return [(begin, end) for _, begin, end, _ in horizon.sea(with_(self.plan, *({**SEA, "from": a, "to": b} for a, b in seas)))]
+
+        self.assertEqual(angles((90, 90)), [(66, 426)])
+        self.assertEqual(angles((10, 350)), [(346, 706)])
+        self.assertEqual(angles((100, 140), (120, 220)), [(76, 244)])
+        self.assertEqual(angles((100, 140), (300, 340)), [(76, 164), (276, 364)])
+        self.assertEqual(angles((20, 60), (320, 350)), [(296, 444)])
+        self.assertEqual(angles((30, 60), (100, 200), (190, 40)), [(6, 366)])
 
     def test_the_plot_keeps_its_heights_and_the_land_is_smooth(self):
         plan = with_(self.plan, {**MOUNTAIN, "distance": 600, "height": 300}, {**SEA, "distance": 120, "drop": 60}, heights=[1.2, 1.4, -1.7, -1.5])

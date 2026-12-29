@@ -47,6 +47,8 @@ def check(plan):
             raise ValueError(name + f"yüksekliği 10–{TALLEST:.0f} m olmalı ve uzaklığını geçmemeli.")
         if kind == "sea" and not 2 <= view["drop"] <= min(DEEPEST, view["distance"] / 2):
             raise ValueError(name + f"alçaklığı (drop) 2–{DEEPEST:.0f} m olmalı ve uzaklığının yarısını geçmemeli.")
+    if len({view["drop"] for view in own if view["kind"] == "sea"}) > 1:
+        raise ValueError("Denizlerin hepsi aynı alçaklıkta (drop) olmalı.")
 
 
 def width(view):
@@ -143,8 +145,24 @@ class Far:
 
 
 def sea(plan):
-    """[(level, from, to, near)] of every sea: its height below the garden, angles and first metre."""
-    return [(-v["drop"], v["from"] - SOFT, v["from"] + width(v) + SOFT, 0.3 * v["distance"]) for v in views(plan) if v["kind"] == "sea"]
+    """[(level, from, to, near)] of every water surface: height below the garden, angles, first metre.
+
+    No two of them cover the same spot: two surfaces at one height would flicker.
+    """
+    own = [v for v in views(plan) if v["kind"] == "sea"]
+    if not own:
+        return []
+    level, near = -own[0]["drop"], 0.3 * min(v["distance"] for v in own)
+    spans = []
+    for begin, end in sorted(((v["from"] - SOFT) % 360, (v["from"] - SOFT) % 360 + width(v) + 2 * SOFT) for v in own):
+        if spans and begin <= spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], end)
+        else:
+            spans.append([begin, end])
+    # The last one may reach round into the first ones.
+    while len(spans) > 1 and spans[-1][1] - 360 >= spans[0][0]:
+        spans[-1][1] = max(spans[-1][1], spans.pop(0)[1] + 360)
+    return [(level, begin, min(end, begin + 360), near) for begin, end in spans]
 
 
 def trees(plan, ground):
