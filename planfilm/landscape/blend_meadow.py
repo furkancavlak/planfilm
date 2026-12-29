@@ -207,7 +207,7 @@ def lawn(model, levels, objects, level_z, taken=()):
     return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
 
 
-def field(model, site, slope, level_z):
+def field(model, site, slope, level_z, land=None):
     """Long grass and field flowers on the rising ground around the garden."""
     from . import plot
 
@@ -220,7 +220,7 @@ def field(model, site, slope, level_z):
     ]
 
     def height(x, y):
-        return meadow.ground(site, slope, x, y, level_z)
+        return meadow.ground(site, slope, x, y, level_z, land)
 
     made = [scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass, ring), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)

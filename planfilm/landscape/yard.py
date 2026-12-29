@@ -29,6 +29,7 @@ PARTS = {
 # The ground is level this far beside the house (site_layout.rise).
 REACH = 2.2
 COPING = 0.36
+ROAM, SWAY = 0.3, 16  # metres and degrees the thing on the water moves to either side
 CANOPY = 1.46  # radius of the open parasol
 FACE = 0.3  # from the edge of a room to the outside of its stone wall, and a little air
 TERRACE, DINING = 2.8, 4.2  # depth of the two paved places
@@ -94,6 +95,12 @@ class Yard:
             end = plot.walk_end(self.ring, self.path[0], self.path[2], self.path[1])
             if end is not None:
                 self.path = (*self.path[:3], end - self.path[1])
+        # Steps to a lower or higher street, with the low walls beside them.
+        steps = plot.stairs(plan, self.path[0], self.path[2], self.path[1])
+        self.stairs = None
+        if steps and steps["fits"]:
+            x, y, w, d = steps["rect"]
+            self.stairs = (x - plot.CHEEK, y, w + 2 * plot.CHEEK, d)
         self.zones = [zone for zone, _ in placement.zones(self.level)]
         self.pool = None
         self.paving = []
@@ -135,6 +142,8 @@ class Yard:
         if self.ring and not plot.holds(self.ring, shape, plot.THICK + 0.05):
             return False
         solid = [(r, 0.1) for r in self.rooms] + [(self.steps, 0.02), (self.path, 0.02)]
+        if self.stairs:
+            solid.append((self.stairs, 0.02))
         if self.pool and item["kind"] != "garden_float":
             x, y, w, d = self.pool
             solid.append(((x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING), -0.12))
@@ -520,6 +529,29 @@ def _strings(yard, parts, ends, wall, roof, pergola):
     return [[[round(v, 4) for v in p], [round(v, 4) for v in q], sag, n] for p, q, sag, n in out]
 
 
+def _lamps(yard, parts, palms):
+    """[x, y, z, bearing] of the evening's hidden lamps, by place: ``pool`` under the water at its
+    left and right ends, ``trees`` at the foot of each palm, on the side the street sees."""
+    if "lights" not in parts:
+        return {"pool": [], "trees": []}
+    pool = []
+    if yard.pool:
+        x, y, w, d = yard.pool
+        count = max(1, round(d / 2.4))
+        pool = [[x + s, y + d * (i + 0.5) / count, WATER - 0.55, turn] for i in range(count) for s, turn in ((0.03, 90), (w - 0.03, 270))]
+    trees = [[x + (0.42 if x < yard.door else -0.42), y + 0.5, GROUND + 0.09, 0] for x, y, _ in palms]
+    return {"pool": [[round(v, 4) for v in p] for p in pool], "trees": [[round(v, 4) for v in p] for p in trees]}
+
+
+def burning(count, second, middle):
+    """How many of ``count`` bulbs burn at a second of the closing view; the last one in part.
+
+    They come on along the cable within about two seconds, and always before ``middle``, where
+    the exposure of the view is measured."""
+    first, last = min(0.4, 0.15 * middle), min(2.4, 0.85 * middle)
+    return count * max(0.0, min(1.0, (second - first) / max(0.01, last - first)))
+
+
 def _vines(yard, parts, pergola, wall):
     """[points, radius, share in flower]: a climber over the door and one on the pergola."""
     if "flowers" not in parts:
@@ -572,9 +604,10 @@ def lay(plan, records):
     return {
         "pool": [round(v, 4) for v in yard.pool] if yard.pool else None,
         "path": [round(v, 4) for v in yard.path], "steps": [round(v, 4) for v in yard.steps],
+        **({"stairs": [round(v, 4) for v in yard.stairs]} if yard.stairs else {}),
         "paving": yard.paving, "pergola": pergola, "items": yard.items, "beds": beds, "palms": palms,
         "boxes": boxes, "strings": _strings(yard, parts, ends, wall, roof, pergola),
-        "vines": _vines(yard, parts, pergola, wall),
+        "vines": _vines(yard, parts, pergola, wall), "lamps": _lamps(yard, parts, palms),
     }
 
 
@@ -612,13 +645,39 @@ def hedge(level, rng, ring=None):
     return [p for p in out if not any(a - p[2] < p[0] < c + p[2] and b - p[2] < p[1] < d + p[2] for a, b, c, d in views)]
 
 
+def level_walk(yard):
+    """[x, y, w, d] of the walk up to the steps that lead to a lower or higher street."""
+    x, y, w, d = yard["path"]
+    return [x, y, w, yard["stairs"][1] - y] if yard.get("stairs") else [x, y, w, d]
+
+
 def taken(yard):
     """[x, y, w, d] of the ground the garden uses: nothing else is planted there."""
-    out = [p["rect"] for p in yard["paving"]] + [yard["path"], yard["steps"]]
+    out = [p["rect"] for p in yard["paving"]] + [yard["path"], yard["steps"], *([yard["stairs"]] if yard.get("stairs") else [])]
     if yard["pool"]:
         x, y, w, d = yard["pool"]
         out.append([x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING])
     return out
+
+
+def drift(yard, second):
+    """(x, y, z, turn) by which the thing on the water lies away from its place at a second of the
+    film: metres and degrees in the plan. It stays clear of the edge of the pool."""
+    item = next((i for i in yard["items"] if i["kind"] == "garden_float"), None)
+    if not item or not yard["pool"]:
+        return None
+    x, y, w, d = yard["pool"]
+    cx, cy = placement.middle(item)
+    turned = [placement.box(placement.corners({**item, "yaw": item["yaw"] + a})) for a in range(-SWAY, SWAY + 1, 2)]
+    free = [min(b[0] - x for b in turned), min(x + w - b[2] for b in turned), min(b[1] - y for b in turned), min(y + d - b[3] for b in turned)]
+    # Half the way to the nearest edge at most, and none at all where it hardly fits.
+    far = max(0.0, min(ROAM, 0.5 * (min(free) - 0.04)))
+    turn = SWAY if min(free) >= 0.02 else 0.0
+
+    def wave(period, phase=0.0):
+        return math.sin(math.tau * (second / period + phase))
+
+    return far * wave(13), far * wave(17, 0.2), 0.012 * wave(4.1), turn * wave(23, 0.1)
 
 
 def faults(plan, yard, eyes=()):
@@ -655,7 +714,7 @@ def faults(plan, yard, eyes=()):
             out.append(("house", f"{name} duvarın içinde"))
         if any(placement.depth(shape, z) > 0.01 for z in zones):
             out.append(("door", f"{name} kapının önünde"))
-        if hits(shape, yard["path"]) or hits(shape, yard["steps"]):
+        if hits(shape, yard["path"]) or hits(shape, yard["steps"]) or yard.get("stairs") and hits(shape, yard["stairs"]):
             out.append(("path", f"{name} yolun üstünde"))
         if yard["pool"]:
             x, y, w, d = yard["pool"]

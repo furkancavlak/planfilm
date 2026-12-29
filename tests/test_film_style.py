@@ -81,6 +81,12 @@ class Light(unittest.TestCase):
         self.assertEqual(lighting.scene_light(desert, True)["power"], 2.6)
         self.assertEqual(lighting.scene_light(desert, False)["power"], 10.5)
 
+    def test_the_eye_gets_used_to_the_house_on_the_way_in(self):
+        steps = [lighting.indoors(d / 20) for d in range(-60, 61)]
+        self.assertEqual((steps[0], steps[-1]), (0.0, 1.0))
+        self.assertEqual(steps, sorted(steps))
+        self.assertLess(max(b - a for a, b in zip(steps, steps[1:])), 0.05)
+
     def test_every_garden_and_time_has_a_complete_light(self):
         self.assertLessEqual(set(lighting.GARDENS), set(ENVIRONMENTS))
         self.assertEqual(set(lighting.TIMES), set(looks.LIGHTS))

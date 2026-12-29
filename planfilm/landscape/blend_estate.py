@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import transmission
 
-from . import blend_crown, blend_meadow, explore_site, plot
+from . import blend_crown, blend_meadow, blend_plot, explore_site, plot
 from .environments import GARDENS, borders, environment, outside, paving, tones
 
 LAWN_Z = -0.43
@@ -662,16 +662,20 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
         _planned(model, planting, rng, site, yard, levels, before)
         return
     ground_mid_y = (min_y + front) / 2
-    model.box(
-        (min_x + max_x) / 2,
-        -ground_mid_y,
-        LAWN_Z - 0.15,
-        max_x - min_x + 98,
-        front - min_y + 98,
-        0.15,
-        "estate_lawn",
-        0,
-    )
+    land = plot.land(model.plan) if model.film else None
+    if land:
+        blend_plot.lawn(model, [], LAWN_Z)
+    else:
+        model.box(
+            (min_x + max_x) / 2,
+            -ground_mid_y,
+            LAWN_Z - 0.15,
+            max_x - min_x + 98,
+            front - min_y + 98,
+            0.15,
+            "estate_lawn",
+            0,
+        )
 
     step_run = 0.39
     for index in range(2):
@@ -692,6 +696,9 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
     path_end = max(front + 9.5, path_start + 7)
     if ring:
         path_end = plot.walk_end(ring, path_x - path_width / 2, path_width, path_start) or path_end
+    stairs = plot.walk_stairs(model.plan) if land else None
+    if stairs:
+        path_end = stairs["rect"][1]
     model.box(
         path_x,
         -(path_start + path_end) / 2,
@@ -774,7 +781,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
         _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_scale)
     _borders(model, key, site)
     if model.film:
-        blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z)
+        blend_meadow.lawn(model, levels, set(bpy.data.objects) - before, LAWN_Z, [stairs["rect"]] if stairs else ())
     if key == "kir":
         blooms.extend(grass_positions[::6])
     if key not in {"modern", "vaha", "lavanta"}:

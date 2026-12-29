@@ -20,6 +20,7 @@ from .blend_planting import face
 Nodes, facade_coords, rgb = blend_cladding.Nodes, blend_cladding.facade_coords, blend_cladding.rgb
 
 DEEP = -1.9
+ALL = 1e6  # more bulbs than any garden has
 
 
 def _plain(model, name, colour, rough=0.6, metal=0.0, relief=None):
@@ -153,6 +154,13 @@ def _palette(model, lit):
     n = _plain(model, "garden bulb", "ffd9a0", 0.3)
     n.set(n.bsdf.inputs["Emission Color"], rgb("ffb45e"))
     n.bsdf.inputs["Emission Strength"].default_value = 14.0 if lit else 1.6
+    if lit:
+        # Each bulb knows its place on the cable; "Burning" is how many of them are on.
+        burning, own = n.new("Value"), n.new("Attribute")
+        burning.name, burning.outputs[0].default_value = "Burning", ALL
+        own.attribute_name = "bulb"
+        share = n.math("SUBTRACT", burning.outputs[0], own.outputs["Fac"], True)
+        n.set(n.bsdf.inputs["Emission Strength"], n.math("MULTIPLY", share, 14.0))
     # The lamps below light the garden; the glass only looks lit.
     if hasattr(model.materials["garden bulb"], "cycles"):
         model.materials["garden bulb"].cycles.emission_sampling = "NONE"
@@ -191,7 +199,31 @@ class Builder:
         obj = bpy.data.objects.new(light.name, light)
         obj.location = (x, -y, z)
         self.model.group.objects.link(obj)
-        self.note(obj, min(1, when + 0.1), "show")
+        return self.note(obj, min(1, when + 0.1), "show")
+
+    def lamps(self):
+        """Light in the water and at the foot of the trees; the lamps themselves are not seen."""
+        spots = self.yard.get("lamps") or {}
+        for x, y, z, turn in spots.get("pool", ()):
+            lamp = self.lamp(x, y, z, 45, 0.7, 0.06, (0.62, 0.9, 1.0))
+            if lamp:
+                self.beam(lamp, turn, 0, 150)
+        for x, y, z, _ in spots.get("trees", ()):
+            lamp = self.lamp(x, y, z, 120, 0.7, 0.03, (1.0, 0.72, 0.42))
+            if lamp:
+                near = min(self.yard["palms"], key=lambda p: math.dist(p[:2], (x, y)))
+                self.beam(lamp, math.degrees(math.atan2(near[0] - x, near[1] - y)), 72, 80)
+
+    @staticmethod
+    def beam(lamp, turn, up, wide):
+        """Turn a lamp into a soft spot: ``turn`` from the plan's +y towards +x, ``up`` from level."""
+        lamp.data.type = "SPOT"
+        light = lamp.data = bpy.data.lights[lamp.data.name]
+        light.spot_size, light.spot_blend = math.radians(wide), 1.0
+        a, e = math.radians(turn), math.radians(up)
+        way = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+        lamp.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()
+        lamp.visible_glossy = lamp.visible_transmission = False
 
     # ----------------------------------------------------------------- stone and water
 
@@ -221,7 +253,7 @@ class Builder:
 
         for area in self.yard["paving"]:
             lay(area["rect"], ground.PAVED, 0.06, 0.0)
-        x, y, w, d = self.yard["path"]
+        x, y, w, d = ground.level_walk(self.yard)
         lay((x, y, w, d), ground.GROUND + 0.045, 0.06, 0.05, rows=(0.42, 0.7), lengths=(0.7, 1.2), gap=0.04)
         x, y, w, d = self.yard["steps"]
         for i in range(2):
@@ -247,7 +279,7 @@ class Builder:
         block.data = worn
         self.note(blend_scatter.scatter(self.model.group, "Garden stones", [block], places, "drop"), 0.0, "scatter")
         bed = Shape()
-        x, y, w, d = self.yard["path"]
+        x, y, w, d = ground.level_walk(self.yard)
         for u, v, a, b in [(x - 0.02, y, w + 0.04, d), *(p["rect"] for p in self.yard["paving"])]:
             bed.box(u, u + a, -v - b, -v, ground.GROUND - 0.02, ground.GROUND + 0.012, self.mats["estate_grout"])
         self.put(bed, "Garden joints", 0.0, how="show")
@@ -403,6 +435,8 @@ class Builder:
                 if "on" in item:
                     z = lift.get(item["on"], z)
                 obj = self.note(blend_packs.exact(self.model, {**item, "z": z}), when, fall=0.5)
+                if obj and kind == "garden_float":
+                    obj["floats"] = True
                 if obj and any(other.get("on") == index for other in self.yard["items"]):
                     guest = next(other for other in self.yard["items"] if other.get("on") == index)
                     lift[index] = self.surface(obj, *placement_middle(guest)) or z
@@ -542,7 +576,7 @@ class Builder:
     def strings(self):
         if not self.yard["strings"]:
             return
-        cable, bulbs, number = Shape(), Shape(), 0
+        cable, bulbs, number, ends = Shape(), Shape(), 0, []
         for start, end, sag, count in self.yard["strings"]:
             a, b = (Vector((x, -y, z)) for x, y, z in (start, end))
             path = [a.lerp(b, i / 24) - Vector((0, 0, sag * 4 * (i / 24) * (1 - i / 24))) for i in range(25)]
@@ -552,11 +586,18 @@ class Builder:
                 spot = path[min(23, int(u))].lerp(path[min(23, int(u)) + 1], u - min(23, int(u)))
                 cable.tube([spot, spot - Vector((0, 0, 0.055))], 0.011, self.mats["garden cable"], 7)
                 bulbs.lathe([(0.0, 0.0), (0.012, 0.004), (0.026, 0.028), (0.03, 0.047), (0.024, 0.066), (0.0, 0.08)], self.mats["garden bulb"], Matrix.Translation(spot - Vector((0, 0, 0.13))), 14)
+                ends.append(len(bulbs.points))
                 number += 1
                 if number % 3 == 1:
-                    self.lamp(spot.x, -spot.y, spot.z - 0.1, 5, 0.8, 0.05)
+                    lamp = self.lamp(spot.x, -spot.y, spot.z - 0.1, 5, 0.8, 0.05)
+                    if lamp:
+                        lamp["bulb"], lamp["energy"] = number - 1, lamp.data.energy
         self.put(cable, "Bulb string", 0.8, fall=0.6)
-        self.put(bulbs, "Bulbs", 0.8, fall=0.6)
+        obj = self.put(bulbs, "Bulbs", 0.8, fall=0.6)
+        if self.lit:
+            own = obj.data.attributes.new("bulb", "FLOAT", "POINT")
+            own.data.foreach_set("value", [float(sum(end <= i for end in ends)) for i in range(len(bulbs.points))])
+            obj["bulbs"] = number
 
 
 def placement_middle(item):
@@ -566,6 +607,10 @@ def placement_middle(item):
 
 def lawn(model, bounds, yard, level_z):
     """The lawn around the pool, in place of one box under everything."""
+    if ground.plot.land(model.plan):
+        from . import blend_plot
+
+        return blend_plot.lawn(model, [yard["pool"]] if yard["pool"] else [], level_z)
     left, rear, right, front = bounds
     whole = (left - 49, rear - 49, right - left + 98, front - rear + 98)
     shape = Shape()
@@ -594,10 +639,40 @@ def build(model, yard):
     """Everything of the planned garden; returns the objects."""
     builder = Builder(model, yard)
     _palette(model, builder.lit)
-    for step in (builder.stones, builder.pool, builder.pergola, builder.pieces, builder.beds, builder.boxes, builder.vines, builder.fruit, builder.strings):
+    for step in (builder.stones, builder.pool, builder.pergola, builder.pieces, builder.beds, builder.boxes, builder.vines, builder.fruit, builder.strings, builder.lamps):
         step()
     blend_packs.audit(yard["items"], lambda item: "Bahçe:")
     return builder.made
+
+
+def move(yard, second=None):
+    """Put the thing on the water where it is at a second of the film, or back in its place.
+
+    Only its offsets are set. They are not keyed, so frames of a room cost what they did."""
+    obj = next((o for o in bpy.data.objects if o.get("floats")), None)
+    way = yard and obj and (0.0, 0.0, 0.0, 0.0) if second is None else yard and obj and ground.drift(yard, second)
+    if not way:
+        return
+    x, y, z, turn = way
+    if tuple(obj.delta_location) != (x, -y, z):
+        obj.delta_location = (x, -y, z)
+        obj.delta_rotation_euler.z = -math.radians(turn)
+
+
+def light(second=None, middle=0.0):
+    """Let the bulbs come on along the cable at a second of the closing view; None is all of them."""
+    tree = bpy.data.materials.get("garden bulb")
+    burning = tree and tree.node_tree.nodes.get("Burning")
+    total = next((o["bulbs"] for o in bpy.data.objects if o.get("bulbs")), 0)
+    if not burning or not total:
+        return
+    count = ALL if second is None else ground.burning(total, second, middle)
+    if burning.outputs[0].default_value == count:
+        return
+    burning.outputs[0].default_value = count
+    for obj in bpy.data.objects:
+        if obj.type == "LIGHT" and "bulb" in obj:
+            obj.data.energy = obj["energy"] * max(0.0, min(1.0, count - obj["bulb"]))
 
 
 def animate(objects, start, end):

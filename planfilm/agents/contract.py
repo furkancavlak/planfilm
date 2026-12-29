@@ -353,6 +353,8 @@ def inspect(plan):
         issues += [
             f"Ev arsanın {side}. kenarını {f'{deep:.2f}'.replace('.', ',')} m aşıyor." for side, deep in plot.outside(plan)
         ]
+        if plot.heights(plan) and plot.shut(plan):
+            issues.append("Evle yol arasında merdivene yer yok, bu yüzden bahçe kapısı yapılmadı. Evi yoldan uzaklaştır ya da köşe yüksekliklerini denetle.")
     for f in plan["floors"]:
         if approximate(f):
             issues.append(approximate_warning(f))

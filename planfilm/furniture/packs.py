@@ -224,6 +224,9 @@ def _check_asset(spec, need, label):
         value = spec.get(key)
         need(value is None or (isinstance(value, list) and len(value) == 3 and all(
             type(v) in (int, float) and low <= v <= high for v in value)), label + " " + key)
+    seat = spec.get("seat")
+    need(seat is None or (isinstance(seat, list) and len(seat) == 2 and all(
+        type(v) in (int, float) and 0 <= v <= 1 for v in seat)), label + " seat")
     surface = spec.get("surface")
     need(surface is None or (isinstance(surface, list) and surface and all(map(_part, surface))), label + " surface")
     glow = spec.get("glow", [])
