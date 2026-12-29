@@ -133,6 +133,25 @@ class PlotFile(unittest.TestCase):
         sheet = dxf([("PLOT", SHAPE), ("SHEET", times(SHAPE, 1.5))]).replace(b"SHEET\r\n", b"SHEET\r\n67\r\n1\r\n")
         self.same(sheet)
 
+    def test_heights_of_the_corners(self):
+        high = [101.2, 101.35, 98.9, 99.0]
+        solid = dxf([("PLOT", SHAPE)], old=True).decode().replace("\r\n", "\n")
+        for (x, y), z in zip(SHAPE, high):
+            solid = solid.replace(f"10\n{x}\n20\n{y}\n", f"10\n{x}\n20\n{y}\n30\n{z}\n", 1)
+        points = "".join(f"0\nPOINT\n8\nLEVELS\n10\n{x + 0.1}\n20\n{y}\n30\n{z}\n" for (x, y), z in zip(SHAPE, high))
+        beside = dxf([("PLOT", SHAPE)]).decode().replace("\r\n", "\n").replace("ENTITIES\n", "ENTITIES\n" + points)
+        for raw in (solid, beside):
+            entry, = plot_file.read(raw.encode())["outlines"]
+            by_place = {min(range(4), key=lambda i: (x - x0 - SHAPE[i][0]) ** 2 + (y1 - y - SHAPE[i][1]) ** 2): z
+                        for (x, y), z in zip(entry["corners"], entry["heights"])
+                        for x0, y1 in [(min(p[0] for p in entry["corners"]), max(p[1] for p in entry["corners"]))]}
+            self.assertEqual([by_place[i] for i in range(4)], high)
+        # A height is missing, all are the same, or they lie elsewhere: the land stays level.
+        for raw in (beside.replace("0\nPOINT", "0\nTEXT", 1), dxf([("PLOT", SHAPE)]).decode(),
+                    beside.replace("30\n101.2\n", "30\n99\n").replace("30\n101.35\n", "30\n99\n").replace("30\n98.9\n", "30\n99\n"),
+                    beside.replace("10\n0.1\n", "10\n1.1\n")):
+            self.assertNotIn("heights", plot_file.read(raw.encode())["outlines"][0])
+
     def test_a_shape_drawn_from_below_is_not_mirrored(self):
         raw = dxf([("PLOT", [(-x, y) for x, y in SHAPE])]).replace(b"PLOT\r\n", b"PLOT\r\n230\r\n-1.0\r\n")
         self.same(raw)
@@ -225,6 +244,7 @@ class PlotFile(unittest.TestCase):
         grow = '<!DOCTYPE k [<!ENTITY a0 "x">' + "".join(f'<!ENTITY a{i} "{f"&a{i - 1};" * 10}">' for i in range(1, 12)) + "]><kml>&a11;</kml>"
         slow = {
             "comments": b"999\n\n" * 300000, "spaces": b"999\n" + b" " * 2000000, "entities": grow.encode(),
+            "heights": ("0\nSECTION\n2\nENTITIES\n" + "0\nPOINT\n10\n5\n20\n5\n30\n1\n" * 150000 + "0\nENDSEC\n").encode(),
             "gaps": b"<kml><LinearRing><coordinates>1" + b" " * 2000000 + b"2</coordinates></LinearRing></kml>",
         }
         for name, raw in slow.items():

@@ -2,7 +2,8 @@
 
 Pure data, nothing is downloaded. Map coordinates are turned into metres round the outline's
 own middle and forgotten: what comes out holds no place, address or plot number. x points
-right and y down the sheet, like the plan, so north in the file is up.
+right and y down the sheet, like the plan, so north in the file is up. A DXF may also hold the
+heights of the corners; they are passed on as they are written, in metres.
 """
 
 import json
@@ -20,28 +21,31 @@ DEGREES = 0.05  # degrees: a longer outline is in metres, not longitude and lati
 UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "ft": 0.3048, "in": 0.0254}
 HEADER = {1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}  # $INSUNITS of a DXF
 ARC = math.radians(15)
+NEAR = 0.3  # m: a height this close to a corner is the corner's
 
 
 def read(raw, unit=None):
     """{"outlines": [{"corners", "area", "layer"}], "more", "unit"}, largest first.
 
+    An outline of a DXF that gives the height of every corner also has ``heights``.
+
     ``more`` counts outlines beyond the list. ``unit`` is what the lengths of a DXF were taken
     for, None for the other files; pass one of ``UNITS`` to read the DXF in that unit."""
-    text = _text(raw)
+    text, height = _text(raw), None
     start = text.lstrip()[:1]
     if start == "<":
         found, unit = _kml(text), None
     elif start in ("{", "["):
         found, unit = _geojson(text), None
     elif _starts_dxf(text):
-        found, unit = _dxf(text, unit)
+        found, unit, height = _dxf(text, unit)
     else:
         raise ValueError("Bu dosya okunamadı. KML, GeoJSON ya da metin biçiminde DXF yükle.")
     out, seen, refused = [], set(), None
-    for ring, layer in sorted(found, key=lambda entry: -_size(entry[0])):
+    for number, (ring, layer) in sorted(enumerate(found), key=lambda entry: -_size(entry[1][0])):
         if not plot.AREA[0] * 0.9 <= _size(ring) <= plot.AREA[1] * 1.1:
             continue
-        ring = tidy(ring)
+        ring, middle = _tidy(ring)
         key = tuple(ring), layer
         if key in seen:
             continue
@@ -53,6 +57,9 @@ def read(raw, unit=None):
         except ValueError as why:
             refused = refused or why
             continue
+        high = height and _heights(ring, middle, lambda x, y, n=number: height(n, x, y))
+        if high:
+            entry["heights"] = high
         out.append(entry)
     if not out and refused:
         raise refused
@@ -84,27 +91,40 @@ def _size(ring):
     return abs(plot.area([(p[0] - x, p[1] - y) for p in ring]))
 
 
+def _heights(ring, middle, height):
+    """The height written next to each corner, or None when one has none or all are the same."""
+    out = [height(x + middle[0], y + middle[1]) for x, y in ring]
+    if any(v is None for v in out) or max(out) - min(out) < 0.01:
+        return None
+    return [round(v, 3) + 0.0 for v in out]
+
+
 def tidy(ring):
     """The outline round its own middle with the corners that matter, or []."""
+    return _tidy(ring)[0]
+
+
+def _tidy(ring):
+    """``tidy`` and the middle that was taken off."""
     apart = []
     for p in ring:
         if not apart or math.dist(p, apart[-1]) > 0.01:
             apart.append(p)
     if len(apart) > 1 and math.dist(apart[0], apart[-1]) <= 0.01:
         apart.pop()
-    ring = apart
+    ring, none = apart, ([], (0.0, 0.0))
     if len(ring) < 3:
-        return []
+        return none
     for slack in SLACK:
         out = _corners_only(ring, slack)
         if len(out) <= plot.CORNERS:
             break
     out = _no_bevels(out)
     if len(out) < 3:
-        return []
+        return none
     x = (min(p[0] for p in out) + max(p[0] for p in out)) / 2
     y = (min(p[1] for p in out) + max(p[1] for p in out)) / 2
-    return [(round(px - x, 3), round(py - y, 3)) for px, py in out]
+    return [(round(px - x, 3), round(py - y, 3)) for px, py in out], (x, y)
 
 
 def _corners_only(ring, slack):
@@ -271,7 +291,7 @@ def _dxf(text, unit=None):
     lines = text.splitlines()
     try:
         pairs = [(int(lines[i]), lines[i + 1].strip()) for i in range(0, len(lines) - 1, 2)]
-        header, rings, loose, section = None, [], {}, ""
+        header, rings, loose, section, spots = None, [], {}, "", []
         i = 0
         while i < len(pairs):
             code, value = pairs[i]
@@ -282,7 +302,7 @@ def _dxf(text, unit=None):
                 continue
             if value == "SECTION" and i < len(pairs):
                 section = pairs[i][1]
-            if section != "ENTITIES" or value not in ("LWPOLYLINE", "POLYLINE", "LINE"):
+            if section != "ENTITIES" or value not in ("LWPOLYLINE", "POLYLINE", "LINE", "POINT"):
                 continue
             end = i
             while end < len(pairs) and pairs[end][0] != 0:
@@ -292,6 +312,13 @@ def _dxf(text, unit=None):
             for c, v in own:
                 first.setdefault(c, v)
             layer = first.get(8, "")
+            if value in ("POINT", "LINE") and int(first.get(67, 0)) != 1:
+                for c in (10, 11) if value == "LINE" else (10,):
+                    if float(first.get(c + 20, 0)):
+                        spots.append(tuple(float(first[k]) for k in (c, c + 10, c + 20)))
+            if value == "POINT":
+                i = end
+                continue
             points = []
             if value == "LWPOLYLINE":
                 _corners(own, points)
@@ -301,6 +328,9 @@ def _dxf(text, unit=None):
                     while end < len(pairs) and pairs[end][0] != 0:
                         end += 1
                     _corners(pairs[start:end], points)
+                    corner = dict(pairs[start:end][::-1])
+                    if int(first.get(67, 0)) != 1 and float(corner.get(30, 0)):
+                        spots.append(tuple(float(corner[k]) for k in (10, 20, 30)))
             i = end
             if int(first.get(67, 0)) == 1:  # the frame and the texts of the printed sheet
                 continue
@@ -331,7 +361,23 @@ def _dxf(text, unit=None):
         raise ValueError("Bu DXF dosyası okunamadı.") from None
     unit = unit or _unit(rings, header)
     k = UNITS[unit]
-    return [([((x - r[0][0]) * k, (r[0][1] - y) * k) for x, y in r], layer) for r, layer in rings], unit
+    if not all(math.isfinite(v) for p in spots for v in p):
+        raise ValueError("Bu DXF dosyası okunamadı.")
+    # The heights by place, so that a large drawing is still read at once.
+    cells = {}
+    for x, y, z in spots:
+        cells.setdefault((x * k // NEAR, y * k // NEAR), []).append((x * k, y * k, z * k))
+
+    def height(number, x, y):
+        """Height next to a point of an outline as given out here, or None."""
+        first = rings[number][0][0]
+        x, y = x + first[0] * k, first[1] * k - y
+        u, v = x // NEAR, y // NEAR
+        near = [(math.dist((x, y), p[:2]), p[2]) for a in (-1, 0, 1) for b in (-1, 0, 1) for p in cells.get((u + a, v + b), ())]
+        far, high = min(near, default=(NEAR + 1, 0.0))
+        return high if far <= NEAR else None
+
+    return [([((x - r[0][0]) * k, (r[0][1] - y) * k) for x, y in r], layer) for r, layer in rings], unit, height if cells else None
 
 
 def _joined(sides):

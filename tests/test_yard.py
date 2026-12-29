@@ -137,6 +137,33 @@ class Yard(unittest.TestCase):
         self.assertEqual([yard.drift(tight, 3.0)[k] for k in (0, 1, 3)], [0.0, 0.0, 0.0])
         self.assertIsNone(yard.drift({**garden, "pool": None}, 3.0))
 
+    def test_the_film_goes_in_through_the_open_front_door(self):
+        ways = 0
+        for seed in range(12):
+            plan = {**street(seed), "opening": "staged"}
+            try:
+                plan["tour"] = route._entrance(plan["floors"][0], plan["tour"]["entry"])
+                site = edit.Site(plan)
+            except ValueError:
+                continue
+            plan["yard"] = yard.lay(plan, RECORDS)
+            shot = film_shots.entry(plan, (1001, 1001 + film_shots.ENTRY))
+            if not shot:
+                continue
+            ways += 1
+            x, line, width, _ = site.entry
+            self.assertTrue(edit.enters(plan, shot), seed)
+            self.assertGreater(shot.eye0[1], line + 2)
+            self.assertLess(shot.eye1[1], line - 0.8)
+            self.assertEqual(edit.door_open(shot, 0), 0)
+            self.assertEqual(edit.door_open(shot, shot.frames - 1), 1)
+            # Aside by half the door it would go through the frame; with the door shut, through the leaf.
+            aside = shot._replace(**{k: (v[0] + width / 2, *v[1:]) for k, v in shot._asdict().items() if k in ("eye0", "eye1")})
+            self.assertFalse(edit.enters(plan, aside), seed)
+            with mock.patch.object(edit, "door_open", return_value=0.0):
+                self.assertFalse(edit.enters(plan, shot), seed)
+        self.assertGreater(ways, 2)
+
     def test_the_hidden_lamps_are_in_the_water_and_at_the_palms(self):
         for seed in range(20):
             garden = yard.lay(street(seed), RECORDS)

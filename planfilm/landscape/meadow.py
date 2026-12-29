@@ -98,6 +98,10 @@ def flowers(site, cover=1.0, ring=None):
     return out
 
 
-def ground(site, slope, x, y, level):
-    """Height of the ground: the flat lawn, or the forest floor where that is higher."""
+def ground(site, slope, x, y, level, land=None):
+    """Height of the ground: the flat lawn, or the forest floor where that is higher.
+
+    ``land`` is the height of the natural land round a plot on a slope."""
+    if land:
+        return level - 0.034 + land(x, y) + slope * site_layout.rise(site, x, y)
     return max(level, level - 0.034 + slope * site_layout.rise(site, x, y))

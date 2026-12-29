@@ -253,7 +253,7 @@ class Builder:
 
         for area in self.yard["paving"]:
             lay(area["rect"], ground.PAVED, 0.06, 0.0)
-        x, y, w, d = self.yard["path"]
+        x, y, w, d = ground.level_walk(self.yard)
         lay((x, y, w, d), ground.GROUND + 0.045, 0.06, 0.05, rows=(0.42, 0.7), lengths=(0.7, 1.2), gap=0.04)
         x, y, w, d = self.yard["steps"]
         for i in range(2):
@@ -279,7 +279,7 @@ class Builder:
         block.data = worn
         self.note(blend_scatter.scatter(self.model.group, "Garden stones", [block], places, "drop"), 0.0, "scatter")
         bed = Shape()
-        x, y, w, d = self.yard["path"]
+        x, y, w, d = ground.level_walk(self.yard)
         for u, v, a, b in [(x - 0.02, y, w + 0.04, d), *(p["rect"] for p in self.yard["paving"])]:
             bed.box(u, u + a, -v - b, -v, ground.GROUND - 0.02, ground.GROUND + 0.012, self.mats["estate_grout"])
         self.put(bed, "Garden joints", 0.0, how="show")
@@ -608,6 +608,10 @@ def placement_middle(item):
 
 def lawn(model, bounds, yard, level_z):
     """The lawn around the pool, in place of one box under everything."""
+    if ground.plot.land(model.plan):
+        from . import blend_plot
+
+        return blend_plot.lawn(model, [yard["pool"]] if yard["pool"] else [], level_z)
     left, rear, right, front = bounds
     whole = (left - 49, rear - 49, right - left + 98, front - rear + 98)
     shape = Shape()

@@ -10,7 +10,7 @@ globalThis.document={documentElement:{dataset:{}},getElementById:()=>node,
 globalThis.localStorage={getItem:()=>'en',setItem(){}}
 globalThis.window={addEventListener(){}}
 globalThis.fetch=async()=>({ok:true,json:async()=>({})})
-const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle}=await import('../web/plot.js')
+const {area,lengths,facing,turn,around,place,fromSides,plotState,plotSite,holds,take,settle,partly}=await import('../web/plot.js')
 const near=(a,b,by=1e-6)=>assert.ok(Math.abs(a-b)<by,a+' is not '+b)
 
 // Four sides: a rectangle, a square corner that is not there, and a measured diagonal.
@@ -80,4 +80,22 @@ near(odder.ring[2][1],odder.ring[3][1])
 odder.turn=6;settle(odder,{front:4,left:3})
 const kept=around(odder.ring,rects,0)
 near(kept.front,4,1e-3);near(kept.left,3,1e-3)
+
+// Heights go into the plan as differences from the garden, and only when every corner has one.
+const sloped=plotState(null,level,0)
+take(sloped,box,0,[104.2,104.2,101.5,101.6])
+near(sloped.ground,102.9)
+assert.deepEqual(plotSite(sloped).heights,[1.3,1.3,-1.4,-1.3])
+sloped.ground=101.6
+assert.deepEqual(plotSite(sloped).heights,[2.6,2.6,-.1,0])
+sloped.side=2;settle(sloped)
+assert.deepEqual(plotSite(sloped).heights,[2.6,2.6,-.1,0],'turning the plot keeps the height of each corner')
+sloped.heights[1]=null
+assert.ok(partly(sloped)&&!('heights' in plotSite(sloped)))
+sloped.heights=[101.6,101.6,101.6,101.6]
+assert.ok(!partly(sloped)&&!('heights' in plotSite(sloped)))
+const hill={...own,heights:[.5,0,-1.2,-1]}
+assert.deepEqual(plotSite(plotState({plot:hill},level,0)),hill)
+take(sloped,box,0)
+assert.ok(!partly(sloped)&&!('heights' in plotSite(sloped)),'another outline starts level')
 console.log('ok')
