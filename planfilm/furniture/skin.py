@@ -16,6 +16,8 @@ circle and may cross 0 (``[0.95, 0.05]``); ``metal`` asks for the model's own me
 * ``coat``: a clear glaze or lacquer; ``through``: daylight through a leaf or a shade;
   ``inside``: light that wanders in the flesh of a fruit; ``sheen``: the bloom of a cloth
 * ``scan`` and ``tile_m``: a scanned cloth or wood of the pack, and its real width
+* ``along`` and ``legs``: which way the grain of a timber runs, and the height in metres below
+  which it runs upwards instead
 
 ``cloth`` and ``timber`` go further: the light painted into the model's picture is evened
 out and the scan gives the colour as well. Numbers only: this file needs no Blender.
@@ -47,7 +49,7 @@ KINDS = {
     "fabric": {**ANY, "roughness": [0.82, 1], "relief": 0.8, "depth": 0.0016, "tones": [0.8, 1.2], "sheen": 0.12},
     "cloth": {**ANY, "roughness": [0.7, 0.95], "depth": 0.0011, "sheen": 0.3, "crease": 0.004, "contrast": 1.5,
               "colourful": 1, "specular": 0.1, "nap": 0},
-    "timber": {**ANY, "roughness": [0.38, 0.72], "depth": 0.0004, "contrast": 0.8, "along": "longest"},
+    "timber": {**ANY, "roughness": [0.38, 0.72], "depth": 0.0004, "contrast": 0.8, "along": "longest", "legs": 0},
 }
 
 

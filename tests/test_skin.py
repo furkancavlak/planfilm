@@ -46,7 +46,7 @@ class Records(unittest.TestCase):
         self.assertTrue(packs._part(good))
         for bad in ("velcro", "fabric", {"kind": "fabric"}, {"kind": "wood", "scan": "linen", "tile_m": 1},
                     {**good, "sat": [0, 2]}, {**good, "sat": 0.5}, {**good, "depth": 1}, {**good, "colour": "red"},
-                    {**good, "tile_m": 0}, {"kind": "metal", "metal": 1}, {"kind": "wood", "grain": [60]}, 3, None):
+                    {**good, "tile_m": 0}, {**good, "kind": "timber", "legs": -1}, {"kind": "metal", "metal": 1}, {"kind": "wood", "grain": [60]}, 3, None):
             with self.subTest(part=bad):
                 self.assertFalse(packs._part(bad))
 
