@@ -109,14 +109,17 @@ def _start(scene, setup, base):
         return target
 
 
-def _show(yard):
-    """Camera and garden of a frame. What lies on the water moves in the garden views only."""
+def _show(yard, closing=None):
+    """Camera and garden of a frame. What lies on the water moves in the garden views only, and
+    in the closing view of an evening the bulbs come on one after another."""
     from planfilm.landscape.blend import blend_yard
 
     def show(scene, setup, i):
         camera.place_upright(scene, setup, i)
         outside = setup.outside and setup.subject not in ("plan", "build")
         blend_yard.move(yard, (setup.scene0 + i) / 24 if outside else None)
+        last = outside and setup.number == closing
+        blend_yard.light(*((i / 24, setup.frames // 2 / 24) if last else ()))
     return show
 
 
@@ -146,7 +149,7 @@ def configure(scene, args, plan=None, cuts=()):
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
-        FILM = lighting.Film(scene, plan, _show(plan.get("yard")), film_shots.side_of(plan, cuts))
+        FILM = lighting.Film(scene, plan, _show(plan.get("yard"), cuts[-1].number if cuts else None), film_shots.side_of(plan, cuts))
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2
