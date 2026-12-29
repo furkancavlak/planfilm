@@ -8,6 +8,7 @@ __all__ = [
     "around",  # neighbouring houses and roads
     "environments",  # the ten gardens
     "explore_site",  # walk, steps and pool before the entrance
+    "horizon",  # mountains and the sea far away
     "meadow",  # where the finished film's grass and flowers stand
     "plot",  # the outline the house stands on, its wall and gate
     "plot_file",  # the outline from a KML, GeoJSON or DXF file

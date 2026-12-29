@@ -9,7 +9,7 @@ neighbour are made up; its place, size, storeys, roof and colour are what the pl
 
 import math
 
-from . import plot
+from . import horizon, plot
 
 HOUSES, ROADS, LINE = 80, 20, 60
 FAR = 120.0  # metres from the plot
@@ -43,10 +43,12 @@ def _colour(value):
 def check(plan):
     """Refuse houses and roads that cannot be built, or that lie on the plot itself."""
     own, ring = plan["site"]["around"], plot.corners(plan)
-    if not isinstance(own, dict) or not set(own) <= {"houses", "roads"}:
-        raise ValueError("Çevre yalnız houses (komşu evler) ve roads (yollar) içerebilir.")
+    if not isinstance(own, dict) or not set(own) <= {"houses", "roads", "view"}:
+        raise ValueError("Çevre yalnız houses (komşu evler), roads (yollar) ve view (dağ ve deniz) içerebilir.")
     if not ring:
-        raise ValueError("Komşu evler ve yollar için önce arsanın sınırı gerekir.")
+        raise ValueError("Komşu evler, yollar ve manzara için önce arsanın sınırı gerekir.")
+    if "view" in own:
+        horizon.check(plan)
     houses, roads = own.get("houses", []), own.get("roads", [])
     if not isinstance(houses, list) or len(houses) > HOUSES or not isinstance(roads, list) or len(roads) > ROADS:
         raise ValueError(f"Çevrede en çok {HOUSES} ev ve {ROADS} yol olabilir.")
@@ -215,11 +217,17 @@ class Ground:
 def given(plan):
     """Whether the plan says anything about its surroundings."""
     own = _own(plan)
-    return bool(own.get("houses") or own.get("roads"))
+    return bool(own.get("houses") or own.get("roads") or own.get("view"))
 
 
 def over(plan, rise):
-    """``rise`` with the roads and houses of the plan in it; unchanged for a plan without them."""
+    """``rise`` with the roads, houses and far view of the plan; unchanged for a plan without them."""
+    if horizon.views(plan):
+        near, far = rise, horizon.Far(plan)
+
+        def rise(x, y):
+            return near(x, y) + far(x, y)
+
     return Ground(plan, rise) if given(plan) else rise
 
 
@@ -227,10 +235,13 @@ def calm(plan):
     """``calm(x, y)``: how much of the invented hills is left, 0 to 1.
 
     Between real neighbours the land has only the slope the plan gives it. The hills begin
-    behind them."""
+    behind them, or not at all where the plan says what stands on the horizon."""
     if not given(plan):
         return lambda x, y: 1.0
     ring, far = plot.corners(plan), reach(plan) + 15
+    if horizon.views(plan):
+        low = 0.0 if far > 15 else 0.35
+        return lambda x, y: low * (1 - _ease((-plot.room(ring, x, y) - 25) / 45))
     return lambda x, y: _ease((-plot.room(ring, x, y) / far - 0.45) / 0.55)
 
 

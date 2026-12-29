@@ -5,7 +5,7 @@ import math
 import bpy
 from mathutils import Matrix
 
-from . import around, blend_around, blend_meadow, blend_plot, plot, site_layout
+from . import around, blend_around, blend_horizon, blend_meadow, blend_plot, horizon, plot, site_layout
 from .blend_estate import LAWN_Z, _turf
 from .blend_woodland import choose, prototypes
 from .environments import GARDENS, environment, woodland
@@ -72,12 +72,18 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
             grass.parent = root
     for piece in blend_plot.wall(model, levels, reveal is None):
         piece.parent = root
+    beyond = []
+    if horizon.views(own):
+        xs, ys = zip(*(v.co[:2] for v in floor.data.vertices))
+        beyond = blend_horizon.build(model, own, ground, (min(xs), -max(ys), max(xs), -min(ys)), LAWN_Z)
+        for piece in beyond:
+            piece.parent = root
     if around.given(own):
         for piece in blend_around.build(model, ground, LAWN_Z):
             piece.parent = root
     models = prototypes(model)
     used = set()
-    for number, (x, y, h, width, yaw, species) in enumerate(woodland(key, plot.woods(own, levels))):
+    for number, (x, y, h, width, yaw, species) in enumerate([*woodland(key, plot.woods(own, levels)), *woodland(key, horizon.trees(own, ground))]):
         z = LAWN_Z + ground(x, y) - 0.21
         for source in choose(models[species], number, h):
             obj = source
@@ -118,6 +124,9 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     for frame, z in ((reveal[0], -40), (reveal[1], 0)):
         root.location.z = z
         root.keyframe_insert(data_path="location", frame=frame)
+        for piece in beyond:  # a mountain stands still while the wood rises
+            piece.location.z = -z
+            piece.keyframe_insert(data_path="location", frame=frame)
 
 
 def sky(scene, bg, sun):
