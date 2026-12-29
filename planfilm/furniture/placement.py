@@ -384,7 +384,7 @@ class Floor:
         (a0, a1), (b0, b1) = self.span(a), self.span(b)
         if a["kind"] not in FLAT and (min(a1, b1) - max(a0, b0) < 0.012):
             return False
-        if a["kind"] not in FLAT and gap <= 0 and self._tucked(a, b):
+        if a["kind"] not in FLAT and gap <= 0 and (self._tucked(a, b) or self._seated(a, b)):
             return False
         limit = TOUCH if gap <= 0 else -gap
         if a.get("group") is not None and a.get("group") == b.get("group"):
@@ -392,6 +392,26 @@ class Floor:
             if all(rims):  # units under one worktop: their feet may stand in each other
                 limit = TOUCH + max(map(sum, (r[1:] for r in rims)))
         return depth(corners(a), corners(b)) > limit
+
+    def _seated(self, a, b):
+        """A small piece on the seat of a sofa, clear of its arms and its back."""
+        for small, sofa in ((a, b), (b, a)):
+            seat, top = self.seat(sofa), sofa.get("top") or self.record(sofa).get("top")
+            if seat and top and abs(sofa.get("z", 0.0) + top - small.get("z", 0.0)) < 0.035:
+                return all(distance(x, y, seat) < TOUCH for x, y in corners(small))
+        return False
+
+    def seat(self, item):
+        """Corners of the soft part of a sofa, between its arms and before its back, or None."""
+        record = self.record(item)
+        if not record.get("seat"):
+            return None
+        arm, back = (v * item.get("scale", 1) for v in record["seat"])
+        x, y, w, d = item["rect"]
+        fx, fy = FRONT[item.get("rotation", 0) % 360]
+        side = (arm, 0) if fy else (0, arm)
+        return rect(x + side[0] + back * (fx > 0), y + side[1] + back * (fy > 0),
+                    x + w - side[0] - back * (fx < 0), y + d - side[1] - back * (fy < 0))
 
     def _tucked(self, a, b):
         """A chair pushed under its own table."""

@@ -34,7 +34,7 @@ MODULES = (
     "agents/drafts", "agents/providers", "agents/rooms", "agents/route", "camera/tour",
     "camera/walk", "building/staging", "engine", "film_style", "furniture/film_pack",
     "furniture/packs", "materials/looks", "reader/vision", "reader/cad_openings",
-    "shared/image", "building/footprint", "camera/edit", "grading/color", "materials/surfaces",
+    "shared/image", "building/footprint", "landscape/plot_file", "camera/edit", "grading/color", "materials/surfaces",
 )
 EXCEPTIONS = {
     # A technical diagnostic inside setup or pack validation, already written in English.
