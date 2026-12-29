@@ -29,6 +29,7 @@ PARTS = {
 # The ground is level this far beside the house (site_layout.rise).
 REACH = 2.2
 COPING = 0.36
+ROAM, SWAY = 0.3, 16  # metres and degrees the thing on the water moves to either side
 CANOPY = 1.46  # radius of the open parasol
 FACE = 0.3  # from the edge of a room to the outside of its stone wall, and a little air
 TERRACE, DINING = 2.8, 4.2  # depth of the two paved places
@@ -619,6 +620,26 @@ def taken(yard):
         x, y, w, d = yard["pool"]
         out.append([x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING])
     return out
+
+
+def drift(yard, second):
+    """(x, y, z, turn) by which the thing on the water lies away from its place at a second of the
+    film: metres and degrees in the plan. It stays clear of the edge of the pool."""
+    item = next((i for i in yard["items"] if i["kind"] == "garden_float"), None)
+    if not item or not yard["pool"]:
+        return None
+    x, y, w, d = yard["pool"]
+    cx, cy = placement.middle(item)
+    turned = [placement.box(placement.corners({**item, "yaw": item["yaw"] + a})) for a in range(-SWAY, SWAY + 1, 2)]
+    free = [min(b[0] - x for b in turned), min(x + w - b[2] for b in turned), min(b[1] - y for b in turned), min(y + d - b[3] for b in turned)]
+    # Half the way to the nearest edge at most, and none at all where it hardly fits.
+    far = max(0.0, min(ROAM, 0.5 * (min(free) - 0.04)))
+    turn = SWAY if min(free) >= 0.02 else 0.0
+
+    def wave(period, phase=0.0):
+        return math.sin(math.tau * (second / period + phase))
+
+    return far * wave(13), far * wave(17, 0.2), 0.012 * wave(4.1), turn * wave(23, 0.1)
 
 
 def faults(plan, yard, eyes=()):

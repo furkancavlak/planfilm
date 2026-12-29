@@ -106,6 +106,34 @@ class Yard(unittest.TestCase):
         self.assertNotIn("garden_float", kinds(dry))
         self.assertEqual(of(without=["lights"])["strings"], [])
 
+    def test_the_float_moves_slowly_and_never_touches_the_edge(self):
+        pools = set()
+        for seed in range(40):
+            garden = yard.lay(street(seed), RECORDS)
+            item = next(i for i in garden["items"] if i["kind"] == "garden_float")
+            x, y, w, d = garden["pool"]
+            pools.add((w, d))
+            before, far = None, 0.0
+            for frame in range(0, 24 * 60, 6):
+                dx, dy, dz, turn = yard.drift(garden, frame / 24)
+                a, b, c, e = placement.box(placement.corners({**item, "rect": [item["rect"][0] + dx, item["rect"][1] + dy, *item["rect"][2:]], "yaw": item["yaw"] + turn}))
+                self.assertTrue(a > x and b > y and c < x + w and e < y + d, (seed, frame))
+                self.assertLess(abs(dz), 0.02)
+                if before:
+                    self.assertLess(math.hypot(dx - before[0], dy - before[1]), 0.06)  # metres in a quarter of a second
+                    self.assertLess(abs(turn - before[2]), 1.5)
+                before, far = (dx, dy, turn), max(far, math.hypot(dx, dy))
+            self.assertGreater(far, 0.02, seed)
+        self.assertGreater(len(pools), 1)
+
+    def test_a_float_that_hardly_fits_lies_still(self):
+        garden = yard.lay(self.plan, RECORDS)
+        item = next(i for i in garden["items"] if i["kind"] == "garden_float")
+        a, b, c, e = placement.box(placement.corners(item))
+        tight = {**garden, "pool": [a - 0.01, b - 0.01, c - a + 0.02, e - b + 0.02]}
+        self.assertEqual([yard.drift(tight, 3.0)[k] for k in (0, 1, 3)], [0.0, 0.0, 0.0])
+        self.assertIsNone(yard.drift({**garden, "pool": None}, 3.0))
+
     def test_plan_check_knows_the_switches(self):
         for site, good in (({"garden": False}, True), ({"without": ["dog", "pool"]}, True), ({"without": ["fil"]}, False), ({"garden": 1}, False), ({"without": "dog"}, False)):
             with self.subTest(site=site):
