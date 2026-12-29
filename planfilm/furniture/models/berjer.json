@@ -42,7 +42,8 @@
   {
    "kind": "timber",
    "scan": "veneer",
-   "tile_m": 0.5
+   "tile_m": 0.5,
+   "legs": 0.2
   }
  ],
  "page": "https://github.com/furkancavlak/planfilm/releases/tag/v2.0.0-beta.1",

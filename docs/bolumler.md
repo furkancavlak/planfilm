@@ -63,6 +63,7 @@ Hazır bir model çoğu zaman her yerinde aynı parlaklıkla gelir: kumaşı da 
 - Malzemeler sırayla aranır ve modelin kendi resmindeki renginden bulunur. Bir nokta, kendisine uyan ilk malzemeye gider. Türler ve değerleri `furniture/skin.py` başındadır.
 - Yalnız ad yazılırsa o türün hazır değerleri kullanılır. Ayraç içinde yazılan değer hazır değerin yerine geçer: `hue`, `sat`, `val` renk aralığıdır, `roughness` donukluk, `relief` kabartmadır.
 - `fabric`, `cloth` ve `timber` bir taramayı kullanır. Tarama paketin `scans` listesinde, indirme adresi `files` listesinde yazar. Tarama bilgisayarda yoksa model kendi resmiyle kalır.
+- `timber` damarı parçanın uzun kenarı boyunca akar. `along` başka bir yön verir (`x`, `y`, `z`). `legs` metre olarak bir yüksekliktir: onun altında ve parçanın iki ucundaki yüzlerde damar dikey akar, masa ayağı gibi.
 - `surface` yazmayan model eskisi gibi çizilir. Dışa aktarılan GLB dosyası değişmez.
 
 Evin kendi yüzeyleri (duvar, zemin, doğrama, cam, perde) `materials/blend_finish.py` içindedir ve her evde çalışır. Duvar karosu, halı ve tablo camı `furniture/blend_trim.py` içindedir.
