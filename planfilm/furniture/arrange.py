@@ -320,7 +320,8 @@ class Arranger:
             item = self.make(record, kind, x, y, (host["rotation"] + turn) % 360, scale,
                              z=round(host.get("z", 0) + top, 3), group=host.get("group"),
                              on=next(i for i, other in enumerate(self.items) if other is host), **more)
-            if self.fits(item, ways=False):
+            # What stands over the edge of its host may narrow a way.
+            if self.fits(item, ways=not self.floor.blocks(item) <= self.taken):
                 return self.put(item)
         return None
 
@@ -397,7 +398,9 @@ class Arranger:
             for sign in (1, -1):
                 if self.beside(seat, "floor_lamp", "plant", sign * 0.06):
                     break
-        self.on(seat, "cat", -0.3 * sw, 0.06, yaw=-20)
+        # In the middle of the seat's depth, clear of the arm and the back.
+        soft = self.floor.record(seat).get("seat")
+        self.on(seat, "cat", -0.26 * sw, soft[1] * seat.get("scale", 1) / 2 if soft else 0.06, yaw=-20)
         front = middle(screen) if screen else (x + w / 2, y + d / 2)
         self.corner(room, "tree", "plant", lambda a, b: -math.dist((a, b), front))
         if dining:
@@ -405,7 +408,7 @@ class Arranger:
         self.against(room, "piano", "cabinet", self._quiet(room), small=1.0)
         self.against(room, "bookcase", "cabinet", self._quiet(room))
         self.corner(room, "guitar", "plant", lambda a, b: -math.dist((a, b), (x + w / 2, y + d / 2)) * 0.2)
-        self.against(room, "sideboard", "cabinet", self._quiet(room))
+        self._laid(self.against(room, "sideboard", "cabinet", self._quiet(room)))
         if w * d > 26:
             self.nook(room)
         return True
@@ -589,13 +592,28 @@ class Arranger:
                 break
         self.on(table, "bowl", 0.03, 0.02)
         if not inside:
-            board = self.against(room, "sideboard", "cabinet", lambda s, c, i, q: -0.5 * math.dist(middle(i), (cx, cy)) - (0.6 if s.windowed(c - q / 2, c + q / 2) else 0))
-            if board:
-                bw, _ = self.own(board)
-                self.on(board, "vase", 0.32 * bw, 0.0)
-                self.on(board, "coffee_machine", -0.32 * bw, 0.0)
+            board = self.against(room, "sideboard", "cabinet", lambda s, c, i, q: -0.5 * math.dist(middle(i), (cx, cy)) - self._dark(s, c, q))
+            self._laid(board)
             self.corner(room, "tree", "plant", small=SMALL)
         return table
+
+    @staticmethod
+    def _dark(side, c, width, end=0.55):
+        """Price of a sideboard's place: each end below a window has nothing tall on it."""
+        low, high = c - width / 2, c + width / 2
+        return 1.5 * (side.windowed(low, low + end) + side.windowed(high - end, high))
+
+    def _laid(self, board):
+        """A vase at one end of a sideboard and the coffee machine at the other, where no window is."""
+        if board is None:
+            return
+        wide, _ = self.own(board)
+        vase = next((k for k in (0.32, -0.32) if self.on(board, "vase", k * wide)), 0)
+        for k in (-0.32, 0.32):
+            if k != vase and self.on(board, "coffee_machine", k * wide):
+                return
+        if not vase:
+            self.on(board, "tray", 0.0)
 
     def _chairs(self, table, group):
         """Chairs round a table; None when fewer than half of them have a place."""
