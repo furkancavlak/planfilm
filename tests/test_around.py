@@ -9,7 +9,7 @@ from pathlib import Path
 from planfilm.agents import brief, contract
 from planfilm.camera import edit
 from planfilm.landscape import around, meadow, plot
-from planfilm.shared import orient
+from planfilm.shared import lang, orient
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
 RING = [[-5.2, -6.4], [16.3, -4.9], [17.6, 16.2], [-4.1, 18.3]]
@@ -31,6 +31,8 @@ class Around(unittest.TestCase):
     def refused(self, houses=(), roads=()):
         with self.assertRaises(ValueError) as caught:
             contract.validate(with_(self.plan, houses, roads))
+        # English Studio has a text of its own for every reason.
+        self.assertNotRegex(lang.translate(str(caught.exception), "en"), "[çğışöüİ]")
         return str(caught.exception)
 
     def test_what_is_accepted_and_what_is_refused_with_its_reason(self):
