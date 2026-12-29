@@ -214,7 +214,17 @@ def _upholstered(n, colour, rgb, metal, rows, mesh, size):
         along = {"x": 0, "y": 1, "z": 2}.get(timber["along"], longest)
         across = [i for i in range(3) if i != along]
         axes = n.sep(p)
-        flat = n.comb(n.math("ADD", axes[across[0]], axes[across[1]]), axes[along])
+        side, length = n.math("ADD", axes[across[0]], axes[across[1]]), axes[along]
+        if timber["legs"]:
+            # A board lies, a leg stands: below this height the grain runs upwards. A face at
+            # the end of the piece has no length to run along, so it does there too.
+            foot = min((v.co.z for v in mesh.vertices), default=0)
+            low = n.math("LESS_THAN", axes[2], foot + timber["legs"])
+            facing = n.math("ABSOLUTE", n.sep(n.new("TexCoord").outputs["Normal"])[along])
+            leg = n.math("MAXIMUM", low, n.math("GREATER_THAN", facing, 0.7))
+            side = n.lerp(leg, side, n.math("ADD", axes[0], axes[1]))
+            length = n.lerp(leg, length, axes[2])
+        flat = n.comb(side, length)
         grain = {r: n.scan(timber["scan"], r, timber["tile_m"], flat) for r in ("color", "roughness", "height")}
         if grain["color"]:
             colour = n.only(bare, colour, n.threads(grain["color"], timber["contrast"]))
