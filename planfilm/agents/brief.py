@@ -413,6 +413,8 @@ def _site(plan, options, ready):
         out["without"] = [part for part in yard.PARTS if part in without]
     if own.get("plot"):
         out["plot"] = copy.deepcopy(own["plot"])
+    if own.get("around"):
+        out["around"] = copy.deepcopy(own["around"])
     return out
 
 

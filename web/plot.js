@@ -150,6 +150,21 @@ export function slope(state){
 export const partly=state=>!!state.ring&&state.heights.some(Number.isFinite)&&!state.ring.every((_,i)=>Number.isFinite(state.heights[i]))
 export const plotSite=state=>state.ring&&{corners:state.ring.map(p=>p.map(v=>Math.round(v*1000)/1000)),wall:state.wall,
   ...(slope(state)&&{heights:slope(state)})}
+// The neighbours and roads (site.around) after the plot under the house was moved or turned: they
+// go with it. Null for a plot of another shape, or none: then they belong to another place.
+export function follow(near,before,after){
+  if(!near||!before||before.length!==after?.length)return null
+  const long=lengths(before),now=lengths(after)
+  if(long.some((v,i)=>Math.abs(v-now[i])>.02))return null
+  const way=ring=>Math.atan2(ring[1][1]-ring[0][1],ring[1][0]-ring[0][0]),by=way(after)-way(before)
+  const put=points=>points.map(([x,y])=>{
+    const u=x-before[0][0],v=y-before[0][1],c=Math.cos(by),s=Math.sin(by)
+    return [after[0][0]+u*c-v*s,after[0][1]+u*s+v*c].map(n=>Math.round(n*1000)/1000)
+  })
+  if(put(before).some((p,i)=>Math.hypot(p[0]-after[i][0],p[1]-after[i][1])>.05))return null
+  return {...near,...(near.houses&&{houses:near.houses.map(h=>({...h,corners:put(h.corners)}))}),
+    ...(near.roads&&{roads:near.roads.map(r=>({...r,line:put(r.line)}))})}
+}
 export function plotText(state){
   if(!state.ring)return t('design.plot.none')
   return !holds(state.ring,state.rects)?t('design.plot.over'):t('design.plot.fits',{area:shown(Math.abs(area(state.ring)),0)})

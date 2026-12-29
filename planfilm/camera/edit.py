@@ -26,7 +26,7 @@ from typing import NamedTuple
 from planfilm import film_style
 from planfilm.building import showcase, staging
 from planfilm.furniture import decor
-from planfilm.landscape import plot, site_layout
+from planfilm.landscape import around, plot, site_layout
 from planfilm.shared import orient
 
 from . import cinematography, opening_camera, tour
@@ -267,11 +267,12 @@ class Site:
         self.house = opening_camera.House(plan, self.entry, self.height)
         self.site = site_layout.bounds(self.levels)
         self.ground = plot.ground(plan)
-        self.trees = plot.woods(plan)
         self.film = film_style.enabled(plan)
+        self.trees = plot.woods(plan if self.film else plot.level(plan))
         self.crest = plot.crest(plan) if self.film else plot.height(plan)
         self.sloping = self.film and bool(plot.heights(plan))
         self.rise = plot.rising(plan if self.film else plot.level(plan))
+        self.hidden = around.hides(self.rise)
 
     def above_ground(self, eye):
         """On a slope no camera stands in the higher land beyond the wall."""
@@ -305,7 +306,8 @@ class Site:
 
     def clear(self, frame, eye):
         return (self.house.clear(frame, eye) and self.trees_clear(eye)
-                and self.wall_clear(eye) and self.over_wall(eye) and self.above_ground(eye))
+                and self.wall_clear(eye) and self.over_wall(eye) and self.above_ground(eye)
+                and not self.hidden(eye))
 
 
 # ---------------------------------------------------------------------------
@@ -365,6 +367,9 @@ def problems(plan, cuts, site=None):
                     break
                 if not site.wall_clear(eye):
                     out.append(f"{where} bahçe duvarının arkasında kalıyor.")
+                    break
+                if site.hidden(eye):
+                    out.append(f"{where} bir komşu evin içinden geçiyor.")
                     break
         if previous is not None and _same_framing(previous, s):
             out.append(f"{previous.number}. ve {s.number}. çekimin kadrajı neredeyse aynı.")

@@ -112,22 +112,27 @@ def validate(plan):
         except ValueError as exc:
             require(False, str(exc))
     if "site" in plan:
-        from planfilm.landscape import plot, yard
+        from planfilm.landscape import around, plot, yard
 
         site = plan["site"]
         require(
             isinstance(site, dict)
-            and set(site) <= {"pool", "garden", "without", "plot"}
+            and set(site) <= {"pool", "garden", "without", "plot", "around"}
             and isinstance(site.get("pool", False), bool)
             and isinstance(site.get("garden", True), bool)
             and isinstance(site.get("without", []), list)
             and all(isinstance(v, str) and v in yard.PARTS for v in site.get("without", [])),
             "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false), without "
-            "(bahçede istenmeyen parçalar) ve plot (arsa sınırı) içerebilir.",
+            "(bahçede istenmeyen parçalar), plot (arsa sınırı) ve around (komşu evler ve yollar) içerebilir.",
         )
         if "plot" in site:
             try:
                 plot.check(plan)
+            except ValueError as exc:
+                require(False, str(exc))
+        if "around" in site:
+            try:
+                around.check(plan)
             except ValueError as exc:
                 require(False, str(exc))
     floors = plan.get("floors")

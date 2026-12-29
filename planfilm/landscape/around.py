@@ -1,0 +1,335 @@
+"""The houses and roads round the plot.
+
+Pure data, no Blender. The plan's optional ``site.around`` is ``{"houses": [{"corners": [[x, y],
+...], "storeys": 2, "roof": "hip", "wall": "efece4"}, ...], "roads": [{"line": [[x, y], ...],
+"width": 5, "pavement": 0}, ...]}`` in plan metres, the same coordinates as the plot. Only the
+shape stands there: no address, owner or map coordinate. The windows, doors and balconies of a
+neighbour are made up; its place, size, storeys, roof and colour are what the plan says.
+"""
+
+import math
+
+from . import plot
+
+HOUSES, ROADS, LINE = 80, 20, 60
+FAR = 120.0  # metres from the plot
+STOREY = 3.0
+PLINTH = 0.3  # the ground floor of a neighbour above its ground
+ROOFS = ("hip", "gable", "flat")
+WALLS = ("efece4", "e3d3b0", "f3f1ea", "d9c3a0", "e9dcc2", "d8d4c8", "e6c9a8", "f1ede3")
+WIDTH = 5.0
+PAVEMENT = 3.0  # at most
+KERB = 0.12
+SHOULDER, VERGE = 1.2, 2.8  # level ground beside a road, and where the land has its own height again
+YARD, BANK = 1.0, 5.0  # level ground round a neighbour, and where the land has its own height again
+CLEAR = 1.5  # free air between a camera and a house
+
+
+def _own(plan):
+    site = plan.get("site") if isinstance(plan, dict) else None
+    return (site.get("around") if isinstance(site, dict) else None) or {}
+
+
+def _points(value, low, high):
+    return isinstance(value, list) and low <= len(value) <= high and all(
+        isinstance(p, list) and len(p) == 2 and all(plot._number(v) and abs(v) <= 1000 for v in p) for p in value
+    )
+
+
+def _colour(value):
+    return isinstance(value, str) and len(value) == 6 and all(c in "0123456789abcdefABCDEF" for c in value)
+
+
+def check(plan):
+    """Refuse houses and roads that cannot be built, or that lie on the plot itself."""
+    own, ring = plan["site"]["around"], plot.corners(plan)
+    if not isinstance(own, dict) or not set(own) <= {"houses", "roads"}:
+        raise ValueError("Çevre yalnız houses (komşu evler) ve roads (yollar) içerebilir.")
+    if not ring:
+        raise ValueError("Komşu evler ve yollar için önce arsanın sınırı gerekir.")
+    houses, roads = own.get("houses", []), own.get("roads", [])
+    if not isinstance(houses, list) or len(houses) > HOUSES or not isinstance(roads, list) or len(roads) > ROADS:
+        raise ValueError(f"Çevrede en çok {HOUSES} ev ve {ROADS} yol olabilir.")
+    for number, house in enumerate(houses, 1):
+        name = f"{number}. komşu evin "
+        if not isinstance(house, dict) or not set(house) <= {"corners", "storeys", "roof", "wall"}:
+            raise ValueError(name + "bilgileri yalnız corners, storeys, roof ve wall olabilir.")
+        if not _points(house.get("corners"), 3, plot.CORNERS):
+            raise ValueError(name + "3–40 köşesi olmalı. Her köşe metre olarak [x, y] yazılır.")
+        base = [tuple(p) for p in house["corners"]]
+        sides = plot._sides(base)
+        if any(math.dist(a, b) < 0.3 for a, b in sides) or not 9 <= abs(plot.area(base)) <= 3000 or any(
+            plot._cross(*a, *b) for i, a in enumerate(sides) for b in sides[i + 1:]
+        ):
+            raise ValueError(name + "tabanı bir ev tabanı değil. Köşeleri sırayla yaz (9–3.000 m²).")
+        storeys = house.get("storeys", 2)
+        if type(storeys) is not int or not 1 <= storeys <= 12:
+            raise ValueError(name + "kat sayısı 1–12 olmalı.")
+        if house.get("roof", "hip") not in ROOFS:
+            raise ValueError(name + "çatısı hip (kırma), gable (beşik) ya da flat (düz) olabilir.")
+        if not _colour(house.get("wall", WALLS[0])):
+            raise ValueError(name + "duvar rengi altı haneli olmalı, örneğin efece4.")
+        if _touch(ring, base):
+            raise ValueError(name + "tabanı arsanın içine giriyor.")
+        if min(-plot.room(ring, *p) for p in base) > FAR:
+            raise ValueError(name + f"arsaya uzaklığı {FAR:.0f} metreden fazla.")
+    for number, road in enumerate(roads, 1):
+        name = f"{number}. yolun "
+        if not isinstance(road, dict) or not set(road) <= {"line", "width", "pavement"}:
+            raise ValueError(name + "bilgileri yalnız line, width ve pavement olabilir.")
+        if not _points(road.get("line"), 2, LINE) or any(math.dist(a, b) < 0.3 for a, b in zip(road["line"], road["line"][1:])):
+            raise ValueError(name + "çizgisi 2–60 noktadan oluşmalı. Her nokta metre olarak [x, y] yazılır.")
+        if not plot._number(road.get("width", WIDTH)) or not 2 <= road.get("width", WIDTH) <= 30:
+            raise ValueError(name + "genişliği 2–30 m olmalı.")
+        if not plot._number(road.get("pavement", 0)) or not 0 <= road.get("pavement", 0) <= PAVEMENT:
+            raise ValueError(name + f"kaldırımı 0–{PAVEMENT:.0f} m olmalı.")
+        half = road.get("width", WIDTH) / 2 + road.get("pavement", 0)
+        if any(plot.room(ring, x, y) > -half + 0.05 for x, y in _dense(road["line"])) or any(
+            _off(x, y, road["line"]) < half - 0.05 for x, y in ring
+        ):
+            raise ValueError(name + "kenarı arsanın içine giriyor.")
+
+
+def _touch(ring, base):
+    inner = [plot.room(ring, *p) for p in base]
+    return max(inner) > 0.05 or any(plot.room(base, *p) > 0.05 for p in ring) or any(
+        plot._cross(*a, *b) for a in plot._sides(ring) for b in plot._sides(base)
+    )
+
+
+def _dense(line, step=1.0):
+    """The line with a point at least every ``step`` metres."""
+    out = []
+    for (x, y), (u, v) in zip(line, line[1:]):
+        count = max(1, math.ceil(math.dist((x, y), (u, v)) / step))
+        out += [(x + (u - x) * i / count, y + (v - y) * i / count) for i in range(count)]
+    return [*out, tuple(line[-1])]
+
+
+def _off(x, y, line):
+    return min(plot._to_side(x, y, a, b) for a, b in zip(line, line[1:]))
+
+
+# ---------------------------------------------------------------- what stands there
+
+
+def houses(plan):
+    """The neighbours of a valid plan with every value filled in."""
+    out = []
+    for number, house in enumerate(_own(plan).get("houses", [])):
+        base = [tuple(p) for p in house["corners"]]
+        out.append({
+            "number": number,
+            "corners": base,
+            "storeys": house.get("storeys", 2),
+            "roof": house.get("roof", "hip"),
+            "wall": house.get("wall", WALLS[number * 5 % len(WALLS)]).lower(),
+        })
+    return out
+
+
+def roads(plan):
+    return [
+        {"line": _dense(r["line"]), "width": float(r.get("width", WIDTH)), "pavement": float(r.get("pavement", 0))}
+        for r in _own(plan).get("roads", [])
+    ]
+
+
+def tall(house):
+    """Height of the walls above the ground floor's ground, without the roof."""
+    return house["storeys"] * STOREY + PLINTH
+
+
+def top(house):
+    """A height the roof never passes."""
+    xs, ys = zip(*house["corners"])
+    span = min(max(xs) - min(xs), max(ys) - min(ys))
+    return tall(house) + (0.9 if house["roof"] == "flat" else 0.3 + 0.31 * span + 0.6)
+
+
+def _ease(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+class Ground:
+    """The land with the roads laid in it and the neighbours standing on it."""
+
+    def __init__(self, plan, rise):
+        self.rise, self.houses, self.roads = rise, houses(plan), roads(plan)
+        for road in self.roads:
+            high = [rise(x, y) for x, y in road["line"]]
+            for _ in range(3):  # a road takes the slope of the land, not its bumps
+                high = [sum(high[max(0, i - 4): i + 5]) / len(high[max(0, i - 4): i + 5]) for i in range(len(high))]
+            road["high"], road["half"] = high, road["width"] / 2 + road["pavement"]
+            xs, ys = zip(*road["line"])
+            reach = road["half"] + VERGE
+            road["box"] = min(xs) - reach, min(ys) - reach, max(xs) + reach, max(ys) + reach
+        for house in self.houses:
+            ring = _dense([*house["corners"], house["corners"][0]], 2.0)
+            house["base"] = sum(rise(x, y) for x, y in ring) / len(ring)
+            xs, ys = zip(*ring)
+            house["box"] = min(xs) - BANK, min(ys) - BANK, max(xs) + BANK, max(ys) + BANK
+        for house in self.houses:  # a road beside it may cut the ground lower
+            house["low"] = min(self(x, y) for x, y in _dense([*house["corners"], house["corners"][0]], 2.0))
+
+    def _land(self, x, y):
+        """The land with a level place for every house."""
+        out = self.rise(x, y)
+        for house in self.houses:
+            left, back, right, front = house["box"]
+            if left < x < right and back < y < front:
+                away = -plot.room(house["corners"], x, y)
+                if away < BANK:
+                    out += (house["base"] - out) * _ease(1 - (away - YARD) / (BANK - YARD))
+        return out
+
+    def _road(self, x, y):
+        """(metres beside the nearest road, its height there), or None away from every road."""
+        best = None
+        for road in self.roads:
+            left, back, right, front = road["box"]
+            if not (left < x < right and back < y < front):
+                continue
+            line, high = road["line"], road["high"]
+            _, at = min((math.hypot(x - u, y - v), i) for i, (u, v) in enumerate(line))
+            for i in range(max(0, at - 1), min(len(line) - 1, at + 1)):
+                (u, v), (p, q) = line[i], line[i + 1]
+                t = ((x - u) * (p - u) + (y - v) * (q - v)) / ((p - u) ** 2 + (q - v) ** 2)
+                t = min(1.0, max(0.0, t))
+                off = math.hypot(x - u - (p - u) * t, y - v - (q - v) * t) - road["half"]
+                if off < VERGE and (best is None or off < best[0]):
+                    best = off, high[i] + (high[i + 1] - high[i]) * t
+        return best
+
+    def __call__(self, x, y):
+        own, road = self._land(x, y), self._road(x, y)
+        return own if not road else own + (road[1] - own) * _ease(1 - (road[0] - SHOULDER) / (VERGE - SHOULDER))
+
+    def bed(self, x, y):
+        """The land as it is modelled: under a road it lies a little lower than the road."""
+        road = self._road(x, y)
+        return self(x, y) - (0.06 if road and road[0] < 0.3 else 0.0)
+
+
+def given(plan):
+    """Whether the plan says anything about its surroundings."""
+    own = _own(plan)
+    return bool(own.get("houses") or own.get("roads"))
+
+
+def over(plan, rise):
+    """``rise`` with the roads and houses of the plan in it; unchanged for a plan without them."""
+    return Ground(plan, rise) if given(plan) else rise
+
+
+def calm(plan):
+    """``calm(x, y)``: how much of the invented hills is left, 0 to 1.
+
+    Between real neighbours the land has only the slope the plan gives it. The hills begin
+    behind them."""
+    if not given(plan):
+        return lambda x, y: 1.0
+    ring, far = plot.corners(plan), reach(plan) + 15
+    return lambda x, y: _ease((-plot.room(ring, x, y) / far - 0.45) / 0.55)
+
+
+def reach(plan):
+    """Metres from the plot to the farthest corner of a house or end of a road."""
+    ring = plot.corners(plan)
+    spots = [p for h in houses(plan) for p in h["corners"]] + [p for r in roads(plan) for p in r["line"]]
+    return max((-plot.room(ring, *p) for p in spots), default=0.0) if ring else 0.0
+
+
+def free(plan):
+    """``free(x, y, house, road)``: whether a spot keeps these distances to houses and roads."""
+    lanes, bases = roads(plan), []
+    for house in houses(plan):
+        xs, ys = zip(*house["corners"])
+        bases.append((house["corners"], min(xs), min(ys), max(xs), max(ys)))
+
+    def ask(x, y, far=0.0, beside=0.0):
+        for base, left, back, right, front in bases:
+            if left - far < x < right + far and back - far < y < front + far and plot.room(base, x, y) > -far:
+                return False
+        for road in lanes:
+            if min(abs(x - u) + abs(y - v) for u, v in road["line"]) < 1.5 * (road["width"] + beside) + 6 and (
+                    _off(x, y, road["line"]) < road["width"] / 2 + road["pavement"] + beside):
+                return False
+        return True
+
+    return ask
+
+
+def hides(ground):
+    """``hides(eye, target)``: whether a neighbour holds the camera or stands before its aim.
+
+    ``ground`` is what ``plot.rising`` gives."""
+    shapes = [(h["corners"], plot.GROUND + h["base"] + top(h)) for h in getattr(ground, "houses", ())]
+
+    def ask(eye, target=None):
+        for base, high in shapes:
+            if eye[2] < high + CLEAR and plot.room(base, eye[0], eye[1]) > -CLEAR:
+                return True
+            if not target:
+                continue
+            for a, b in plot._sides(base):
+                if plot._cross(eye[:2], target[:2], a, b):
+                    share = _meet(eye, target, a, b)
+                    if eye[2] + (target[2] - eye[2]) * share < high:
+                        return True
+        return False
+
+    return ask
+
+
+def _meet(p, q, a, b):
+    """How far along p-q the line a-b is met."""
+    dx, dy, u, v = q[0] - p[0], q[1] - p[1], b[0] - a[0], b[1] - a[1]
+    return ((a[0] - p[0]) * v - (a[1] - p[1]) * u) / (dx * v - dy * u)
+
+
+# ---------------------------------------------------------------- the front of a neighbour
+
+
+
+
+def front(house, lanes):
+    """Number of the side with the door: the long one nearest to a road."""
+    def far(side):
+        a, b = side
+        long = math.dist(a, b)
+        x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        near = min((_off(x, y, r["line"]) for r in lanes), default=0.0)
+        return (long < 2.4, near - 0.25 * long)
+
+    sides = plot._sides(house["corners"])
+    return min(range(len(sides)), key=lambda i: far(sides[i]))
+
+
+def openings(house, lanes):
+    """[(side, from, to, foot, top, kind)] of a neighbour: metres along the side and above its base.
+
+    ``kind`` is window, door or balcony. The same house always gets the same ones."""
+    door, out, number = front(house, lanes), [], house["number"]
+    for side, (a, b) in enumerate(plot._sides(house["corners"])):
+        long = math.dist(a, b)
+        if long < 2.2:
+            continue
+        count = max(1, int((long - 0.6) / 3.1))
+        step = long / count
+        for storey in range(house["storeys"]):
+            z = PLINTH + storey * STOREY
+            for i in range(count):
+                m = step * (i + 0.5)
+                if side == door and storey == 0 and i == count // 2:
+                    out.append((side, m - 0.55, m + 0.55, z, z + 2.2, "door"))
+                elif side == door and storey and long > 5 and i == count // 2:
+                    out.append((side, m - 1.0, m + 1.0, z + 0.05, z + 2.25, "balcony"))
+                elif side != door and (i + storey + number) % 3 == 0:
+                    out.append((side, m - 0.4, m + 0.4, z + 1.1, z + 2.1, "window"))
+                elif side != door and (i * 7 + number) % 4 == 1:
+                    continue  # a blank stretch of wall
+                else:
+                    out.append((side, m - 0.7, m + 0.7, z + 0.9, z + 2.2, "window"))
+    return out

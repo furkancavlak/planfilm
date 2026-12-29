@@ -207,9 +207,9 @@ def lawn(model, levels, objects, level_z, taken=()):
     return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
 
 
-def field(model, site, slope, level_z, land=None):
+def field(model, site, rise, level_z, sloping=False):
     """Long grass and field flowers on the rising ground around the garden."""
-    from . import plot
+    from . import around, plot
 
     garden, ring = GARDENS[environment(model)], plot.corners(model.plan)
     if not garden.grass:
@@ -220,11 +220,16 @@ def field(model, site, slope, level_z, land=None):
     ]
 
     def height(x, y):
-        return meadow.ground(site, slope, x, y, level_z, land)
+        return meadow.ground(rise, x, y, level_z, sloping)
 
-    made = [scatter(model, "Meadow | long grass", sources, meadow.tall(site, garden.grass, ring), height, mat)]
+    free = around.free(model.plan)
+
+    def open_(spots):
+        return [s for s in spots if free(s[0], s[1], 0.1, 0.25)]
+
+    made = [scatter(model, "Meadow | long grass", sources, open_(meadow.tall(site, garden.grass, ring)), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
-    made.append(scatter(model, "Meadow | flowers", heads, meadow.flowers(site, garden.grass, ring), height, pale))
+    made.append(scatter(model, "Meadow | flowers", heads, open_(meadow.flowers(site, garden.grass, ring)), height, pale))
     return [obj for obj in made if obj]
