@@ -53,7 +53,8 @@ YARDS = ("avlu", "ege", "lavanta")
 # Outside of a house whose owner chose none: a bare box would spoil the film.
 FACADE = "modern"
 # Furniture of a house whose owner chose neither a pack nor a furnishing style.
-PACKS = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "akdeniz", "iskandinav": "endustriyel"}
+PACKS = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "akdeniz", "iskandinav": "endustriyel",
+         "villa": "iskandinav"}
 
 
 def clean(value):

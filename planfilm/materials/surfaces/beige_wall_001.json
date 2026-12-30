@@ -3,7 +3,8 @@
  "name": "Beige Wall 001",
  "kind": "wall",
  "facades": [
-  "modern"
+  "modern",
+  "villa"
  ],
  "size_m": [
   3.0,

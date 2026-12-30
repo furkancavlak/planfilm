@@ -20,6 +20,7 @@ FINISH = {
     "bodrum": ("fx_whitewash", "fx_whitewash", "fx_bodrum_blue"),
     "iskandinav": ("fx_render", "fx_concrete", "fx_pale_timber"),
     "modern": ("fx_render", "fx_concrete", "fx_anthracite"),
+    "villa": ("fx_render", "fx_travertine", "fx_teak"),
 }
 
 

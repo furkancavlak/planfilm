@@ -370,6 +370,33 @@ def terracotta_deck(n):
     return color, 0.8, joint, 0.4, 0.004
 
 
+def travertine(n):
+    """Cut across the vein: level bands and small open pores, every slab from another block."""
+    pick = n.new("NewGeometry").outputs["Random Per Island"]
+    place = n.vec("ADD", n.new("NewGeometry").outputs["Position"],
+                  n.vec("MULTIPLY", n.comb(pick, pick, pick), (37.0, 19.0, 53.0)))
+    bands = n.noise(n.vec("MULTIPLY", place, (0.5, 0.5, 9.0)), 1.0, 7, 0.62)
+    pores = n.smooth(0.33, 0.4, n.noise(n.vec("MULTIPLY", place, (2.5, 2.5, 45.0)), 1.0, 4))
+    tone = n.ramp(bands, [(0.32, "b9a588"), (0.68, "e2d6c0")])
+    tone = n.scale_color(tone, n.remap(pick, 0.0, 1.0, 0.94, 1.06))
+    tone = n.scale_color(tone, n.remap(pores, 0.0, 1.0, 0.72, 1.0))
+    return tone, 0.5, pores, 0.3, 0.004
+
+
+def teak(n):
+    """Oiled boards; the grain follows the longer side by the way they are laid (x, or upright)."""
+    pick = n.new("NewGeometry").outputs["Random Per Island"]
+    geometry = n.new("NewGeometry")
+    x, y, z = n.sep(geometry.outputs["Position"])
+    shift = n.math("MULTIPLY", pick, 37.0)
+    level = n.math("ABSOLUTE", n.sep(geometry.outputs["True Normal"])[2])
+    lying = n.noise(n.comb(n.math("ADD", x, shift), n.math("MULTIPLY", y, 16.0), shift), 1.1, 7, 0.62)
+    upright = n.noise(n.comb(n.math("MULTIPLY", n.math("ADD", x, y), 16.0), n.math("ADD", z, shift), shift), 1.1, 7, 0.62)
+    grain = n.mix(n.smooth(0.4, 0.6, level), upright, lying)
+    tone = n.ramp(grain, [(0.32, "6b4226"), (0.68, "a06a3d")])
+    return n.scale_color(tone, n.remap(pick, 0.0, 1.0, 0.84, 1.16)), 0.42, grain, 0.18, 0.003
+
+
 def _paint(base, rough=0.5, wear=0.0):
     def recipe(n):
         p = object_coords(n)
@@ -422,6 +449,9 @@ RECIPES = {
     "fx_old_oak": (_wood("5e4430", 0.6, 0.18), 0.0),
     "fx_timber_soffit": (_wood("6a4a31", 0.6), 0.0),
     "fx_pale_timber": (_wood("d2b48a", 0.5, 0.08), 0.0),
+    "fx_travertine": (travertine, 0.0),
+    "fx_teak": (teak, 0.0),
+    "fx_bronze": (_paint("362c25", 0.36), 0.7),
 }
 
 # The image texture of a recipe: its id, the colour the scan is tinted to, how much of its own
@@ -554,14 +584,15 @@ def build(name):
     # A flat viewport/export colour close to the shaded average.
     sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "3a3a39",
               "fx_dark_cladding": "2f2925", "fx_cedar": "9c6a45", "fx_whitewash": "f5f4ef",
-              "fx_render": "eeebe3", "fx_gravel": "99958d", "fx_terracotta_deck": "c38660"}.get(name)
+              "fx_render": "eeebe3", "fx_gravel": "99958d", "fx_terracotta_deck": "c38660",
+              "fx_travertine": "d2c4ab", "fx_teak": "8a5632"}.get(name)
     if sample:
         mat.diffuse_color = (*rgb(sample), 1)
     return mat
 
 
 # Dark finishes that would read as a black shape against a dusk or night sky.
-DARK = ("fx_dark_cladding", "fx_sheet_metal", "fx_seam_metal", "fx_dark_metal", "fx_anthracite")
+DARK = ("fx_dark_cladding", "fx_sheet_metal", "fx_seam_metal", "fx_dark_metal", "fx_anthracite", "fx_bronze")
 # How much their albedo is lifted under the look.light presets of the evening.
 EVENING = {"dusk": 1.45, "night": 2.2}
 
