@@ -36,7 +36,7 @@ from planfilm.landscape.environments import ENVIRONMENTS
 
 # facade -> furniture pack, and garden -> facade of the house that stands in it.
 HOUSES = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "klasik", "iskandinav": "endustriyel"}
-GARDENS = {"lavanta": "bodrum", "japon": "modern", "sonbahar": "iskandinav", "vaha": "ege"}
+GARDENS = {"lavanta": "bodrum", "japon": "villa", "sonbahar": "iskandinav", "vaha": "ege"}
 TILE = (640, 360)
 WHITE = 215  # the view transform ends near 225: above this a white wall has lost its texture
 
@@ -48,7 +48,7 @@ def cases():
     out = [(f"dis-{f}", facade[f] + " · dışarıdan", f, p, None, "exterior") for f, p in HOUSES.items()]
     out += [(f"ic-{f}", facade[f] + " · " + pack[p], f, p, None, "room") for f, p in HOUSES.items()]
     out += [
-        (f"cevre-{g}", ENVIRONMENTS[g]["name"] + " · " + facade[f], f, HOUSES[f], g, "exterior")
+        (f"cevre-{g}", ENVIRONMENTS[g]["name"] + " · " + facade[f], f, HOUSES.get(f, "iskandinav"), g, "exterior")
         for g, f in GARDENS.items()
     ]
     return out

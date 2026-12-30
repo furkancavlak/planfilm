@@ -61,6 +61,11 @@ FACADES = {
         "Koyu kenet metal beşik çatı, koyu dikey ahşap kaplama, beton subasman, açık "
         "ahşap doğramalar ve kapı üstünde küçük saçak.",
     ),
+    "villa": (
+        "Lüks villa",
+        "Geniş, ince düz saçaklar; altı ahşap, içinde gizli ışık. Üst katın camlarını saran "
+        "derin beyaz çerçeve, girişte traverten duvar, koyu saçak ve ahşap kapı.",
+    ),
 }
 
 KEYS = {"floor": FLOORS, "walls": WALLS, "light": LIGHTS, "facade": FACADES}

@@ -13,6 +13,7 @@ right, positive y to the street; heights from the ground floor's boards.
 
 import math
 
+from planfilm.building import villa
 from planfilm.furniture import placement
 
 from . import plot
@@ -91,6 +92,8 @@ class Yard:
         if porch:
             self.steps = (porch[0] - 0.3, start, porch[2] + 0.6, STEPS)
         self.path = (x - (wide + 0.18) / 2, start + STEPS, wide + 0.18, max(self.front + 9.5, start + STEPS + 7) - start - STEPS)
+        parts = villa.house(plan)
+        self.parts = parts.volumes() if parts else []
         self.ring = plot.corners(plan)
         if self.ring:
             end = plot.walk_end(self.ring, self.path[0], self.path[2], self.path[1])
@@ -106,6 +109,10 @@ class Yard:
         self.pool = None
         self.paving = []
         self.items = []
+
+    def low(self, x0, y0, x1, y1):
+        """The underside of the lowest canopy, frame or eave of a villa over a place."""
+        return min((c for a, b, c, d, e, _ in self.parts if a < x1 and d > x0 and b < y1 and e > y0), default=math.inf)
 
     def wall(self, x0, x1):
         """How far the house comes forward between two places; so do steps that take much of them."""
@@ -409,7 +416,7 @@ def _pergola(yard, roof):
     if len(kept) < len(posts):
         yard.items = [i for i in yard.items if i["kind"] != "garden_post"]
         return None
-    top = min(2.62, yard.level.get("height", 3.05) - 0.42)
+    top = min(2.62, yard.level.get("height", 3.05) - 0.42, yard.low(x - 0.1, y, x + w + 0.1, y + d + 0.15) - 0.1)
     return {"rect": [round(v, 4) for v in (x, y, w, d)], "posts": kept, "leaning": leaning, "wall": [[round(max(p, x), 4), round(min(q, x + w), 4)] for p, q in behind if min(q, x + w) - max(p, x) > 0.3], "top": round(top, 3)}
 
 
@@ -457,6 +464,8 @@ def _paved(yard, x, y):
 
 def _palm_fits(yard, place):
     x, y, tall = place
+    if any(a - 1.3 < x < d + 1.3 and b - 1.3 < y < e + 1.3 and c < tall + 1 for a, b, c, d, e, _ in yard.parts):
+        return False  # its crown would stand in the eaves of a villa
     return yard.free(yard.item("garden_palm", x, y, size=(0.5, 0.5, tall), z=GROUND), 0.1) and not _paved(yard, x, y)
 
 
@@ -562,8 +571,8 @@ def _vines(yard, parts, pergola, wall):
     door = next((o for o in placement.openings(yard.level) if o.flat and o.low <= yard.door <= o.high and abs(o.line - yard.steps[1]) < 0.3), None)
     if door:
         line = door.line + door.thick / 2 + 0.1
-        over = min(high - 0.3, door.top + 0.42)
-        for side in (1, -1) if pergola and pergola["rect"][0] > yard.door else (-1, 1):
+        over = min(high - 0.3, door.top + 0.42, yard.low(door.low - 0.8, line, door.high + 0.8, line + 0.3) - 0.3)
+        for side in () if over < door.top else (1, -1) if pergola and pergola["rect"][0] > yard.door else (-1, 1):
             foot = (door.high if side > 0 else door.low) + side * 0.42
             blocked = any(o is not door and o.flat and abs(o.line - door.line) < 0.3 and o.low - 0.25 < foot < o.high + 0.25 for o in placement.openings(yard.level))
             if blocked or not any(u <= foot <= u + a and abs(v + b - door.line) < 0.3 for u, v, a, b in yard.rooms):

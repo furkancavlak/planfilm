@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import blend_laying, facades, footprint, laying, roofs
+from . import blend_laying, facades, footprint, laying, roofs, villa
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -493,9 +493,28 @@ def _chimney(batch, roof, sp, outer, slab_top):
         batch.box("fx_dark_metal", IDENTITY, x, y, top + 1.0, 0.34, 0.34, 0.04)
 
 
+def _villa(model, level):
+    """(the villa parts of the plan, this storey's number), or (None, 0) for other facades."""
+    plan = getattr(model, "plan", None) or {}
+    number = next((i for i, one in enumerate(plan.get("floors") or []) if one is level), None)
+    house = villa.house({**plan, "look": getattr(model, "look", None)}) if number is not None else None
+    return house, number or 0
+
+
+def _boxes(model, parts, name, tag=False):
+    batch = Batch()
+    for mat, x0, y0, z0, x1, y1, z1 in parts:
+        batch.box(mat, IDENTITY, (x0 + x1) / 2, -(y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0)
+    return batch.emit(model, name, tag=tag)
+
+
 def roof(model, level, top, above=None, drop=0.0):
     """The character's slab and roofs over one storey (heights local to the storey)."""
     sp = spec(model)
+    house, number = _villa(model, level)
+    if house and house.wide(number):
+        slab, under = house.eaves(number)
+        return _boxes(model, slab, "Roof eaves", True) + _boxes(model, under, "Roof eaves soffit", True)
     z = level["height"]
     model.datum = IDENTITY
     made = []
@@ -955,6 +974,10 @@ def dress(model, level, entry=None):
         _accent(tall, sp, level, entry, *accent)
     if sp["pergola"] and entry is not None and best_glass:
         _pergola(tall, best_glass[0], best_glass[1], best_glass[2], level)
+    house, number = _villa(model, level)
+    if house:
+        for mat, x0, y0, z0, x1, y1, z1 in house.front_parts(number):
+            tall.box(mat, IDENTITY, (x0 + x1) / 2, -(y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0)
     bevel = {"fx_whitewash": 0.035}
     made = b.emit(model, "Facade", bevel=bevel) + tall.emit(model, "Facade tall", bevel=bevel)
     if sp.get("wall_pieces") == "stones":

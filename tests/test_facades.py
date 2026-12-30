@@ -33,11 +33,11 @@ def two_storey():
 
 
 class LookTests(unittest.TestCase):
-    def test_four_characters_with_turkish_labels(self):
-        self.assertEqual(set(looks.FACADES), {"modern", "ege", "bodrum", "iskandinav"})
+    def test_five_characters_with_turkish_labels(self):
+        self.assertEqual(set(looks.FACADES), {"modern", "ege", "bodrum", "iskandinav", "villa"})
         labels = {k: v["label"] for k, v in looks.catalog()["facade"].items()}
         self.assertEqual(labels, {"modern": "Modern", "ege": "Ege taş ev", "bodrum": "Bodrum",
-                                  "iskandinav": "İskandinav"})
+                                  "iskandinav": "İskandinav", "villa": "Lüks villa"})
         for value in looks.catalog()["facade"].values():
             self.assertTrue(value["detail"].strip())
         self.assertEqual(set(facades.CHARACTERS), set(looks.FACADES))
@@ -59,7 +59,8 @@ class LookTests(unittest.TestCase):
 
     def test_terrace_railings_and_piers_follow_the_character(self):
         rails = {k: sp["balustrade"] for k, sp in facades.CHARACTERS.items()}
-        self.assertEqual(rails, {"modern": "glass", "ege": "iron", "bodrum": "solid", "iskandinav": "slats"})
+        self.assertEqual(rails, {"modern": "glass", "ege": "iron", "bodrum": "solid", "iskandinav": "slats",
+                                 "villa": "glass"})
         self.assertTrue(all(sp["pier"] in ("frame", "wall") for sp in facades.CHARACTERS.values()))
         self.assertGreater(facades.CHARACTERS["bodrum"].get("soft", 0), 0.02)
         self.assertNotIn("soft", facades.CHARACTERS["modern"])

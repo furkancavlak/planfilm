@@ -675,8 +675,8 @@ _PACK_RULE = (
 )
 _FACADE_RULE = (
     "look.facade isteğe bağlı dış cephe ve çatı karakteridir (catalogues.look.facade): "
-    "modern, ege, bodrum veya iskandinav. Tarif evin dışını, yöresini, duvar ya da çatı "
-    "malzemesini anlatıyorsa (ör. taş ev, kiremit çatı, beyaz badana, ahşap kaplama) ona "
+    "modern, ege, bodrum, iskandinav veya villa. Tarif evin dışını, yöresini, duvar ya da çatı "
+    "malzemesini anlatıyorsa (ör. taş ev, kiremit çatı, beyaz badana, ahşap kaplama, lüks villa) ona "
     "uyanı seç; tarif dış görünüş hakkında bir şey söylemiyorsa facade yazma. "
 )
 _EDITS = {

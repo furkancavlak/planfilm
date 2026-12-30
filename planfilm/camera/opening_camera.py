@@ -23,7 +23,7 @@ import json
 import math
 import random
 
-from planfilm.building import showcase as timing, staging
+from planfilm.building import showcase as timing, staging, villa
 
 SEQUENCES = {
     "facade": "Cephe boyunca alçaktan kayar, bir pencereye yaklaşır, çatı kapanırken yükselir.",
@@ -105,6 +105,8 @@ class House:
         for level in self.levels:
             self.bases.append(base)
             base += level["height"]
+        parts = villa.house(plan)
+        self.parts = parts.volumes() if parts else []  # eaves, frame and canopy of a villa
         self.facades = self._facades()
         self.windows = self._windows()
 
@@ -159,6 +161,9 @@ class House:
         """False when the camera would be inside anything standing at that frame."""
         x, y, z = eye
         if z < 0.35:
+            return False
+        if any(a - MARGIN < x < d + MARGIN and b - MARGIN < y < e + MARGIN and c - MARGIN < z < f + MARGIN
+               for a, b, c, d, e, f in self.parts):
             return False
         for i, level in enumerate(self.timeline["levels"]):
             if frame < level["start"] - 2:

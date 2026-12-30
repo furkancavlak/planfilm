@@ -44,6 +44,7 @@ WIDTH = 864
 SAMPLES = 20
 WALK_FRAME = 340
 PACKS = ("iskandinav", "klasik", "endustriyel", "akdeniz")
+FACADES = [name for name in looks.FACADES if name != "villa"]  # the wizard does not offer the villa yet
 
 
 def jobs():
@@ -54,19 +55,19 @@ def jobs():
             yield f"room-{floor}-{walls}", "room", {"look": look}, "interior"
     for light in looks.LIGHTS:
         yield f"light-{light}", "light", {"look": {"light": light}}, "interior"
-    for facade in ("base", *looks.FACADES):
+    for facade in ("base", *FACADES):
         yield f"facade-{facade}", "facade", ({} if facade == "base" else {"look": {"facade": facade}}), "walk"
     for pack in PACKS:
         yield f"pack-{pack}", "pack", {"pack": pack}, "model"
     # Çevre step: the facade confirmed one step earlier stays on the house in every garden.
-    for facade in ("base", *looks.FACADES):
+    for facade in ("base", *FACADES):
         for environment in ENVIRONMENTS:
             choices = {"environment": environment}
             if facade != "base":
                 choices["look"] = {"facade": facade}
             yield f"env-{facade}-{environment}", "env", choices, "walk"
     # "Havuz ekle" in the Çevre step: the same gardens with site.pool, so the click shows it.
-    for facade in ("base", *looks.FACADES):
+    for facade in ("base", *FACADES):
         for environment in ENVIRONMENTS:
             choices = {"environment": environment, "site": {"pool": True}}
             if facade != "base":

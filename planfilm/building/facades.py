@@ -1,4 +1,4 @@
-"""Exterior characters for ``look.facade``: one drawing, four different shells.
+"""Exterior characters for ``look.facade``: one drawing, five different shells.
 
 Standard library only.
 
@@ -138,6 +138,34 @@ CHARACTERS = {
         pier="frame",  # terrace portal piers: slim frame or the wall finish
         pergola=False,
     ),
+    "villa": dict(
+        villa=True,  # eaves, frame, stone and canopy of villa.py
+        roof="flat",
+        parapet=0.45,
+        parapet_thickness=0.2,
+        coping=0.0,
+        coping_thickness=0.05,
+        rounded=0.0,
+        deck="fx_gravel",
+        parapet_material="fx_render",
+        coping_material="fx_render",
+        wall="fx_render",
+        accent=None,
+        plinth=None,
+        frame="fx_bronze",
+        window="liner",
+        surround="fx_bronze",
+        sill="fx_bronze",
+        shutters=None,
+        door="flush",
+        door_colour="fx_teak",
+        entrance="blade",
+        chimney=None,
+        gutter=False,
+        balustrade="glass",  # terrace and balcony railing style
+        pier="frame",  # terrace portal piers: slim frame or the wall finish
+        pergola=False,
+    ),
 }
 
 
@@ -147,6 +175,7 @@ SWATCHES = {
     "ege": ("b26a49", "bcaa8e", "4f6f5c"),
     "bodrum": ("c38660", "f5f4ef", "1d4f9a"),
     "iskandinav": ("33373b", "342d28", "d2b48a"),
+    "villa": ("eeebe3", "d2c4ab", "8a5632"),
 }
 
 
