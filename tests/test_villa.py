@@ -40,7 +40,35 @@ def two_storeys():
                 tour=dict(entry=1))
 
 
+def variants():
+    """The invented house with something in the way of a part."""
+    def upper_door(plan):
+        plan["floors"][1]["openings"].append(dict(wall=0, offset=4, width=1.0, kind="door"))
+
+    def upper_terrace(plan):
+        upper_door(plan)
+        plan["floors"][1]["rooms"].append(dict(name="Teras", kind="terrace", rect=[3, 2, 8, 2]))
+
+    def tall_glass(plan):
+        plan["floors"][0]["openings"][0].update(height=3.0)
+
+    def flush_tall_glass(plan):
+        tall_glass(plan)
+        for wall in plan["floors"][1]["walls"][:4]:
+            wall[1], wall[3] = wall[1] - 2, wall[3] - 2
+        plan["floors"][1]["rooms"][0]["rect"][1] -= 2
+
+    def ground_terrace(plan):
+        plan["floors"][0]["rooms"].append(dict(name="Veranda", kind="terrace", rect=[0, 9, 11, 3]))
+
+    for change in (upper_door, upper_terrace, tall_glass, flush_tall_glass, ground_terrace):
+        plan = two_storeys()
+        change(plan)
+        yield change.__name__, plan
+
+
 def plans():
+    yield from variants()
     yield "avlu", {**AVLU, "look": {"facade": "villa"}}
     yield "villa", two_storeys()
     for seed in range(60):

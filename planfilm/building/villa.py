@@ -167,6 +167,12 @@ class House:
         self.floors = floors
         self.rings = [_rings(level) for level in floors]
         self.solid = [_solid(r) if r else [] for r in self.rings]
+        # What stands on each storey: the rooms above it and their open terraces.
+        self.above = [
+            [*self.solid[i + 1], *((x, y, x + w, y + h) for r in floors[i + 1]["rooms"] if r["kind"] == "terrace"
+                                   for x, y, w, h in [r["rect"]])] if i + 1 < len(floors) else []
+            for i in range(len(floors))
+        ]
         self.faces = [faces(level, r, s) if r else [] for level, r, s in zip(floors, self.rings, self.solid)]
         self.door = self.front = None
         for face in self.faces[0]:
@@ -178,7 +184,7 @@ class House:
 
     def bare(self, i):
         """The covered part of storey ``i`` without a storey above it."""
-        above = grow(self.solid[i + 1], 0.05) if i + 1 < len(self.floors) else []
+        above = grow(self.above[i], 0.05)
         found = area(lambda x, y: within(self.solid[i], x, y) and not within(above, x, y), self.solid[i], above)
         found = [r for r in found if min(r[2] - r[0], r[3] - r[1]) > 0.6]
         size = sum((c - a) * (d - b) for a, b, c, d in found)
@@ -186,7 +192,16 @@ class House:
 
     def wide(self, i):
         """Whether storey ``i`` has the wide eaves in place of a parapet."""
-        return all(self.rings) and (i + 1 < len(self.floors) or i == 0) and bool(self.bare(i))
+        if not all(self.rings) or 0 < i == len(self.floors) - 1:
+            return False
+        core = self.bare(i)
+        # A door of the storey above that opens onto this roof would have the slab across it.
+        blocked = any(
+            hole[2] < RIM + 0.1 and any(a < x1 and c > x0 and b < y1 and d > y0 for a, b, c, d in core)
+            for face in (self.faces[i + 1] if i + 1 < len(self.floors) else []) for hole in face.holes
+            for x0, y0, x1, y1 in [face.rect(hole[0], hole[1], 1.0)]
+        )
+        return bool(core) and not blocked
 
     # -- stone round the entrance
 
@@ -260,7 +275,8 @@ class House:
                 for end in (a, b)]
             out += _slabs(face, a - ends[0], b + ends[1], low, high)
             if crest:
-                out.append(face.box(SLABS, a, b, -0.3, 0.0, height + 0.01, high - 0.004))
+                # Its ends stay 5 mm inside the parapet: two faces in one plane render black.
+                out.append(face.box(SLABS, a + 0.005, b - 0.005, -0.3, 0.0, height + 0.01, high - 0.004))
             for lo, hi, sill, head, kind, _ in face.holes:
                 if kind == "window" and a <= lo and hi <= b:
                     # A deep dark box round the window sets it into the stone.
@@ -291,6 +307,8 @@ class House:
             wide = sum(h[1] - h[0] for h in glass if h[3] - h[2] > 1.0)
             if stop - start < 3.0 or wide < 0.3 * (stop - start) or not _open_air(self.floors[i], face, start, stop, HOOD + 0.3):
                 continue
+            if self._under(i, start, stop) > -0.06:
+                continue  # the glass of the storey below reaches its ceiling
             # Nothing of the house itself stands in the frame.
             x0, y0, x1, y1 = face.rect(start + 0.05, stop - 0.05, HOOD)
             y0, y1 = (y0 + 0.02, y1) if face.out > 0 else (y0, y1 - 0.02)
@@ -303,7 +321,7 @@ class House:
         """How far the frame may hang below the floor of storey ``i``: it stays over the glass."""
         height = self.floors[i - 1]["height"]
         heads = [h[3] for f in self.faces[i - 1] if f.along == "x" for h in f.holes if h[0] < x1 and h[1] > x0]
-        return max(-0.28, min(-0.1, max(heads, default=0.0) - height + 0.05))
+        return max(-0.28, max(heads, default=0.0) - height + 0.05)
 
     def _frame(self, i, face, a, b):
         height, out = self.floors[i]["height"], []
@@ -369,7 +387,7 @@ class House:
     def _spread(self, i):
         """The eaves slab of storey ``i``: (whole area, part over the rooms)."""
         core = self.bare(i)
-        above = self.solid[i + 1] if i + 1 < len(self.floors) else []
+        above = self.above[i]
         taken = [f.rect(a, b, HOOD) for f, a, b in (self.hoods[i + 1] if above else [])]
         # A door or a low window of the storey above keeps its view.
         for face in self.faces[i + 1] if above else []:
@@ -398,7 +416,7 @@ class House:
         slab = [(WHITE, a, b, z, c, d, z + RIM) for a, b, c, d in rim]
         slab += [("fx_gravel", a, b, z, c, d, z + 0.14) for a, b, c, d in inset(core, 0.3)]
         solid = self.solid[i]
-        beside = [*solid, *(self.solid[i + 1] if i + 1 < len(self.floors) else [])]
+        beside = [*solid, *self.above[i]]
         outside = area(lambda x, y: within(whole, x, y) and not within(beside, x, y), whole, beside)
         timber = inset(outside, 0.12, beside)
         under = boards(timber, z - 0.025)
