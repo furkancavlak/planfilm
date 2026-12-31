@@ -18,7 +18,7 @@ import numpy as np
 from . import titles as lettering
 
 # Glow strength by what the setup shows.
-GLOW = {"plan": 0.0, "build": 0.30, "exterior": 0.30, "entry": 0.23, "room": 0.16, "detail": 0.16}
+GLOW = {"plan": 0.0, "build": 0.30, "exterior": 0.30, "opened": 0.23, "entry": 0.23, "room": 0.16, "detail": 0.16}
 # Outside, how far the shadows of lawn and trees are opened and the colours deepened.
 OPEN, DEEPEN = 0.45, 1.10
 GRAINS = 7
@@ -53,7 +53,7 @@ def grade(picture, subject, index=0, finish=None):
         glow += cv2.GaussianBlur(bright, (0, 0), 26 * scale) * 0.5
         glow = cv2.resize(glow, (width, height)) * np.array([1.0, 0.90, 0.76], np.float32)
         im = 1 - (1 - im) * (1 - np.clip(glow * strength, 0, 1))
-        if subject in ("build", "exterior"):
+        if subject in ("build", "exterior", "opened"):
             dark = 1 - np.clip(im.max(2, keepdims=True), 0, 1)
             im = im * (1 + OPEN * dark**3)
             grey = im.mean(2, keepdims=True)

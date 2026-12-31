@@ -40,7 +40,7 @@ class DefaultListTests(unittest.TestCase):
         cls.turned = orient.canonical(cls.plan)[0]
 
     def test_count_and_length_fit_a_one_storey_house(self):
-        self.assertTrue(10 <= len(self.cuts) <= 13, len(self.cuts))
+        self.assertTrue(10 <= len(self.cuts) <= 14, len(self.cuts))
         seconds = sum(s.frames for s in self.cuts) / edit.FPS
         self.assertTrue(40 <= seconds <= 54, seconds)  # with the way in through the front door
         for s in self.cuts:

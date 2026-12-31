@@ -18,7 +18,7 @@ from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
-from planfilm.building import facades, staging
+from planfilm.building import facades, opened, staging
 from planfilm.materials import looks, surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +56,15 @@ class Shots(unittest.TestCase):
         left = [t for t in site.trees if tuple(t[:2]) not in hidden]
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
         self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
+
+    def test_the_house_opens_once_between_the_outside_and_the_rooms(self):
+        cuts = edit.setups(styled())
+        found = [k for k, s in enumerate(cuts) if s.subject == "opened"]
+        self.assertEqual(len(found), 1)
+        k = found[0]
+        self.assertEqual(cuts[k].frames, opened.frames(1))
+        self.assertTrue(all(s.outside for s in cuts[:k]))
+        self.assertNotIn("exterior", [s.subject for s in cuts[k:-1]])
 
     def test_a_classic_build_keeps_its_four_shots(self):
         cuts = edit.setups({**styled(), "opening": "classic"})

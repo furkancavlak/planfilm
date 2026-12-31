@@ -20,7 +20,8 @@ from pathlib import Path
 import bpy
 
 from planfilm import film_style
-from planfilm.building import showcase, staging
+from planfilm.building import opened, showcase, staging
+from planfilm.building.blend import blend_opened
 from planfilm.camera import blend as camera
 from planfilm.camera import edit, film_shots
 from planfilm.landscape import horizon
@@ -112,8 +113,9 @@ def _start(scene, setup, base):
         return target
 
 
-def _show(yard, closing=None):
-    """Camera and garden of a frame. What lies on the water moves in the garden views only, and
+def _show(yard, closing=None, lids=None):
+    """Camera and garden of a frame. ``lids`` are the roof and the upper storeys, which one
+    shot takes off the house. What lies on the water moves in the garden views only, and
     in the closing view of an evening the bulbs come on one after another."""
     from planfilm.landscape.blend import blend_yard
 
@@ -122,6 +124,8 @@ def _show(yard, closing=None):
         outside = setup.outside and setup.subject not in ("plan", "build")
         blend_yard.move(yard, (setup.scene0 + i) / 24 if outside else None)
         last = outside and setup.number == closing
+        if lids:
+            lids.show(opened.heights(i, len(lids.levels)) if setup.subject == "opened" else [])
         door = scene.objects.get("Entry | hinge")
         if door:
             door.rotation_euler.z = -0.5 * math.pi * edit.door_open(setup, i) if setup.subject == "entry" else 0.0
@@ -200,7 +204,9 @@ def configure(scene, args, plan=None, cuts=()):
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
-        FILM = lighting.Film(scene, plan, _show(plan.get("yard"), cuts[-1].number if cuts else None), film_shots.side_of(plan, cuts))
+        lids = blend_opened.Lids(scene, plan) if any(s.subject == "opened" for s in cuts) else None
+        show = _show(plan.get("yard"), cuts[-1].number if cuts else None, lids)
+        FILM = lighting.Film(scene, plan, show, film_shots.side_of(plan, cuts))
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

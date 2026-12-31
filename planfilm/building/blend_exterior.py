@@ -426,7 +426,8 @@ def _caps(batch, roof, sp):
             batch.poly("fx_dark_metal", pts, faces)
 
 
-def _gutters(batch, roof, wall_ring, drop):
+def _gutters(batch, pipes, roof, wall_ring, drop):
+    """Gutters go up with the roof when the house opens; the ``pipes`` down the walls stay."""
     edges = _eave_edges(roof)
     for a, b, o in edges:
         lift = Vector((0, 0, -0.06))
@@ -452,7 +453,7 @@ def _gutters(batch, roof, wall_ring, drop):
             continue
         top = roof.eave_z - 0.12
         pts, faces = tube((spot.x, spot.y, -drop + 0.05), (spot.x, spot.y, top), 0.045, 8)
-        batch.poly("fx_dark_metal", pts, faces)
+        pipes.poly("fx_dark_metal", pts, faces)
 
 
 def _chimney(batch, roof, sp, outer, slab_top):
@@ -612,11 +613,12 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
         made.append(_roof_mesh(model, r, {"soffit"}, name + " soffit", sp["soffit"]))
         made.append(_roof_mesh(model, r, {"eave_fascia"}, name + " fascia", sp["fascia"]))
         made.append(_roof_mesh(model, r, {"gable_end"}, name + " gable", sp["wall"]))
-        batch = Batch()
+        batch, pipes = Batch(), Batch()
         _caps(batch, r, sp)
         if sp["gutter"]:
-            _gutters(batch, r, r.footprint[0] if r.footprint else None, drop)
+            _gutters(batch, pipes, r, r.footprint[0] if r.footprint else None, drop)
         made += batch.emit(model, name + " details", tag=True)
+        made += pipes.emit(model, name + " pipes", tag=True)
     if role == "main":
         batch = Batch()
         outer = r.footprint[0] if r.footprint else []
