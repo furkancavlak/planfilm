@@ -1865,6 +1865,54 @@
   "bytes": 62276,
   "rendered": "2026-12-18 18:50"
  },
+ "film-beton": {
+  "bytes": 75382,
+  "camera": "closing",
+  "choices": {
+   "film": "beton"
+  },
+  "group": "film",
+  "quality": 80,
+  "rendered": "2026-12-31 18:41",
+  "samples": 64,
+  "width": 864
+ },
+ "film-ciftlik": {
+  "bytes": 74404,
+  "camera": "closing",
+  "choices": {
+   "film": "ciftlik"
+  },
+  "group": "film",
+  "quality": 80,
+  "rendered": "2026-12-31 18:41",
+  "samples": 64,
+  "width": 864
+ },
+ "film-japon": {
+  "bytes": 77066,
+  "camera": "closing",
+  "choices": {
+   "film": "japon"
+  },
+  "group": "film",
+  "quality": 80,
+  "rendered": "2026-12-31 18:41",
+  "samples": 64,
+  "width": 864
+ },
+ "film-konak": {
+  "bytes": 77384,
+  "camera": "closing",
+  "choices": {
+   "film": "konak"
+  },
+  "group": "film",
+  "quality": 80,
+  "rendered": "2026-12-31 18:41",
+  "samples": 64,
+  "width": 864
+ },
  "film-tasev": {
   "bytes": 101084,
   "camera": "closing",
@@ -1874,6 +1922,18 @@
   "group": "film",
   "quality": 80,
   "rendered": "2026-12-31 05:45",
+  "samples": 64,
+  "width": 864
+ },
+ "film-tasvilla": {
+  "bytes": 71474,
+  "camera": "closing",
+  "choices": {
+   "film": "tasvilla"
+  },
+  "group": "film",
+  "quality": 80,
+  "rendered": "2026-12-31 18:41",
   "samples": 64,
   "width": 864
  },
