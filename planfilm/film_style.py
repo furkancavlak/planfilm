@@ -13,9 +13,10 @@ import json
 import statistics
 from pathlib import Path
 
-from planfilm.building import doors, footprint
+from planfilm.building import doors, facades, footprint
 from planfilm.furniture import arrange, packs, styling
 from planfilm.landscape import yard
+from planfilm.materials import looks
 from planfilm.shared import orient
 
 KEY = "film"
@@ -28,6 +29,26 @@ CHOICES = {
     "villa": (
         "Lüks villa",
         "Hazır seçim: geniş saçaklar, taş ve ahşap cephe, büyük camlar, havuzlu bahçe ve sıcak iç mekân.",
+    ),
+    "tasvilla": (
+        "Taş villa",
+        "Hazır seçim: kireç beyazı duvarlar, kaba taş giriş, kemerli gölgelik, havuz ve açık renk iç mekân.",
+    ),
+    "japon": (
+        "Japon esintili villa",
+        "Hazır seçim: derin saçaklı koyu çatı, ahşap çıtalar, koyu taş, havuz ve sakin tonlu iç mekân.",
+    ),
+    "ciftlik": (
+        "Modern çiftlik evi",
+        "Hazır seçim: beyaz ahşap duvarlar, siyah metal çatı, direkli veranda ve sıcak iç mekân.",
+    ),
+    "beton": (
+        "Beton villa",
+        "Hazır seçim: brüt beton, geniş saçaklar, koyu taş, sıcak ahşap, havuz ve ceviz zemin.",
+    ),
+    "konak": (
+        "Klasik konak",
+        "Hazır seçim: kesme taş cephe, sütunlu giriş, arduvaz çatı, havuz ve aydınlık iç mekân.",
     ),
     PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }
@@ -48,6 +69,16 @@ PRESETS = {
         "full": "tasev",
     },
 }
+# The other ready-made houses: (floor, walls inside, furniture without the whole set).
+PRESETS.update({
+    name: {"look": {"floor": floor, "walls": walls, "light": "day", "facade": name},
+           "opening": "staged", "pack": pack, "full": "tasev"}
+    for name, (floor, walls, pack) in {
+        "tasvilla": ("oak", "white", "akdeniz"), "japon": ("ash", "warm", "iskandinav"),
+        "ciftlik": ("oak", "white", "iskandinav"), "beton": ("walnut", "greige", "iskandinav"),
+        "konak": ("oak", "warm", "akdeniz"),
+    }.items()
+})
 # The ready-made choice of a plan that names none.
 USUAL = "tasev"
 # The garden's parts as the owner switches them; "pool" is site.pool, the others site.without.
@@ -66,7 +97,7 @@ YARDS = ("avlu", "ege", "lavanta")
 FACADE = "modern"
 # Furniture of a house whose owner chose neither a pack nor a furnishing style.
 PACKS = {"modern": "iskandinav", "ege": "akdeniz", "bodrum": "akdeniz", "iskandinav": "endustriyel",
-         "villa": "iskandinav"}
+         "villa": "iskandinav", **{name: PRESETS[name]["pack"] for name in PRESETS if name in facades.CHARACTERS}}
 
 
 def clean(value):
@@ -130,7 +161,7 @@ def settled(plan):
     """The plan to check and to save: ``dress`` without the pieces of a set that lays whole
     rooms. Those exist only in the film; the saved plan keeps the owner's furniture."""
     out = complete(plan)
-    return out if enabled(plan) and packs.full(out) else dress(plan)
+    return out if not enabled(plan) or packs.full(out) else _grouped(out)
 
 
 @packs.model_reads()
@@ -145,7 +176,7 @@ def dress(plan):
     if records:
         # The rooms, their walls and the garden are laid in the frame they are built in:
         # the front door towards the street, on whichever side the drawing has it.
-        out = arrange.dress(orient.canonical(out)[0], records)
+        out = facades.glaze(arrange.dress(orient.canonical(out)[0], records))
         # Open door leaves are in the way of a camera like any wall, and daylight comes in
         # through a door built with glass.
         out["floors"] = [
@@ -154,6 +185,10 @@ def dress(plan):
         ]
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
+    return facades.glaze(_grouped(out))
+
+
+def _grouped(out):
     # Seating groups get the rug and the armchair a finished room has.
     full = [styling.fill(level) for level in out.get("floors") or []]
     if any(a is not b for a, b in zip(full, out.get("floors") or [])):
@@ -174,7 +209,7 @@ def apply(plan, style=USUAL):
     preset = PRESETS.get(style)
     if preset is None:
         return out
-    out["look"] = {**(plan.get("look") or {}), **preset["look"]}
+    out["look"] = looks.merge(plan.get("look") or {}, preset["look"])
     out["opening"] = preset["opening"]
     if "pack" not in out:
         out["pack"] = pack(style)

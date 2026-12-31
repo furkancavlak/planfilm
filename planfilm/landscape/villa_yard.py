@@ -141,7 +141,7 @@ def tiles(rects):
     """The slabs of the floor (x0, y0, x1, y1), all in one straight grid."""
     if not rects:
         return []
-    (long, deep), out = villa.SLAB_SIZE, []
+    (long, deep), out = villa.SLAB, []
     left, back = min(r[0] for r in rects), min(r[1] for r in rects)
     for x, y, w, d in rects:
         for i in range(int((x - left) / long + 1e-6), math.ceil((x + w - left) / long - 1e-6)):
@@ -227,4 +227,7 @@ def lay(yard, parts):
         "paving": yard.paving, "pergola": None, "items": yard.items, "beds": _hedges(yard, parts), "palms": palms,
         "boxes": [], "strings": [], "vines": [], "lamps": _lamps(yard, parts, palms),
     }
+    for key, colour in (("stone", yard.villa.garden_stone), ("pots", yard.villa.garden_pots)):
+        if colour:
+            out[key] = colour
     return {**out, "rims": rims(out, yard.rooms), "glow": "lights" in parts}

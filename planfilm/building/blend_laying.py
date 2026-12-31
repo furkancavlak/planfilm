@@ -253,7 +253,7 @@ def roof_timbers(model, roof, name, timber):
     return [scatter(model, name + " timbers", [beam], beams)] if beams else []
 
 
-def sheet_roof(model, roof, name):
+def sheet_roof(model, roof, name, colour=""):
     """Standing seam sheets, one after the other along the ridge; [] on slopes with cut corners."""
     slopes = [(low, turn, slope, laying.sheets(slope)) for low, turn, slope in _slopes(roof)]
     if not all(found for *_, found in slopes):
@@ -262,7 +262,7 @@ def sheet_roof(model, roof, name):
     pan = [((-0.5, y, 0.0), (-0.5, y, 0.028), (-0.485, y, 0.028), (-0.48, y, 0.004),
             (0.48, y, 0.004), (0.485, y, 0.028), (0.5, y, 0.028), (0.5, y, 0.0)) for y in (0.0, 1.0)]
     faces = [(k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k) for k in range(8)] + [tuple(range(7, -1, -1)), tuple(range(8, 16))]
-    sheet = _piece(model, "fx_sheet_metal", [p for end in pan for p in end], faces, smooth=False)
+    sheet = _piece(model, _own("fx_sheet_metal", colour), [p for end in pan for p in end], faces, smooth=False)
     pick, spots = random.Random(7), []
     across = [v[0] for v in roof.vertices]
     left, width = min(across), max(max(across) - min(across), 1.0)
@@ -275,40 +275,93 @@ def sheet_roof(model, roof, name):
     return [scatter(model, name + " tiles", [sheet], spots)]
 
 
-def tiled_roof(model, roof, name):
+def slate_roof(model, roof, name, colour=""):
+    """Flat slates in courses, every other course shifted by half a slate, cut along hips and valleys."""
+    own, thick = _own("fx_laid_slate", colour), 0.009
+    half, long = (laying.TILE_WIDTH - 0.005) / 2, laying.TILE_LENGTH
+    kinds = {None: _piece(model, own, *_sheet([(-half, 0), (half, 0), (half, long), (-half, long)], thick), smooth=False)}
+
+    def lay(slope):
+        for u, v, outline in laying.slates(slope):
+            key = tuple((round(p, 3), round(q, 3)) for p, q in outline) if outline else None
+            if key not in kinds:
+                kinds[key] = _piece(model, own, *_sheet(key, thick), smooth=False)
+            yield u, v, list(kinds).index(key)
+
+    level = min((turn @ Vector((0, 0, 1))).z for _, turn, _ in _slopes(roof))  # cosine of the pitch
+    caps = [_piece(model, own, *_joined(_plate(0.17, 0.44, 0.012, fold), _plate(0.17, 0.44, 0.012, -fold)), smooth=False)
+            for fold in (math.acos(level), math.acos(level * level) / 2)]  # over a ridge, over a hip
+    return _covered(model, roof, name, kinds, caps, 0.058, lay, rest=0.03, loose=0.003)
+
+
+def tiled_roof(model, roof, name, colour=""):
     """Tiles and ridge tiles over every slope."""
     w = laying.TILE_WIDTH
-    tile = _piece(model, "fx_clay_tile", *_joined(
+    tile = _piece(model, _own("fx_clay_tile", colour), *_joined(
         _barrel(0.088, 0.074, laying.TILE_LENGTH, 0.014, 10, z0=0.052),
         _barrel(0.092, 0.080, laying.TILE_LENGTH, 0.013, 8, hollow=True, x0=w / 2, z0=0.088),
     ))
-    cap = _piece(model, "fx_clay_tile", *_barrel(0.135, 0.115, 0.44, 0.018, 12))
+    cap = _piece(model, _own("fx_clay_tile", colour), *_barrel(0.135, 0.115, 0.44, 0.018, 12))
+    def lay(slope):
+        return [(u, v, 0) for u, v in laying.tiles(slope, walled=roof.kind == "shed")]
+
+    return _covered(model, roof, name, {None: tile}, [cap], 0.045, lay)
+
+
+def _own(name, colour):
+    """The finish ``name``, in a colour of the owner's when there is one."""
+    return f"{name}@{colour}" if colour else name
+
+
+def _plate(width, length, thick, tilt=0.0):
+    """A flat piece with its lower end at y = 0; ``tilt`` folds it down to one side of a ridge."""
+    side = (tilt > 0) - (tilt < 0)
+    xs = (0.0, side * width) if side else (-width / 2, width / 2)
+    points = [(x * math.cos(tilt), y, z - abs(x) * math.sin(abs(tilt)) + (0.012 if side else 0.0))
+              for z in (0.0, thick) for y in (0.0, length) for x in sorted(xs)]
+    return points, [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+
+
+def _sheet(outline, thick):
+    """A flat piece of any outline, from z = 0 up."""
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, [*outline[1:], outline[0]])) < 0:
+        outline = outline[::-1]
+    n = len(outline)
+    points = [(x, y, z) for z in (0.0, thick) for x, y in outline]
+    return points, [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n)), *((i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n))]
+
+
+def _covered(model, roof, name, kinds, caps, lift, places, rest=0.012, loose=0.012):
+    """The pieces of a roof cover on every slope, and the caps along its ridges and hips.
+
+    ``places(slope)`` gives (u, v, kind) of every piece; ``rest`` is how high they lie and
+    ``loose`` how unevenly. ``caps`` is the piece over a ridge and the one over a hip."""
     pick = random.Random(9)
-    tiles, caps = [], []
+    tiles, tops = [], []
     across = [v[0] for v in roof.vertices]
     left, width = min(across), max(max(across) - min(across), 1.0)
     for low, turn, slope in _slopes(roof):
         top = max(v for _, v in slope)
-        at = lambda u, v, z: low + turn @ Vector((u, v, z))  # noqa: E731
-        for u, v in laying.tiles(slope, walled=roof.kind == "shed"):
-            spot = at(u, v, 0.012)
-            lie = turn @ Matrix.Rotation(-0.035, 3, "X") @ Matrix.Rotation(pick.gauss(0, 0.012), 3, "Z")
+        for u, v, kind in places(slope):
+            spot = low + turn @ Vector((u, v, rest))
+            lie = turn @ Matrix.Rotation(-0.035, 3, "X") @ Matrix.Rotation(pick.gauss(0, loose), 3, "Z")
             wave = 0.6 * max(v, 0) / top + 0.34 * (spot.x - left) / width + pick.uniform(0, 0.06)
-            tiles.append((spot, lie.to_euler(), (1, 1, 1), 0, wave, (0, 0, 0.7)))
-    for i, j in list(roof.ridges) + list(roof.hips):
-        a, b = sorted((Vector(roof.vertices[i]), Vector(roof.vertices[j])), key=lambda p: p.z)
-        length = (b - a).length
-        if length < 0.2:
-            continue
-        along = (b - a).normalized()
-        up = (Vector((0, 0, 1)) - along * along.z).normalized()
-        lie = (Matrix((along.cross(up), along, up)).transposed() @ Matrix.Rotation(-0.03, 3, "X")).to_euler()
-        for k in range(int(length / laying.CAP_ROW) + 1):
-            s = min(k * laying.CAP_ROW, max(length - 0.3, 0.0))
-            caps.append((a + along * s + up * 0.045, lie, (1, 1, 1), 0, s / length, (0, 0, 0.5)))
-    made = [scatter(model, name + " tiles", [tile], tiles)]
-    if caps:
-        made.append(scatter(model, name + " ridge", [cap], caps))
+            tiles.append((spot, lie.to_euler(), (1, 1, 1), kind, wave, (0, 0, 0.7)))
+    for kind, lines in enumerate((roof.ridges, roof.hips)):
+        for i, j in lines:
+            a, b = sorted((Vector(roof.vertices[i]), Vector(roof.vertices[j])), key=lambda p: p.z)
+            length = (b - a).length
+            if length < 0.2:
+                continue
+            along = (b - a).normalized()
+            up = (Vector((0, 0, 1)) - along * along.z).normalized()
+            lie = (Matrix((along.cross(up), along, up)).transposed() @ Matrix.Rotation(-0.03, 3, "X")).to_euler()
+            for k in range(int(length / laying.CAP_ROW) + 1):
+                s = min(k * laying.CAP_ROW, max(length - 0.3, 0.0))
+                tops.append((a + along * s + up * lift, lie, (1, 1, 1), kind % len(caps), s / length, (0, 0, 0.5)))
+    made = [scatter(model, name + " tiles", list(kinds.values()), tiles)]
+    if tops:
+        made.append(scatter(model, name + " ridge", caps, tops))
     return made
 
 
@@ -367,11 +420,11 @@ def _wave(spot, walls, low, high):
             + 0.24 * (spot[2] - low) / max(high - low, 0.1))
 
 
-def stone_facing(model, walls, bottom, top, name):
+def stone_facing(model, walls, bottom, top, name, colour=""):
     """Natural stone in uneven courses with lighter blocks at the corners."""
     pick = random.Random(61)
-    pieces = [_piece(model, "fx_laid_stone", *_block(300 + k), smooth=False) for k in range(9)]
-    pieces += [_piece(model, "fx_corner_stone", *_block(300 + k), smooth=False) for k in range(4)]
+    pieces = [_piece(model, _own("fx_laid_stone", colour), *_block(300 + k), smooth=False) for k in range(9)]
+    pieces += [_piece(model, _own("fx_corner_stone", colour), *_block(300 + k), smooth=False) for k in range(4)]
     spots, j = [], 2 * laying.STONE_JOINT
     for k, u, z, w, h, corner in laying.stones(walls, bottom, top):
         wall = walls[k]

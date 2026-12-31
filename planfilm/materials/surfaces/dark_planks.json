@@ -4,7 +4,9 @@
  "kind": "wall",
  "facades": [
   "iskandinav",
-  "modern"
+  "modern",
+  "japon",
+  "beton"
  ],
  "size_m": [
   2.0,

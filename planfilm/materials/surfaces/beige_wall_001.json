@@ -4,7 +4,9 @@
  "kind": "wall",
  "facades": [
   "modern",
-  "villa"
+  "villa",
+  "japon",
+  "ciftlik"
  ],
  "size_m": [
   3.0,

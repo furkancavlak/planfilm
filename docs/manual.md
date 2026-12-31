@@ -78,11 +78,17 @@ To set the closing title when the film ends on an exterior shot, change the top-
 `name` in the plan JSON. In a custom shot list, `edit.setups[].title` sets the shot label
 in the timeline.
 
-Studio offers two ready-made looks. **Stone House** brings together stone walls, a tiled
+Studio offers seven ready-made looks. **Stone House** brings together stone walls, a tiled
 roof, a garden and Mediterranean furniture. **Luxury villa** has wide eaves, a stone and
-timber facade, large windows and a garden with a pool. Older plans keep their saved
+timber facade, large windows and a garden with a pool. **Stone villa** adds an arcade of
+stone arches, **Japanese-inspired villa** a low slate roof with deep eaves and timber
+slats, **Modern farmhouse** white boards under a steep metal roof with a veranda,
+**Concrete villa** a wide concrete frame, and **Classic mansion** cut stone, columns and a
+cornice. The parts are placed on your own plan: an arcade or a veranda that finds no free
+wall is left out. These looks also lower the windows of living rooms and bedrooms to the
+floor in the film; the plan you saved keeps its windows. Older plans keep their saved
 facade, furniture and garden choices, which Studio lists when you open the plan. You can
-switch them to either look. To make the older, simple film without the added
+switch them to any of these looks. To make the older, simple film without the added
 titles, lighting treatment and music, add `--film sade` to the `tour --edit` command.
 
 In **Garden**, choose what goes in front of the house. If the full furnishing pack

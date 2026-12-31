@@ -604,7 +604,7 @@ def lay(plan, records):
     if not parts or entry is None or not plan["floors"][0]["rooms"]:
         return None
     yard = Yard(plan, records or {}, entry)
-    if yard.villa:
+    if yard.villa and yard.villa.garden == "villa":
         from . import villa_yard
 
         return villa_yard.lay(yard, parts)

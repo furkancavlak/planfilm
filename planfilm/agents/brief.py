@@ -367,10 +367,10 @@ def _match(plan, prompt, options):
                 options.get(name) or style(text, catalog, None, []) or name in plan or kind in TOURS
             )
     # The user's look choice wins key by key over a look the plan already carries.
-    settings["look"] = {**looks.clean(plan.get("look")), **look}
+    settings["look"] = looks.merge(looks.clean(plan.get("look")), look)
     preset = film_style.PRESETS.get(film)
     if preset:
-        settings["look"].update(preset["look"])
+        settings["look"] = looks.merge(settings["look"], preset["look"])
     # The user's opening reaches only the films that have one; stills and other
     # films ignore it.
     opening = _opening(options)

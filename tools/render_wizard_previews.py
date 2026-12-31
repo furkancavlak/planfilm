@@ -15,7 +15,7 @@ Groups (file names under web/catalog/preview/):
     env-<facade|base>-<environment> the same exterior in every environment      (5 x 10)
     env-<facade|base>-<env>-pool    the same garden with the reflecting pool     (5 x 10)
 
-The two film-<id> pictures of the ready-made looks are frames of the closing view of an edited
+The film-<id> pictures of the ready-made looks are frames of the closing view of an edited
 film (invented houses, 864 px); this script does not draw them.
 
 "base" means the answer "Değiştirme": the example as it is. light-base is room-base-base
@@ -47,7 +47,7 @@ WIDTH = 864
 SAMPLES = 20
 WALK_FRAME = 340
 PACKS = ("iskandinav", "klasik", "endustriyel", "akdeniz")
-FACADES = [name for name in looks.FACADES if name != "villa"]  # the wizard does not offer the villa yet
+FACADES = ("modern", "ege", "bodrum", "iskandinav")  # the wizard offers the villas only as ready-made films
 
 
 def jobs():

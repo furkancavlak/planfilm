@@ -1,4 +1,4 @@
-"""Exterior characters for ``look.facade``: one drawing, five different shells.
+"""Exterior characters for ``look.facade``: one drawing, many different shells.
 
 Standard library only.
 
@@ -17,7 +17,7 @@ away from the upper walls for pitched characters. Open terraces stay open.
 
 import math
 
-from . import footprint, roofs
+from . import footprint, parts, roofs
 
 SLAB = 0.13  # structural roof slab over the top storey (as the original cornice)
 SLAB_INSET = 0.005  # how far its edge stays behind the parapet of a flat roof
@@ -139,7 +139,9 @@ CHARACTERS = {
         pergola=False,
     ),
     "villa": dict(
-        villa=True,  # eaves, frame, stone and canopy of villa.py
+        # Eaves, frame, stone and canopy of villa.py.
+        kit={**parts.KIT, "eaves": True, "frame": True, "stone": True, "canopy": True},
+        garden="villa",  # the garden of villa_yard.py
         roof="flat",
         parapet=0.45,
         parapet_thickness=0.2,
@@ -166,6 +168,173 @@ CHARACTERS = {
         pier="frame",  # terrace portal piers: slim frame or the wall finish
         pergola=False,
     ),
+    "tasvilla": dict(
+        kit={**parts.KIT, "stone": True, "front": "arcade", "slabs": "fx_stone", "slab": None,
+             "white": "fx_whitewash", "masonry": "fx_whitewash", "dark": "fx_teak"},
+        garden="villa",
+        garden_stone="d9ccb2",
+        garden_pots="b4714c",
+        glass="tall",  # windows reach the floor where the furniture allows it
+        roof="flat",
+        parapet=0.45,
+        parapet_thickness=0.24,
+        coping=0.0,
+        coping_thickness=0.06,
+        rounded=0.07,
+        deck="fx_terracotta_deck",
+        parapet_material="fx_whitewash",
+        coping_material="fx_whitewash",
+        wall="fx_whitewash",
+        accent=None,
+        plinth=None,
+        frame="fx_oak_frame",
+        window="deep",
+        surround="fx_whitewash",
+        sill="fx_limestone",
+        shutters=None,
+        door="plank",
+        door_colour="fx_old_oak",
+        entrance="step",
+        chimney="bodrum",
+        gutter=False,
+        balustrade="solid",
+        soft=0.045,
+        pier="wall",
+        pergola=False,
+    ),
+    "japon": dict(
+        kit={**parts.KIT, "stone": True, "canopy": True, "slats": True, "slabs": "fx_basalt",
+             "slab": (1.2, 0.3)},
+        garden="villa",
+        garden_stone="8f8c86",
+        garden_pots="2e2d2b",
+        glass="tall",
+        roof="hip",
+        pitch=17.0,
+        overhang=1.25,
+        thickness=0.16,
+        cover="fx_slate",
+        roof_pieces="slates",
+        cap="fx_slate",
+        soffit="fx_teak",
+        fascia="fx_dark_metal",
+        wall="fx_render@e4dccd",
+        accent=None,
+        plinth="fx_basalt",
+        frame="fx_bronze",
+        window="liner",
+        surround="fx_bronze",
+        sill="fx_bronze",
+        shutters=None,
+        door="flush",
+        door_colour="fx_teak",
+        entrance="step",
+        chimney=None,
+        gutter=False,
+        balustrade="slats",
+        pier="frame",
+        pergola=False,
+    ),
+    "ciftlik": dict(
+        kit={**parts.KIT, "front": "veranda", "white": "fx_white_frame", "timber": "fx_teak",
+             "dark": "fx_anthracite"},
+        garden="villa",
+        garden_stone="b9b2a5",
+        garden_pots="e9e5dc",
+        glass="tall",
+        roof="gable",
+        pitch=40.0,
+        overhang=0.4,
+        thickness=0.18,
+        cover="fx_seam_metal",
+        roof_pieces="sheets",
+        cap="fx_seam_metal",
+        soffit="fx_white_frame",
+        fascia="fx_white_frame",
+        wall="fx_boards",
+        accent=None,
+        plinth="fx_stone",
+        frame="fx_anthracite",
+        window="casing",
+        surround="fx_white_frame",
+        sill="fx_white_frame",
+        shutters=None,
+        door="glazed",
+        door_colour="fx_teak",
+        entrance="step",
+        chimney="stone",
+        gutter=True,
+        balustrade="slats",
+        pier="frame",
+        pergola=False,
+    ),
+    "beton": dict(
+        kit={**parts.KIT, "eaves": True, "frame": True, "stone": True, "canopy": True, "slats": True,
+             "white": "fx_cast_concrete", "masonry": "fx_cast_concrete", "dark": "fx_anthracite",
+             "slabs": "fx_basalt", "slab": (1.2, 0.3)},
+        garden="villa",
+        garden_stone="a9a6a0",
+        garden_pots="8f8c87",
+        glass="tall",
+        roof="flat",
+        parapet=0.45,
+        parapet_thickness=0.2,
+        coping=0.0,
+        coping_thickness=0.05,
+        rounded=0.0,
+        deck="fx_gravel",
+        parapet_material="fx_cast_concrete",
+        coping_material="fx_cast_concrete",
+        wall="fx_cast_concrete",
+        accent=None,
+        plinth=None,
+        frame="fx_anthracite",
+        window="liner",
+        surround="fx_anthracite",
+        sill="fx_anthracite",
+        shutters=None,
+        door="flush",
+        door_colour="fx_teak",
+        entrance="step",
+        chimney=None,
+        gutter=False,
+        balustrade="glass",
+        pier="frame",
+        pergola=False,
+    ),
+    "konak": dict(
+        kit={**parts.KIT, "front": "columns", "trim": True, "white": "fx_cut_stone",
+             "masonry": "fx_cut_stone", "dark": "fx_dark_metal"},
+        garden="villa",
+        garden_stone="ddd3c1",
+        garden_pots="d8ccb4",
+        glass="tall",
+        roof="hip",
+        pitch=33.0,
+        overhang=0.42,
+        thickness=0.18,
+        cover="fx_slate",
+        roof_pieces="slates",
+        cap="fx_slate",
+        soffit="fx_cut_stone",
+        fascia="fx_cut_stone",
+        wall="fx_ashlar",
+        accent=None,
+        plinth="fx_cut_stone",
+        frame="fx_white_frame",
+        window="surround",
+        surround="fx_cut_stone",
+        sill="fx_cut_stone",
+        shutters=None,
+        door="glazed",
+        door_colour="fx_metal@23303f",
+        entrance="step",
+        chimney="plain",
+        gutter=False,
+        balustrade="iron",
+        pier="wall",
+        pergola=False,
+    ),
 }
 
 
@@ -176,13 +345,78 @@ SWATCHES = {
     "bodrum": ("c38660", "f5f4ef", "1d4f9a"),
     "iskandinav": ("33373b", "342d28", "d2b48a"),
     "villa": ("eeebe3", "d2c4ab", "8a5632"),
+    "tasvilla": ("c38660", "f5f4ef", "bcaa8e"),
+    "japon": ("45484b", "e4dccd", "8a5632"),
+    "ciftlik": ("3a3a39", "f0eee8", "8a5632"),
+    "beton": ("99958d", "9f9c96", "8a5632"),
+    "konak": ("4a4d52", "e2d8c4", "23303f"),
 }
 
 
 def character(look):
     """The character table for a cleaned look, or None when no facade is set."""
-    key = (look or {}).get("facade")
-    return CHARACTERS.get(key) if key else None
+    spec = CHARACTERS.get((look or {}).get("facade"))
+    picked = (look or {}).get("parts")
+    return parts.compose(spec, picked) if spec and picked else spec
+
+
+# Rooms whose windows keep their height: something stands under them, or privacy asks for it.
+CLOSED = ("kitchen", "bath", "stairs", "closet")
+TALL_SILL, TALL_HEAD = 0.05, 2.45
+
+
+def glaze(plan):
+    """The plan with its usual windows as tall glass, when the facade asks for it.
+
+    A drawing shows how wide a window is, not how high: a sill of about 0.86 m is a guess of
+    the reader. Low and high windows were drawn or typed so and stay. So does a window with
+    furniture against it, and one in a kitchen or bathroom."""
+    spec = character((plan or {}).get("look"))
+    if not spec or spec.get("glass") != "tall":
+        return plan
+    floors = []
+    # A pergola, and the roof of a veranda under the eaves, meet the wall: the glass ends below.
+    front = (spec["kit"] or {}).get("front")
+    low = 0.6 if front == "pergola" or len(plan["floors"]) == 1 and front == "veranda" else 0.35
+    for level in plan["floors"]:
+        openings = []
+        for o in level.get("openings", []):
+            sill = o.get("sill", 0.86)
+            if o["kind"] == "window" and 0.6 <= sill <= 1.05 and o["width"] >= 0.9 and _free(level, o):
+                head = min(TALL_HEAD, level["height"] - low)
+                o = {**o, "sill": TALL_SILL, "height": round(head - TALL_SILL, 3)}
+            openings.append(o)
+        floors.append({**level, "openings": openings})
+    return {**plan, "floors": floors}
+
+
+def _free(level, opening):
+    """Whether the floor before a window is free, in a room that may have tall glass."""
+    x1, y1, x2, y2, t = level["walls"][opening["wall"]][:5]
+    length = math.hypot(x2 - x1, y2 - y1)
+    if length < 1e-6:
+        return False
+    ux, uy = (x2 - x1) / length, (y2 - y1) / length
+    x, y = x1 + ux * opening["offset"], y1 + uy * opening["offset"]
+    rooms = [r for nx, ny in ((-uy, ux), (uy, -ux)) for r in covered(level)
+             if r["rect"][0] <= x + nx * (t / 2 + 0.2) <= r["rect"][0] + r["rect"][2]
+             and r["rect"][1] <= y + ny * (t / 2 + 0.2) <= r["rect"][1] + r["rect"][3]]
+    if len(rooms) != 1 or rooms[0]["kind"] in CLOSED:
+        return False
+    # The strip 0.35 m deep before the glass, on both sides of the wall.
+    half, deep = opening["width"] / 2, t / 2 + 0.35
+    wx, wy = abs(ux) * half + abs(uy) * deep, abs(uy) * half + abs(ux) * deep
+    taken = 0.0
+    for item in level.get("items", []):
+        u, v, w, d = item["rect"]
+        a, b = min(u + w, x + wx) - max(u, x - wx), min(v + d, y + wy) - max(v, y - wy)
+        if a > 0.05 and b > 0.05 and item["kind"] not in LOW:
+            taken += a if abs(ux) > abs(uy) else b
+    return taken < 0.45 * opening["width"]
+
+
+# What may stand before tall glass: it is flat, or as light as the glass itself.
+LOW = ("rug", "plant", "chair", "table", "coffee")
 
 
 def covered(level):

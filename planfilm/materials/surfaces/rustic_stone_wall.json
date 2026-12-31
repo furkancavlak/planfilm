@@ -3,7 +3,9 @@
  "name": "Rustic Stone Wall",
  "kind": "wall",
  "facades": [
-  "ege"
+  "ege",
+  "tasvilla",
+  "ciftlik"
  ],
  "size_m": [
   1.52,

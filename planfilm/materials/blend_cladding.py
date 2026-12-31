@@ -279,6 +279,16 @@ laid_brick = _piece(("98543a", "844632", "a8674c", "8d4d37", "b27558", "743c2b")
                     9, 60, dict(strength=0.6, depth=0.004))
 
 
+laid_slate = _piece(("4a4d52", "54575b", "3f4247", "5b5c5d", "474b52", "50504f"),
+                    7, 40, dict(strength=0.45, depth=0.004, rough=0.62))
+
+
+def slate(n):
+    p = object_coords(n)
+    tone = n.scale_color(rgb("4a4d52"), n.remap(n.noise(p, 5, 4), 0.3, 0.7, 0.85, 1.12))
+    return tone, 0.62, n.noise(p, 40, 4), 0.3, 0.003
+
+
 def clay_cap(n):
     p = object_coords(n)
     color = n.scale_color(rgb("b8633f"), n.remap(n.noise(p, 3, 3), 0.3, 0.7, 0.8, 1.08))
@@ -397,6 +407,97 @@ def teak(n):
     return n.scale_color(tone, n.remap(pick, 0.0, 1.0, 0.84, 1.16)), 0.42, grain, 0.18, 0.003
 
 
+def basalt(n):
+    """Dark split stone; every slab has its own grey and a rough face."""
+    pick = n.new("NewGeometry").outputs["Random Per Island"]
+    place = n.vec("ADD", n.new("NewGeometry").outputs["Position"],
+                  n.vec("MULTIPLY", n.comb(pick, pick, pick), (23.0, 41.0, 17.0)))
+    large, small = n.noise(place, 2.2, 6, 0.65), n.noise(place, 26, 5, 0.65)
+    tone = n.ramp(large, [(0.3, "3b3c3d"), (0.7, "5d5c59")])
+    tone = n.scale_color(tone, n.remap(pick, 0.0, 1.0, 0.8, 1.22))
+    height = n.math("ADD", n.math("MULTIPLY", large, 0.9), n.math("MULTIPLY", small, 0.35))
+    return tone, 0.78, height, 0.75, 0.012
+
+
+def _courses(n, wide, tall, joint, bond=0.5):
+    """(random number of the block, how far a place is inside its joint, u, v) of a coursed wall."""
+    u, v = facade_coords(n)
+    row = n.math("DIVIDE", v, tall)
+    line = n.floor(row)
+    column = n.math("ADD", n.math("DIVIDE", u, wide), n.math("MULTIPLY", n.fract(n.math("MULTIPLY", line, 0.5)), 2 * bond))
+    fx, fy = n.fract(column), n.fract(row)
+    near = n.math("MINIMUM", n.math("MULTIPLY", n.math("MINIMUM", fx, n.math("SUBTRACT", 1.0, fx)), wide),
+                  n.math("MULTIPLY", n.math("MINIMUM", fy, n.math("SUBTRACT", 1.0, fy)), tall))
+    return n.white(n.comb(n.floor(column), line, 3.0)), n.smooth(joint * 0.5, joint * 0.5 + 0.004, near), u, v
+
+
+def ashlar(n):
+    """Cut limestone blocks with fine joints."""
+    pick, block, u, v = _courses(n, 0.86, 0.38, 0.005)
+    p = n.comb(u, v, n.math("MULTIPLY", pick, 9.0))
+    tone = n.scale_color(rgb("e2d8c4"), n.remap(pick, 0.0, 1.0, 0.92, 1.05))
+    tone = n.scale_color(tone, n.remap(n.noise(p, 2.4, 5), 0.3, 0.7, 0.93, 1.05))
+    color = n.mix(block, "a99f8b", tone)
+    height = n.math("ADD", block, n.math("MULTIPLY", n.noise(p, 34, 4), 0.12))
+    return color, 0.86, height, 0.5, 0.006
+
+
+def brick(n):
+    """Fired bricks in half bond with pale joints."""
+    pick, block, u, v = _courses(n, 0.215, 0.075, 0.01)
+    p = n.comb(u, v, n.math("MULTIPLY", pick, 9.0))
+    tone = n.ramp(pick, [(0.0, "8a4a35"), (0.35, "9d5a41"), (0.7, "ab6a4e"), (1.0, "7a3f2e")])
+    tone = n.scale_color(tone, n.remap(n.noise(p, 14, 5, 0.65), 0.3, 0.7, 0.82, 1.12))
+    color = n.mix(block, "b8ad9b", tone)
+    height = n.math("ADD", block, n.math("MULTIPLY", n.noise(p, 60, 4), 0.25))
+    return color, 0.9, height, 0.8, 0.008
+
+
+def boards(n):
+    """Painted upright boards with a batten over every joint."""
+    tone, height = _boards(n, 0.3, "f0eee8", 0.015, 0.16, 30, 0.0)
+    return n.mix(0.55, tone, "f0eee8"), 0.6, height, 0.9, 0.02
+
+
+def cast_concrete(n):
+    """Concrete cast against boards in panels of 2.4 x 1.2 m: faint boards, sharp panel joints, tie holes."""
+    u, v = facade_coords(n)
+    p = n.comb(u, v)
+    pu, pv = n.math("DIVIDE", u, 2.4), n.math("DIVIDE", v, 1.2)
+    panel = n.white(n.comb(n.floor(pu), n.floor(pv), 2.0))
+    au, av = n.math("MULTIPLY", n.fract(pu), 2.4), n.math("MULTIPLY", n.fract(pv), 1.2)
+    near = n.math("MINIMUM", n.math("MINIMUM", au, n.math("SUBTRACT", 2.4, au)), n.math("MINIMUM", av, n.math("SUBTRACT", 1.2, av)))
+    joint = n.smooth(0.002, 0.007, near)
+    # Four holes in every panel, 0.6 m from its ends and 0.3 m from its edges.
+    hu = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("ABSOLUTE", n.math("SUBTRACT", au, 1.2)), 0.6))
+    hv = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("ABSOLUTE", n.math("SUBTRACT", av, 0.6)), 0.3))
+    away = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", hu, hu), n.math("MULTIPLY", hv, hv)))
+    hole = n.smooth(0.011, 0.015, away)
+    row = n.math("DIVIDE", v, 0.15)
+    pick = n.white(n.comb(n.floor(row), n.floor(pu), 1.0))
+    fy = n.fract(row)
+    seam = n.smooth(0.0, 0.03, n.math("MINIMUM", fy, n.math("SUBTRACT", 1.0, fy)))
+    grain = n.noise(n.comb(n.math("MULTIPLY", u, 1.4), n.math("MULTIPLY", v, 45.0), n.math("MULTIPLY", pick, 9.0)), 1.0, 5, 0.6)
+    tone = n.scale_color(rgb("a19e98"), n.remap(panel, 0.0, 1.0, 0.92, 1.06))
+    tone = n.scale_color(tone, n.remap(n.noise(p, 0.9, 6, 0.6), 0.3, 0.7, 0.84, 1.12))
+    tone = n.scale_color(tone, n.remap(n.noise(p, 7.0, 5, 0.65), 0.3, 0.7, 0.93, 1.06))
+    tone = n.scale_color(tone, n.remap(grain, 0.3, 0.7, 0.96, 1.03))
+    tone = n.scale_color(tone, n.remap(seam, 0.0, 1.0, 0.91, 1.0))
+    tone = n.scale_color(tone, n.remap(joint, 0.0, 1.0, 0.55, 1.0))
+    tone = n.scale_color(tone, n.remap(hole, 0.0, 1.0, 0.3, 1.0))
+    height = n.math("ADD", n.math("ADD", n.math("MULTIPLY", joint, 1.2), n.math("MULTIPLY", hole, 2.0)),
+                    n.math("ADD", n.math("MULTIPLY", seam, 0.25), n.math("MULTIPLY", grain, 0.25)))
+    return tone, 0.78, height, 0.6, 0.005
+
+
+def cut_stone(n):
+    """Smooth dressed limestone for columns, frames and mouldings."""
+    p = object_coords(n)
+    tone = n.scale_color(rgb("e6ddca"), n.remap(n.noise(p, 1.6, 5), 0.3, 0.7, 0.94, 1.05))
+    tone = n.scale_color(tone, n.remap(n.noise(p, 22, 4, 0.6), 0.3, 0.7, 0.96, 1.03))
+    return tone, 0.8, n.noise(p, 70, 4), 0.2, 0.0015
+
+
 def _paint(base, rough=0.5, wear=0.0):
     def recipe(n):
         p = object_coords(n)
@@ -453,6 +554,29 @@ RECIPES = {
     "fx_travertine": (travertine, 0.0),
     "fx_teak": (teak, 0.0),
     "fx_bronze": (_paint("362c25", 0.36), 0.7),
+    "fx_basalt": (basalt, 0.0),
+    "fx_ashlar": (ashlar, 0.0),
+    "fx_brick": (brick, 0.0),
+    "fx_boards": (boards, 0.0),
+    "fx_cast_concrete": (cast_concrete, 0.0),
+    "fx_cut_stone": (cut_stone, 0.0),
+    "fx_slate": (slate, 0.0),
+    "fx_laid_slate": (laid_slate, 0.0),
+}
+
+# The mean colour of a recipe (sRGB hex): the flat colour of a viewport or export, and what the
+# recipe is measured against when a name asks for another colour ("fx_render@d9c2a0").
+MEAN = {
+    "fx_stone": "bcaa8e", "fx_clay_tile": "a5683f", "fx_seam_metal": "3a3a39", "fx_dark_cladding": "2f2925",
+    "fx_cedar": "9c6a45", "fx_whitewash": "f5f4ef", "fx_render": "eeebe3", "fx_gravel": "99958d",
+    "fx_terracotta_deck": "c38660", "fx_travertine": "d2c4ab", "fx_teak": "8a5632", "fx_limestone": "e4dac6",
+    "fx_laid_stone": "c9b68f", "fx_corner_stone": "dfd3b8", "fx_laid_brick": "98543a", "fx_clay_cap": "b8633f",
+    "fx_sheet_metal": "3a3a39", "fx_concrete": "aeaba4", "fx_metal": "3a3d40", "fx_white_frame": "f1f0eb",
+    "fx_basalt": "4c4c4b", "fx_ashlar": "e2d8c4", "fx_brick": "96553d", "fx_boards": "f0eee8",
+    "fx_cut_stone": "e6ddca", "fx_cast_concrete": "9f9c96", "fx_slate": "4a4d52", "fx_laid_slate": "4c4f53", "fx_bronze": "362c25",
+    "fx_anthracite": "2b2d2f", "fx_dark_metal": "2d2d2c", "fx_old_oak": "5e4430", "fx_oak_frame": "7e5d3d",
+    "fx_pale_timber": "d2b48a", "fx_timber_soffit": "6a4a31", "fx_shutter_green": "4f6f5c",
+    "fx_bodrum_blue": "1d4f9a",
 }
 
 # The image texture of a recipe: its id, the colour the scan is tinted to, how much of its own
@@ -489,10 +613,11 @@ def _image(path, color):
 USED = set()
 
 
-def _scanned(n, name, paths, size):
+def _scanned(n, name, paths, size, colour=""):
     from .blend_materials import mean_rgb
 
     _, tint, keep, relief, frame, turn = SCANS[name]
+    tint = colour or tint
     u, v = roof_coords(n) if frame == "roof" else facade_coords(n)
     if frame == "roof":
         v = n.math("MULTIPLY", v, -1.0)  # image up is up the slope
@@ -552,15 +677,18 @@ def _worked(n, name, color):
 
 
 def build(name):
-    """A new material ``name`` with a Principled BSDF fed by its recipe."""
+    """A new material ``name`` with a Principled BSDF fed by its recipe.
+
+    ``name`` may end in a colour of its own: ``fx_render@d9c2a0``."""
     mat = bpy.data.materials.new(name)
+    name, _, colour = name.partition("@")
     mat.use_nodes = True
     n = Nodes(mat)
     recipe, metallic = RECIPES[name]
     scan = scan_for(name)
     if scan:
         paths, size, key = scan
-        color, rough, height, strength, distance = _scanned(n, name, paths, size)
+        color, rough, height, strength, distance = _scanned(n, name, paths, size, colour)
         USED.add(key)
         mat["planfilm_scan"] = key
         print("PlanFilm: exterior texture", key, "for", name)
@@ -568,6 +696,8 @@ def build(name):
         if name in SCANS:
             print("PlanFilm: missing texture", SCANS[name][0], "for", name, "- drawn by code")
         color, rough, height, strength, distance = recipe(n)
+        if colour:
+            color = n.vec("MULTIPLY", color, tuple(a / max(b, 0.004) for a, b in zip(rgb(colour), rgb(MEAN[name]))))
     normal = None
     if name in PLASTER:
         color, normal = _worked(n, name, color)
@@ -583,17 +713,15 @@ def build(name):
     if normal:
         n.set(n.bsdf.inputs["Normal"], normal)
     # A flat viewport/export colour close to the shaded average.
-    sample = {"fx_stone": "bcaa8e", "fx_clay_tile": "b86a45", "fx_seam_metal": "3a3a39",
-              "fx_dark_cladding": "2f2925", "fx_cedar": "9c6a45", "fx_whitewash": "f5f4ef",
-              "fx_render": "eeebe3", "fx_gravel": "99958d", "fx_terracotta_deck": "c38660",
-              "fx_travertine": "d2c4ab", "fx_teak": "8a5632"}.get(name)
+    sample = colour or MEAN.get(name)
     if sample:
         mat.diffuse_color = (*rgb(sample), 1)
     return mat
 
 
 # Dark finishes that would read as a black shape against a dusk or night sky.
-DARK = ("fx_dark_cladding", "fx_sheet_metal", "fx_seam_metal", "fx_dark_metal", "fx_anthracite", "fx_bronze")
+DARK = ("fx_dark_cladding", "fx_sheet_metal", "fx_seam_metal", "fx_dark_metal", "fx_anthracite", "fx_bronze",
+        "fx_basalt", "fx_slate", "fx_laid_slate")
 # How much their albedo is lifted under the look.light presets of the evening.
 EVENING = {"dusk": 1.45, "night": 2.2}
 
@@ -603,7 +731,9 @@ def ensure(model, name):
     if name not in model.materials:
         mat = build(name)
         light = (getattr(model, "look", None) or {}).get("light")
-        if name in DARK and light in EVENING:
+        base, _, colour = name.partition("@")
+        dark = max(rgb(colour)) < 0.06 if colour else base in DARK
+        if dark and light in EVENING:
             lift(mat, EVENING[light])
         model.materials[name] = mat
     return name

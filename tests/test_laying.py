@@ -25,6 +25,26 @@ class RoofTest(unittest.TestCase):
             for u, v in tiles:
                 self.assertTrue(laying.inside(u, max(v + 0.05, 0.01), slope) or laying.inside(u, v + 0.21, slope))
 
+    def test_slates_are_cut_at_the_hip_and_leave_no_gap(self):
+        wing = [(0, 0), (9, 0), (9, 4), (6, 4), (6, 2), (4, 2), (2, 4), (0, 4)]  # a valley cuts into it
+        for slope in (SQUARE, HIP, wing):
+            slates = laying.slates(slope)
+            half = (laying.TILE_WIDTH - 0.005) / 2
+            shapes = [
+                [(u + p, v + q) for p, q in shape or [(-half, 0), (half, 0), (half, laying.TILE_LENGTH), (-half, laying.TILE_LENGTH)]]
+                for u, v, shape in slates
+            ]
+            for shape in shapes:
+                for u, v in shape:
+                    near = [(u + a, max(v, 0.002) + b) for a in (-0.01, 0.01) for b in (-0.001, 0.001)]
+                    self.assertTrue(any(laying.inside(*p, slope) for p in near) or v < 0, (u, v))
+            for i in range(1, 60):
+                for j in range(1, 27):
+                    u, v = i * 0.1507, j * 0.1493
+                    if laying.inside(u, v, slope):
+                        close = [s for s in shapes if min(p[0] for p in s) - 0.01 < u < max(p[0] for p in s) + 0.01]
+                        self.assertTrue(any(laying.inside(u + d, v, s) for s in close for d in (0, -0.006, 0.006)), (u, v))
+
     def test_rafters_end_at_the_hip(self):
         rafters, battens = laying.timbers(HIP)
         for u, length in rafters:

@@ -2,12 +2,14 @@
 
 __all__ = [
     "doors",  # which way each door turns
-    "facades",  # the five facades and their parts
+    "facades",  # the ten facades and what each is made of
     "footprint",  # outline of a storey
+    "fronts",  # arcade, veranda, columns, slats and trim before the walls
     "laying",  # how facing stones are laid on a wall
     "opened",  # the shot that takes the roof and the upper storey off
+    "parts",  # single parts of a facade in place of its own
     "roofs",  # roof surfaces over an outline
     "showcase",  # the clock of the building scene, in frames
     "staging",  # the staged opening: brick by brick, plaster, roof
-    "villa",  # eaves, frame, stone and canopy of the villa
+    "villa",  # eaves, frame, stone and canopy of a villa
 ]
