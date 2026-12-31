@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 from install import blender_version
 from tools import fetch_blender, fetch_materials
 
+from planfilm import film_style
 from planfilm.landscape.environments import ENVIRONMENTS
 from planfilm.materials import looks
 from planfilm.shared import lang
@@ -144,7 +145,7 @@ def wizard_previews():
     names = {f"room-{f}-{w}" for f in ("base", *looks.FLOORS) for w in ("base", *looks.WALLS)}
     names |= {f"light-{k}" for k in looks.LIGHTS}
     names |= {f"facade-{k}" for k in ("base", *looks.FACADES)}
-    names |= {f"pack-{k}" for k in brief.PACKS}
+    names |= {f"pack-{k}" for k in brief.PACKS} | {f"film-{k}" for k in film_style.PRESETS}
     names |= {f"env-{f}-{e}" for f in ("base", *looks.FACADES) for e in ENVIRONMENTS}
     names |= {f"env-{f}-{e}-pool" for f in ("base", *looks.FACADES) for e in ENVIRONMENTS}
     folder = ROOT / "web" / "catalog" / "preview"

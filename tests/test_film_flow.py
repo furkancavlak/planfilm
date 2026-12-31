@@ -292,7 +292,13 @@ class Request(unittest.TestCase):
                     self.assertEqual(cuts[-1].subject, "exterior")
         self.assertEqual({s.floor for s in edit.setups(two) if s.subject == "room"}, {0, 1})
         with self.assertRaises(ValueError):
-            brief.prepare(AVLU, "", {"film": "villa"})
+            brief.prepare(AVLU, "", {"film": "saray"})
+
+    def test_the_villa_is_a_ready_made_film_like_the_stone_house(self):
+        plan = brief.prepare(AVLU, "", {"film": "villa", "kind": "edit"})["plan"]
+        self.assertEqual((plan["film"], plan["look"]["facade"], plan["opening"]), ("villa", "villa", "staged"))
+        self.assertEqual(plan["site"]["pool"], True)
+        edit.validate_edit(film_style.dress(plan))
 
     def test_offer(self):
         offer = brief.film_offer(AVLU)

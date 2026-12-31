@@ -441,11 +441,12 @@ def garden_catalog():
     return {k: dict(label=label, parts=list(parts)) for k, (label, parts) in film_style.GARDEN.items()}
 
 
-def kept(plan, style="tasev"):
-    """What a saved plan carries that is not part of the ready-made style: [{key, name, value}].
+def kept(plan):
+    """What a saved plan carries that is not part of its ready-made style: [{key, name, value}].
 
-    The Studio offers only the ready-made style, so it says here what it leaves as it is."""
-    preset, out = film_style.PRESETS[style], []
+    The Studio offers only ready-made styles, so it says here what it leaves as it is. A plan
+    without one is compared with the usual one."""
+    preset, out = film_style.PRESETS[film_style.ready(plan) or film_style.USUAL], []
 
     def add(key, name, value):
         out.append(dict(key=key, name=name, value=value))
@@ -479,9 +480,11 @@ def _film_time(plan):
 @packs.model_reads()
 def film_offer(plan):
     """What the Studio shows before a film: the ready-made choice, what the plan keeps
-    instead, whether the garden is laid out for the house, and how long each size takes."""
+    instead, whether the garden is laid out for the house, and how long each size takes.
+
+    ``offers`` has the same for every ready-made choice; the plan's own, or the usual one, is
+    also at the top."""
     validate(plan)
-    style = "tasev"
 
     def film(of):
         try:
@@ -494,14 +497,21 @@ def film_offer(plan):
         planned = bool(dressed.get("yard") or film_style.dress(open_garden).get("yard"))
         return dict(frames=frames, time=times, garden=planned)
 
-    own = kept(plan, style)
-    ready = film_style.apply({k: v for k, v in plan.items() if k not in ("pack", "environment", "furnishing")}, style)
-    choices = {k: ready[k] for k in (film_style.KEY, "look", "opening", "pack")}
-    if plan.get(film_style.KEY) == style:
-        # Already the ready-made film; a set or garden of its own stays with it.
-        ready = plan
-    # Single pictures and tours take the usual set: a set for whole rooms works only in the film.
-    return dict(film(ready), style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], kept=own, front=orient.entry_quarter(plan), own=film(plan) if own and ready is not plan else None)
+    has = film_style.ready(plan)
+    shared = dict(kept=kept(plan), front=orient.entry_quarter(plan))
+    # A look that is no ready-made one stays on offer beside them.
+    shared["own"] = film(plan) if shared["kept"] and has is None else None
+
+    def offer(style):
+        ready = film_style.apply({k: v for k, v in plan.items() if k not in ("pack", "environment", "furnishing")}, style)
+        choices = {k: ready[k] for k in (film_style.KEY, "look", "opening", "pack")}
+        # Already this ready-made film: a set or garden of its own stays with it.
+        numbers = film(plan if has == style else ready)
+        # Single pictures and tours take the usual set: a set for whole rooms works only in the film.
+        return dict(numbers, style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], **shared)
+
+    offers = {style: offer(style) for style in film_style.PRESETS}
+    return dict(offers[has or film_style.USUAL], offers=offers)
 
 
 def _film_opening(kind, value):

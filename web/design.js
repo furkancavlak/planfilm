@@ -4,7 +4,7 @@ import {gardenState,gardenSite,gardenText,paintGarden} from './garden.js'
 import {plotState,plotSite,plotText,paintPlot,follow} from './plot.js'
 
 const $=id=>document.getElementById(id)
-// Only the stone house is offered for now; the furnishing and garden cards stay in the page,
+// Only the ready-made looks are offered for now; the furnishing and garden cards stay in the page,
 // hidden (index.html). A saved plan that uses one keeps it.
 const help=labels({
   look:'design.stone.house.combines.furniture',
@@ -26,9 +26,10 @@ export const plain=plan=>!['film','look','pack','furnishing','environment'].some
 export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   const dialog=$('designDialog'),list=$('catalog'),select=$('designRoom'),result=$('designResult')
   const styles={furnishing:plan.furnishing||'avlu',environment:plan.environment}
-  const style=offer.style,own=plan.film===style||!!offer.kept.length
+  // One offer for every ready-made look; an older Studio has only the one.
+  const offers=offer.offers||{[offer.style]:offer},ready=!!catalog.film[plan.film]
   // The look the plan has; a plan without one gets the ready-made one.
-  let look=plan.film===style||!offer.kept.length?style:''
+  let look=ready||!offer.kept.length?offer.style:''
   let garden=newGarden()
   const plot=plotState(plan.site,plan.floors[0],offer.front)
   let tab='look',group=null,preview=null,request=0,saving=false,error=''
@@ -38,11 +39,11 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   roomOptions()
   select.value=String(room)
   function newGarden(){
-    return gardenState(plan.site,{planned:!!(look?offer.garden:offer.own?.garden),ready:!!look})
+    return gardenState(plan.site,{planned:!!(look?offers[look].garden:offer.own?.garden),ready:!!look})
   }
-  const lookChanged=()=>!!look&&plan.film!==style
+  const lookChanged=()=>!!look&&plan.film!==look
   function summary(){
-    return (look?catalog.film[style].label:
+    return (look?catalog.film[look].label:
       t('design.current.plan.look'))+' · '+t('design.garden',{garden:gardenText(garden,
         catalog.garden)})+
       (plot.ring||plot.changed?' · '+t('design.plot.name',{plot:plotText(plot)}):'')+
@@ -87,7 +88,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     list.hidden=k==='garden'||k==='plot'
     $('designPlot').hidden=k!=='plot'
     $('designGarden').hidden=k!=='garden'
-    const stays=k==='look'&&offer.kept.length&&(!look||plan.film===style)
+    const stays=k==='look'&&offer.kept.length&&(!look||plan.film===look)
     $('designKept').hidden=!stays
     $('designKept').textContent=stays?t('design.this.plan.keeps.its',{choices:offer.kept.map(v=>
       v.name+': '+v.value).join(' · ')}):''
@@ -105,9 +106,9 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     if(k==='look'){
       const card=(id,name,text,photo)=>'<button data-choice="'+esc(id)+'">'+(photo?'<img alt="" src="'+photo+'">':'')+
         '<b>'+esc(name)+'</b><small>'+esc(text)+'</small></button>'
-      list.innerHTML=card(style,catalog.film[style].label,catalog.film[style].detail,
-        catalog.previews.includes('facade-ege')?'/catalog/preview/facade-ege.webp':'')+
-        (own&&plan.film!==style?card('',t('design.current.plan.look'),t('design.keep.the.plan.as'),
+      const photo=id=>catalog.previews.includes('film-'+id)?'/catalog/preview/film-'+id+'.webp':''
+      list.innerHTML=Object.keys(offers).map(id=>card(id,catalog.film[id].label,catalog.film[id].detail,photo(id))).join('')+
+        (offer.kept.length&&!ready?card('',t('design.current.plan.look'),t('design.keep.the.plan.as'),
           ''):'')
       return paint()
     }
@@ -154,7 +155,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
   }
   $('designApply').onclick=async()=>{
     let next={...(preview||plan)}
-    if(lookChanged())next=dressed(next,offer)
+    if(lookChanged())next=dressed(next,offers[look])
     // The garden switches and the plot share the plan's site; each keeps what the other wrote.
     if(garden.changed)next.site={...gardenSite(garden),...(next.site?.plot&&{plot:next.site.plot}),...(next.site?.around&&{around:next.site.around})}
     if(plot.changed){

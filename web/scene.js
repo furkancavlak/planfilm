@@ -430,8 +430,9 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
   $('pack').hidden=textures.complete
   $('pack').textContent=t('scene.the.catalog.uses.scanned')
   return {
-    async film(id){
+    async film(id,about=offer){
       film=id
+      offer=about
       newGarden()
       await match()
     },

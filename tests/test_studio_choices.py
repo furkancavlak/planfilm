@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from planfilm import film_style
 from planfilm.agents.contract import validate
 from planfilm.studio.server import make_server
 
@@ -78,7 +79,7 @@ class StudioChoicesTests(unittest.TestCase):
         from render_wizard_previews import OUT, jobs
 
         names = self.request("/api/catalog")["previews"]
-        planned = [name for name, *_ in jobs()]
+        planned = [name for name, *_ in jobs()] + [f"film-{k}" for k in film_style.PRESETS]
         # Every answer of the wizard has its photo; nothing outside the render matrix is listed.
         self.assertEqual(sorted(planned), names)
         manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))

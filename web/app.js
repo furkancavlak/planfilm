@@ -1643,7 +1643,7 @@ async function produce(media){
   if(tour&&media!=='tour')data[media]=true
   try{
     await flushSave()
-    // A plan nobody has chosen a look for is made as the stone house, like on the first page.
+    // A plan nobody has chosen a look for is made with the usual ready-made look, like on the first page.
     data.plan=plan
     if(plain(plan)){
       const {choices:{film,...choices},usual}=await api('flow/film',{plan})
