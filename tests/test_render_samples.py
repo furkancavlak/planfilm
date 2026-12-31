@@ -47,7 +47,7 @@ class Placement(unittest.TestCase):
     def setUp(self):
         scene_stubs.isolate(self)
         self.module = scene_stubs.load("editing.blend_setups")
-        self.module.FILM = object()
+        self.module.FILM = SimpleNamespace(plan={})
         self.base = film_style.base_sampling(28)
         render = SimpleNamespace(resolution_x=1280)
         self.scene = SimpleNamespace(cycles=SimpleNamespace(seed=0), render=render)
