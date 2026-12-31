@@ -5,6 +5,7 @@ __all__ = [
     "facades",  # the five facades and their parts
     "footprint",  # outline of a storey
     "laying",  # how facing stones are laid on a wall
+    "opened",  # the shot that takes the roof and the upper storey off
     "roofs",  # roof surfaces over an outline
     "showcase",  # the clock of the building scene, in frames
     "staging",  # the staged opening: brick by brick, plaster, roof
