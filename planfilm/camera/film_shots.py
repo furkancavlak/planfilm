@@ -62,7 +62,7 @@ def signature(plan, site):
         areas = [laid["pool"]] if laid["pool"] else [p["rect"] for p in laid["paving"]]
         near = [(u, y + d, LAWN) for x, y, w, d in areas for u in (x, x + w)]
         return near, 1 if sum(p[0] for p in near) / len(near) < site.house.cx else -1
-    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan))
+    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan), explore_site.ahead(plan))
     if yard is None:
         return [], 1
     key = plan.get("environment")
@@ -511,7 +511,7 @@ def tree_place(plan, cuts, usual=None):
     ``usual`` is where it stands when no camera minds; the nearest free place to it wins."""
     site = edit.Site(plan)
     house, garden = site.house, environments.GARDENS[plan.get("environment") or "avlu"]
-    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan))
+    yard = explore_site.forecourt(plan["floors"], site.entry, explore_site.wants_pool(plan), explore_site.ahead(plan))
     shape = garden.trees[0]
     height = 4.6 * (1.12 if shape != "broadleaf" else min(1, garden.height))
     usual = usual or (house.right + 1.9, house.front + 2.3)

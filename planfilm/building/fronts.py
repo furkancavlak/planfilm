@@ -1,4 +1,4 @@
-"""What stands in front of the outside walls: arcade, veranda, columned porch, pergola, slats,
+"""What stands in front of the outside walls: arcade, veranda, columned porch, portico, pergola, slats,
 string courses, corner stones and the railing of tall glass upstairs.
 
 Standard library only. Every function reads a ``villa.House`` and returns parts in plan metres
@@ -18,7 +18,9 @@ import math
 
 BOARD, JOINT = 0.13, 0.008
 # (depth, width of a pier, usual distance between piers) of what runs along the front.
-RUNS = {"arcade": (2.7, 0.42, 3.0), "veranda": (2.4, 0.17, 2.9), "pergola": (2.9, 0.17, 3.4)}
+RUNS = {"arcade": (2.7, 0.42, 3.0), "veranda": (2.4, 0.17, 2.9), "pergola": (2.9, 0.17, 3.4),
+        "portico": (2.5, 0.5, 2.1)}
+PORTICO = 9.0  # m, the widest portico
 PORCH = 2.0  # depth of the porch with columns
 SLAT, STEP = 0.045, 0.1
 HEAD = 2.0  # least height under anything a visitor walks under
@@ -82,6 +84,8 @@ def run(house):
     if kind not in RUNS or not all(house.rings):
         return None
     depth, wide, usual = RUNS[kind]
+    if kind == "portico":
+        return _portico_place(house, depth, wide, usual)
     found = []
     for face in house.faces[0]:
         if face.along != "x" or face.out < 0:
@@ -102,6 +106,125 @@ def run(house):
             if piers and glass:
                 found.append((glass + 0.2 * (b - a), face, a, b, depth, piers))
     return max(found, key=lambda f: f[0])[1:] if found else None
+
+
+def in_line(house, i, face):
+    """The wall of storey ``i`` that stands over (or is) ``face``, or None."""
+    return next((f for f in house.faces[i] if f.along == "x" and f.out == face.out and abs(f.at - face.at) < 0.35
+                 and f.start < face.end - 0.5 and f.end > face.start + 0.5), None)
+
+
+def _portico_place(house, depth, wide, usual):
+    """The wall with the front door, as far as every storey above stands on it."""
+    face = house.front
+    if not face:
+        return None
+    walls = [in_line(house, i, face) for i in range(len(house.floors))]
+    if None in walls or not _beam(house):
+        return None
+    a, b = max(f.start for f in walls), min(f.end for f in walls)
+    lo, hi = house.door[:2]
+    widest = PORTICO
+    if house.kit["gable"] and not house.flat:  # its gable is no wider than the main roof can take
+        widest = min(widest, _behind(house, walls[-1], lo, hi) - 0.45, 6.2 / math.tan(math.radians(house.roof["pitch"])))
+    middle = min(max((lo + hi) / 2, a + widest / 2), b - widest / 2) if b - a > widest else (a + b) / 2
+    a, b = max(a, middle - widest / 2) + 0.01, min(b, middle + widest / 2) - 0.01
+    if b - a < 3.0 or not (a < lo and hi < b):
+        return None
+    x0, y0, x1, y1 = face.rect(a, b, depth + 0.1)
+    for i, solid in enumerate(house.solid):
+        if any(p < x1 - 0.05 and r > x0 + 0.05 and q < y1 and s > y0 + 0.05 for p, q, r, s in solid):
+            return None
+        if not house.open_air(i, face, a, b, depth):
+            return None
+    # Even spaces, none of the inner columns before the door.
+    length, rows = b - a - wide, []
+    for count in range(max(1, math.ceil(length / 3.9)), int(length / 1.75) + 1):
+        piers = [a + wide / 2 + length * k / count for k in range(count + 1)]
+        if not any(lo - 0.1 < x < hi + 0.1 for x in piers[1:-1]):
+            rows.append((abs(length / count - usual), piers))
+    return (face, a, b, depth, min(rows)[1]) if rows else None
+
+
+def _foot(material, x, y, r):
+    """The block under a column: the walk to the door lies lower than the terraces beside it."""
+    wide = 1.35 * r + 0.015
+    return material, x - wide, y - wide, -0.55, x + wide, y + wide, -0.045
+
+
+def _beam(house):
+    """``(underside, top)`` of the beam on the tall columns, lower on a low storey, or None without room for one."""
+    # Under a gable the beam meets its foot; without one the eaves reach over the flat roof.
+    top = sum(level["height"] for level in house.floors) - (0.02 if house.kit["gable"] and not house.flat else 0.16)
+    under = max(top - 0.62, min(top - 0.34, max(HEAD, house.door[3]) + 0.2))
+    return (under, top) if under > max(HEAD, house.door[3]) + 0.06 else None
+
+
+def _portico(house):
+    """Columns from the ground to the roof, a beam on them and a ceiling between beam and wall."""
+    face, a, b, depth, piers = house.run
+    stone, r = house.kit["order"] or house.kit["masonry"], 0.22
+    under, top = _beam(house)
+    board = under + 0.62 * (top - 0.14 - under)  # the ceiling
+    out = [face.box(stone, a, b, 0.0, depth - 0.06, board, top - 0.14),
+           face.box(stone, a, b, depth - 0.5, depth - 0.06, under, board),
+           face.box(stone, a, a + 0.44, 0.0, depth - 0.5, under, board),
+           face.box(stone, b - 0.44, b, 0.0, depth - 0.5, under, board),
+           face.box(stone, a, b, 0.0, depth, top - 0.14, top - 0.07),
+           face.box(stone, a, b, 0.0, depth + 0.06, top - 0.07, top)]
+    y = face.at + face.out * (depth - 0.28)
+    for x in piers:
+        out += [("column", stone, x, y, -0.05, under, r), _foot(stone, x, y, r)]
+    for x in (piers[0], piers[-1]):  # flat pillars where the beam meets the wall
+        out.append(face.box(stone, x - 0.19, x + 0.19, 0.0, 0.08, -0.05, under))
+    middle = sum(house.door[:2]) / 2
+    out.append(face.box("light", middle - 0.13, middle + 0.13, depth / 2 - 0.13, depth / 2 + 0.13, board - 0.05, board))
+    return out
+
+
+def crown(house):
+    """``(x0, y0, x1, y1)`` of the gable on the front of the main roof, its ridge along y, or None.
+
+    Over the portico it stands on the beam. Else it takes the foremost wall of the top storey that
+    is no wider than the house is deep behind it, or a middle part of the longest one. It runs
+    back only as far as the main roof covers it."""
+    if not house.kit["gable"] or house.flat or not all(house.rings):
+        return None
+    tan, last = math.tan(math.radians(house.roof["pitch"])), len(house.floors) - 1
+    depth = 0.0
+    if house.run and house.kit["front"] == "portico":
+        face, a, b, depth, _ = house.run
+        spots = [(in_line(house, last, face), a, b)]
+    else:
+        fronts = [f for f in house.faces[last] if f.along == "x" and f.out > 0 and f.end - f.start > 2.4]
+        spots = [(f, f.start, f.end) for f in sorted(fronts, key=lambda f: -f.at)]
+        for f in sorted(fronts, key=lambda f: f.start - f.end):
+            half = min(2.6, (f.end - f.start) / 3)
+            near = [x for x in ((f.start + f.end) / 2, f.start + half, f.end - half)]
+            spots += [(f, x - half, x + half) for x in near]
+    for face, a, b in spots:
+        half = (b - a) / 2
+        back = face.at - (half + 0.35)
+        if _behind(house, face, a, b) >= 2 * half + 0.4 and tan * half < 3.2:
+            return a, back, b, face.at + depth
+    return None
+
+
+def _behind(house, face, a, b):
+    """How far the top storey reaches back from a front wall over the whole width from ``a`` to ``b``."""
+    solid = house.solid[-1]
+    y, lines = face.at, sorted({r[1] for r in solid if r[1] < face.at - 0.1}, reverse=True)
+    for line in lines:
+        middle = (line + y) / 2
+        cover = sorted((max(p, a), min(r, b)) for p, q, r, s in solid if q <= middle <= s and p < b and r > a)
+        x = a
+        for p, r in cover:
+            if p <= x + 0.02:
+                x = max(x, r)
+        if x < b - 0.02:
+            break
+        y = line
+    return face.at - y
 
 
 def _heads(house, i, face, a, b):
@@ -197,8 +320,8 @@ def _pergola(house):
 
 
 def porch(house):
-    """``(face, start, end, underside, top)`` of the porch with columns, or None."""
-    if house.kit["front"] != "columns" or not house.front:
+    """``(face, start, end, underside, top)`` of the porch with columns, or None. It also takes the place of a portico that does not fit."""
+    if house.kit["front"] not in ("columns", "portico") or house.run or not house.front:
         return None
     face, (lo, hi, _, head) = house.front, house.door[:4]
     half, middle = max(1.55, (hi - lo) / 2 + 0.95), (lo + hi) / 2
@@ -224,7 +347,7 @@ def _columns(house):
     lo, hi = house.door[:2]
     inner = [x for x in (lo - 0.42, hi + 0.42) if a + 0.75 < x < b - 0.75]
     for x in (a + 0.26, *inner, b - 0.26):
-        out.append(("column", masonry, x, y, -0.05, under, r))
+        out += [("column", masonry, x, y, -0.05, under, r), _foot(masonry, x, y, r)]
     for x in (a + 0.26, b - 0.26):
         out.append(face.box(masonry, x - 0.17, x + 0.17, 0.0, 0.07, -0.05, under))
     middle = (a + b) / 2
@@ -250,11 +373,11 @@ def _columns(house):
 
 def along_front(house):
     """Parts of the ground floor that a visitor meets before the house."""
-    if house.kit["front"] == "columns":
-        return _columns(house) if house.porch else []
+    if house.porch:
+        return _columns(house)
     if not house.run:
         return []
-    return {"arcade": _arcade, "veranda": _veranda, "pergola": _pergola}[house.kit["front"]](house)
+    return {"arcade": _arcade, "veranda": _veranda, "pergola": _pergola, "portico": _portico}[house.kit["front"]](house)
 
 
 def front_volumes(house):

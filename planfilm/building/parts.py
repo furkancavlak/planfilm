@@ -12,7 +12,8 @@ KIT = dict(
     frame=False,  # deep frame round the glass of the upper storey
     stone=False,  # cladding round the entrance and on the side wall at its corner
     canopy=False,  # blade over the front door
-    front=None,  # "arcade", "veranda", "columns" or "pergola"
+    front=None,  # "arcade", "veranda", "columns", "portico" or "pergola"
+    gable=False,  # a gable on the front of the main roof, over the portico where there is one
     slats=False,  # upright timber over wide stretches of blank wall
     trim=False,  # string courses, cornice and corner stones
     white="fx_render", timber="fx_teak", dark="fx_bronze", slabs="fx_travertine",
@@ -33,7 +34,7 @@ BASE = dict(
     frame="fx_bronze", window="liner", surround="fx_limestone", sill="fx_limestone",
     shutters=None, shutter_colour="fx_shutter_green", door="flush", door_colour="fx_teak",
     entrance="step", chimney=None, gutter=False, balustrade="glass", pier="wall", pergola=False,
-    glass="plan", garden=None,
+    glass="plan", garden=None, panes="plain",
 )
 
 WALL = {
@@ -134,6 +135,8 @@ def _front(out, kit, picked):
         kit["frame"] = front == "frame"
         kit["front"] = front if front not in ("none", "frame") else None
         out["pergola"] = False
+    if "gable" in picked:
+        kit["gable"] = picked["gable"] == "front"
     if "front_colour" in picked:
         kit["order"] = tinted("fx_render", picked["front_colour"])
         kit["posts"] = tinted("fx_white_frame", picked["front_colour"])
@@ -162,7 +165,7 @@ def _openings(out, kit, picked):
             out["sill"] = out["frame"]
     if "shutters" in picked:
         out["shutters"] = None if picked["shutters"] == "none" else picked["shutters"]
-    for key, name in (("glass", "glass"), ("door", "door"), ("railing", "balustrade")):
+    for key, name in (("glass", "glass"), ("panes", "panes"), ("door", "door"), ("railing", "balustrade")):
         if key in picked:
             out[name] = picked[key]
     if "chimney" in picked:
@@ -176,6 +179,6 @@ def compose(spec, picked):
     for step in (_roof, _wall, _front, _openings):
         step(out, kit, picked)
     # A table without any of these parts builds no house of villa.py.
-    built = any(kit[key] for key in ("eaves", "frame", "stone", "canopy", "front", "slats", "trim"))
+    built = any(kit[key] for key in ("eaves", "frame", "stone", "canopy", "front", "gable", "slats", "trim"))
     out["kit"] = kit if built or out["glass"] == "tall" else None
     return out

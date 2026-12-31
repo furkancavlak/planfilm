@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from planfilm.agents import brief
 from planfilm.agents.contract import digest, read_plan, validate
+from planfilm.building import fronts, villa
 from planfilm.camera.explore import shots
 from planfilm.camera.tour import validate_tour
 from planfilm.landscape import explore_site
@@ -40,6 +41,22 @@ class PoolOptionTests(unittest.TestCase):
         pool = explore_site.forecourt(plan["floors"], entry, explore_site.wants_pool(plan)).pool
         self.assertIsNotNone(pool)
         self.assertIn("pool", [m.name for m in shots(plan)])
+
+    def test_the_pool_lies_clear_of_the_columns_before_the_house(self):
+        plan = {**avlu(), "site": {"pool": True}}
+        entry = validate_tour(plan)
+        usual = explore_site.forecourt(plan["floors"], entry, True).pool
+        self.assertEqual(explore_site.ahead(plan), 0.0)
+        for front in ("veranda", "portico"):
+            with self.subTest(front=front):
+                plan["look"] = {"facade": "konak", "parts": {"front": front}}
+                pool = explore_site.forecourt(plan["floors"], entry, True, explore_site.ahead(plan)).pool
+                self.assertGreater(pool.center_y, usual.center_y)
+                near = pool.center_y - pool.depth / 2
+                house = villa.house(plan)
+                for part in map(fronts.box_of, house.shapes(0)):
+                    if part[2] < 0 and part[0] < pool.right and part[3] > pool.right - pool.width:
+                        self.assertLess(part[4], near)
 
     def test_explicit_no_removes_a_pool_the_plan_carried(self):
         plan = avlu()

@@ -17,7 +17,7 @@ stands before the walls comes from ``fronts.py``. A part that does not fit is le
 
 import math
 
-from . import facades, footprint, fronts
+from . import facades, footprint, fronts, roofs
 
 REACH = 1.6  # m, the eaves beyond the wall
 RIM = 0.38  # thickness of the eaves slab
@@ -187,7 +187,9 @@ class House:
                     self.door, self.front = hole, face
         self.stone = self._stone() if self.kit["stone"] else []
         self.hoods = [self._hoods(i) if self.kit["frame"] else [] for i in range(len(floors))]
-        self.run, self.porch = fronts.run(self), fronts.porch(self)
+        self.run = fronts.run(self)
+        self.porch = fronts.porch(self)
+        self.crown = fronts.crown(self)
 
     def open_air(self, i, face, a, b, depth):
         """No open terrace of storey ``i`` lies in front of this stretch of wall."""
@@ -505,11 +507,25 @@ class House:
         drop = reach * math.tan(math.radians(self.roof["pitch"]))
         return [(a, b, z - drop - 0.05, c, d, z + self.roof["thickness"]) for a, b, c, d in grow(self.solid[-1], reach)]
 
+    def front_roof(self):
+        """The gable on the front as a ``roofs.Roof`` over the top storey, or None."""
+        if not self.crown:
+            return None
+        x0, y0, x1, y1 = self.crown
+        sp = self.roof
+        roof = roofs.gable([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], (), overhang=min(sp["overhang"], 0.45),
+                           pitch=sp["pitch"], base_height=self.floors[-1]["height"], thickness=sp["thickness"], ridge=(0, 1))
+        return roof if roof.ok else None
+
     def volumes(self):
         """Coarse solids (x0, y0, z0, x1, y1, z1) above the ground, for cameras and tall plants."""
         out, base = fronts.front_volumes(self), 0.0
         if not self.flat and all(self.rings):
             out += self._eave_volumes()
+        if self.crown:
+            x0, y0, x1, y1 = self.crown
+            top = sum(level["height"] for level in self.floors)
+            out.append((x0, y0, top, x1, y1, top + (x1 - x0) / 2 * math.tan(math.radians(self.roof["pitch"]))))
         for i, level in enumerate(self.floors):
             z = base + level["height"]
             if self.wide(i):

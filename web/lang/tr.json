@@ -1149,6 +1149,6 @@
   "flow.house.photo": "Seçtiğin evin fotoğrafı",
   "flow.house.of.the.photo": "Fotoğraftaki ev",
   "flow.house.missing": "Programda karşılığı olmayan: {parts}",
-  "flow.house.fits.your.plan": "Odalar ve duvarlar senin planındaki gibi kalır. Yer bulunamayan parça konmaz.",
+  "flow.house.fits.your.plan": "Odalar ve duvarlar senin planındaki gibi kalır, filmde dış pencereler fotoğrafa göre dizilir. Yer bulunamayan parça konmaz.",
   "flow.house.needs.a.model": "Bunun için bu bilgisayarda Claude Code ya da Codex kurulu ve oturumu açık olmalı. İlk adımdaki öneri ajanları bölümünden giriş yapabilirsin."
 }

@@ -11,5 +11,6 @@ __all__ = [
     "roofs",  # roof surfaces over an outline
     "showcase",  # the clock of the building scene, in frames
     "staging",  # the staged opening: brick by brick, plaster, roof
+    "windows",  # the outside windows in the rhythm of another house
     "villa",  # eaves, frame, stone and canopy of a villa
 ]

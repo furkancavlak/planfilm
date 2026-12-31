@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from planfilm import render_device
 from planfilm.furniture import packs, placement
 from planfilm.furniture.blend import blend_decor, blend_furniture, blend_packs, blend_trim
-from planfilm.building import doors
+from planfilm.building import doors, facades, windows
 from planfilm.building.blend import blend_doors, blend_stairs
 from planfilm.lighting import blend as lighting
 from planfilm.materials import looks
@@ -352,6 +352,7 @@ class Model:
                 b(mid, 0, 0, e - a, t + 0.022, 0.082, "trim")
 
             curtains = lighting.curtain_rows(level, i) if view == "interior" else {}
+            panes = (facades.character(self.look) or {}).get("panes", "plain")
             for op in sorted(
                 (o for o in level.get("openings", []) if o["wall"] == i),
                 key=lambda o: o["offset"],
@@ -407,6 +408,9 @@ class Model:
                         )
                     if sill + 0.03 < cut:
                         bar(m, 0, min(cut, head) - 0.032, w, depth, 0.032)
+                    if cut > head and panes != "plain":
+                        for size in windows.bars(panes, w, head - sill):
+                            bar(left + size[0], 0, sill + size[1], size[2], 0.03, size[3])
                     row = curtains.get(next(j for j, o in enumerate(level["openings"]) if o is op))
                     if row:
                         lighting.dress_window(self, level, *row, t)

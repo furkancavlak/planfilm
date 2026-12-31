@@ -93,10 +93,13 @@ titles, lighting treatment and music, add `--film sade` to the `tour --edit` com
 
 **A photo of a house you like** can be the look too. At the top of the film choices, pick a
 photo (JPEG or PNG) of the house. Claude Code or Codex reads its architecture: the shape,
-slope and covering of the roof, the walls, an arcade or veranda in front, window edges,
-shutters, door, chimney and colours. Studio lists what it found and which parts PlanFilm
-has no match for, and places the parts on your own plan. Rooms and walls stay as they are,
-so the result is your house in that architecture, not a copy of the house in the photo.
+slope and covering of the roof, the walls, an arcade, veranda or tall columns in front, a
+front gable, the number, size and glazing bars of the windows, shutters, door, chimney and
+colours. Studio lists what it found and which parts PlanFilm has no match for, and places
+the parts on your own plan. In the film the outside windows follow the rhythm of the photo;
+doors, inside walls and bathroom windows stay in place and your saved plan does not change.
+The rooms and the shape of the house come from your plan, so the result is your house in
+that architecture, not a copy of the house in the photo.
 You need to be signed in to Claude Code or Codex on this computer. The photo is sent only
 when you choose it and only to that account, and PlanFilm does not keep it. Crop
 out addresses and people first.

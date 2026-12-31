@@ -117,9 +117,12 @@ PARTS = {
     "front": {
         "none": "Yok", "frame": "Üst katı saran çerçeve", "arcade": "Kemerli revak", "veranda": "Direkli veranda",
         "columns": "Sütunlu giriş", "pergola": "Pergola",
+        "portico": "Kat boyu sütunlar",
     },
+    "gable": {"none": "Yok", "front": "Üçgen alınlık"},
     "trim": {"none": "Yok", "classic": "Silme ve köşe taşları"},
     "window": {"slim": "İnce kasa", "surround": "Taş söve", "deep": "Kalın söve", "casing": "Ahşap pervaz"},
+    "panes": {"plain": "Bölmesiz", "halves": "İki parça", "cross": "Dört bölmeli", "grid": "Küçük kareli"},
     "glass": {"plan": "Çizimdeki gibi", "tall": "Yere kadar"},
     "shutters": {"none": "Yok", "louvred": "Panjur", "plank": "Tahta kepenk"},
     "door": {"flush": "Düz kapı", "plank": "Tahta kapı", "glazed": "Camlı kapı"},
@@ -129,8 +132,8 @@ PARTS = {
 }
 PART_NAMES = {
     "roof": "Çatı", "slope": "Çatı eğimi", "overhang": "Saçak", "cover": "Çatı kaplaması", "wall": "Duvar",
-    "feature": "Vurgu duvarı", "slats": "Çıta", "front": "Evin önü", "trim": "Silme", "window": "Pencere kenarı",
-    "glass": "Camlar", "shutters": "Kepenk", "door": "Kapı", "canopy": "Kapı üstü", "railing": "Korkuluk",
+    "feature": "Vurgu duvarı", "slats": "Çıta", "front": "Evin önü", "gable": "Ön alınlık", "trim": "Silme", "window": "Pencere kenarı",
+    "panes": "Cam bölmesi", "glass": "Camlar", "shutters": "Kepenk", "door": "Kapı", "canopy": "Kapı üstü", "railing": "Korkuluk",
     "chimney": "Baca",
 }
 # Colours of parts, six hexadecimal digits without "#".
@@ -142,6 +145,10 @@ COLOURS = {
 
 # part: the colour shown beside it, where that is not ``<part>_colour``.
 COLOUR_OF = {"cover": "roof_colour", "window": "frame_colour", "shutters": "shutter_colour", "roof": ""}
+
+# Windows of the ground floor and of the storeys above it, metres: (least, most).
+WINDOWS = {"every": (0.8, 12.0), "width": (0.4, 6.0), "height": (0.4, 3.2), "sill": (0.0, 2.0)}
+STOREYS = {"ground": "Giriş kat pencereleri", "upper": "Üst kat pencereleri"}
 
 KEYS = {"floor": FLOORS, "walls": WALLS, "light": LIGHTS, "facade": FACADES}
 
@@ -160,6 +167,24 @@ def clean_parts(parts):
     return out
 
 
+def clean_windows(windows):
+    """A checked copy of ``look.windows``. ValueError when a size is missing or out of range."""
+    fault = "Pencere düzeni geçersiz."
+    if not isinstance(windows, dict) or set(windows) - set(STOREYS):
+        raise ValueError(fault)
+    out = {}
+    for storey, size in windows.items():
+        if not isinstance(size, dict) or set(size) != set(WINDOWS):
+            raise ValueError(fault)
+        for key, (low, high) in WINDOWS.items():
+            if type(size[key]) not in (int, float) or not low <= size[key] <= high:
+                raise ValueError(fault)
+        if size["every"] < size["width"]:
+            raise ValueError(fault)
+        out[storey] = {key: round(float(size[key]), 3) for key in WINDOWS}
+    return out
+
+
 def clean(look):
     """Return a validated copy holding only known keys. Raise ValueError otherwise."""
     if look is None:
@@ -175,6 +200,13 @@ def clean(look):
             if parts:
                 out[key] = parts
             continue
+        if key == "windows":
+            if look.get("facade") is None:
+                raise ValueError("Pencere düzeni için önce bir cephe seçilmeli.")
+            windows = clean_windows(value)
+            if windows:
+                out[key] = windows
+            continue
         if key not in KEYS:
             continue
         if not isinstance(value, str) or value not in KEYS[key]:
@@ -184,16 +216,20 @@ def clean(look):
 
 
 def merge(look, changes):
-    """``look`` with ``changes``. Another facade comes without the parts of the one before it."""
+    """``look`` with ``changes``. Another facade comes without the parts and windows of the one before it."""
     out = {**look, **changes}
-    if "parts" not in changes and out.get("facade") != look.get("facade"):
-        out.pop("parts", None)
+    for key in ("parts", "windows"):
+        if key not in changes and out.get("facade") != look.get("facade"):
+            out.pop(key, None)
     return out
 
 
-def part_rows(parts):
-    """What the Studio lists of ``look.parts``: [{label, detail, colour}]. What the house does not have stays out."""
-    out, shown = [], set()
+def part_rows(look):
+    """What the Studio lists of a photo's look: [{label, detail, colour}]. What the house does not have stays out."""
+    parts, out, shown = look.get("parts") or {}, [], set()
+    for storey, name in STOREYS.items():
+        if storey in (look.get("windows") or {}):
+            out.append(dict(label=name, detail="Sayısı ve boyu fotoğraftan", colour=None))
     for key, name in PART_NAMES.items():
         value = parts.get(key)
         if value and value != "none":
