@@ -41,7 +41,9 @@ class Lids:
                 return numbers[obj]
             children = [number(child) for child in obj.children]
             place = obj.matrix_world.translation
-            if obj.type == "EMPTY" and obj.instance_type != "COLLECTION":
+            if "planfilm_storey" in obj:
+                found = obj["planfilm_storey"]
+            elif obj.type == "EMPTY" and obj.instance_type != "COLLECTION":
                 # A group moves as one only when all of it belongs to one lid.
                 found = children[0] if children and len(set(children)) == 1 else 0
             elif obj.type in ("LIGHT", "EMPTY"):

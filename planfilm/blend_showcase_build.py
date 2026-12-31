@@ -660,6 +660,8 @@ def build(scene, model, plan, entry, staged=False):
             blend_facade.hall(model, level, entry)
         blend_facade.portal(model, level, entry, top)
         dressed = set(scene.objects) - before
+        for obj in dressed:
+            obj["planfilm_storey"] = i  # the shot that opens the house keeps them on their walls
         facing = {o for o in dressed if o.get("planfilm_laid")}
         dressed -= facing
         for obj in facing:

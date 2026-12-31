@@ -57,6 +57,15 @@ class Shots(unittest.TestCase):
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
         self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
 
+    def test_the_house_opens_once_between_the_outside_and_the_rooms(self):
+        cuts = edit.setups(styled())
+        found = [k for k, s in enumerate(cuts) if s.subject == "opened"]
+        self.assertEqual(len(found), 1)
+        k = found[0]
+        self.assertEqual(cuts[k].frames, opened.frames(1))
+        self.assertTrue(all(s.outside for s in cuts[:k]))
+        self.assertNotIn("exterior", [s.subject for s in cuts[k:-1]])
+
     def test_a_classic_build_keeps_its_four_shots(self):
         cuts = edit.setups({**styled(), "opening": "classic"})
         build = [(s.title, s.frames, round(s.scene0)) for s in cuts if s.subject == "build"]
