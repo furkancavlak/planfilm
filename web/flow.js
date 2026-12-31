@@ -692,7 +692,7 @@ function filmPaint(){
       t('flow.choose.the.furniture.facade'),null]]:
     [...cards,...kept.length&&!catalog.film[base.film]?
       [['',t('flow.current.plan.look'),t('flow.keep.the.plan.as'),t('flow.saved')]]:[]]
-  box.replaceChildren(...options.map(([id,label,detail,badge])=>{
+  box.replaceChildren(...ownStyles?[]:[houseCard()],...options.map(([id,label,detail,badge])=>{
     const on=filmOn===id&&!houseOn
     const b=button('',()=>!locked&&!on&&run(async()=>{
       filmOn=id
@@ -716,7 +716,6 @@ function filmPaint(){
     b.append(head,node('span',detail))
     return b
   }))
-  if(!ownStyles)box.append(houseCard())
   // The page names what a saved plan keeps although it is not on offer here.
   const stays=!ownStyles&&kept.length&&(!filmOn||base.film===filmOn),note=$('filmKept')
   note.dataset.on=stays?'1':''
@@ -1322,7 +1321,7 @@ function review(enter=true){
     planView(s.floor,true)
   }
   $('description').textContent=$('prompt').value?t('flow.original.brief',{brief:$('prompt').value}):
-    catalog.film?.[s.film]?.label??kinds[s.kind]
+    s.film&&s.look?.parts?t('flow.house.of.the.photo'):catalog.film?.[s.film]?.label??kinds[s.kind]
   $('styles').replaceChildren()
   for(const key of ['furnishing','environment']){
     if(s.film||key==='environment'&&!s.gardenActive)continue
@@ -1348,7 +1347,7 @@ function review(enter=true){
   const pack=typeof s.pack==='string'?catalog.pack?.[s.pack]?.label:null
   if(typeof pack==='string')line(t('flow.furniture.set'),catalog.pack[s.pack].downloaded===false?
     t('flow.using.built.in.furniture',{pack}):pack)
-  const facade=lookLabel('facade',s.look?.facade)
+  const facade=s.film&&s.look?.parts?t('flow.house.of.the.photo'):lookLabel('facade',s.look?.facade)
   if(facade)line(t('flow.facade2'),facade)
   // The pool is built only in films that show the garden; say so either way.
   if(['walk','edit','explore','showcase','tour','exterior'].includes(s.kind))

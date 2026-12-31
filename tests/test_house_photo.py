@@ -81,6 +81,13 @@ class Answer(unittest.TestCase):
                 facades.character(looks.clean({"facade": "villa", "parts": {key: value}}))
 
 
+class Edges(unittest.TestCase):
+    def test_a_black_house_has_no_white_roof_edge(self):
+        edge = lambda colour: facades.character(  # noqa: E731
+            looks.clean({"facade": "ciftlik", "parts": {"wall_colour": colour}}))["fascia"]
+        self.assertEqual((edge("1a1a1c"), edge("f0ede6")), ("fx_dark_metal", "fx_white_frame"))
+
+
 class OnThePlan(unittest.TestCase):
     look = {"facade": "konak", "parts": {"roof": "gable", "wall": "brick"}}
 
