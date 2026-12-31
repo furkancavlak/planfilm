@@ -13,7 +13,7 @@ import json
 import statistics
 from pathlib import Path
 
-from planfilm.building import doors, facades, footprint
+from planfilm.building import doors, facades, footprint, windows
 from planfilm.furniture import arrange, packs, styling
 from planfilm.landscape import yard
 from planfilm.materials import looks
@@ -178,7 +178,7 @@ def dress(plan):
     if records:
         # The rooms, their walls and the garden are laid in the frame they are built in:
         # the front door towards the street, on whichever side the drawing has it.
-        out = facades.glaze(arrange.dress(orient.canonical(out)[0], records))
+        out = facades.glaze(arrange.dress(windows.laid(orient.canonical(out)[0], relaid=True), records))
         # Open door leaves are in the way of a camera like any wall, and daylight comes in
         # through a door built with glass.
         out["floors"] = [
@@ -187,7 +187,7 @@ def dress(plan):
         ]
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
-    return facades.glaze(_grouped(out))
+    return facades.glaze(windows.laid(_grouped(out)))
 
 
 def _grouped(out):

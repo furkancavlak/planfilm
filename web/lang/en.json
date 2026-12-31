@@ -1230,6 +1230,6 @@
   "flow.house.photo": "Photo of the chosen house",
   "flow.house.of.the.photo": "House from the photo",
   "flow.house.missing": "Not available in PlanFilm: {parts}",
-  "flow.house.fits.your.plan": "Rooms and walls stay as in your plan. A part that finds no space is left out.",
+  "flow.house.fits.your.plan": "Rooms and walls stay as in your plan; in the film the outside windows follow the photo. A part that finds no space is left out.",
   "flow.house.needs.a.model": "This needs Claude Code or Codex installed and signed in on this computer. You can sign in under Suggestion agents in the first step."
 }

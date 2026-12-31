@@ -53,6 +53,16 @@ class Answer(unittest.TestCase):
         found = house_photo.checked({**ANSWER, "parts": parts, "colours": {"roof_colour": "112233"}})
         self.assertEqual(found["look"]["parts"], {"roof": "flat"})
 
+    def test_the_windows_say_how_far_the_glass_reaches(self):
+        size = {"count": 3, "width": 1.0, "height": 1.7, "sill": 0.6}
+        answer = {**ANSWER, "parts": {**ANSWER["parts"], "front": "portico", "glass": "tall"},
+                  "windows": {"front_width": 12, "ground": size, "upper": None}}
+        found = house_photo.checked(answer)
+        self.assertEqual(found["look"]["windows"], {"ground": {"every": 3.0, "width": 1.0, "height": 1.7, "sill": 0.6}})
+        self.assertNotIn("glass", found["look"]["parts"])
+        self.assertEqual(found["rows"][0]["label"], "Giriş kat pencereleri")
+        self.assertEqual(house_photo.checked({**answer, "windows": None})["look"]["parts"]["glass"], "tall")
+
     def test_a_picture_without_a_house_says_so(self):
         for answer in ({**ANSWER, "house": False}, {}, [], None):
             with self.subTest(answer=answer), self.assertRaises(ValueError):

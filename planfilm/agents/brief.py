@@ -371,7 +371,8 @@ def _match(plan, prompt, options):
     preset = film_style.PRESETS.get(film)
     if preset:
         if options.get("film") and "parts" not in look:
-            settings["look"].pop("parts", None)  # chosen by its card: the house as it is
+            for key in ("parts", "windows"):  # chosen by its card: the house as it is
+                settings["look"].pop(key, None)
         settings["look"] = looks.merge(settings["look"], preset["look"])
     # The user's opening reaches only the films that have one; stills and other
     # films ignore it.
@@ -491,7 +492,7 @@ def film_offer(plan, photo=None):
     carried = plan.get("look") or {}
     has = film_style.ready(plan)
     if photo is None and has and carried.get("parts"):
-        photo = {k: carried[k] for k in ("facade", "parts")}
+        photo = {k: carried[k] for k in ("facade", "parts", "windows") if k in carried}
     if photo is not None:
         photo = looks.clean(photo)
         require(photo.get("parts") and photo["facade"] in film_style.HOUSES, "Fotoğraftaki evi yeniden seç.")
@@ -513,15 +514,17 @@ def film_offer(plan, photo=None):
 
     plain = {k: v for k, v in plan.items() if k not in ("pack", "environment", "furnishing")}
     if carried.get("parts"):
-        plain["look"] = {k: v for k, v in carried.items() if k != "parts"}
+        plain["look"] = {k: v for k, v in carried.items() if k not in ("parts", "windows")}
 
-    def offer(style, parts=None):
+    def offer(style, parts=None, windows=None):
         ready = film_style.apply(plain, style)
         if parts:
             ready["look"]["parts"] = parts
+        if windows:
+            ready["look"]["windows"] = windows
         choices = {k: ready[k] for k in (film_style.KEY, "look", "opening", "pack")}
         # Already this ready-made film: a set or garden of its own stays with it.
-        numbers = film(plan if has == style and parts == carried.get("parts") else ready)
+        numbers = film(plan if has == style and (parts, windows) == (carried.get("parts"), carried.get("windows")) else ready)
         # Single pictures and tours take the usual set: a set for whole rooms works only in the film.
         return dict(numbers, style=style, choices=choices, usual=film_style.PRESETS[style]["pack"], **shared)
 
@@ -529,7 +532,7 @@ def film_offer(plan, photo=None):
     out = dict(offers[has or film_style.USUAL], offers=offers)
     if photo:
         out["photo"] = dict(
-            offer(film_style.HOUSES[photo["facade"]], photo["parts"]), look=photo, rows=looks.part_rows(photo["parts"])
+            offer(film_style.HOUSES[photo["facade"]], photo["parts"], photo.get("windows")), look=photo, rows=looks.part_rows(photo)
         )
     return out
 

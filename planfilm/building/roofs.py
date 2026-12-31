@@ -1531,13 +1531,15 @@ def _hip(footprint, holes, overhang, pitch, base, T, jog):
     return _sloped("hip", tops, eave, walls, base, T, pitch, notes)
 
 
-def gable(footprint, holes=(), overhang=0.5, pitch=35.0, base_height=0.0, thickness=0.2, merge_jogs=0.5):
+def gable(footprint, holes=(), overhang=0.5, pitch=35.0, base_height=0.0, thickness=0.2, merge_jogs=0.5, ridge=None):
     """Gable roof: rectangles directly, other outlines by turning hip ends with a level ridge into gables.
+
+    ``ridge``: a plan vector the ridge of a rectangle runs along; by default its long side.
 
     Returns ok=False ("not supported for this outline") when no wing end can carry a gable.
     """
     try:
-        return _gable(footprint, holes, overhang, pitch, base_height, thickness, merge_jogs)
+        return _gable(footprint, holes, overhang, pitch, base_height, thickness, merge_jogs, ridge)
     except Exception as err:  # noqa: BLE001
         return _fail("gable", "internal error: %s" % err)
 
@@ -1555,7 +1557,7 @@ def _is_rectangle(R, tol_deg=0.5):
     return True
 
 
-def _gable(footprint, holes, overhang, pitch, base, T, jog):
+def _gable(footprint, holes, overhang, pitch, base, T, jog, ridge=None):
     err = _params(overhang, pitch, T) or _jog_err(jog)
     if err:
         return _fail("gable", err)
@@ -1565,8 +1567,12 @@ def _gable(footprint, holes, overhang, pitch, base, T, jog):
     tanp = math.tan(math.radians(pitch))
     if len(eave) == 1 and len(walls) == 1 and _is_rectangle(eave[0]):
         c = eave[0]
-        if _dist(c[0], c[1]) < _dist(c[1], c[2]) - 1e-9:
-            c = c[1:] + c[:1]  # make c0->c1 a long side
+        turned = _dist(c[0], c[1]) < _dist(c[1], c[2]) - 1e-9
+        if ridge:
+            ux, uy = c[1][0] - c[0][0], c[1][1] - c[0][1]
+            turned = abs(ux * ridge[0] + uy * ridge[1]) < abs(ux * ridge[1] - uy * ridge[0])
+        if turned:
+            c = c[1:] + c[:1]  # make c0->c1 a side along the ridge
         half = _dist(c[1], c[2]) / 2
         r1 = ((c[1][0] + c[2][0]) / 2, (c[1][1] + c[2][1]) / 2)
         r3 = ((c[3][0] + c[0][0]) / 2, (c[3][1] + c[0][1]) / 2)

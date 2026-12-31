@@ -606,6 +606,9 @@ def roof(model, level, top, above=None, drop=0.0):
     made = []
     flat = sp["roof"] == "flat"
     planned = facades.plan_roofs(level, sp, above)
+    front = house.front_roof() if house and top else None
+    if front:
+        planned.append(("front", front))
     if top:
         outer, holes = facades.outline(level)
         if outer is not None:

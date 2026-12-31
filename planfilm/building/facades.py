@@ -372,7 +372,7 @@ def glaze(plan):
     the reader. Low and high windows were drawn or typed so and stay. So does a window with
     furniture against it, and one in a kitchen or bathroom."""
     spec = character((plan or {}).get("look"))
-    if not spec or spec.get("glass") != "tall":
+    if not spec or spec.get("glass") != "tall" or plan["look"].get("windows"):
         return plan
     floors = []
     # A pergola, and the roof of a veranda under the eaves, meet the wall: the glass ends below.
@@ -586,7 +586,8 @@ def _around(rings, centre):
 
 
 def plan_roofs(level, spec, above=None):
-    """Roofs over one storey: ``[(role, Roof)]`` with role ``main`` or ``lower``.
+    """Roofs over one storey: ``[(role, Roof)]`` with role ``main`` or ``lower``. (The gable on
+    the front, role ``front``, comes from ``villa.House.crown``.)
 
     ``above`` is the next storey up, or None for the top storey. Heights are
     relative to the storey's own floor.

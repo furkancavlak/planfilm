@@ -340,7 +340,7 @@ def _turf_blades(model, rng, bounds, path_x, path_width, path_end, pond, blade_s
         y = rng.uniform(front + 0.07, path_end - 0.04)
         if abs(x - path_x) < path_width / 2 + 0.02:
             continue
-        if pond and pond[0] < x < pond[1] and 0.83 < y - front < 4.11 or not _on_plot(model, x, y, 0.02):
+        if pond and pond[0] < x < pond[1] and pond[2] < y < pond[3] or not _on_plot(model, x, y, 0.02):
             continue
         height = rng.uniform(0.016, 0.042) * max(1.0, cover * cover)
         for i in range(4):
@@ -452,13 +452,14 @@ def _approach(model, planting, rng, site, path_start):
     pond = None
     if site.pool is not None:
         right, center_y, pond_width, depth = site.pool
-        pond = (right - pond_width - 0.03, right + 0.03)
+        pond = (right - pond_width - 0.03, right + 0.03, center_y - depth / 2 - 0.03, center_y + depth / 2 + 0.03)
+        end = center_y + depth / 2
         _pool(model, right - pond_width / 2, center_y, pond_width, depth)
         for k in range(36):
             x = right - pond_width * rng.uniform(0.03, 1.05)
             grass.append((x, front + rng.uniform(-0.09, 0.67)))
             if x < right - pond_width * 0.67 or x > right - 0.82:
-                grass.append((x, front + rng.uniform(4.28, 4.82)))
+                grass.append((x, end + rng.uniform(0.2, 0.74)))
         for k in range(10):
             planting.shrub(
                 right - rng.uniform(0.3, pond_width),
@@ -466,7 +467,7 @@ def _approach(model, planting, rng, site, path_start):
                 rng.uniform(0.23, 0.62),
                 "estate_sage" if k % 4 else "estate_shrub",
             )
-        blooms.extend(((right - pond_width * 0.81, front + 4.38), (right - 0.61, front + 4.42)))
+        blooms.extend(((right - pond_width * 0.81, end + 0.3), (right - 0.61, end + 0.34)))
         for i in range(4):
             _bollard(model, path_x - path_width / 2 - 0.24, path_start + 0.73 + 1.83 * i)
     for side in (-1, 1):
@@ -477,7 +478,7 @@ def _approach(model, planting, rng, site, path_start):
         # Sweeping beds of varying depth leave the approach itself unobstructed.
         for i in range(13):
             y = front + 0.3 + i * 0.57 + rng.uniform(-0.11, 0.11)
-            if side < 0 and pond is not None and i < 8:
+            if side < 0 and pond is not None and (i < 8 or y < pond[3] + 0.3):
                 continue
             count = 2 + round(1.5 * math.sin(0.8 * i))
             for j in range(count):
@@ -637,7 +638,7 @@ def exterior(model, levels, entrance, *, blade_scale=1.0, pool=False):
 
     The pool is built only when the plan asks for one (explore_site.wants_pool)."""
     yard = model.plan.get("yard") if model.film else None
-    site = explore_site.forecourt(levels, entrance, pool and not yard)
+    site = explore_site.forecourt(levels, entrance, pool and not yard, explore_site.ahead(model.plan))
     if site is None:
         return
     rooms = [room["rect"] for room in levels[0]["rooms"]]
