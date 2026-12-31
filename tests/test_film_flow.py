@@ -18,7 +18,7 @@ from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
-from planfilm.building import facades, staging
+from planfilm.building import facades, opened, staging
 from planfilm.materials import looks, surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
