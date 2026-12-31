@@ -338,15 +338,17 @@ def opal(mat):
 
 
 def fixture_glow(disc, globe, on):
-    """Give the visible fixtures a warm glow while their area sources light the room."""
+    """Give the visible fixtures a warm glow while their area sources light the room.
+
+    ``on`` is true, false or a share between them."""
     for mat in (disc, globe):
         if hasattr(mat, "cycles"):
             mat.cycles.emission_sampling = "NONE"
-    disc.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 5 if on else 0
+    disc.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 5 * on
     globe_strength = globe.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
     falloff = globe_strength.links[0].from_node
-    falloff.inputs["To Min"].default_value = 4.5 if on else 0
-    falloff.inputs["To Max"].default_value = 0.5 if on else 0
+    falloff.inputs["To Min"].default_value = 4.5 * on
+    falloff.inputs["To Max"].default_value = 0.5 * on
 
 
 def glazing(mat):

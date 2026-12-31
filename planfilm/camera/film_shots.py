@@ -21,6 +21,7 @@ LAWN = -0.43
 ASPECT = 9 / 16
 # Frames of the plan, the front, the closing, a detail and the stair.
 PLAN, FRONT, CLOSING, DETAIL, STAIR = 96, 96, 144, 72, 72
+EVENING = 192  # the closing in which the sun goes down (lighting/nightfall.py)
 # Frames of the building beats. The first one of a staged build is close to the first courses.
 BEATS, CLASSIC = (72, 72, 72, 96, 96), (0, 96, 72, 84, 96)
 ROOMS = 5
@@ -736,6 +737,7 @@ def generated(plan):
     seen = {(s.floor, s.room) for s in rooms}
     detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
     climb = stair(plan, STAIR, slot(STAIR))
+    closing = EVENING if film_style.nightfall(plan) else CLOSING
     fixed = sum(c.frames for c in cuts) + sum(s.frames for s in finished if s) + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
     if rooms:
         frames = int(max(84, min(132, round((TOTAL * edit.FPS - fixed) / len(rooms) / 12) * 12)))
@@ -754,14 +756,14 @@ def generated(plan):
         rooms.insert(sum(s.floor <= climb.floor for s in rooms), climb)
     finished += rooms
     ending = near and _outside(
-        site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
+        site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
         _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
     )
     finished.append(
         ending or
-        _outside(site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
+        _outside(site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
                  _around((5, 8, 11), 28, 0.72, 34, side), "pull", pull, 0.24)
-        or edit._exterior(site, 0, CLOSING, "Bahçeden genel görünüm", "corner", slot(CLOSING))
+        or edit._exterior(site, 0, closing, "Bahçeden genel görünüm", "corner", slot(closing))
     )
     cuts += [s for s in finished if s is not None]
     return [s._replace(number=i) for i, s in enumerate(edit._fit(cuts), 1)]

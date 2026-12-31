@@ -135,7 +135,13 @@ def _clay(model):
     n.set(n.bsdf.inputs["Base Color"], n.mix(chalk, tone, rgb("d9c7ae")))
 
 
-def _palette(model, lit, calm=False):
+def lamps(model):
+    """(lit all through, lit in the closing view only) of the film's time of day."""
+    lit = model.look.get("light") in ("dusk", "night")
+    return lit, not lit and getattr(model, "nightfall", False)
+
+
+def _palette(model, lit, calm=False, later=False):
     _travertine(model)
     _mosaic(model, 1.3 if calm else 3.2)
     _water(model, 0.1 if calm else 0.35)
@@ -155,13 +161,14 @@ def _palette(model, lit, calm=False):
     n = _plain(model, "garden bulb", "ffd9a0", 0.3)
     n.set(n.bsdf.inputs["Emission Color"], rgb("ffb45e"))
     n.bsdf.inputs["Emission Strength"].default_value = 14.0 if lit else 1.6
-    if lit:
+    if lit or later:
         # Each bulb knows its place on the cable; "Burning" is how many of them are on.
         burning, own = n.new("Value"), n.new("Attribute")
         burning.name, burning.outputs[0].default_value = "Burning", ALL
         own.attribute_name = "bulb"
         share = n.math("SUBTRACT", burning.outputs[0], own.outputs["Fac"], True)
-        n.set(n.bsdf.inputs["Emission Strength"], n.math("MULTIPLY", share, 14.0))
+        glow = n.math("MULTIPLY", share, 12.4 if later else 14.0)
+        n.set(n.bsdf.inputs["Emission Strength"], n.math("ADD", glow, 1.6) if later else glow)
     # The lamps below light the garden; the glass only looks lit.
     if hasattr(model.materials["garden bulb"], "cycles"):
         model.materials["garden bulb"].cycles.emission_sampling = "NONE"
@@ -179,7 +186,7 @@ def _at(x, y, z=0.0, turn=0.0):
 class Builder:
     def __init__(self, model, yard):
         self.model, self.yard, self.mats = model, yard, model.materials
-        self.lit = model.look.get("light") in ("dusk", "night")
+        self.lit = any(lamps(model))
         self.made = []
         self.top, self.water = yard.get("top", ground.PAVED), yard.get("water", ground.WATER)
 
@@ -646,8 +653,8 @@ def dig(yard, obj):
 
 def build(model, yard):
     """Everything of the planned garden; returns the objects."""
-    lit = model.look.get("light") in ("dusk", "night")
-    _palette(model, lit, yard.get("style") == "villa")
+    lit, later = lamps(model)
+    _palette(model, lit, yard.get("style") == "villa", later)
     if yard.get("style") == "villa":
         from . import blend_villa_yard
 

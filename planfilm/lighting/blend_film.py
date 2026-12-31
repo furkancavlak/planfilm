@@ -15,7 +15,7 @@ from mathutils import Vector
 
 from planfilm.shared.blend import curves
 
-from . import settings, sun_path
+from . import nightfall, settings, sun_path
 
 SKY = "daylight/afternoon.hdr"
 # Horizontal position of the brightest cloud in that sky, in degrees of the picture.
@@ -52,6 +52,7 @@ class Film:
         self.panels = None
         self.added = None
         self.way = None  # exposures outside and inside, of the view through the front door
+        self.night = None  # a blend_nightfall.Nightfall when the film ends in the evening
 
 
 def _direction(bearing, elevation):
@@ -126,6 +127,13 @@ def sky(scene, light, side=1):
     scene.world = world
 
 
+def _aim(lamp, towards, power, color, angle):
+    lamp.rotation_euler = (-towards).to_track_quat("-Z", "Y").to_euler()
+    lamp.data.energy = power
+    lamp.data.color = color
+    lamp.data.angle = math.radians(angle)
+
+
 def sun(scene, film, bearing, elevation, power, color, angle):
     """One sun. Trees that would shade the house keep their leaves but lose the shadow."""
     towards = _direction(bearing or 0, elevation)
@@ -139,10 +147,7 @@ def sun(scene, film, bearing, elevation, power, color, angle):
                 lamp = obj
         elif obj.name.startswith("Sun filter"):
             obj.visible_shadow = False
-    lamp.rotation_euler = (-towards).to_track_quat("-Z", "Y").to_euler()
-    lamp.data.energy = 0 if bearing is None else power
-    lamp.data.color = color
-    lamp.data.angle = math.radians(angle)
+    _aim(lamp, towards, 0 if bearing is None else power, color, angle)
     left, back, right, front = film.box
     points = [
         Vector((x, -y, z))
@@ -330,6 +335,7 @@ def _light(scene, film, setup, light, yaw):
         eye, lens = scene.camera.location, scene.camera.data.lens
         side = settings.sun_side(film.plan["floors"][0], (eye.x, -eye.y), yaw, lens, light, side)
         bearing = light["bearing"] if side > 0 else 360 - light["bearing"]
+        film.sunny = side
     sky(scene, light, side)
     sun(
         scene, film, bearing if light["power"] else None, elevation, light["power"],
@@ -372,6 +378,39 @@ def _enter(scene, film, setup, i):
         view.white_balance_tint = 10 - 2 * used
 
 
+def _fall(scene, film, setup, i):
+    """The closing view in which the evening comes, measured by day and in the dark."""
+    night, view = film.night, scene.view_settings
+
+    def light(k):
+        now = nightfall.light(film.plan, k)
+        sky(scene, now, film.sunny)
+        bearing = now["bearing"] if film.sunny > 0 else 360 - now["bearing"]
+        _aim(scene.objects["Afternoon"], _direction(bearing, now["elevation"]), now["power"], now["color"], 0.8)
+        night.show(k, now["lamps"])
+        scene.cycles.film_exposure = now["exposure"]
+        return now
+
+    if film.number != setup.number:
+        film.number = None
+        _clear_keys(scene, "cycles.film_exposure")
+        film.show(scene, setup, 0)
+        _light(scene, film, setup, nightfall.light(film.plan, 0), -math.degrees(scene.camera.rotation_euler.z))
+        night.begin(film)
+        film.lit = None  # the lamps are the evening's now
+        stops = []
+        for k in (0, setup.frames - 1):
+            film.show(scene, setup, k)
+            light(k)
+            stops.append(_meter(scene, None, False, [])[1])
+        night.stops = stops
+        film.number = setup.number
+        print(f"PlanFilm: akşam pozlaması {stops[0]:.2f} → {stops[1]:.2f}", flush=True)
+    film.show(scene, setup, i)
+    light(i)
+    view.exposure = nightfall.exposure(*night.stops, i)
+
+
 def place(scene, film, setup, i):
     """Show and light local frame ``i`` of a setup.
 
@@ -382,12 +421,17 @@ def place(scene, film, setup, i):
     if setup.subject == "entry":
         _enter(scene, film, setup, i)
         return
+    if film.night and setup.number == film.night.setup.number:
+        _fall(scene, film, setup, i)
+        return
     room = setup.room is not None and not setup.outside
     light = settings.scene_light(film.plan, room)
     if film.number != setup.number:
         film.number = None
         middle = setup.frames // 2
         film.show(scene, setup, middle)
+        if film.night:
+            film.night.show(None)
         _clear_keys(scene, "cycles.film_exposure")
         scene.cycles.film_exposure = light["exposure"]
         panels = _light(scene, film, setup, light, -math.degrees(scene.camera.rotation_euler.z))

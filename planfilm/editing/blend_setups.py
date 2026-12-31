@@ -25,6 +25,7 @@ from planfilm.building.blend import blend_opened
 from planfilm.camera import blend as camera
 from planfilm.camera import edit, film_shots
 from planfilm.landscape import horizon
+from planfilm.lighting import nightfall
 from planfilm.shared.blend import curves
 
 from .blend_static import static_room
@@ -113,10 +114,11 @@ def _start(scene, setup, base):
         return target
 
 
-def _show(yard, closing=None, lids=None):
+def _show(yard, closing=None, lids=None, night=False):
     """Camera and garden of a frame. ``lids`` are the roof and the upper storeys, which one
     shot takes off the house. What lies on the water moves in the garden views only, and
-    in the closing view of an evening the bulbs come on one after another."""
+    in the closing view of an evening the bulbs come on one after another. With ``night`` the
+    evening comes only in that view, and the bulbs are off until then."""
     from planfilm.landscape.blend import blend_yard
 
     def show(scene, setup, i):
@@ -129,7 +131,10 @@ def _show(yard, closing=None, lids=None):
         door = scene.objects.get("Entry | hinge")
         if door:
             door.rotation_euler.z = -0.5 * math.pi * edit.door_open(setup, i) if setup.subject == "entry" else 0.0
-        blend_yard.light(*((i / 24, setup.frames // 2 / 24) if last else ()))
+        if night:
+            blend_yard.light(max(0, i - nightfall.BULBS) / 24 if last else 0, 10)
+        else:
+            blend_yard.light(*((i / 24, setup.frames // 2 / 24) if last else ()))
     return show
 
 
@@ -197,7 +202,7 @@ def _still(scene, path):
     bpy.ops.render.render(write_still=True)
 
 
-def configure(scene, args, plan=None, cuts=()):
+def configure(scene, args, plan=None, cuts=(), model=None, entry=None):
     global FILM
     FILM = None
     if film_style.enabled(plan):
@@ -205,8 +210,11 @@ def configure(scene, args, plan=None, cuts=()):
 
         camera.clear_view(scene, plan, cuts)
         lids = blend_opened.Lids(scene, plan) if any(s.subject == "opened" for s in cuts) else None
-        show = _show(plan.get("yard"), cuts[-1].number if cuts else None, lids)
+        dusk = nightfall.shot(plan, cuts)
+        show = _show(plan.get("yard"), cuts[-1].number if cuts else None, lids, bool(dusk))
         FILM = lighting.Film(scene, plan, show, film_shots.side_of(plan, cuts))
+        if dusk:
+            FILM.night = lighting.Nightfall(scene, model, plan, dusk, entry)
     r = scene.render
     r.fps = 24
     r.resolution_x = args.width // 2 * 2

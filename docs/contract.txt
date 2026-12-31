@@ -124,8 +124,8 @@ treat the lamp as a tall plant. The film grows its own lawn, long grass and fiel
 broadleaved trees, cypresses, spruces and garden bushes are grown (landscape/tree_form.py) inside the crown
 sizes of environments.CROWNS, which the cameras use; palms keep their usual form. Light
 (planfilm/lighting/settings.py): scene_light(plan, inside) is the common light, then the difference of the
-garden (environment), then of the time of day (look.light). Each setup is lit and measured once, at its
-middle frame. Outside: one sun on the side from which the film sees the house (left of the front, or right
+garden (environment), then of the time of day (look.light). Each setup but the closing one of a day (below) is lit and
+measured once, at its middle frame. Outside: one sun on the side from which the film sees the house (left of the front, or right
 when the garden shows better from there), and trees that would shade the house or the front garden keep
 their leaves and lose their shadow. In a room: a sun that enters through one of that room's outside windows,
 in the direction whose light lands best in the middle frame between the walls and the furniture
@@ -134,7 +134,12 @@ a room by day the large ceiling panels are off, unless it has no outside window,
 with the window panels) give the share of those panels it needs to reach its target brightness within
 +2.8 stops (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is
 burnt. At dusk and at night the pack's pendants, floor lamps and table lamps are lit (lighting/lamps.py) and
-the large ceiling panels of a room with a lit lamp or downlight are off. A floor built without
+the large ceiling panels of a room with a lit lamp or downlight are off. When look.light is day (also when
+absent) or golden, and the plan has no edit list of its own (film_style.nightfall), the closing view lasts 192
+frames instead of 144 and goes from day to evening (lighting/nightfall.py): the sun sinks and goes out, the
+sky turns blue, the rooms are lit one after another, then the lamps and the string of bulbs in the garden.
+Every frame has its own light there, and the exposure moves between two measured pictures, the first and the
+last frame. All other views stay in daylight and those lamps are off in them. A floor built without
 window panels gets its own for its rooms. Rooms carry their exposure in the render (cycles.film_exposure), outside views in the view. Views tilted less than 14 degrees keep a level camera and shift the lens, so verticals stay vertical.
 The sky is materials/daylight/afternoon.hdr when installed, otherwise a gradient, in the colours of that
 light. After rendering, the grading section finishes the PNG frames of each new setup once (done.json gains

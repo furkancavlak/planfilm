@@ -148,18 +148,21 @@ def sky(scene, bg, sun):
     scene.view_settings.exposure = 0.43
 
 
-def grade_haze(scene, gain, tint):
-    """Match the trees' distant scattering to the preset's exterior light."""
+def hazes(scene):
+    """(strength, colour) sockets of the light scattered in front of the distant trees."""
     # A still uses the window landscape; a tour plants the same trees as its forest reveal.
     root = scene.objects.get("Window landscape") or scene.objects.get("Forest reveal")
-    if root is None:
-        return
-    materials = {obj.active_material for obj in root.children if obj.active_material}
-    for mat in materials:
+    out = []
+    for mat in {obj.active_material for obj in root.children if obj.active_material} if root else ():
         shader = mat.node_tree.nodes.get("Principled BSDF")
         strength = shader.inputs["Emission Strength"]
         if strength.is_linked:
-            haze = strength.links[0].from_node
-            haze.inputs["To Max"].default_value *= gain
-            color = shader.inputs["Emission Color"]
-            color.default_value = (*[value * channel for value, channel in zip(color.default_value, tint)], 1)
+            out.append((strength.links[0].from_node.inputs["To Max"], shader.inputs["Emission Color"]))
+    return out
+
+
+def grade_haze(scene, gain, tint):
+    """Match the trees' distant scattering to the preset's exterior light."""
+    for strength, color in hazes(scene):
+        strength.default_value *= gain
+        color.default_value = (*[value * channel for value, channel in zip(color.default_value, tint)], 1)

@@ -69,15 +69,20 @@ sunlight, room exposure, colour, music, and opening and closing titles from the 
 same film treatment applies across facades, settings, furniture and times of day, including
 one- and two-storey homes and plans with angled walls.
 
+A film in daylight or golden light ends in the evening: in the last view the sun goes down,
+the rooms light up one after another and the garden lamps come on. Films set in the morning, at
+dusk or at night keep one light throughout, and so does a film with a custom shot list.
+
 The built-in titles inside the film stay in Turkish when you switch Studio to English.
 To set the closing title when the film ends on an exterior shot, change the top-level
 `name` in the plan JSON. In a custom shot list, `edit.setups[].title` sets the shot label
 in the timeline.
 
-Version 2 offers one look in Studio, **Stone House**. It brings together stone
-walls, a tiled roof, a garden and Mediterranean furniture. Older plans keep their saved
+Studio offers two ready-made looks. **Stone House** brings together stone walls, a tiled
+roof, a garden and Mediterranean furniture. **Luxury villa** has wide eaves, a stone and
+timber facade, large windows and a garden with a pool. Older plans keep their saved
 facade, furniture and garden choices, which Studio lists when you open the plan. You can
-switch them to the stone house look. To make the older, simple film without the added
+switch them to either look. To make the older, simple film without the added
 titles, lighting treatment and music, add `--film sade` to the `tour --edit` command.
 
 In **Garden**, choose what goes in front of the house. If the full furnishing pack
