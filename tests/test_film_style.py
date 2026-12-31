@@ -45,7 +45,7 @@ class Style(unittest.TestCase):
         agents.validate(styled)
 
     def test_unknown_or_empty_style_is_refused(self):
-        for value in ("villa", None, 3, ["tasev"]):
+        for value in ("saray", None, 3, ["tasev"]):
             with self.assertRaises(ValueError):
                 agents.validate({**AVLU, "film": value})
 

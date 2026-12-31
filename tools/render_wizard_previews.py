@@ -15,6 +15,9 @@ Groups (file names under web/catalog/preview/):
     env-<facade|base>-<environment> the same exterior in every environment      (5 x 10)
     env-<facade|base>-<env>-pool    the same garden with the reflecting pool     (5 x 10)
 
+The two film-<id> pictures of the ready-made looks are frames of the closing view of an edited
+film (invented houses, 864 px); this script does not draw them.
+
 "base" means the answer "Değiştirme": the example as it is. light-base is room-base-base
 and pack-base is the existing model-<style> card, so neither is rendered twice.
 Renders run one after another (one Blender at a time). manifest.json records every

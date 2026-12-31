@@ -21,7 +21,7 @@ const qualities=labels({draft:'flow.draft',final:'flow.high',cinema:'flow.cinema
 // Sizes of the edited film (film_style.SIZES), smallest first.
 const sizes=labels({'360p':'flow.360p.draft','720p':'flow.720p','1080p':'flow.1080p','4k':
   'flow.4k'})
-// Only the stone house is offered for now. The other facades, sets, gardens and lights keep
+// Only the ready-made looks are offered for now. The other facades, sets, gardens and lights keep
 // their questions and code: true shows them again. A saved plan that uses one keeps it.
 const ownStyles=false
 const prompts=[
@@ -39,6 +39,8 @@ let fileStraightened=false,matchedAgentNotice=false
 let wiz=1
 // The ready-made film offered for the open plan (null: not asked, or an older Studio) and the pack.
 let filmOffer=null,filmPack=null,filmOn=''
+// The offer of one ready-made film; an older Studio has only the one.
+const filmOf=id=>filmOffer?.offers?.[id]?{...filmOffer.offers[id],offers:filmOffer.offers}:filmOffer
 let setupState=null,setupStarting=false,setupPolling=false,setupError=''
 // The stage gallery that belongs to each question; the plan otherwise.
 const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'plan',8:'plan'}
@@ -668,22 +670,24 @@ async function filmLoad(){
 const filmMinutes=n=>n<60?tn('flow.about.minutes',Math.max(5,Math.round(n/5)*5)):
   tn('flow.about.hours',Math.round(n/30)/2)
 function filmPaint(){
-  const box=$('filmStyle'),card=filmOffer&&catalog.film?.[filmOffer.style]
-  box.hidden=!card
-  if(!card)return
+  const box=$('filmStyle')
+  const ready=filmOffer?Object.keys(filmOffer.offers||{[filmOffer.style]:1}).filter(id=>catalog.film?.[id]):[]
+  box.hidden=!ready.length
+  if(!ready.length)return
+  const cards=ready.map(id=>[id,catalog.film[id].label,catalog.film[id].detail,t('flow.ready')])
   const kept=filmOffer.kept||[]
   const options=ownStyles?
-    [[filmOffer.style,card.label,card.detail,t('flow.ready')],['',t('flow.choose.manually'),
+    [...cards,['',t('flow.choose.manually'),
       t('flow.choose.the.furniture.facade'),null]]:
-    [[filmOffer.style,card.label,card.detail,t('flow.ready')],...kept.length&&
-      base.film!==filmOffer.style?
+    [...cards,...kept.length&&!catalog.film[base.film]?
       [['',t('flow.current.plan.look'),t('flow.keep.the.plan.as'),t('flow.saved')]]:[]]
   box.replaceChildren(...options.map(([id,label,detail,badge])=>{
     const on=filmOn===id
     const b=button('',()=>!locked&&!on&&run(async()=>{
       filmOn=id
+      filmOffer=filmOf(id)
       wiz=1
-      await scene.film(id)
+      await scene.film(id,filmOffer)
       filmPaint()
       wizGo(1,false)
     }),on)
@@ -691,6 +695,12 @@ function filmPaint(){
     b.setAttribute('aria-pressed',String(on))
     const head=node('strong',label)
     if(badge)head.append(node('em',badge))
+    const photo=id&&catalog.previews?.includes('film-'+id)?node('img',''):null
+    if(photo){
+      photo.src='/catalog/preview/film-'+id+'.webp'
+      photo.alt=''
+      b.append(photo)
+    }
     b.append(head,node('span',detail))
     return b
   }))

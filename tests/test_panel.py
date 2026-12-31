@@ -122,6 +122,24 @@ class StoneHouse(Own):
         self.assertTrue(brief.film_offer(self.plan)["garden"])
         self.assertTrue(brief.film_offer({**self.plan, "site": {"garden": False}})["garden"])
 
+    def test_every_ready_made_look_has_an_offer(self):
+        offer = brief.film_offer(self.plan)
+        self.assertEqual(list(offer["offers"]), list(film_style.PRESETS))
+        self.assertEqual({k: v for k, v in offer.items() if k != "offers"}, offer["offers"]["tasev"])
+        self.assertEqual(offer["offers"]["villa"]["choices"]["look"]["facade"], "villa")
+        for one in offer["offers"].values():
+            validate({**self.plan, **one["choices"]})
+
+    def test_a_plan_with_the_villa_opens_on_it_and_may_change_to_the_stone_house(self):
+        plan = film_style.apply(self.plan, "villa")
+        offer = brief.film_offer(plan)
+        self.assertEqual((offer["style"], offer["kept"], offer["own"]), ("villa", [], None))
+        self.assertEqual(offer["offers"]["tasev"]["choices"]["look"]["facade"], "ege")
+        rows = brief.kept({**plan, "environment": "koru"})
+        self.assertEqual([k["key"] for k in rows], ["environment"])
+        # Changing to the other look leaves no "current look" beside the two.
+        self.assertIsNone(brief.film_offer({**plan, "environment": "koru"})["own"])
+
     def test_a_saved_plan_keeps_its_choices_when_sent_as_the_page_sends_them(self):
         saved = {**self.plan, "look": {"facade": "bodrum"}, "pack": "klasik", "environment": "koru"}
         sent = {"kind": "edit", "quality": "720p", **{k: saved[k] for k in ("look", "pack", "environment")}}

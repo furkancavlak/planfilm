@@ -25,6 +25,10 @@ CHOICES = {
         "Taş ev",
         "Hazır seçim: taş duvar, kiremit çatı, havuzlu bahçe ve sıcak renkli Akdeniz mobilyaları.",
     ),
+    "villa": (
+        "Lüks villa",
+        "Hazır seçim: geniş saçaklar, taş ve ahşap cephe, büyük camlar, havuzlu bahçe ve sıcak iç mekân.",
+    ),
     PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }
 # What a ready-made choice sets on the plan. Existing room and furniture data is untouched.
@@ -37,7 +41,15 @@ PRESETS = {
         # A set that furnishes whole rooms, used when it and all its models are on this computer.
         "full": "tasev",
     },
+    "villa": {
+        "look": {"floor": "oak", "walls": "white", "light": "day", "facade": "villa"},
+        "opening": "staged",
+        "pack": "iskandinav",
+        "full": "tasev",
+    },
 }
+# The ready-made choice of a plan that names none.
+USUAL = "tasev"
 # The garden's parts as the owner switches them; "pool" is site.pool, the others site.without.
 GARDEN = {
     "pool": ("Havuz", ("pool", "float")),
@@ -143,7 +155,13 @@ def dress(plan):
     return out
 
 
-def apply(plan, style="tasev"):
+def ready(plan):
+    """The ready-made choice a plan carries, or None."""
+    style = (plan or {}).get(KEY)
+    return style if isinstance(style, str) and style in PRESETS else None
+
+
+def apply(plan, style=USUAL):
     """A copy of the plan with a ready-made choice. The plan itself is not changed."""
     clean(style)
     out = {**plan, KEY: style}
