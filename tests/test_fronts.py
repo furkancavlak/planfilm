@@ -5,7 +5,9 @@ import random
 import re
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from planfilm import film_style
 from planfilm.agents.contract import validate
 from planfilm.building import facades, fronts, parts, villa
 from planfilm.materials import looks
@@ -98,6 +100,13 @@ class Solid(unittest.TestCase):
 
 
 class Glass(unittest.TestCase):
+    def test_the_saved_plan_keeps_its_windows(self):
+        plan = film_style.apply(AVLU, "japon")
+        drawn = [f["openings"] for f in AVLU["floors"]]
+        with patch.object(film_style.packs, "full", return_value=None):  # no set for whole rooms here
+            self.assertEqual([f["openings"] for f in film_style.settled(plan)["floors"]], drawn)
+            self.assertNotEqual([f["openings"] for f in film_style.dress(plan)["floors"]], drawn)
+
     def test_only_a_facade_that_asks_for_it_gets_tall_glass(self):
         before = copy.deepcopy(AVLU)
         for name in ("modern", "ege", "villa"):

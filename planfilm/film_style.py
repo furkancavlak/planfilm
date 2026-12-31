@@ -161,7 +161,7 @@ def settled(plan):
     """The plan to check and to save: ``dress`` without the pieces of a set that lays whole
     rooms. Those exist only in the film; the saved plan keeps the owner's furniture."""
     out = complete(plan)
-    return out if enabled(plan) and packs.full(out) else dress(plan)
+    return out if not enabled(plan) or packs.full(out) else _grouped(out)
 
 
 @packs.model_reads()
@@ -185,11 +185,15 @@ def dress(plan):
         ]
         garden = yard.lay(out, records) if out.get("environment", "avlu") in YARDS else None
         return {**out, "yard": garden} if garden else out
+    return facades.glaze(_grouped(out))
+
+
+def _grouped(out):
     # Seating groups get the rug and the armchair a finished room has.
     full = [styling.fill(level) for level in out.get("floors") or []]
     if any(a is not b for a, b in zip(full, out.get("floors") or [])):
         out["floors"] = full
-    return facades.glaze(out)
+    return out
 
 
 def ready(plan):
