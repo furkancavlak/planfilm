@@ -137,6 +137,7 @@ PART_NAMES = {
 COLOURS = {
     "wall_colour": "Duvar rengi", "roof_colour": "Çatı rengi", "frame_colour": "Doğrama rengi",
     "door_colour": "Kapı rengi", "shutter_colour": "Kepenk rengi", "feature_colour": "Vurgu rengi",
+    "front_colour": "Sütun ve direk rengi",
 }
 
 # part: the colour shown beside it, where that is not ``<part>_colour``.

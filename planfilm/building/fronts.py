@@ -157,14 +157,14 @@ def _arcade(house):
 
 def _veranda(house):
     face, a, b, depth, piers = house.run
-    timber, wide = house.kit["timber"], RUNS["veranda"][1]
+    timber, wide = house.kit["posts"] or house.kit["timber"], RUNS["veranda"][1]
     high = house.floors[0]["height"]
     wall = high - (0.42 if len(house.floors) == 1 else 0.06)  # the roof at the wall, under the eaves
     eave = wall - 0.2
     if eave - 0.22 < HEAD or wall - 0.139 < _heads(house, 0, face, a, b):
         return []
     y0, y1 = face.at, face.at + face.out * (depth + 0.3)
-    out = [("slope", "fx_seam_metal", a - 0.25, y0, b + 0.25, y1, wall, eave - 0.02, 0.04)]
+    out = [("slope", house.kit["lean"], a - 0.25, y0, b + 0.25, y1, wall, eave - 0.02, 0.04)]
     out.append(face.box(timber, a, b, depth - wide, depth, eave - 0.22, eave - 0.05))
     out.append(face.box(timber, a, b, 0.0, 0.07, wall - 0.14, wall - 0.06))
     out += [face.box(timber, x - wide / 2, x + wide / 2, depth - wide, depth, -0.05, eave - 0.22) for x in piers]
@@ -184,7 +184,7 @@ def _veranda(house):
 
 def _pergola(house):
     face, a, b, depth, piers = house.run
-    timber, wide = house.kit["timber"], RUNS["pergola"][1]
+    timber, wide = house.kit["posts"] or house.kit["timber"], RUNS["pergola"][1]
     z = min(house.floors[0]["height"] - 0.3, 2.75)
     if z - 0.2 < max(HEAD, _heads(house, 0, face, a, b) - 0.1):
         return []
@@ -216,7 +216,7 @@ def porch(house):
 
 def _columns(house):
     face, a, b, under, top = house.porch
-    masonry, r = house.kit["masonry"], 0.17
+    masonry, r = house.kit["order"] or house.kit["masonry"], 0.17
     out = [face.box(masonry, a, b, 0.0, PORCH, under, top - 0.1),
            face.box(masonry, a - 0.06, b + 0.06, 0.0, PORCH + 0.06, top - 0.1, top - 0.04),
            face.box(masonry, a - 0.12, b + 0.12, 0.0, PORCH + 0.12, top - 0.04, top)]
@@ -316,7 +316,7 @@ def _corner(house, i, x, y, dx, dy):
 
 def trims(house, i):
     """String courses, the cornice under the roof and the corner stones of a classic house."""
-    stone, out = house.kit["masonry"], []
+    stone, out = house.kit["order"] or house.kit["masonry"], []
     high, last = house.floors[i]["height"], i == len(house.floors) - 1
     for face in house.faces[i]:
         reach = [0.0, 0.0]

@@ -82,6 +82,16 @@ class Answer(unittest.TestCase):
 
 
 class Edges(unittest.TestCase):
+    def test_columns_and_posts_take_their_own_colour(self):
+        def kit(facade, **parts):
+            return facades.character(looks.clean({"facade": facade, "parts": parts}))["kit"]
+
+        self.assertIsNone(kit("konak", wall_colour="d9736c")["order"])
+        self.assertEqual(kit("konak", wall_colour="d9736c", front_colour="f4f2ec")["order"], "fx_render@f4f2ec")
+        porch = kit("ciftlik", front_colour="f7f7f4", roof_colour="b9bdc1")
+        self.assertEqual((porch["posts"], porch["lean"]), ("fx_white_frame@f7f7f4", "fx_seam_metal@b9bdc1"))
+        self.assertEqual(kit("ciftlik", cover="clay", roof_colour="b06a4a")["lean"], "fx_seam_metal")
+
     def test_a_black_house_has_no_white_roof_edge(self):
         edge = lambda colour: facades.character(  # noqa: E731
             looks.clean({"facade": "ciftlik", "parts": {"wall_colour": colour}}))["fascia"]
