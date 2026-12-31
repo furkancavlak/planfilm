@@ -78,8 +78,8 @@ class VillaYard(unittest.TestCase):
             tiles = villa_yard.tiles(floor)
             self.assertAlmostEqual(sum((c - a) * (d - b) for a, b, c, d in tiles), area(floor), delta=0.05)
             for a, b, c, d in tiles:
-                self.assertLessEqual(c - a, villa.SLAB_SIZE[0] + 0.001)
-                self.assertLessEqual(d - b, villa.SLAB_SIZE[1] + 0.001)
+                self.assertLessEqual(c - a, villa.SLAB[0] + 0.001)
+                self.assertLessEqual(d - b, villa.SLAB[1] + 0.001)
 
     def test_open_edges_look_away_from_house_floor_and_water(self):
         for seed in range(12):

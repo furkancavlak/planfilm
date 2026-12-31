@@ -96,6 +96,9 @@ def everything(house):
         base += level["height"]
 
 
+KIT = [facades.CHARACTERS["villa"]["kit"][part] for part in ("white", "timber", "dark", "slabs")]
+
+
 class Parts(unittest.TestCase):
     def test_only_the_villa_has_them(self):
         for name in (None, "modern", "ege", "bodrum", "iskandinav"):
@@ -111,8 +114,8 @@ class Parts(unittest.TestCase):
         self.assertAlmostEqual(face.at, 11 + T / 2)
         self.assertEqual({k for k, *_ in house.stone}, {0, 1})
         self.assertIsNotNone(house._canopy())
-        for i, wanted in enumerate(({villa.WHITE, villa.TIMBER, villa.DARK, villa.SLABS, "light", "fx_gravel"},
-                                    {villa.WHITE, villa.TIMBER, villa.DARK, villa.SLABS, "light", "glass"})):
+        for i, wanted in enumerate(({*KIT, "light", "fx_gravel"},
+                                    {*KIT, "light", "glass"})):
             self.assertEqual({m for k, m, _ in everything(house) if k == i}, wanted)
 
     def test_a_single_storey_has_eaves_on_every_side(self):
@@ -231,7 +234,7 @@ class Garden(unittest.TestCase):
 class Colours(unittest.TestCase):
     def test_the_materials_are_known(self):
         source = (Path(villa.__file__).parents[1] / "materials/blend_cladding.py").read_text(encoding="utf-8")
-        for name in (villa.WHITE, villa.TIMBER, villa.DARK, villa.SLABS, facades.CHARACTERS["villa"]["door_colour"]):
+        for name in (*KIT, facades.CHARACTERS["villa"]["door_colour"]):
             self.assertIn(f'"{name}"', source)
 
 

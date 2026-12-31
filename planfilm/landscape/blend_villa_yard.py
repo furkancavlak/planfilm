@@ -15,12 +15,22 @@ THICK = 0.05  # of the slabs
 BACK = 0.04  # the wall under them stands back this far
 
 
-def _palette(model, lit):
-    n = blend_yard._travertine(model, "terrace stone", ("cfc3ad", "d8cdb9", "cabda6", "ddd3c1", "c6b9a1"), 0.18)
+TONES = ("cfc3ad", "d8cdb9", "cabda6", "ddd3c1", "c6b9a1")
+
+
+def tones(colour):
+    """Five slabs around a colour of the terrace, as different from it as ``TONES`` are from their first."""
+    own, first = bytes.fromhex(colour), bytes.fromhex(TONES[0])
+    return tuple(bytes(min(255, round(a * b / c)) for a, b, c in zip(own, bytes.fromhex(t), first)).hex() for t in TONES)
+
+
+def _palette(model, lit, colour=None, pots=None):
+    n = blend_yard._travertine(model, "terrace stone", tones(colour) if colour else TONES, 0.18)
     n.bsdf.inputs["Roughness"].default_value = 0.55
     blend_yard._plain(model, "terrace base", "b8ad99", 0.8, relief=(12, 0.2, 0.003))
     blend_yard._plain(model, "pool wall", "2f2d2a", 0.3, relief=(26, 0.25, 0.003))
     blend_yard._plain(model, "villa planter", "3a3733", 0.55, relief=(60, 0.12, 0.001))
+    blend_yard._plain(model, "villa pot", pots or "3a3733", 0.7 if pots else 0.55, relief=(60, 0.12, 0.001))
     blend_yard._plain(model, "hedge shade", "1d2a14", 1.0)
     n = blend_yard._plain(model, "terrace light", "fff1dc", 0.4)
     n.set(n.bsdf.inputs["Emission Color"], blend_yard.rgb("ffc27a"))
@@ -32,7 +42,7 @@ class Builder(blend_yard.Builder):
 
     def __init__(self, model, yard):
         super().__init__(model, yard)
-        _palette(model, self.lit)
+        _palette(model, self.lit, yard.get("stone"), yard.get("pots"))
         self.leaves = []
 
     # ----------------------------------------------------------------- floor and water
@@ -106,9 +116,9 @@ class Builder(blend_yard.Builder):
     def planter(self, x, y, z, when, seed):
         """A dark square pot with a clipped ball."""
         half, high, pot = villa_yard.PLANTER[0] / 2 - 0.02, 0.52, Shape()
-        pot.box(-half, half, -half, half, 0, high - 0.03, self.mats["villa planter"])
+        pot.box(-half, half, -half, half, 0, high - 0.03, self.mats["villa pot"])
         for a, b, c, e in ((-half, half, -half, -half + 0.03), (-half, half, half - 0.03, half), (-half, -half + 0.03, -half + 0.03, half - 0.03), (half - 0.03, half, -half + 0.03, half - 0.03)):
-            pot.box(a, b, c, e, high - 0.03, high, self.mats["villa planter"])
+            pot.box(a, b, c, e, high - 0.03, high, self.mats["villa pot"])
         pot.box(-half + 0.03, half - 0.03, -half + 0.03, half - 0.03, high - 0.03, high - 0.02, self.mats["garden soil"])
         radius = 0.33
         self.put(pot, "Planter", when, blend_yard._at(x, y, z))

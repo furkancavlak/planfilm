@@ -330,9 +330,12 @@ class Pack(unittest.TestCase):
         )
         used = {}
         for facade, choices in facades.CHARACTERS.items():
-            for value in choices.values():
-                if value in scans:
-                    used.setdefault(scans[value][0], set()).add(facade)
+            kit = choices.get("kit") or {}
+            behind = ["fx_dark_cladding"] if kit.get("slats") else []  # the boards behind the slats
+            for value in [*choices.values(), *kit.values(), *behind]:
+                name = value.split("@")[0] if isinstance(value, str) else None
+                if name in scans:
+                    used.setdefault(scans[name][0], set()).add(facade)
         records = surfaces.defaults()
         self.assertEqual({name: set(record["facades"]) for name, record in records.items()}, used)
         listed = {f["path"] for f in film_pack.listing()["files"]}
@@ -464,7 +467,7 @@ class Pack(unittest.TestCase):
 
 
 class Board(unittest.TestCase):
-    def test_twelve_frames_cover_every_facade_and_pack(self):
+    def test_seventeen_frames_cover_every_facade_and_pack(self):
         import sys
 
         sys.path.insert(0, str(ROOT / "tools"))
@@ -472,7 +475,7 @@ class Board(unittest.TestCase):
         from planfilm.building import facades
 
         rows = quality_board.cases()
-        self.assertEqual(len({r[0] for r in rows}), 12)
+        self.assertEqual(len({r[0] for r in rows}), 17)
         self.assertEqual({r[2] for r in rows}, set(facades.CHARACTERS))
         self.assertEqual({r[3] for r in rows}, set(packs.shipped()) - {"tasev"})
         for _, _, facade, pack, garden, subject in rows:

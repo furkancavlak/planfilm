@@ -21,6 +21,11 @@ FINISH = {
     "iskandinav": ("fx_render", "fx_concrete", "fx_pale_timber"),
     "modern": ("fx_render", "fx_concrete", "fx_anthracite"),
     "villa": ("fx_render", "fx_travertine", "fx_teak"),
+    "tasvilla": ("fx_laid_stone", "fx_limestone", "fx_old_oak"),
+    "japon": ("fx_basalt", "fx_concrete", "fx_teak"),
+    "ciftlik": ("fx_laid_stone", "fx_limestone", "fx_teak"),
+    "beton": ("fx_cast_concrete", "fx_concrete", "fx_teak"),
+    "konak": ("fx_ashlar", "fx_limestone", "fx_dark_metal"),
 }
 
 

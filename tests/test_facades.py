@@ -1,4 +1,4 @@
-"""look.facade: the four exterior characters, their roofs and the wiring. No Blender needed."""
+"""look.facade: the exterior characters, their roofs and the wiring. No Blender needed."""
 
 import copy
 import json
@@ -33,11 +33,14 @@ def two_storey():
 
 
 class LookTests(unittest.TestCase):
-    def test_five_characters_with_turkish_labels(self):
-        self.assertEqual(set(looks.FACADES), {"modern", "ege", "bodrum", "iskandinav", "villa"})
+    def test_ten_characters_with_turkish_labels(self):
+        self.assertEqual(set(looks.FACADES), {"modern", "ege", "bodrum", "iskandinav", "villa",
+                                              "tasvilla", "japon", "ciftlik", "beton", "konak"})
         labels = {k: v["label"] for k, v in looks.catalog()["facade"].items()}
         self.assertEqual(labels, {"modern": "Modern", "ege": "Ege taş ev", "bodrum": "Bodrum",
-                                  "iskandinav": "İskandinav", "villa": "Lüks villa"})
+                                  "iskandinav": "İskandinav", "villa": "Lüks villa", "tasvilla": "Taş villa",
+                                  "japon": "Japon esintili villa", "ciftlik": "Modern çiftlik evi",
+                                  "beton": "Beton villa", "konak": "Klasik konak"})
         for value in looks.catalog()["facade"].values():
             self.assertTrue(value["detail"].strip())
         self.assertEqual(set(facades.CHARACTERS), set(looks.FACADES))
@@ -60,7 +63,8 @@ class LookTests(unittest.TestCase):
     def test_terrace_railings_and_piers_follow_the_character(self):
         rails = {k: sp["balustrade"] for k, sp in facades.CHARACTERS.items()}
         self.assertEqual(rails, {"modern": "glass", "ege": "iron", "bodrum": "solid", "iskandinav": "slats",
-                                 "villa": "glass"})
+                                 "villa": "glass", "tasvilla": "solid", "japon": "slats", "ciftlik": "slats",
+                                 "beton": "glass", "konak": "iron"})
         self.assertTrue(all(sp["pier"] in ("frame", "wall") for sp in facades.CHARACTERS.values()))
         self.assertGreater(facades.CHARACTERS["bodrum"].get("soft", 0), 0.02)
         self.assertNotIn("soft", facades.CHARACTERS["modern"])
@@ -77,9 +81,9 @@ class LookTests(unittest.TestCase):
             blend_cladding = None
         names = set()
         for sp in facades.CHARACTERS.values():
-            for key, value in sp.items():
+            for value in [*sp.values(), *(sp.get("kit") or {}).values()]:
                 if isinstance(value, str) and value.startswith("fx_"):
-                    names.add(value)
+                    names.add(value.split("@")[0])
         self.assertTrue(names)
         if blend_cladding:
             self.assertTrue(names <= set(blend_cladding.RECIPES))

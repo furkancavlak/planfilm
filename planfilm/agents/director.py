@@ -160,7 +160,7 @@ def _settings(out, direction, applied, dropped, changes):
                 before = look.get(key)
                 if before == value:
                     continue
-                out["look"] = dict(look, **{key: value})
+                out["look"] = looks.merge(look, {key: value})
             _record(
                 applied, changes, f"{_SETTINGS[key]}: {_label(key, value)}",
                 dict(type=field, key=key, before=before, after=value),
@@ -675,8 +675,8 @@ _PACK_RULE = (
 )
 _FACADE_RULE = (
     "look.facade isteğe bağlı dış cephe ve çatı karakteridir (catalogues.look.facade): "
-    "modern, ege, bodrum, iskandinav veya villa. Tarif evin dışını, yöresini, duvar ya da çatı "
-    "malzemesini anlatıyorsa (ör. taş ev, kiremit çatı, beyaz badana, ahşap kaplama, lüks villa) ona "
+    "modern, ege, bodrum, iskandinav, villa, tasvilla, japon, ciftlik, beton veya konak. Tarif evin dışını, yöresini, duvar ya da çatı "
+    "malzemesini anlatıyorsa (ör. taş ev, kiremit çatı, beyaz badana, ahşap kaplama, lüks villa, kemer, veranda, brüt beton, sütun) ona "
     "uyanı seç; tarif dış görünüş hakkında bir şey söylemiyorsa facade yazma. "
 )
 _EDITS = {

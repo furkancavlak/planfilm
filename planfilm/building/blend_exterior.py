@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import blend_laying, facades, footprint, laying, roofs, villa
+from . import blend_laying, facades, footprint, fronts, laying, parts, roofs, villa
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -111,6 +111,84 @@ def tube(a, b, r, segments=8, start=0.0):
     faces = [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
     faces += [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
     return pts, faces
+
+
+def _profile(b, part):
+    """Masonry with the outline of ``part``, straight through from front to back."""
+    _, mat, along, v0, v1, outline = part
+    if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(outline, [*outline[1:], outline[0]])) < 0:
+        outline = outline[::-1]
+    n = len(outline)
+    points = [(u, -v, z) if along == "x" else (v, -u, z) for v in (v1, v0) for u, z in outline]
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1)),
+             *((i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n))]
+    b.poly(mat, points, faces if along == "x" else [f[::-1] for f in faces])
+
+
+def _column(b, part):
+    """A round column: a square foot, a slightly swelling shaft and a square capital."""
+    _, mat, x, y, z0, z1, r = part
+    high, n = z1 - z0, 28 if r > 0.1 else 12
+    foot, cap = min(1.2 * r, 0.12 * high), min(1.1 * r, 0.12 * high)
+    outline = [(1.22, foot * 0.4), (1.27, foot * 0.7), (1.08, foot)]
+    outline += [(1.0 - 0.14 * (k / 6) ** 1.8, foot + (high - foot - cap) * k / 6) for k in range(7)]
+    outline += [(0.98, high - cap), (0.88, high - cap * 0.8), (1.2, high - cap * 0.4)]
+    if r <= 0.1:  # a turned baluster is thickest low down
+        body = high - foot - cap
+        outline = [(1.0, foot), (0.62, foot + 0.08 * body), (1.35, foot + 0.32 * body), (0.6, foot + 0.72 * body), (1.0, high - cap)]
+    points = [(x + r * w * math.cos(2 * math.pi * k / n), -y + r * w * math.sin(2 * math.pi * k / n), z0 + z)
+              for w, z in outline for k in range(n)]
+    faces = [(j * n + k, j * n + (k + 1) % n, (j + 1) * n + (k + 1) % n, (j + 1) * n + k)
+             for j in range(len(outline) - 1) for k in range(n)]
+    faces += [tuple(range(n - 1, -1, -1)), tuple(range((len(outline) - 1) * n, len(outline) * n))]
+    b.poly(mat, points, faces)
+    wide = 2.7 * r
+    b.box(mat, IDENTITY, x, -y, z0, wide, wide, outline[0][1])
+    b.box(mat, IDENTITY, x, -y, z0 + outline[-1][1], wide, wide, high - outline[-1][1])
+
+
+def _slope(b, part):
+    _, mat, x0, y0, x1, y1, z0, z1, thick = part
+    n = max(1, round((x1 - x0) / 0.46)) if mat == "fx_seam_metal" else 1
+    corners = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)]
+    points = [(x, -y, z - d) for d in (0, thick) for x, y, z in corners]
+    faces = [(3, 2, 1, 0), (4, 5, 6, 7), *((i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4))]
+    b.poly("fx_sheet_metal" if n > 1 else mat, points, faces)
+    for k in range(n + 1):  # the standing seams
+        x = x0 + 0.01 + (x1 - x0 - 0.02) * k / n
+        points = [(x + s, -y, z + h) for h in (0, 0.03) for s, y, z in
+                  ((-0.008, y0, z0), (0.008, y0, z0), (0.008, y1, z1), (-0.008, y1, z1))]
+        b.poly("fx_dark_metal", points, faces)
+
+
+def _pediment(b, part, cover):
+    """A gable whose face stands back in its frame, under a thin roof."""
+    _, mat, x0, x1, y0, y1, z, rise = part
+    m = (x0 + x1) / 2
+
+    def prism(mat, half, low, high, near, far):
+        points = [(m + x, -y, h) for y in (near, far) for x, h in ((-half, low), (half, low), (0, high))]
+        b.poly(mat, points, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
+
+    half = (x1 - x0) / 2
+    prism(mat, half - 0.16, z, z + rise - 0.11, y0, y1 - 0.12)
+    for side in (-1, 1):
+        for name, lift, thick, over in ((mat, 0.0, 0.11, 0.0), (cover, 0.055, 0.05, 0.05)):
+            a, c = (m + side * (half + over), z + lift - over * rise / half), (m, z + rise + lift)
+            points = [(x, -y, h - d) for y in (y0, y1 + over) for d in (thick, 0) for x, h in (a, c)]
+            faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+            b.poly(name, points, faces if side < 0 else [f[::-1] for f in faces])
+
+
+def _shape(b, part, cover="fx_dark_metal"):
+    """Add a box or a shape of ``fronts.py`` to the batch."""
+    if fronts.is_box(part):
+        mat, x0, y0, z0, x1, y1, z1 = part
+        b.box(mat, IDENTITY, (x0 + x1) / 2, -(y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0)
+    elif part[0] == "pediment":
+        _pediment(b, part, cover)
+    else:
+        {"profile": _profile, "column": _column, "slope": _slope}[part[0]](b, part)
 
 
 # ---------------------------------------------------------------- outside faces
@@ -407,9 +485,9 @@ def _eave_edges(roof):
 
 
 def _caps(batch, roof, sp):
-    if sp.get("roof_pieces") == "tiles":
+    if sp.get("roof_pieces") in ("tiles", "slates"):
         return  # the ridge has tiles of its own
-    clay = sp["cover"] == "fx_clay_tile"
+    clay = parts.plain(sp["cover"]) == "fx_clay_tile"
     for i, j in list(roof.ridges) + list(roof.hips):
         a, b = Vector(roof.vertices[i]), Vector(roof.vertices[j])
         if (b - a).length < 0.2:
@@ -475,7 +553,14 @@ def _chimney(batch, roof, sp, outer, slab_top):
             x, y = sum(xs) / len(xs), sum(ys) / len(ys)
         top = roof.ridge_z + 0.2
         bottom = slab_top + 0.01
-    if kind == "stone":
+    if kind == "plain":
+        h = top + 0.7 - bottom
+        batch.box(sp["wall"], IDENTITY, x, y, bottom, 0.62, 0.9, h)
+        batch.box(sp["surround"], IDENTITY, x, y, bottom + h, 0.76, 1.04, 0.1)
+        for dy in (-0.22, 0.22):
+            pts, faces = tube((x, y + dy, bottom + h + 0.1), (x, y + dy, bottom + h + 0.38), 0.09, 12)
+            batch.poly("fx_clay_cap", pts, faces)
+    elif kind == "stone":
         h = top + 0.75 - bottom
         batch.box("fx_stone", IDENTITY, x, y, bottom, 0.68, 0.68, h)
         batch.box("fx_limestone", IDENTITY, x, y, bottom + h, 0.82, 0.82, 0.08)
@@ -502,10 +587,10 @@ def _villa(model, level):
     return house, number or 0
 
 
-def _boxes(model, parts, name, tag=False):
+def _boxes(model, boxes, name, tag=False):
     batch = Batch()
-    for mat, x0, y0, z0, x1, y1, z1 in parts:
-        batch.box(mat, IDENTITY, (x0 + x1) / 2, -(y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0)
+    for box in boxes:
+        _shape(batch, box)
     return batch.emit(model, name, tag=tag)
 
 
@@ -604,8 +689,8 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
             made.append(_roof_mesh(model, r, {"deck"}, name + " deck", f["deck"]))
     else:
         laid = {
-            "tiles": blend_laying.tiled_roof, "sheets": blend_laying.sheet_roof,
-        }.get(sp.get("roof_pieces"), lambda *_: [])(model, r, name)
+            "tiles": blend_laying.tiled_roof, "slates": blend_laying.slate_roof, "sheets": blend_laying.sheet_roof,
+        }.get(sp.get("roof_pieces"), lambda *_: [])(model, r, name, sp["cover"].partition("@")[2])
         for obj in laid + blend_laying.roof_timbers(model, r, name, sp["soffit"]):
             obj[ROOF_TAG] = 1
             made.append(obj)
@@ -978,16 +1063,18 @@ def dress(model, level, entry=None):
         _pergola(tall, best_glass[0], best_glass[1], best_glass[2], level)
     house, number = _villa(model, level)
     if house:
-        for mat, x0, y0, z0, x1, y1, z1 in house.front_parts(number):
-            tall.box(mat, IDENTITY, (x0 + x1) / 2, -(y0 + y1) / 2, z0, x1 - x0, y1 - y0, z1 - z0)
+        for part in [*house.front_parts(number), *house.shapes(number)]:
+            _shape(tall, part)
     bevel = {"fx_whitewash": 0.035}
+    if parts.plain(sp["wall"]) == "fx_whitewash":
+        bevel[sp["wall"]] = 0.035
     made = b.emit(model, "Facade", bevel=bevel) + tall.emit(model, "Facade tall", bevel=bevel)
     if sp.get("wall_pieces") == "stones":
         walls = outside(level)
         if walls:
             low = -0.1 if is_ground(model, level) else 0.0
             top = level["height"] + (facades.SLAB if _is_top(model, level) else 0.0)
-            made.append(blend_laying.stone_facing(model, walls, low, top, "Facade stones"))
+            made.append(blend_laying.stone_facing(model, walls, low, top, "Facade stones", sp["wall"].partition("@")[2]))
     return made
 
 

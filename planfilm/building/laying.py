@@ -54,6 +54,61 @@ def tiles(slope, walled=False):
     return out
 
 
+def _cut(polygon, axis, at, keep):
+    """The part of ``polygon`` on one side of a line: ``keep`` 1 for above ``at``, -1 for below."""
+    out = []
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        p, q = (a[axis] - at) * keep, (b[axis] - at) * keep
+        if p >= 0:
+            out.append(a)
+        if (p > 0 > q) or (p < 0 < q):
+            t = p / (p - q)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def _tidy(polygon):
+    """``polygon`` without points on a straight line and without the hairlines a cut leaves."""
+    i = 0
+    while len(polygon) > 2 and i < len(polygon):
+        a, b, c = polygon[i - 1], polygon[i], polygon[(i + 1) % len(polygon)]
+        if abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 1e-7:
+            polygon, i = polygon[:i] + polygon[i + 1:], 0
+        else:
+            i += 1
+    return polygon
+
+
+def slates(slope):
+    """[(u, v, outline)] of flat slates in half bond; ``u`` is the middle, ``v`` the lower end.
+
+    ``outline`` is None for a whole slate, else its shape round (u, v): it is cut where two
+    slopes meet, as a roofer cuts it."""
+    lo, hi, top = _reach(slope)
+    # The first course hangs a little over the eave.
+    shape = []
+    for a, b in zip(slope, slope[1:] + slope[:1]):
+        shape.append(a)
+        if a[1] < 0.01 and b[1] < 0.01:
+            shape += [(a[0], -0.03), (b[0], -0.03)]
+    out, half = [], (TILE_WIDTH - 0.005) / 2
+    for row in range(int((top + 0.03) / TILE_ROW) + 1):
+        v = row * TILE_ROW - 0.03
+        first = lo - (TILE_WIDTH / 2 if row % 2 else 0.0)
+        band = _cut(_cut(shape, 1, v, 1), 1, v + TILE_LENGTH, -1)
+        if len(band) < 3:
+            continue
+        for k in range(int((hi - first) / TILE_WIDTH) + 2):
+            u = first + k * TILE_WIDTH
+            piece = _tidy(_cut(_cut(band, 0, u - half, 1), 0, u + half, -1))
+            area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(piece, piece[1:] + piece[:1]))) / 2
+            if area < 0.0004:
+                continue
+            whole = area > 2 * half * TILE_LENGTH - 0.0001
+            out.append((u, v, None if whole else [(p - u, q - v) for p, q in piece]))
+    return out
+
+
 def timbers(slope):
     """Rafters ``[(u, length)]`` and battens ``[(v, from u, to u)]`` under the tiles."""
     lo, hi, top = _reach(slope)
