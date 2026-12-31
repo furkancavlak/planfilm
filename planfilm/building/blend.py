@@ -8,6 +8,7 @@ from . import (
     blend_flight,
     blend_laying,
     blend_masonry,
+    blend_opened,
     blend_stairs,
 )
 
@@ -19,5 +20,6 @@ __all__ = [
     "blend_flight",
     "blend_laying",
     "blend_masonry",
+    "blend_opened",
     "blend_stairs",
 ]

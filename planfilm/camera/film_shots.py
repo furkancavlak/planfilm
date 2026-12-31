@@ -11,7 +11,7 @@ woods that would cover the house in one of these shots are left out of the film
 import math
 
 from planfilm import film_style
-from planfilm.building import staging
+from planfilm.building import opened, staging
 from planfilm.landscape import environments, explore_site, plot, site_layout
 from planfilm.landscape import yard as yards
 
@@ -712,6 +712,10 @@ def generated(plan):
 
     finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", slot(FRONT))]
     finished += garden(plan, slot(GARDEN_SHOT))
+    long = opened.frames(len(plan["floors"]))
+    if long:
+        finished.append(_outside(site, 0, "Evin içi yukarıdan", "opened", long, slot(long),
+                                 _around((50, 44, 56), 28, 0.92, 24, side), "slide", slide * 1.4))
     avoid, rooms = None, []
     for floor, index in chosen_rooms(plan):
         s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
