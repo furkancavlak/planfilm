@@ -98,6 +98,12 @@ def enabled(plan):
     return clean((plan or {}).get(KEY)) != PLAIN
 
 
+def nightfall(plan):
+    """Whether the last view of the program's own shot list goes from day to evening."""
+    time = ((plan or {}).get("look") or {}).get("light") or "day"
+    return enabled(plan) and not plan.get("edit") and time in ("day", "golden")
+
+
 def complete(plan):
     """The plan with a value for every film choice its owner left open."""
     if not enabled(plan):

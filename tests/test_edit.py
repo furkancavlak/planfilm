@@ -42,9 +42,10 @@ class DefaultListTests(unittest.TestCase):
     def test_count_and_length_fit_a_one_storey_house(self):
         self.assertTrue(10 <= len(self.cuts) <= 14, len(self.cuts))
         seconds = sum(s.frames for s in self.cuts) / edit.FPS
-        self.assertTrue(40 <= seconds <= 54, seconds)  # with the way in through the front door
-        for s in self.cuts:
+        self.assertTrue(40 <= seconds <= 56, seconds)  # with the way in and the evening at the end
+        for s in self.cuts[:-1]:
             self.assertTrue(3 * 24 <= s.frames <= 6 * 24, (s.number, s.frames))
+        self.assertEqual(self.cuts[-1].frames, 8 * 24)  # day turns into evening
         self.assertEqual([s.number for s in self.cuts], list(range(1, len(self.cuts) + 1)))
 
     def test_order_plan_build_finished_and_closing_exterior(self):

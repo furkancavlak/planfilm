@@ -410,8 +410,11 @@ def main():
     model.film = args.edit and film_style.enabled(plan)
     if model.film:
         from planfilm.camera import film_shots
+        from planfilm.lighting import nightfall
 
         model.front_tree = film_shots.tree_place(plan, cuts)
+        # Lamps of the garden and the neighbours are built, dark, for the closing view.
+        model.nightfall = bool(nightfall.shot(plan, cuts))
     model.tour = True
     preset = model.look.get("light")
     if preset and args.dusk:
@@ -485,7 +488,7 @@ def main():
         key(scene.cycles, "samples", args.samples, showcase.PLAN_END + 1)
     if args.edit:
         # Setups with a different budget mute the opening keys before placing the camera.
-        editing.setups.configure(scene, args, plan, cuts)
+        editing.setups.configure(scene, args, plan, cuts, model, entry)
         if args.frames:
             numbers = [int(n) for n in args.frames.split(",")]
             editing.setups.frames(scene, cuts, numbers, args.out, base, args.seed)

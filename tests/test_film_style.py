@@ -256,7 +256,7 @@ class RoomSetup(unittest.TestCase):
         for name, size in sizes.items():
             self.scene.objects[name] = obj(data=obj(size=size, animation_data_clear=Mock()))
         self.film = obj(
-            plan={"floors": [house([(0, 3, 1.5)])]}, side=1, number=None, lit=None, panels={}, added=set(),
+            plan={"floors": [house([(0, 3, 1.5)])]}, side=1, number=None, lit=None, night=None, panels={}, added=set(),
             lamps=dict.fromkeys(sizes, 10.0), show=Mock(),
         )
         self.window = self.scene.objects["Window sky"].data

@@ -4,6 +4,7 @@ Other sections use this package for the settings and ``planfilm.lighting.blend``
 Blender; the remaining files belong to the section alone.
 """
 
+from . import nightfall
 from .settings import (
     GARDENS,
     METER,
@@ -25,6 +26,7 @@ __all__ = [
     "box",
     "indoors",
     "meter",
+    "nightfall",
     "outer_windows",
     "room_balance",
     "room_sun",

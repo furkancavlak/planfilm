@@ -29,7 +29,7 @@ def _shade(mat, fade, emission):
         bsdf = blend_packs.glow(mat, True, tint=lamps.WARM)
         if bsdf:
             strength = tree.nodes.new("ShaderNodeMath")
-            strength.operation = "MULTIPLY"
+            strength.name, strength.operation = "Lamp glow", "MULTIPLY"
             strength.inputs[1].default_value = emission
             link(mask.outputs[0], strength.inputs[0])
             link(strength.outputs[0], bsdf.inputs["Emission Strength"])

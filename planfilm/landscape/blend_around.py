@@ -81,6 +81,9 @@ def _house(model, house, lanes, away):
     glass = _plain(model, "Neighbour | glass", "1b2226", 0.04)
     evening = (getattr(model, "look", None) or {}).get("light") in ("dusk", "night")
     lamp = _plain(model, "Neighbour | lit room", "6b5a45", 0.6, 1.4) if evening else None
+    # Rooms that are lit in the closing view only look like the other windows until then.
+    later = _plain(model, "Neighbour | lit room", "1b2226", 0.04, 1.4) if not evening and getattr(model, "nightfall", False) else None
+    home = random.Random(house["number"] + 1)
     cloth = _plain(model, "Neighbour | curtain", "d9d2c4", 0.9)
     plinth, iron = _plain(model, "Neighbour | plinth", "9a9284", 0.9), _plain(model, "Neighbour | iron", "26282a", 0.45)
     wood = model.materials[blend_cladding.ensure(model, WOOD[house["number"] % len(WOOD)])]
@@ -114,7 +117,7 @@ def _house(model, house, lanes, away):
                 shape.box(u, v, -DEEP - 0.04, -DEEP + 0.02, low, up, wood, matrix)
                 shape.box(u - 0.15, v + 0.15, 0, 0.9, foot, low - 0.02, plinth, matrix)
                 continue
-            flat(lamp if lamp and own.random() < 0.4 else glass, matrix, (u, -DEEP, low), (v, -DEEP, low), (v, -DEEP, up), (u, -DEEP, up))
+            flat(lamp if lamp and own.random() < 0.4 else later if later and home.random() < 0.4 else glass, matrix, (u, -DEEP, low), (v, -DEEP, low), (v, -DEEP, up), (u, -DEEP, up))
             if near:
                 c, middle = 0.06, (u + v) / 2
                 bars = [(u, u + c, low, up), (v - c, v, low, up), (u, v, low, low + c), (u, v, up - c, up)]
