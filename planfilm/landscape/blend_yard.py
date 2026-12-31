@@ -39,18 +39,19 @@ def _plain(model, name, colour, rough=0.6, metal=0.0, relief=None):
     return n
 
 
-def _travertine(model):
-    n = _plain(model, "travertine", "d3c6ab", 0.72)
+def _travertine(model, name="travertine", tones=("cbbd9f", "d9ceb6", "c4b594", "e0d7c4", "b9a988"), worn=0.4):
+    n = _plain(model, name, "d3c6ab", 0.72)
     one = n.new("ObjectInfo").outputs["Random"]
-    tone = n.ramp(one, [(0, "cbbd9f"), (0.25, "d9ceb6"), (0.5, "c4b594"), (0.75, "e0d7c4"), (1, "b9a988")])
+    tone = n.ramp(one, [(i / 4, tone) for i, tone in enumerate(tones)])
     where = n.vec("ADD", n.new("NewGeometry").outputs["Position"], n.vec("MULTIPLY", n.comb(one, one, one), (13.0, 7.0, 0.0)))
     band = n.noise(n.vec("MULTIPLY", where, (1.0, 2.6, 1.0)), 3.2, 8, 0.68, 0.6)
     pits = n.smooth(0.62, 0.7, n.noise(where, 38, 4, 0.6))
     tone = n.scale_color(tone, n.remap(band, 0.3, 0.72, 0.78, 1.12))
-    n.set(n.bsdf.inputs["Base Color"], n.mix(n.math("MULTIPLY", pits, 0.4), tone, rgb("8d7e62")))
+    n.set(n.bsdf.inputs["Base Color"], n.mix(n.math("MULTIPLY", pits, worn), tone, rgb("8d7e62")))
     bump = n.new("Bump", Strength=0.35, Distance=0.006)
     n.set(bump.inputs["Height"], n.math("SUBTRACT", band, n.math("MULTIPLY", pits, 0.6)))
     n.set(n.bsdf.inputs["Normal"], bump.outputs[0])
+    return n
 
 
 def _clock(n):
@@ -60,8 +61,8 @@ def _clock(n):
     return node.outputs[0]
 
 
-def _mosaic(model):
-    """Small glass tiles under moving light."""
+def _mosaic(model, play=3.2):
+    """Small glass tiles under moving light; ``play`` is how strong that light is."""
     n = _plain(model, "pool tile", "5fb7c4", 0.25)
     u, v = facade_coords(n)
     u, v = n.math("MULTIPLY", u, 20), n.math("MULTIPLY", v, 20)
@@ -78,11 +79,11 @@ def _mosaic(model):
         cells.voronoi_dimensions, cells.feature = "4D", "SMOOTH_F1"
         n.set(cells.inputs["Vector"], n.vec("ADD", n.vec("MULTIPLY", place, (1, 1, 0.6)), n.comb(bend, bend)))
         n.set(cells.inputs["W"], n.math("MULTIPLY", now, speed))
-        light = n.math("ADD", light, n.math("MULTIPLY", n.math("POWER", cells.outputs["Distance"], 3.2), 3.2))
+        light = n.math("ADD", light, n.math("MULTIPLY", n.math("POWER", cells.outputs["Distance"], 3.2), play))
     n.set(n.bsdf.inputs["Base Color"], n.scale_color(tone, n.math("MINIMUM", light, 1.9)))
 
 
-def _water(model):
+def _water(model, strength=0.35):
     n = _plain(model, "pool water", "9fdbe3", 0.02)
     out = n.tree.nodes["Material Output"].inputs["Surface"]
     place, now, waves = n.new("NewGeometry").outputs["Position"], _clock(n), 0.0
@@ -92,7 +93,7 @@ def _water(model):
         n.set(ripple.inputs["Vector"], place)
         n.set(ripple.inputs["W"], n.math("MULTIPLY", now, speed))
         waves = n.math("ADD", waves, n.math("MULTIPLY", ripple.outputs["Fac"], share))
-    bump = n.new("Bump", Strength=0.35, Distance=0.06)
+    bump = n.new("Bump", Strength=strength, Distance=0.06)
     n.set(bump.inputs["Height"], waves)
     under, shine, edge = n.new("BsdfRefraction", IOR=1.33, Roughness=0.0), n.new("BsdfGlossy", Roughness=0.015), n.new("Fresnel", IOR=1.33)
     n.set(under.inputs["Color"], (0.78, 0.95, 0.97))
@@ -134,10 +135,10 @@ def _clay(model):
     n.set(n.bsdf.inputs["Base Color"], n.mix(chalk, tone, rgb("d9c7ae")))
 
 
-def _palette(model, lit):
+def _palette(model, lit, calm=False):
     _travertine(model)
-    _mosaic(model)
-    _water(model)
+    _mosaic(model, 1.3 if calm else 3.2)
+    _water(model, 0.1 if calm else 0.35)
     _canvas(model)
     _clay(model)
     _grain(model, "pergola wood", ("6f5237", "987450", "b99870"))
@@ -180,6 +181,7 @@ class Builder:
         self.model, self.yard, self.mats = model, yard, model.materials
         self.lit = model.look.get("light") in ("dusk", "night")
         self.made = []
+        self.top, self.water = yard.get("top", ground.PAVED), yard.get("water", ground.WATER)
 
     def note(self, obj, when, how="drop", fall=0.6):
         if obj:
@@ -289,7 +291,7 @@ class Builder:
             return
         x, y, w, d = self.yard["pool"]
         shell, tile = Shape(), self.mats["pool tile"]
-        a, b, top = (x, x + w), (-y - d, -y), ground.GROUND + 0.01
+        a, b, top = (x, x + w), (-y - d, -y), self.water - 0.006 if "water" in self.yard else ground.GROUND + 0.01
         points = [(u, v, z) for z in (DEEP, top) for u, v in ((a[0], b[0]), (a[1], b[0]), (a[1], b[1]), (a[0], b[1]))]
         shell.add(points, [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], tile, smooth=False)
         for i in range(3):
@@ -297,7 +299,7 @@ class Builder:
         self.put(shell, "Garden pool", 0.0, how="show")
         water = Shape()
         water.add([(a[0], b[0], 0), (a[1], b[0], 0), (a[1], b[1], 0), (a[0], b[1], 0)], [(0, 1, 2, 3)], self.mats["pool water"])
-        self.put(water, "Garden water", 0.28, Matrix.Translation((0, 0, ground.WATER)), "fill")
+        self.put(water, "Garden water", 0.28, Matrix.Translation((0, 0, self.water)), "fill")
         lid = Shape()
         lid.add([(a[0], b[0], 0), (a[1], b[0], 0), (a[1], b[1], 0), (a[0], b[1], 0)], [(0, 1, 2, 3)], self.mats["estate_lawn"])
         obj = self.put(lid, "Garden lid", 0.0, Matrix.Translation((0, 0, ground.GROUND)), "dig")
@@ -346,7 +348,7 @@ class Builder:
         pole = Shape()
         pole.lathe([(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.25, 0.07), (0.05, 0.08), (0.05, 0.22), (0.0, 0.22)], self.mats["travertine"])
         pole.tube([(0, 0, 0.05), (0, 0, high + 0.13)], 0.022, teak, 14)
-        self.put(pole, "Parasol pole", 0.55, _at(x, y, ground.PAVED), fall=0.9)
+        self.put(pole, "Parasol pole", 0.55, _at(x, y, self.top), fall=0.9)
         ribs, fine, rings = 8, 6, 9
         around, apex, hem = ribs * fine, high + 0.08, high - 0.42
         points, faces = [], []
@@ -366,7 +368,7 @@ class Builder:
             c, s = math.cos(math.tau * i / ribs), math.sin(math.tau * i / ribs)
             cloth.tube([(0.02 * c, 0.02 * s, apex - 0.03), (reach * 0.985 * c, reach * 0.985 * s, hem - 0.012)], 0.008, teak, 6)
             cloth.tube([(0.03 * c, 0.03 * s, high - 0.75), (reach * 0.52 * c, reach * 0.52 * s, apex - (apex - hem) * 0.52 ** 1.25 - 0.02)], 0.007, teak, 6)
-        self.put(cloth, "Parasol", 0.62, _at(x, y, ground.PAVED, turn), "open")
+        self.put(cloth, "Parasol", 0.62, _at(x, y, self.top, turn), "open")
 
     def table(self, x, y, long, deep, seats):
         teak, h = self.mats["garden teak"], 0.75
@@ -380,7 +382,7 @@ class Builder:
                 shape.box(-0.04, 0.04, -0.045, 0.045, -0.46, 0.46, teak, Matrix.Translation((u, 0, 0.36)) @ Matrix.Rotation(q * math.radians(40), 4, "X"))
         shape.box(-long * 0.33, long * 0.33, -0.03, 0.03, 0.32, 0.4, teak)
         shape.box(-long / 2 + 0.2, long / 2 - 0.2, -0.17, 0.17, h, h + 0.004, self.mats["garden runner"])
-        base = _at(x, y, ground.PAVED)
+        base = _at(x, y, self.top)
         self.put(shape, "Garden table", 0.6, base, bevel=0.004)
         rng, china, glass = random.Random(8), Shape(), Shape()
         for u, s in seats:
@@ -392,7 +394,7 @@ class Builder:
         if seats:
             self.put(china, "Garden plates", 0.75, base, fall=0.3)
             self.put(glass, "Garden glasses", 0.76, base, fall=0.3)
-        top = ground.PAVED + h + 0.004
+        top = self.top + h + 0.004
         for kind, dx, dy, turn, scale in (("bowl", 0.3 * long / 2, 0, 40, 0.94), ("garden_bottle", -0.34 * long / 2, 0.06, 20, 1.0), ("garden_lantern", -0.02, -0.02, 12, 0.62)):
             self.model_piece(kind, x + dx, y + dy, top, turn, scale, 0.77)
 
@@ -430,7 +432,9 @@ class Builder:
                 self.put(shape, "Garden jar", when, _at(x, y, ground.PAVED))
             elif kind == "garden_palm":
                 self.note(blend_planting.palm(self.model, self.model.group, x, y, ground.GROUND - 0.03, item["tall"], 11 + index), 0.3 + rng.uniform(0, 0.1), "grow")
-            elif item.get("model"):
+            elif not item.get("model"):
+                self.extra(item, x, y, when, index)
+            else:
                 z = item["z"]
                 if "on" in item:
                     z = lift.get(item["on"], z)
@@ -446,8 +450,11 @@ class Builder:
                 if obj and mouth and self.lit:
                     self.fire(obj.matrix_world.copy(), Vector(mouth), when)
 
-    def fire(self, base, mouth, when):
-        """Three sheets of moving flame in the mouth of an oven."""
+    def extra(self, item, x, y, when, index):
+        """A piece that only one style of garden has."""
+
+    def fire(self, base, mouth, when, size=1.0, glow=9.0):
+        """Three sheets of moving flame, in the mouth of an oven or on a fire table."""
         if "garden flame" not in self.mats:
             n = _plain(self.model, "garden flame", "ff9d3c", 1.0)
             x, _, z = n.sep(n.new("TexCoord").outputs["Generated"])
@@ -456,13 +463,14 @@ class Builder:
             edge = n.math("SUBTRACT", 1.0, n.math("POWER", n.math("ABSOLUTE", n.math("SUBTRACT", n.math("MULTIPLY", x, 2.0), 1.0)), 2.2))
             heat = n.math("SUBTRACT", n.math("ADD", n.math("MULTIPLY", tongue, 1.75), n.math("MULTIPLY", edge, 0.42)), n.math("ADD", n.math("MULTIPLY", z, 1.15), 0.52))
             heat = n.math("MULTIPLY", heat, 2.6, True)
-            glow, clear, mix = n.new("Emission", Strength=9.0), n.new("BsdfTransparent"), n.new("MixShader")
-            n.set(glow.inputs["Color"], n.ramp(heat, [(0, (0.55, 0.05, 0.0)), (0.45, (1.0, 0.26, 0.03)), (1, (1.0, 0.72, 0.28))]))
-            for socket, value in zip(mix.inputs, (heat, clear.outputs[0], glow.outputs[0])):
+            light, clear, mix = n.new("Emission", Strength=glow), n.new("BsdfTransparent"), n.new("MixShader")
+            n.set(light.inputs["Color"], n.ramp(heat, [(0, (0.55, 0.05, 0.0)), (0.45, (1.0, 0.26, 0.03)), (1, (1.0, 0.72, 0.28))]))
+            for socket, value in zip(mix.inputs, (heat, clear.outputs[0], light.outputs[0])):
                 n.set(socket, value)
             n.set(n.tree.nodes["Material Output"].inputs["Surface"], mix.outputs[0])
         shape = Shape()
         for i, (back, wide, high) in enumerate(((0.1, 0.44, 0.3), (0.02, 0.36, 0.24), (-0.05, 0.26, 0.17))):
+            back, wide, high = back * size, wide * size, high * size
             a, b = -wide / 2 + 0.02 * i, wide / 2 + 0.02 * i
             shape.add([(a, back, 0), (b, back, 0), (b, back, high), (a, back, high)], [(0, 1, 2, 3)], self.mats["garden flame"], smooth=False)
         self.put(shape, "Garden fire", min(1, when + 0.1), base @ Matrix.Translation(mouth), "show").visible_shadow = False
@@ -483,7 +491,7 @@ class Builder:
             shape.box(-long / 2, long / 2, -0.17 + 0.115 * i, -0.06 + 0.115 * i, 0.41, 0.45, teak)
         for s in (-1, 1):
             shape.box(s * (long / 2 - 0.2) - 0.03, s * (long / 2 - 0.2) + 0.03, -0.14, 0.14, 0, 0.41, teak)
-        self.put(shape, "Garden bench", when, _at(x, y, ground.PAVED), bevel=0.004)
+        self.put(shape, "Garden bench", when, _at(x, y, self.top), bevel=0.004)
 
     # ----------------------------------------------------------------- plants
 
@@ -638,8 +646,14 @@ def dig(yard, obj):
 
 def build(model, yard):
     """Everything of the planned garden; returns the objects."""
-    builder = Builder(model, yard)
-    _palette(model, builder.lit)
+    lit = model.look.get("light") in ("dusk", "night")
+    _palette(model, lit, yard.get("style") == "villa")
+    if yard.get("style") == "villa":
+        from . import blend_villa_yard
+
+        builder = blend_villa_yard.Builder(model, yard)
+    else:
+        builder = Builder(model, yard)
     for step in (builder.stones, builder.pool, builder.pergola, builder.pieces, builder.beds, builder.boxes, builder.vines, builder.fruit, builder.strings, builder.lamps):
         step()
     blend_packs.audit(yard["items"], lambda item: "Bahçe:")

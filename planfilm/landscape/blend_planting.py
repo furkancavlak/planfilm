@@ -1,4 +1,4 @@
-"""Garden plants built leaf by leaf: lavender, geranium, bougainvillea, lemon and palm."""
+"""Garden plants built leaf by leaf: lavender, geranium, bougainvillea, lemon, box and palm."""
 
 import math
 import random
@@ -17,6 +17,7 @@ _SHADES = {
     "lavender leaf": (("6f8467", "819576", "95a68a"), 0.3), "lavender": (("6a4fa3", "7d5fb8", "8f74c8", "a48ad6", "5b4294"), 0.35),
     "vine leaf": (("3f6a2b", "4d7a33", "60903f"), 0.4), "vine flower": (("c2185b", "d81b72", "e0408c", "b3145a", "e85a9e"), 0.5),
     "geranium": (("c62828", "d93a32", "e0524a", "b71c1c"), 0.45), "lemon leaf": (("2f5a25", "3b6b2c", "4b7d36"), 0.3),
+    "box leaf": (("2c4a1f", "38591f", "456b2a", "52792f"), 0.25),
     "palm leaf": (("35562a", "446a33", "557d3c", "6b8f49"), 0.28), "palm dry": (("a58a58", "8d7345", "bfa26c"), 0.2),
 }
 

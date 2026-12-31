@@ -7,7 +7,8 @@ things that make a garden look lived in. Every piece goes down only where it has
 before a door, not on the walk, not in another piece. What finds no place is left out.
 
 The owner's wishes are in the plan's ``site``: ``pool`` false for no pool, ``garden`` false for
-no garden at all, ``without`` a list of single parts (``PARTS``). Plan metres, x to the
+no garden at all, ``without`` a list of single parts (``PARTS``). A villa has a garden of its
+own (``villa_yard.py``). Plan metres, x to the
 right, positive y to the street; heights from the ground floor's boards.
 """
 
@@ -77,6 +78,7 @@ class Yard:
 
     def __init__(self, plan, records, entry):
         self.level, self.records = plan["floors"][0], records
+        self.top = PAVED
         self.rooms = [r["rect"] for r in self.level["rooms"]]
         self.left = min(r[0] for r in self.rooms)
         self.right = max(r[0] + r[2] for r in self.rooms)
@@ -92,8 +94,8 @@ class Yard:
         if porch:
             self.steps = (porch[0] - 0.3, start, porch[2] + 0.6, STEPS)
         self.path = (x - (wide + 0.18) / 2, start + STEPS, wide + 0.18, max(self.front + 9.5, start + STEPS + 7) - start - STEPS)
-        parts = villa.house(plan)
-        self.parts = parts.volumes() if parts else []
+        self.villa = villa.house(plan)
+        self.parts = self.villa.volumes() if self.villa else []
         self.ring = plot.corners(plan)
         if self.ring:
             end = plot.walk_end(self.ring, self.path[0], self.path[2], self.path[1])
@@ -164,12 +166,12 @@ class Yard:
             return False
         return all(placement.depth(shape, self.shape(other)) < -gap for other in self.items if not other.get("high"))
 
-    def item(self, kind, x, y, yaw=0.0, size=None, z=PAVED, **more):
+    def item(self, kind, x, y, yaw=0.0, size=None, z=None, **more):
         """A piece of ``kind``; its model is the set's first of that kind."""
         names = sorted((r["rank"][kind], n) for n, r in self.records.items() if kind in r["types"])
         if size is None and not names:
             return None
-        out = {"kind": kind, "rotation": 0, "yaw": yaw, "z": z, **more}
+        out = {"kind": kind, "rotation": 0, "yaw": yaw, "z": self.top if z is None else z, **more}
         if size is None:
             out["model"] = names[more.get("pick", 0) % len(names)][1]
             size = self.records[out["model"]]["size_m"]
@@ -602,6 +604,10 @@ def lay(plan, records):
     if not parts or entry is None or not plan["floors"][0]["rooms"]:
         return None
     yard = Yard(plan, records or {}, entry)
+    if yard.villa:
+        from . import villa_yard
+
+        return villa_yard.lay(yard, parts)
     water, table = _sides(yard, parts)
     if water is None:
         return None

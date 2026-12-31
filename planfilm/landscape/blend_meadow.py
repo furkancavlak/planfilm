@@ -111,8 +111,21 @@ def _flower(name, stem, petal, seed, petals, size):
     return _mesh(name, points, faces, [stem, petal], index)
 
 
-def scatter(model, name, sources, places, height, mat):
-    """One light object whose points carry linked copies of the sources."""
+def _leaning(places, height, reach=0.25):
+    """The turn of every patch, tilted so that it lies on the slope under it."""
+    out = np.zeros((len(places), 3), np.float32)
+    for i, (x, y, turn, *_) in enumerate(places):
+        along = Vector((2 * reach, 0, height(x + reach, y) - height(x - reach, y)))
+        across = Vector((0, 2 * reach, height(x, y - reach) - height(x, y + reach)))
+        up = along.cross(across).normalized()
+        out[i] = (Vector((0, 0, 1)).rotation_difference(up).to_matrix() @ Matrix.Rotation(turn, 3, "Z")).to_euler()
+    return out
+
+
+def scatter(model, name, sources, places, height, mat, leaning=False):
+    """One light object whose points carry linked copies of the sources.
+
+    ``leaning`` tilts them with the land; the others stand upright."""
     if not places:
         return None
     kinds = bpy.data.collections.new(name + " | tufts")
@@ -125,7 +138,9 @@ def scatter(model, name, sources, places, height, mat):
     mesh.vertices.add(n)
     spots = np.stack([data[:, 0], -data[:, 1], np.asarray([height(x, y) - 0.004 for x, y, *_ in places], np.float32)], 1)
     mesh.vertices.foreach_set("co", spots.ravel())
-    for key, kind, values in (("turn", "FLOAT", data[:, 2]), ("size", "FLOAT", data[:, 3]), ("pick", "INT", data[:, 4].astype(np.int32))):
+    turns = _leaning(places, height) if leaning else np.stack([np.zeros(n), np.zeros(n), data[:, 2]], 1).astype(np.float32)
+    mesh.attributes.new("turn", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", turns.ravel())
+    for key, kind, values in (("size", "FLOAT", data[:, 3]), ("pick", "INT", data[:, 4].astype(np.int32))):
         mesh.attributes.new(key, kind, "POINT").data.foreach_set("value", values)
     mesh.materials.append(mat)
     obj = bpy.data.objects.new(name, mesh)
@@ -145,9 +160,8 @@ def scatter(model, name, sources, places, height, mat):
         node.inputs["Name"].default_value = key
         return next(s for s in node.outputs if s.enabled and s.name == "Attribute")
 
-    turn, rotation = new("ShaderNodeCombineXYZ"), new("FunctionNodeEulerToRotation")
-    link(value("turn", "FLOAT"), turn.inputs["Z"])
-    link(turn.outputs[0], rotation.inputs[0])
+    rotation = new("FunctionNodeEulerToRotation")
+    link(value("turn", "FLOAT_VECTOR"), rotation.inputs[0])
     link(new("NodeGroupInput").outputs[0], copies.inputs["Points"])
     link(source.outputs[0], copies.inputs["Instance"])
     link(value("pick", "INT"), copies.inputs["Instance Index"])
@@ -189,11 +203,18 @@ def _clear(levels, objects, level_z, taken=()):
     return free
 
 
+def _wide(model):
+    """Metres by which a planned garden wants its lawn wider than the level ground."""
+    return (model.plan.get("yard") or {}).get("mown", 0.0)
+
+
 def lawn(model, levels, objects, level_z, taken=()):
     """Mown grass over the level garden, up to the edges of what was built there.
 
     ``taken`` are further rectangles without grass."""
     from . import plot, site_layout
+
+    site, wide = site_layout.bounds(levels), _wide(model)
 
     cover = GARDENS[environment(model)].grass
     if not cover:
@@ -203,8 +224,13 @@ def lawn(model, levels, objects, level_z, taken=()):
     sources = [_tuft("lawn", mat, 100 + q, meadow.PATCH, 640, **look) for q in range(meadow.KINDS)]
     sources += [_tuft("lawn edge", mat, 200 + q, meadow.PATCH / 2, 160, **look) for q in range(meadow.KINDS)]
     places = meadow.lawn(
-        site_layout.bounds(levels), _clear(levels, objects, level_z, taken), min(1.0, cover * 1.3), plot.corners(model.plan))
-    return scatter(model, "Meadow | lawn", sources, places, lambda x, y: level_z, mat)
+        site, _clear(levels, objects, level_z, taken), min(1.0, cover * 1.3), plot.corners(model.plan), wide)
+
+    def height(x, y):
+        # Beyond the level garden the mown grass follows the land.
+        return meadow.ground(lambda u, v: site_layout.rise(site, u, v), x, y, level_z) if wide else level_z
+
+    return scatter(model, "Meadow | lawn", sources, places, height, mat, leaning=bool(wide))
 
 
 def field(model, site, rise, level_z, sloping=False):
@@ -227,9 +253,9 @@ def field(model, site, rise, level_z, sloping=False):
     def open_(spots):
         return [s for s in spots if free(s[0], s[1], 0.1, 0.25)]
 
-    made = [scatter(model, "Meadow | long grass", sources, open_(meadow.tall(site, garden.grass, ring)), height, mat)]
+    made = [scatter(model, "Meadow | long grass", sources, open_(meadow.tall(site, garden.grass, ring, _wide(model))), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
-    made.append(scatter(model, "Meadow | flowers", heads, open_(meadow.flowers(site, garden.grass, ring)), height, pale))
+    made.append(scatter(model, "Meadow | flowers", heads, open_(meadow.flowers(site, garden.grass, ring, _wide(model))), height, pale))
     return [obj for obj in made if obj]
