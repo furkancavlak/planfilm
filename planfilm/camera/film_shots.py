@@ -19,8 +19,10 @@ from . import cinematography, edit, tour
 
 LAWN = -0.43
 ASPECT = 9 / 16
-# Frames of the plan, the five building beats, the front, the closing, a detail and the stair.
-PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (72, 72, 72, 96, 96), 96, 144, 72, 72
+# Frames of the plan, the front, the closing, a detail and the stair.
+PLAN, FRONT, CLOSING, DETAIL, STAIR = 96, 96, 144, 72, 72
+# Frames of the building beats. The first one of a staged build is close to the first courses.
+BEATS, CLASSIC = (72, 72, 72, 96, 96), (0, 96, 72, 84, 96)
 ROOMS = 5
 GARDEN_SHOT = 96  # each near view of a planned garden
 ENTRY, EYE = 84, 1.5  # frames of the way in, and the height of the lens
@@ -674,26 +676,29 @@ def side_of(plan, cuts):
 
 
 def generated(plan):
-    """The film's list: plan, five building beats, front, rooms, kitchen, closing."""
+    """The film's list: plan, building beats, front, rooms, kitchen, closing."""
     site = edit.Site(plan)
     # The whole film looks at the corner from which the garden shows best.
     near, side = signature(plan, site)
     span = edit.WINDOW
+    staged = staging.enabled(plan)
     edges = [1, *staging.VIEWS, edit.BUILD_END]
-    slices = [(n, (a, b)) for n, a, b in zip((PLAN, *BEATS), edges, edges[1:])]
+    slices = [(n, (a, b)) for n, a, b in zip((PLAN, *(BEATS if staged else CLASSIC)), edges, edges[1:])]
     cuts = [edit._plan_setup(site, 1, *slices[0])]
-    close = _courses(site, 2, *slices[1], side)
+    close = _courses(site, 2, *slices[1], side) if staged else None
     if close is None:  # the wide view has the time of both
         slices[2] = (slices[1][0] + slices[2][0], (slices[1][1][0], slices[2][1][1]))
     four = slices[2:]
-    old = {s.title: s for s in edit._build_setups(plan, site, 2, four, staging.enabled(plan), side)}
+    old = {s.title: s for s in edit._build_setups(plan, site, 2, four, staged, side)}
     slide, pull = edit.AMOUNTS[True]["slide"], edit.AMOUNTS[True]["pull"]
+    # The pieces of a staged build want a nearer look.
+    wall, roof, share = ((13, 18), (27, 33), (0.86, 0.88)) if staged else ((15, 20), (30, 36), (0.80, 0.80))
     beats = [
         _outside(site, 3, "Duvarlar yükseliyor", "build", *four[0],
-                 _around((13, 18), 26, 0.86, 36, side), "slide", slide * (0.8 if close else 1.0)),
+                 _around(wall, 26, share[0], 36, side), "slide", slide * (0.8 if close else 1.0)),
         old.get("Sıva ve boya"),
         _outside(site, 5, "Çatı kapanıyor", "build", *four[2],
-                 _around((27, 33), 26, 0.88, 24, side), "rise", 1.0),
+                 _around(roof, 26, share[1], 24, side), "rise", 1.0),
         _outside(site, 6, "Bahçe", "build", *four[3],
                  _around((9, 13), 26, 0.80, 14, side), "pull", pull),
     ]

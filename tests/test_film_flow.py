@@ -57,6 +57,12 @@ class Shots(unittest.TestCase):
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
         self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
 
+    def test_a_classic_build_keeps_its_four_shots(self):
+        cuts = edit.setups({**styled(), "opening": "classic"})
+        build = [(s.title, s.frames, round(s.scene0)) for s in cuts if s.subject == "build"]
+        self.assertNotIn("İlk tuğlalar", [title for title, _, _ in build])
+        self.assertEqual(build[0], ("Duvarlar yükseliyor", 96, 62))
+
     def test_the_first_courses_are_seen_from_close_by(self):
         cuts = edit.setups(styled())
         close = next(s for s in cuts if s.title == "İlk tuğlalar")

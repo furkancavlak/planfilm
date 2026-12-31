@@ -20,7 +20,7 @@ from pathlib import Path
 import bpy
 
 from planfilm import film_style
-from planfilm.building import opened, showcase
+from planfilm.building import opened, showcase, staging
 from planfilm.building.blend import blend_opened
 from planfilm.camera import blend as camera
 from planfilm.camera import edit, film_shots
@@ -149,11 +149,11 @@ def _frame(scene, setup, i, base=None):
 
 @contextmanager
 def _shutter(scene, setup, i):
-    """Motion blur of a half open shutter, for the build and the way in through the door only.
+    """Motion blur of a half open shutter, for a staged build and the way in through the door only.
 
     Bricks and beams fly fast, and the lens passes close to the frame of the door; without blur
     they jump from picture to picture. Every other move of the film is slow and far enough."""
-    if FILM is not None and setup.subject == "build":
+    if FILM is not None and setup.subject == "build" and staging.enabled(FILM.plan):
         # A third of a film frame of build time; the camera hardly moves and stays unkeyed.
         scene.render.use_motion_blur = True
         scene.render.motion_blur_shutter = 0.35 * (setup.scene1 - setup.scene0) / setup.frames
