@@ -93,7 +93,8 @@ def _pieces(yard, parts, ends, wall, edge, roof):
         x, y, w, _ = yard.steps
         for u in (x - 0.42, x + w + 0.42):
             _stand(yard, [(u, y + v, 0) for v in (0.45, 0.6)], PLANTER, "garden_planter")
-        for u, v in ((a + 0.5, edge - 0.5), (b - 0.5, edge - 0.5), *(((roof[0] + 0.5, roof[1] + roof[3] - 0.5), (roof[0] + roof[2] - 0.5, roof[1] + roof[3] - 0.5)) if roof else ())):
+        # None at the inner corner: there it would hide the front door from the film's cameras.
+        for u, v in ((outer + way * 0.5, edge - 0.5), *(((roof[0] + 0.5, roof[1] + roof[3] - 0.5), (roof[0] + roof[2] - 0.5, roof[1] + roof[3] - 0.5)) if roof else ())):
             yard.put("garden_planter", [(u, v, 0)], 0.1, size=PLANTER)
     if "lights" in parts:
         x, y, w, d = yard.path

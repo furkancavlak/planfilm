@@ -35,6 +35,17 @@ class VillaYard(unittest.TestCase):
                 long += garden["pool"][2] > 8
         self.assertGreater(long, 5)
 
+    def test_no_planter_hides_the_front_door(self):
+        for seed in range(30):
+            plan = house(seed)
+            garden = yard.lay(plan, RECORDS)
+            x, y, w, d = garden["steps"]
+            for item in garden["items"]:
+                u, v = placement.middle(item)
+                if item["kind"] == "garden_planter" and v > y + 1.2 and garden["paving"][0]["rect"][1] < v:
+                    dining = any(p["name"] == "dining" and p["rect"][0] <= u <= p["rect"][0] + p["rect"][2] for p in garden["paving"])
+                    self.assertTrue(dining or abs(u - x - w / 2) > w / 2 + 1, (seed, u, v))
+
     def test_nothing_of_the_other_garden_is_left(self):
         for seed in range(20):
             garden = yard.lay(house(seed), RECORDS)
