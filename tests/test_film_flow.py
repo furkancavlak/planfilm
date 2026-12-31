@@ -18,7 +18,7 @@ from planfilm import film_style, grading
 from planfilm.furniture import film_pack, packs
 from planfilm.camera import edit, film_shots
 from planfilm.editing import music as film_music
-from planfilm.building import facades
+from planfilm.building import facades, staging
 from planfilm.materials import looks, surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +56,16 @@ class Shots(unittest.TestCase):
         left = [t for t in site.trees if tuple(t[:2]) not in hidden]
         self.assertEqual(film_shots.blockers(left, front, cuts), set())
         self.assertEqual(film_shots.hidden_trees({**AVLU, "film": "sade"}, cuts), [])
+
+    def test_the_first_courses_are_seen_from_close_by(self):
+        cuts = edit.setups(styled())
+        close = next(s for s in cuts if s.title == "İlk tuğlalar")
+        wide = cuts[cuts.index(close) + 1]
+        self.assertEqual((close.scene0, close.scene1), staging.VIEWS[:2])
+        self.assertEqual(wide.title, "Duvarlar yükseliyor")
+        self.assertEqual(wide.scene0, close.scene1)
+        self.assertLess(math.dist(close.eye0, close.target0), 0.5 * math.dist(wide.eye0, wide.target0))
+        self.assertGreater(close.eye1[2], close.eye0[2])
 
     def test_closing_view_shows_the_planting_that_names_the_garden(self):
         for garden in ("lavanta", "vaha", "sonbahar"):

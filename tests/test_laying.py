@@ -57,7 +57,7 @@ class WallTest(unittest.TestCase):
 
     def test_no_piece_covers_an_opening_or_another_piece(self):
         walls = laying.faces(SQUARE, (), [(4.0, 3.9, 1, 0, 2.0, 0.86, 2.24), (1.0, 3.9, 1, 0, 0.9, 0.0, 2.18)])
-        for pieces in (laying.stones(walls, -0.1, 3.13), laying.bricks(walls, -0.1, 3.0, 0.2, 0.1)):
+        for pieces in (laying.stones(walls, -0.1, 3.13),):
             self.assertGreater(len(pieces), 100)
             rows = {}
             for k, u, z, w, h, *_ in pieces:

@@ -31,7 +31,7 @@ def isolate(case, *neighbours, **stubs):
     case.addCleanup(restore)
     for name in [n for n in before if n.startswith("blend")]:
         delattr(planfilm, name)
-    for name in ("bpy", "mathutils"):
+    for name in ("bmesh", "bpy", "mathutils"):
         sys.modules[name] = stubs.pop(name, None) or MagicMock()
     for name in neighbours:
         stubs[name] = MagicMock()

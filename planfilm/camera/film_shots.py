@@ -19,8 +19,8 @@ from . import cinematography, edit, tour
 
 LAWN = -0.43
 ASPECT = 9 / 16
-# Frames of the plan, the four building beats, the front, the closing, a detail and the stair.
-PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (96, 72, 84, 96), 96, 144, 72, 72
+# Frames of the plan, the five building beats, the front, the closing, a detail and the stair.
+PLAN, BEATS, FRONT, CLOSING, DETAIL, STAIR = 96, (72, 72, 72, 96, 96), 96, 144, 72, 72
 ROOMS = 5
 GARDEN_SHOT = 96  # each near view of a planned garden
 ENTRY, EYE = 84, 1.5  # frames of the way in, and the height of the lens
@@ -163,6 +163,27 @@ def _outside(site, number, title, subject, frames, scene, options, move, amount,
         at = (lambda s, i: math.floor(edit.scene_time(s, i))) if subject == "build" else (lambda s, i: 10**6)
         if edit._first_clear(site, [s], at):
             return s
+    return None
+
+
+def _courses(site, number, frames, scene, first):
+    """Close on a front corner while the bricks come in; the lens climbs with the wall, or None.
+
+    ``first`` is 1 when the film looks at the left corner, as in ``signature``."""
+    cx, cy = site.house.cx, site.house.cy
+    for side in (-first, first):
+        (px, py), (dx, dy) = edit._corner(site, side)
+        for reach, turn in ((3.6, 0.0), (3.6, 0.22), (3.6, -0.22), (4.6, 0.0), (5.4, 0.0)):
+            c, s = math.cos(turn), math.sin(turn)
+            ux, uy = dx * c - dy * s, dx * s + dy * c
+            start = [(px + ux * r, py + uy * r, z) for r, z in ((reach, 0.55), (reach - 0.7, 1.75))]
+            inward = (px + (cx - px) * 0.35, py + (cy - py) * 0.35)
+            shot = edit._build(
+                number, "İlk tuğlalar", "build", "rise", frames, (*start, (*inward, 0.75), (*inward, 1.15)), 20,
+                outside=True, exposure=edit.EXTERIOR_EXPOSURE, sun=edit.EXTERIOR_SUN, scene=scene,
+            )
+            if edit._first_clear(site, [shot], lambda s, i: math.floor(edit.scene_time(s, i))):
+                return shot
     return None
 
 
@@ -653,23 +674,27 @@ def side_of(plan, cuts):
 
 
 def generated(plan):
-    """The film's list: plan, four building beats, front, rooms, kitchen, closing."""
+    """The film's list: plan, five building beats, front, rooms, kitchen, closing."""
     site = edit.Site(plan)
     # The whole film looks at the corner from which the garden shows best.
     near, side = signature(plan, site)
     span = edit.WINDOW
-    edges = [1, edit.PLAN_SETTLE, 122, 146, 190, edit.BUILD_END]
+    edges = [1, *staging.VIEWS, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *BEATS), edges, edges[1:])]
     cuts = [edit._plan_setup(site, 1, *slices[0])]
-    old = {s.title: s for s in edit._build_setups(plan, site, 2, slices[1:], staging.enabled(plan), side)}
+    close = _courses(site, 2, *slices[1], side)
+    if close is None:  # the wide view has the time of both
+        slices[2] = (slices[1][0] + slices[2][0], (slices[1][1][0], slices[2][1][1]))
+    four = slices[2:]
+    old = {s.title: s for s in edit._build_setups(plan, site, 2, four, staging.enabled(plan), side)}
     slide, pull = edit.AMOUNTS[True]["slide"], edit.AMOUNTS[True]["pull"]
     beats = [
-        _outside(site, 2, "Duvarlar yükseliyor", "build", *slices[1],
-                 _around((15, 20), 26, 0.80, 36, side), "slide", slide),
+        _outside(site, 3, "Duvarlar yükseliyor", "build", *four[0],
+                 _around((13, 18), 26, 0.86, 36, side), "slide", slide * (0.8 if close else 1.0)),
         old.get("Sıva ve boya"),
-        _outside(site, 4, "Çatı kapanıyor", "build", *slices[3],
-                 _around((30, 36), 26, 0.80, 24, side), "rise", 1.0),
-        _outside(site, 5, "Bahçe", "build", *slices[4],
+        _outside(site, 5, "Çatı kapanıyor", "build", *four[2],
+                 _around((27, 33), 26, 0.88, 24, side), "rise", 1.0),
+        _outside(site, 6, "Bahçe", "build", *four[3],
                  _around((9, 13), 26, 0.80, 14, side), "pull", pull),
     ]
     if None in beats:
@@ -677,8 +702,9 @@ def generated(plan):
         beats = [b or old.get(n) for b, n in zip(beats, names)]
         beats = [b for b in beats if b is not None]
         if len(beats) < 4:
-            beats = edit._reslice(beats, edit.PLAN_SETTLE, edit.BUILD_END)
-    cuts += beats
+            beats = edit._reslice(([close] if close else []) + beats, edit.PLAN_SETTLE, edit.BUILD_END)
+            close = None
+    cuts += ([close] if close else []) + beats
     window = (edit.FINISHED, edit.FINISHED + span)
 
     def slot(frames):
@@ -718,12 +744,12 @@ def generated(plan):
         # Between the storeys it joins.
         rooms.insert(sum(s.floor <= climb.floor for s in rooms), climb)
     finished += rooms
-    closing = near and _outside(
+    ending = near and _outside(
         site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
         _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
     )
     finished.append(
-        closing or
+        ending or
         _outside(site, 0, "Bahçeden genel görünüm", "exterior", CLOSING, slot(CLOSING),
                  _around((5, 8, 11), 28, 0.72, 34, side), "pull", pull, 0.24)
         or edit._exterior(site, 0, CLOSING, "Bahçeden genel görünüm", "corner", slot(CLOSING))

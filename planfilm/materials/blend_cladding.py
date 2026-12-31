@@ -429,6 +429,7 @@ RECIPES = {
     "fx_laid_stone": (laid_stone, 0.0),
     "fx_corner_stone": (corner_stone, 0.0),
     "fx_laid_brick": (laid_brick, 0.0),
+    "fx_mortar": (_paint("a89c8c", 0.95), 0.0),
     "fx_sheet_metal": (sheet_metal, 0.0),
     "fx_underlay": (_paint("2b2622", 0.95), 0.0),
     "fx_clay_cap": (clay_cap, 0.0),

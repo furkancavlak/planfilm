@@ -19,7 +19,7 @@ from tools import noise_check
 
 
 def shot(subject, number=1, room=None, outside=False):
-    return SimpleNamespace(subject=subject, room=room, outside=outside, number=number, frames=2)
+    return SimpleNamespace(subject=subject, room=room, outside=outside, number=number, frames=2, scene0=62, scene1=86)
 
 
 class Sampling(unittest.TestCase):
