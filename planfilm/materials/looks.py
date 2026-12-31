@@ -127,11 +127,20 @@ PARTS = {
     "railing": {"glass": "Cam", "iron": "Demir", "solid": "Dolu", "slats": "Çıta"},
     "chimney": {"none": "Yok", "stone": "Taş baca", "plain": "Duvarla aynı", "flue": "Metal boru"},
 }
+PART_NAMES = {
+    "roof": "Çatı", "slope": "Çatı eğimi", "overhang": "Saçak", "cover": "Çatı kaplaması", "wall": "Duvar",
+    "feature": "Vurgu duvarı", "slats": "Çıta", "front": "Evin önü", "trim": "Silme", "window": "Pencere kenarı",
+    "glass": "Camlar", "shutters": "Kepenk", "door": "Kapı", "canopy": "Kapı üstü", "railing": "Korkuluk",
+    "chimney": "Baca",
+}
 # Colours of parts, six hexadecimal digits without "#".
 COLOURS = {
     "wall_colour": "Duvar rengi", "roof_colour": "Çatı rengi", "frame_colour": "Doğrama rengi",
     "door_colour": "Kapı rengi", "shutter_colour": "Kepenk rengi", "feature_colour": "Vurgu rengi",
 }
+
+# part: the colour shown beside it, where that is not ``<part>_colour``.
+COLOUR_OF = {"cover": "roof_colour", "window": "frame_colour", "shutters": "shutter_colour", "roof": ""}
 
 KEYS = {"floor": FLOORS, "walls": WALLS, "light": LIGHTS, "facade": FACADES}
 
@@ -178,6 +187,21 @@ def merge(look, changes):
     out = {**look, **changes}
     if "parts" not in changes and out.get("facade") != look.get("facade"):
         out.pop("parts", None)
+    return out
+
+
+def part_rows(parts):
+    """What the Studio lists of ``look.parts``: [{label, detail, colour}]. What the house does not have stays out."""
+    out, shown = [], set()
+    for key, name in PART_NAMES.items():
+        value = parts.get(key)
+        if value and value != "none":
+            tint = COLOUR_OF.get(key, key + "_colour")
+            shown.add(tint)
+            out.append(dict(label=name, detail=PARTS[key][value], colour=parts.get(tint)))
+    for key, name in COLOURS.items():
+        if key in parts and key not in shown:
+            out.append(dict(label=name, detail="", colour=parts[key]))
     return out
 
 

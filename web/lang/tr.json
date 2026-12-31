@@ -1138,5 +1138,17 @@
   "flow.wall.finish": "{name} duvar",
   "flow.consent.to.restart": "Tekrar başlatmak için {where}onay ver.",
   "flow.sign.in.to.restart": "Tekrar başlatmak için {where}{provider} oturumunu aç.",
-  "plan.left.terrace": "Sol teras"
+  "plan.left.terrace": "Sol teras",
+  "flow.house.like": "Beğendiğin evin fotoğrafı",
+  "flow.house.like.detail": "Fotoğrafı ekle; çatısı, duvarı, pencereleri ve renkleri senin planına giydirilsin.",
+  "flow.house.choose": "Fotoğraf seç",
+  "flow.house.another": "Başka fotoğraf seç",
+  "flow.house.sends": "Seçtiğin fotoğraf, mimarisini okuması için {provider} hesabına gönderilir. Adres ya da kişi görünüyorsa önce kırp.",
+  "flow.house.reading": "Model evin mimarisini inceliyor. Yaklaşık yarım dakika sürer.",
+  "flow.house.stop": "Durdur",
+  "flow.house.photo": "Seçtiğin evin fotoğrafı",
+  "flow.house.of.the.photo": "Fotoğraftaki ev",
+  "flow.house.missing": "Programda karşılığı olmayan: {parts}",
+  "flow.house.fits.your.plan": "Odalar ve duvarlar senin planındaki gibi kalır. Yer bulunamayan parça konmaz.",
+  "flow.house.needs.a.model": "Bunun için bu bilgisayarda Claude Code ya da Codex kurulu ve oturumu açık olmalı. İlk adımdaki öneri ajanları bölümünden giriş yapabilirsin."
 }

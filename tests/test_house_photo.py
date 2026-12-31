@@ -1,0 +1,188 @@
+"""A photo of a house gives a checked look: what the model may choose, and what the plan takes."""
+
+import io
+import json
+import threading
+import time
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from PIL import Image
+
+from planfilm import film_style
+from planfilm.agents import brief, creative, house_photo
+from planfilm.agents.contract import digest, read_plan, validate
+from planfilm.building import facades
+from planfilm.materials import looks
+from planfilm.studio.server import make_server
+
+ROOT = Path(__file__).resolve().parents[1]
+AVLU = read_plan(ROOT / "examples" / "avlu.json")
+ANSWER = {
+    "house": True, "summary": "Tuğla duvarlı,\n dik çatılı ev.", "base": "konak",
+    "parts": {"roof": "gable", "slope": "steep", "cover": "clay", "wall": "brick", "feature": "none", "door": None,
+              "front": "castle", "tower": "round"},
+    "colours": {"frame_colour": "#F4F2EC", "feature_colour": "aabbcc", "door_colour": "green"},
+    "missing": ["Kil baca şapkaları", 7],
+}
+
+
+def photo(size=(320, 200)):
+    out = io.BytesIO()
+    Image.new("RGB", size, "#8899aa").save(out, "JPEG")
+    return out.getvalue()
+
+
+class Answer(unittest.TestCase):
+    def test_only_known_choices_come_back(self):
+        found = house_photo.checked(ANSWER)
+        self.assertEqual(found["look"], {"facade": "konak", "parts": {
+            "roof": "gable", "slope": "steep", "cover": "clay", "wall": "brick", "feature": "none",
+            "frame_colour": "f4f2ec"}})
+        self.assertEqual((found["film"], found["summary"]), ("konak", "Tuğla duvarlı, dik çatılı ev."))
+        self.assertEqual(found["missing"], ["Kil baca şapkaları"])
+        self.assertIn(dict(label="Duvar", detail="Tuğla", colour=None), found["rows"])
+        self.assertIn(dict(label="Doğrama rengi", detail="", colour="f4f2ec"), found["rows"])
+        self.assertNotIn("Vurgu duvarı", [row["label"] for row in found["rows"]])
+
+    def test_a_flat_roof_has_no_slope_or_tiles(self):
+        parts = {"roof": "flat", "slope": "steep", "cover": "slate", "overhang": "deep"}
+        found = house_photo.checked({**ANSWER, "parts": parts, "colours": {"roof_colour": "112233"}})
+        self.assertEqual(found["look"]["parts"], {"roof": "flat"})
+
+    def test_a_picture_without_a_house_says_so(self):
+        for answer in ({**ANSWER, "house": False}, {}, [], None):
+            with self.subTest(answer=answer), self.assertRaises(ValueError):
+                house_photo.checked(answer)
+        with self.assertRaises(ValueError):
+            house_photo.checked({**ANSWER, "base": "saray"})
+        with self.assertRaises(ValueError):
+            house_photo.checked({**ANSWER, "parts": {}, "colours": {}})
+
+    def test_the_request_names_every_house_and_part_and_sends_pixels_only(self):
+        text = house_photo.prompt()
+        for name in (*film_style.HOUSES, *looks.PARTS, *looks.COLOURS):
+            self.assertIn(name, text)
+        self.assertIn("Türkçe", text)
+        self.assertIn("İngilizce", house_photo.prompt("en"))
+        with patch.object(creative, "_ask", return_value=ANSWER) as ask:
+            self.assertEqual(house_photo.read("claude", photo(), None)["film"], "konak")
+        provider, _, images, _ = ask.call_args.args
+        self.assertEqual((provider, len(images)), ("claude", 1))
+        self.assertTrue(images[0].startswith(b"\x89PNG"))
+
+    def test_every_part_has_a_name_for_the_studio(self):
+        self.assertEqual(set(looks.PART_NAMES), set(looks.PARTS))
+        for key, values in looks.PARTS.items():
+            for value in values:
+                facades.character(looks.clean({"facade": "villa", "parts": {key: value}}))
+
+
+class OnThePlan(unittest.TestCase):
+    look = {"facade": "konak", "parts": {"roof": "gable", "wall": "brick"}}
+
+    def test_the_offer_has_the_house_beside_the_ready_made_ones(self):
+        self.assertNotIn("photo", brief.film_offer(AVLU))
+        offer = brief.film_offer(AVLU, self.look)
+        self.assertEqual((offer["style"], offer["photo"]["style"]), (film_style.USUAL, "konak"))
+        self.assertEqual(offer["photo"]["choices"]["look"]["parts"], self.look["parts"])
+        self.assertNotIn("parts", offer["offers"]["konak"]["choices"]["look"])
+        self.assertEqual(offer["photo"]["look"], self.look)
+        for bad in ({"facade": "konak"}, {"facade": "modern", "parts": {"wall": "brick"}}, {"parts": {}}, "konak"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                brief.film_offer(AVLU, bad)
+
+    def test_the_film_takes_the_house_and_the_source_plan_stays(self):
+        before = digest(AVLU)
+        plan = brief.prepare(AVLU, "", {"kind": "edit", "film": "konak", "look": self.look})["plan"]
+        self.assertEqual(digest(AVLU), before)
+        validate(plan)
+        self.assertEqual((plan["film"], plan["look"]["facade"], plan["look"]["parts"]),
+                         ("konak", "konak", self.look["parts"]))
+        for key in ("walls", "openings", "rooms"):  # the film lowers its windows, the saved plan keeps them
+            self.assertEqual([f[key] for f in plan["floors"]], [f[key] for f in AVLU["floors"]])
+        # The saved plan opens on it again.
+        again = brief.film_offer(plan)
+        self.assertEqual(again["photo"]["look"], self.look)
+        self.assertEqual(again["kept"], [])
+        # Its card chosen again keeps the parts; the ready-made card of the same house drops them.
+        kept = brief.prepare(plan, "", {"kind": "edit", "film": "konak", "look": self.look})["plan"]
+        self.assertEqual(kept["look"], plan["look"])
+        plain = brief.prepare(plan, "", {"kind": "edit", "film": "konak"})["plan"]
+        self.assertNotIn("parts", plain["look"])
+
+
+class Server(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("planfilm.studio.server.local_models", return_value=[]))
+        self.enterContext(patch("planfilm.studio.server.find_blender", return_value=None))
+        self.server = self.enterContext(make_server(root, 0))
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        self.home = f"127.0.0.1:{self.server.server_port}"
+        self.root = root
+
+    def post(self, path, body, origin=True):
+        conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+        try:
+            raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+            conn.request("POST", path, raw, {"Origin": "http://" + self.home} if origin else {})
+            reply = conn.getresponse()
+            return reply.status, json.loads(reply.read())
+        finally:
+            conn.close()
+
+    def wait(self, job):
+        for _ in range(200):
+            state = self.post("/api/ai/house/poll", {"job": job})[1]
+            if state["stage"] != "reading":
+                return state
+            time.sleep(0.02)
+        self.fail("still reading")
+
+    def test_one_photo_is_read_after_consent_and_not_kept(self):
+        files = sorted(p.name for p in self.root.rglob("*"))
+        url = "/api/ai/house?provider=claude"
+        with patch("planfilm.agents.providers.validate"), patch.object(creative, "_ask", return_value=ANSWER) as ask:
+            self.assertEqual(self.post(url, photo())[0], 400)
+            self.assertEqual(self.post(url + "&consent=1", photo(), origin=False)[0], 403)
+            self.assertEqual(self.post(url + "&consent=1", b"not a picture")[0], 400)
+            ask.assert_not_called()
+            status, reply = self.post(url + "&consent=1", photo())
+            self.assertEqual(status, 202)
+            state = self.wait(reply["job"])
+        self.assertEqual((state["stage"], state["result"]["film"]), ("done", "konak"))
+        self.assertEqual(sorted(p.name for p in self.root.rglob("*")), files)
+        self.assertEqual(self.post("/api/ai/house/poll", {"job": "0" * 48})[0], 400)
+
+    def test_a_new_photo_stops_the_one_before(self):
+        seen, go = [], threading.Event()
+
+        def ask(_provider, _prompt, _images, cancel):
+            seen.append(cancel)
+            go.wait(5)
+            return ANSWER
+
+        with patch("planfilm.agents.providers.validate"), patch.object(creative, "_ask", side_effect=ask):
+            first = self.post("/api/ai/house?provider=codex&consent=1", photo())[1]["job"]
+            while not seen:
+                time.sleep(0.01)
+            second = self.post("/api/ai/house?provider=codex&consent=1", photo())[1]["job"]
+            self.assertTrue(seen[0].is_set())
+            self.assertEqual(self.post("/api/ai/house/poll", {"job": first})[0], 400)
+            self.assertEqual(self.post("/api/ai/house/cancel", {"job": second})[0], 200)
+            go.set()
+            self.assertEqual(self.wait(second)["stage"], "cancelled")
+
+    def test_a_failure_tells_the_page_why(self):
+        with patch("planfilm.agents.providers.validate", side_effect=ValueError("Claude Code oturumu kapalı.")):
+            job = self.post("/api/ai/house?provider=claude&consent=1", photo())[1]["job"]
+            self.assertEqual(self.wait(job)["message"], "Claude Code oturumu kapalı.")
+
+
+if __name__ == "__main__":
+    unittest.main()
