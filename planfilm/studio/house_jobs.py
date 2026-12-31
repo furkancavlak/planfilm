@@ -1,6 +1,7 @@
 """One photo of a house at a time, read in the background (``/api/ai/house``).
 
-The photo stays in memory until the model has answered and is never written to disk. The
+The photo stays in memory until the model has answered; Studio keeps no copy. (Codex reads
+pictures from a file: agents/providers.py writes one to a temporary folder and deletes it.) The
 answer changes nothing by itself: it is a look the user may choose for the film.
 """
 

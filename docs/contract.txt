@@ -179,13 +179,13 @@ measured}).
 Time includes an extra cost per room frame, estimated from RTX 4060 measurements at 28 and 128 samples.
 The basis is here for the last local speed at this size (local/film-speed.json), scaled for an
 estimate from other sizes on this computer, or card for RTX 4060 Ti timings (film_style.SPEED).
-POST /api/ai/house?provider=claude|codex&consent=1 with raw PNG/JPEG -> {job} (202), only from the Studio page: a model reads the
+POST /api/ai/house?provider=claude|codex|fable&consent=1 with raw PNG/JPEG -> {job} (202), only from the Studio page: a model reads the
 architecture of a house from one photo (agents/house_photo.py, studio/house_jobs.py). The photo is shrunk, stripped of its
-metadata, sent once and kept in memory only. The page language (X-PlanFilm-Lang) chooses the language of the texts. One
+metadata, sent once and not kept (Codex gets it as a temporary file, deleted after the answer). The page language (X-PlanFilm-Lang) chooses the language of the texts. One
 job at a time; a new photo stops the one before. POST /api/ai/house/poll {job} -> {stage: reading|done|error|cancelled, message,
 result}. result is {look: {facade, parts}, film, summary, rows, missing}: the facade closest to the house (film_style.HOUSES), the
 look.parts of the photo, the ready-made choice whose furniture goes with it, one sentence, the parts by name for the page
-[{label, detail, colour}] and what the program has no part for. Values outside materials/looks.PARTS and COLOURS are dropped.
+[{label, detail, colour}] and up to four things the program has no part for. Values outside materials/looks.PARTS and COLOURS are dropped.
 POST /api/ai/house/cancel {job} -> {ok:true}. This cannot recall already sent data. Nothing is written to a plan here.
 POST /api/flow/film {plan} returns {style, frames, time, garden, choices, usual, kept, own, offers}: the
 ready-made film the plan has, or tasev (frames and time are null when the plan has no film yet), garden true when its garden is

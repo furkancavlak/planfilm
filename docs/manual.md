@@ -98,7 +98,7 @@ shutters, door, chimney and colours. Studio lists what it found and which parts 
 has no match for, and places the parts on your own plan. Rooms and walls stay as they are,
 so the result is your house in that architecture, not a copy of the house in the photo.
 You need to be signed in to Claude Code or Codex on this computer. The photo is sent only
-when you choose it and only to that account, and PlanFilm does not save it to disk. Crop
+when you choose it and only to that account, and PlanFilm does not keep it. Crop
 out addresses and people first.
 
 In **Garden**, choose what goes in front of the house. If the full furnishing pack

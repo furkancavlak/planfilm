@@ -697,6 +697,7 @@ function filmPaint(){
     const b=button('',()=>!locked&&!on&&run(async()=>{
       filmOn=id
       houseOn=false
+      if(house?.stage==='reading')house.passed=true
       filmOffer=filmOf(id)
       wiz=1
       await scene.film(id,filmOffer)
@@ -794,21 +795,29 @@ function houseCard(){
 }
 function houseDrop(){
   if(house?.job&&house.stage==='reading')api('ai/house/cancel',{job:house.job}).catch(()=>{})
-  if(house?.url)URL.revokeObjectURL(house.url)
+  for(const url of [house?.url,house?.last?.url])if(url)URL.revokeObjectURL(url)
   house=null
   houseOn=false
 }
-function houseStop(){
-  const was=houseOn
-  houseDrop()
-  houseOn=was
+// A reading that ends without a house leaves the one before it, with its own picture.
+function houseBack(message=null){
+  const {job,stage,url,last}=house
+  if(job&&stage==='reading')api('ai/house/cancel',{job}).catch(()=>{})
+  if(last||filmOffer?.photo){
+    URL.revokeObjectURL(url)
+    house={stage:'done',url:null,job:null,result:null,...last,message}
+  }else if(message)Object.assign(house,{stage:'error',message})
+  else{
+    URL.revokeObjectURL(url)
+    house=null
+  }
   filmPaint()
 }
+const houseStop=()=>houseBack()
 async function houseRead(photo,provider){
-  const was=houseOn
-  houseDrop()
-  houseOn=was
-  const mine=house={stage:'reading',url:URL.createObjectURL(photo),job:null,message:null,result:null}
+  const last=house?.stage==='done'?house:house?.last
+  if(house&&house!==last)houseBack()
+  const mine=house={stage:'reading',url:URL.createObjectURL(photo),job:null,message:null,result:null,last}
   filmPaint()
   try{
     mine.job=(await api('ai/house?provider='+encodeURIComponent(provider)+'&consent=1',photo)).job
@@ -823,27 +832,37 @@ async function houseRead(photo,provider){
     }while(state.stage==='reading')
     if(house!==mine)return
     if(state.stage!=='done')throw Error(state.message)
-    mine.result=state.result
     const found=await api('flow/film',{plan:base,photo:state.result.look})
+    // Not into a step that is still being prepared, and not behind the preview page.
+    while((locked||step!==2)&&house===mine)await sleep(200)
     if(house!==mine)return
-    mine.stage='done'
+    if(last?.url)URL.revokeObjectURL(last.url)
+    Object.assign(mine,{stage:'done',result:state.result,last:null})
     filmOffer={...filmOffer,photo:found.photo}
-    if(step===2)await run(houseUse)
+    // A ready-made look pressed while the photo was read stays; the house waits on its card.
+    if(mine.passed)filmPaint()
+    else await run(houseUse)
   }catch(e){
-    if(house!==mine)return
-    mine.stage='error'
-    mine.message=e.message
-    filmPaint()
+    if(house===mine)houseBack(e.message)
   }
 }
 async function houseUse(){
+  const at=wiz
   houseOn=true
   filmOn=filmOffer.photo.style
   filmOffer=filmOf('',true)
-  wiz=1
   await scene.film(filmOn,filmOffer)
   filmPaint()
-  wizGo(1,false)
+  wizGo(wizSteps().includes(at)?at:1,false)
+}
+// The names of the parts come from Studio in the language of the page.
+async function houseLanguage(){
+  const look=filmOffer?.photo?.look
+  if(!look)return
+  const {photo}=await api('flow/film',{plan:base,photo:look})
+  if(filmOffer?.photo?.look!==look)return
+  filmOffer.photo.rows=photo.rows
+  filmPaint()
 }
 function downloadProgress(bar,job){
   bar.max=job.total||1
@@ -2490,6 +2509,7 @@ onLanguage(()=>{
     requestLabels(upload,true)
     scene.language(true)
     filmPaint()
+    houseLanguage().catch(()=>{})
     const first=wiz===wizSteps()[0]
     $('filmStyle').hidden=!first||!filmOffer
     $('filmKept').hidden=!first||!$('filmKept').dataset.on
