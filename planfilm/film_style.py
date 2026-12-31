@@ -27,7 +27,7 @@ CHOICES = {
     ),
     "villa": (
         "Lüks villa",
-        "Hazır seçim: geniş saçaklar, taş ve ahşap cephe, büyük camlar, taşma havuzlu bahçe ve sıcak iç mekân.",
+        "Hazır seçim: geniş saçaklar, taş ve ahşap cephe, büyük camlar, havuzlu bahçe ve sıcak iç mekân.",
     ),
     PLAIN: ("Sade film", "Eski görünüm: hazır ışık, renk, yazı ve müzik eklenmez."),
 }
