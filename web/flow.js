@@ -39,8 +39,13 @@ let fileStraightened=false,matchedAgentNotice=false
 let wiz=1
 // The ready-made film offered for the open plan (null: not asked, or an older Studio) and the pack.
 let filmOffer=null,filmPack=null,filmOn=''
+// The house of a photo: {stage, file, url, job, message, result}; its offer is filmOffer.photo.
+let house=null,houseOn=false
 // The offer of one ready-made film; an older Studio has only the one.
-const filmOf=id=>filmOffer?.offers?.[id]?{...filmOffer.offers[id],offers:filmOffer.offers}:filmOffer
+const filmOf=(id,photo=false)=>{
+  const own=photo?filmOffer?.photo:filmOffer?.offers?.[id]
+  return own?{...own,offers:filmOffer.offers,photo:filmOffer.photo}:filmOffer
+}
 let setupState=null,setupStarting=false,setupPolling=false,setupError=''
 // The stage gallery that belongs to each question; the plan otherwise.
 const wizTabs={1:'plan',2:'plan',3:'plan',4:'plan',5:'environment',6:'plan',7:'plan',8:'plan'}
@@ -653,11 +658,17 @@ async function requestPage(fresh=false){
 async function filmLoad(){
   filmOffer=null
   filmOn=''
+  houseDrop()
   if(!catalog?.film)return
   if(!ownStyles){
     filmOffer=await api('flow/film',{plan:base})
     filmPack=await api('film-pack').catch(()=>null)
     filmOn=base.film===filmOffer.style||!filmOffer.kept.length?filmOffer.style:''
+    if(filmOffer.photo){  // the plan was saved with the house of a photo
+      houseOn=true
+      filmOffer=filmOf('',true)
+    }
+    if(ai.status===null)aiStatus()
     return
   }
   try{
@@ -681,10 +692,12 @@ function filmPaint(){
       t('flow.choose.the.furniture.facade'),null]]:
     [...cards,...kept.length&&!catalog.film[base.film]?
       [['',t('flow.current.plan.look'),t('flow.keep.the.plan.as'),t('flow.saved')]]:[]]
-  box.replaceChildren(...options.map(([id,label,detail,badge])=>{
-    const on=filmOn===id
+  box.replaceChildren(...ownStyles?[]:[houseCard()],...options.map(([id,label,detail,badge])=>{
+    const on=filmOn===id&&!houseOn
     const b=button('',()=>!locked&&!on&&run(async()=>{
       filmOn=id
+      houseOn=false
+      if(house?.stage==='reading')house.passed=true
       filmOffer=filmOf(id)
       wiz=1
       await scene.film(id,filmOffer)
@@ -710,6 +723,146 @@ function filmPaint(){
   note.textContent=stays?t('flow.this.plan.keeps.its',{choices:kept.map(k=>k.name+': '+
     k.value).join(' · ')}):''
   filmPackPaint()
+}
+// ---- The house of a photo: a model reads its architecture, the parts go onto this plan.
+// Pressing the button sends one photo to the named account; nothing is sent before that.
+const housePick=()=>[ai.provider,...Object.keys(AI)].find(p=>p in AI&&ai.status?.[p]?.connected===true)
+function houseCard(){
+  const box=node('div',null,'house-photo'),busy=house?.stage==='reading',offer=filmOffer.photo
+  box.classList.toggle('on',houseOn)
+  if(offer&&!busy){
+    const b=button('',()=>!locked&&!houseOn&&run(houseUse),houseOn)
+    b.type='button'
+    b.setAttribute('aria-pressed',String(houseOn))
+    if(house?.url){
+      const photo=node('img')
+      photo.src=house.url
+      photo.alt=t('flow.house.photo')
+      b.append(photo)
+    }
+    b.append(node('strong',t('flow.house.of.the.photo')))
+    if(house?.result?.summary)b.append(node('span',house.result.summary))
+    const parts=node('ul')
+    for(const row of offer.rows){
+      const li=node('li',row.detail?row.label+': '+row.detail:row.label)
+      if(row.colour){
+        const dot=node('i')
+        dot.style.background='#'+row.colour
+        li.append(dot)
+      }
+      parts.append(li)
+    }
+    box.append(b,parts)
+    if(house?.result?.missing?.length)box.append(node('p',t('flow.house.missing',{
+      parts:house.result.missing.join(', ')})))
+    box.append(node('p',t('flow.house.fits.your.plan')))
+  }else{
+    if(house?.url){
+      const photo=node('img')
+      photo.src=house.url
+      photo.alt=t('flow.house.photo')
+      box.append(photo)
+    }
+    box.append(node('strong',t('flow.house.like')),node('p',t('flow.house.like.detail')))
+  }
+  if(busy){
+    const stop=button(t('flow.house.stop'),houseStop)
+    stop.type='button'
+    const wait=node('p',t('flow.house.reading'),'wait')
+    wait.setAttribute('role','status')
+    box.append(wait,stop)
+    return box
+  }
+  if(house?.message){
+    const problem=node('p',house.message,'problem')
+    problem.setAttribute('role','alert')
+    box.append(problem)
+  }
+  const provider=housePick()
+  if(!provider){
+    box.append(node('p',t(ai.status?'flow.house.needs.a.model':'flow.checking.status')))
+    return box
+  }
+  const input=node('input')
+  input.type='file'
+  input.accept='image/png,image/jpeg'
+  input.hidden=true
+  input.onchange=()=>{if(input.files[0])houseRead(input.files[0],provider)}
+  const pick=button(t(offer?'flow.house.another':'flow.house.choose'),()=>!locked&&input.click())
+  pick.type='button'
+  box.append(input,pick,node('small',t('flow.house.sends',{provider:AI[provider]})))
+  return box
+}
+function houseDrop(){
+  if(house?.job&&house.stage==='reading')api('ai/house/cancel',{job:house.job}).catch(()=>{})
+  for(const url of [house?.url,house?.last?.url])if(url)URL.revokeObjectURL(url)
+  house=null
+  houseOn=false
+}
+// A reading that ends without a house leaves the one before it, with its own picture.
+function houseBack(message=null){
+  const {job,stage,url,last}=house
+  if(job&&stage==='reading')api('ai/house/cancel',{job}).catch(()=>{})
+  if(last||filmOffer?.photo){
+    URL.revokeObjectURL(url)
+    house={stage:'done',url:null,job:null,result:null,...last,message}
+  }else if(message)Object.assign(house,{stage:'error',message})
+  else{
+    URL.revokeObjectURL(url)
+    house=null
+  }
+  filmPaint()
+}
+const houseStop=()=>houseBack()
+async function houseRead(photo,provider){
+  const last=house?.stage==='done'?house:house?.last
+  if(house&&house!==last)houseBack()
+  const mine=house={stage:'reading',url:URL.createObjectURL(photo),job:null,message:null,result:null,last}
+  filmPaint()
+  try{
+    mine.job=(await api('ai/house?provider='+encodeURIComponent(provider)+'&consent=1',photo)).job
+    let state
+    do{
+      await sleep(1000)
+      if(house!==mine){
+        api('ai/house/cancel',{job:mine.job}).catch(()=>{})
+        return
+      }
+      state=await api('ai/house/poll',{job:mine.job})
+    }while(state.stage==='reading')
+    if(house!==mine)return
+    if(state.stage!=='done')throw Error(state.message)
+    const found=await api('flow/film',{plan:base,photo:state.result.look})
+    // Not into a step that is still being prepared, and not behind the preview page.
+    while((locked||step!==2)&&house===mine)await sleep(200)
+    if(house!==mine)return
+    if(last?.url)URL.revokeObjectURL(last.url)
+    Object.assign(mine,{stage:'done',result:state.result,last:null})
+    filmOffer={...filmOffer,photo:found.photo}
+    // A ready-made look pressed while the photo was read stays; the house waits on its card.
+    if(mine.passed)filmPaint()
+    else await run(houseUse)
+  }catch(e){
+    if(house===mine)houseBack(e.message)
+  }
+}
+async function houseUse(){
+  const at=wiz
+  houseOn=true
+  filmOn=filmOffer.photo.style
+  filmOffer=filmOf('',true)
+  await scene.film(filmOn,filmOffer)
+  filmPaint()
+  wizGo(wizSteps().includes(at)?at:1,false)
+}
+// The names of the parts come from Studio in the language of the page.
+async function houseLanguage(){
+  const look=filmOffer?.photo?.look
+  if(!look)return
+  const {photo}=await api('flow/film',{plan:base,photo:look})
+  if(filmOffer?.photo?.look!==look)return
+  filmOffer.photo.rows=photo.rows
+  filmPaint()
 }
 function downloadProgress(bar,job){
   bar.max=job.total||1
@@ -1047,7 +1200,7 @@ function wizPaint(){
     [5,t('flow.pool'),pool?t('flow.add.a.pool'):t('flow.no.pool')],
     [6,t('flow.light'),lookLabel('light',look.light)||auto],
   ].filter(([n])=>wizSteps().includes(n))
-  if(filmOn)rows.unshift([1,t('flow.film'),catalog.film[filmOn].label])
+  if(filmOn)rows.unshift([1,t('flow.film'),houseOn?t('flow.house.of.the.photo'):catalog.film[filmOn].label])
   else if(!ownStyles)rows.unshift([1,t('flow.film'),t('flow.current.plan.look')])
   if(!ownStyles)rows.push([8,t('flow.garden'),garden.text])
   $('wizSummary').replaceChildren(...rows.map(([n,name,value])=>{
@@ -1187,7 +1340,7 @@ function review(enter=true){
     planView(s.floor,true)
   }
   $('description').textContent=$('prompt').value?t('flow.original.brief',{brief:$('prompt').value}):
-    catalog.film?.[s.film]?.label??kinds[s.kind]
+    s.film&&s.look?.parts?t('flow.house.of.the.photo'):catalog.film?.[s.film]?.label??kinds[s.kind]
   $('styles').replaceChildren()
   for(const key of ['furnishing','environment']){
     if(s.film||key==='environment'&&!s.gardenActive)continue
@@ -1213,7 +1366,7 @@ function review(enter=true){
   const pack=typeof s.pack==='string'?catalog.pack?.[s.pack]?.label:null
   if(typeof pack==='string')line(t('flow.furniture.set'),catalog.pack[s.pack].downloaded===false?
     t('flow.using.built.in.furniture',{pack}):pack)
-  const facade=lookLabel('facade',s.look?.facade)
+  const facade=s.film&&s.look?.parts?t('flow.house.of.the.photo'):lookLabel('facade',s.look?.facade)
   if(facade)line(t('flow.facade2'),facade)
   // The pool is built only in films that show the garden; say so either way.
   if(['walk','edit','explore','showcase','tour','exterior'].includes(s.kind))
@@ -1223,7 +1376,7 @@ function review(enter=true){
     t('flow.off',{items:s.garden.off.join(', ')}):t('flow.all.included'))
   const opening=openingText(s.opening)
   if(opening)line(t('flow.opening'),opening)
-  if(s.film&&catalog.film?.[s.film])line(t('flow.preset'),catalog.film[s.film].label)
+  if(s.film&&catalog.film?.[s.film])line(t('flow.preset'),s.look?.parts?t('flow.house.of.the.photo'):catalog.film[s.film].label)
   if(s.kind==='edit'&&s.time)line(t('flow.music.and.text'),t('flow.yes'))
   if(s.time?.[s.quality])line(t('flow.estimated.time3'),filmMinutes(s.time[s.quality].minutes))
   if(s.frames)line(t('flow.duration'),
@@ -1759,6 +1912,7 @@ async function aiStatus(){
   delete $('aiRun').dataset.key
   aiRender()
   aiAuto()
+  if(step===2&&filmOffer&&!$('filmStyle').hidden)filmPaint()
 }
 async function aiLogin(){
   const provider=ai.provider
@@ -2355,6 +2509,7 @@ onLanguage(()=>{
     requestLabels(upload,true)
     scene.language(true)
     filmPaint()
+    houseLanguage().catch(()=>{})
     const first=wiz===wizSteps()[0]
     $('filmStyle').hidden=!first||!filmOffer
     $('filmKept').hidden=!first||!$('filmKept').dataset.on

@@ -91,6 +91,16 @@ facade, furniture and garden choices, which Studio lists when you open the plan.
 switch them to any of these looks. To make the older, simple film without the added
 titles, lighting treatment and music, add `--film sade` to the `tour --edit` command.
 
+**A photo of a house you like** can be the look too. At the top of the film choices, pick a
+photo (JPEG or PNG) of the house. Claude Code or Codex reads its architecture: the shape,
+slope and covering of the roof, the walls, an arcade or veranda in front, window edges,
+shutters, door, chimney and colours. Studio lists what it found and which parts PlanFilm
+has no match for, and places the parts on your own plan. Rooms and walls stay as they are,
+so the result is your house in that architecture, not a copy of the house in the photo.
+You need to be signed in to Claude Code or Codex on this computer. The photo is sent only
+when you choose it and only to that account, and PlanFilm does not keep it. Crop
+out addresses and people first.
+
 In **Garden**, choose what goes in front of the house. If the full furnishing pack
 is available for the chosen look, PlanFilm lays out the garden to fit the house. You can
 turn off the pool, seating area, dining area, flowers, lights, pets and decorations, or

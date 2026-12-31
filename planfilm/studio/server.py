@@ -30,6 +30,7 @@ from . import access, daylight, doubts, naming, reuse
 from planfilm.agents import brief
 from planfilm.furniture import film_pack
 from .agent_jobs import AgentJobs
+from .house_jobs import HouseJobs
 from planfilm.agents.contract import ROOT, digest, inspect, read_plan, require, validate
 from planfilm.reader import straight
 from planfilm.reader.vision import trace
@@ -52,6 +53,7 @@ RAW_UPLOAD_ROUTES = (
     "/api/straight",
     "/api/flow/finish",
     "/api/ai/start",
+    "/api/ai/house",
     "/api/ai/direct",
 )
 # Raw routes that accept an empty body (a director ticket without an upload).
@@ -241,6 +243,7 @@ class Workspace:
         }
         self.flow = Flow(self)
         self.ai = AgentJobs(self, conflict=RevisionConflict)
+        self.house = HouseJobs()
         self.data = {"plan": read_plan(EXAMPLE), "outputs": [], "source": None}
         if self.state_file.exists():
             self.data = json.loads(self.state_file.read_text(encoding="utf8"))
@@ -1213,6 +1216,14 @@ class Handler(BaseHTTPRequestHandler):
                 require(len(provider) == 1, "Bir ajan sağlayıcısı seçin.")
                 consent = q.get("consent") == ["1"]
                 return self.reply(200, ws.ai.start(provider[0], consent, raw, expected))
+            if p == "/api/ai/house":
+                # So does the photo of a house; it is not kept and changes no plan.
+                if not studio_page:
+                    raise AgentDisabled("Fotoğraf yalnız Studio’dan gönderilir.")
+                provider = q.get("provider", [])
+                require(len(provider) == 1, "Bir ajan sağlayıcısı seçin.")
+                return self.reply(202, ws.house.start(
+                    provider[0], q.get("consent") == ["1"], raw, lang.language(self.headers.get(lang.HEADER))))
             if p == "/api/ai/direct":
                 # Sending the plan and the brief to a provider needs the Studio page.
                 if not studio_page:
@@ -1301,6 +1312,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.ai.poll(body.get("job"), expected))
             if p == "/api/ai/cancel":
                 return self.reply(200, ws.ai.cancel(body.get("job"), expected))
+            if p == "/api/ai/house/poll":
+                return self.reply(200, ws.house.poll(body.get("job")))
+            if p == "/api/ai/house/cancel":
+                return self.reply(200, ws.house.cancel(body.get("job")))
             if p == "/api/ai/direct/poll":
                 return self.reply(
                     200, ws.ai.direct_poll(body.get("job"), body.get("have", 0), expected)
@@ -1309,7 +1324,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.ai.direct_cancel(body.get("job"), expected))
             if p == "/api/flow/film":
                 require(isinstance(body.get("plan"), dict), "Plan gerekli.")
-                return self.reply(200, brief.film_offer(body["plan"]))
+                return self.reply(200, brief.film_offer(body["plan"], body.get("photo")))
             if p == "/api/film-pack":
                 # A download starts only from the Studio page, on the user's click.
                 if not studio_page:

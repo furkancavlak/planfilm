@@ -34,7 +34,11 @@ export function scenePicker({$,node,picture,button,api,planView,catalog,qualitie
     else if(kind==='edit')values.quality=Object.keys(sizes)[0]
     if(kind!=='edit'&&$('floor').value!=='')values.floor=Number($('floor').value)
     if(film){
-      if(kind==='edit')values.film=film
+      if(kind==='edit'){
+        values.film=film
+        // The house of a photo: a ready-made one with parts of its own.
+        if(offer.look)values.look={...offer.look}
+      }
       else Object.assign(values,{look:{...offer.choices.look},opening:offer.choices.opening,pack:!fresh()&&own.pack||offer.usual,pool:garden.pool})
       if(fresh()&&kind==='edit')values.pack=offer.choices.pack
       if(own.environment&&own.environment!=='avlu')values.environment=fresh()?'avlu':own.environment

@@ -1219,5 +1219,17 @@
   "flow.wall.finish": "{name} walls",
   "flow.consent.to.restart": "To restart, {where}give consent.",
   "flow.sign.in.to.restart": "To restart, {where}sign in to {provider}.",
-  "plan.left.terrace": "Left terrace"
+  "plan.left.terrace": "Left terrace",
+  "flow.house.like": "Photo of a house you like",
+  "flow.house.like.detail": "Add the photo. Its roof, walls, windows and colours go onto your own plan.",
+  "flow.house.choose": "Choose photo",
+  "flow.house.another": "Choose another photo",
+  "flow.house.sends": "The photo you choose is sent to your {provider} account, which reads its architecture. Crop addresses and people first.",
+  "flow.house.reading": "The model is reading the architecture. It takes about half a minute.",
+  "flow.house.stop": "Stop",
+  "flow.house.photo": "Photo of the chosen house",
+  "flow.house.of.the.photo": "House from the photo",
+  "flow.house.missing": "Not available in PlanFilm: {parts}",
+  "flow.house.fits.your.plan": "Rooms and walls stay as in your plan. A part that finds no space is left out.",
+  "flow.house.needs.a.model": "This needs Claude Code or Codex installed and signed in on this computer. You can sign in under Suggestion agents in the first step."
 }

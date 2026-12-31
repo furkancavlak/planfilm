@@ -79,6 +79,8 @@ PRESETS.update({
         "konak": ("oak", "warm", "akdeniz"),
     }.items()
 })
+# facade: the ready-made film that brings its house.
+HOUSES = {preset["look"]["facade"]: name for name, preset in PRESETS.items()}
 # The ready-made choice of a plan that names none.
 USUAL = "tasev"
 # The garden's parts as the owner switches them; "pool" is site.pool, the others site.without.

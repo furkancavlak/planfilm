@@ -18,6 +18,9 @@ KIT = dict(
     white="fx_render", timber="fx_teak", dark="fx_bronze", slabs="fx_travertine",
     slab=(1.2, 0.6),  # size of a slab of the cladding; None for one sheet
     masonry="fx_render",  # piers, arches, columns, string courses
+    order=None,  # columns, balustrade and string courses where they differ from the masonry
+    posts=None,  # posts and beams of a veranda or pergola; None for the timber
+    lean="fx_seam_metal",  # roof of a veranda
 )
 
 # Every key a renderer may ask for, so that any mixture of parts is complete.
@@ -72,6 +75,12 @@ def plain(name):
     return name.split("@")[0]
 
 
+def _dark(colour):
+    """Whether a colour is darker than a middle grey, by eye."""
+    red, green, blue = (int(colour[k:k + 2], 16) for k in (0, 2, 4))
+    return 0.299 * red + 0.587 * green + 0.114 * blue < 90
+
+
 def _roof(out, kit, picked):
     roof = picked.get("roof")
     if roof:
@@ -92,6 +101,8 @@ def _roof(out, kit, picked):
     if "roof_colour" in picked:
         out["cover"] = tinted(out["cover"], picked["roof_colour"])
         out["cap"] = tinted(out["cap"], picked["roof_colour"])
+        if plain(out["cover"]) == kit["lean"]:
+            kit["lean"] = out["cover"]
 
 
 def _wall(out, kit, picked):
@@ -101,6 +112,8 @@ def _wall(out, kit, picked):
         out.update(WALL[picked["wall"]])
     if "wall_colour" in picked:
         out["wall"] = tinted(out["wall"], picked["wall_colour"])
+        if _dark(picked["wall_colour"]) and out["fascia"] == "fx_white_frame":
+            out["fascia"] = "fx_dark_metal"  # no white line round the roof of a black house
     if "wall" in picked or "wall_colour" in picked:
         # What is plastered with the wall follows it; stone and brick end under a plain coping.
         out["parapet_material"] = out["wall"]
@@ -121,6 +134,9 @@ def _front(out, kit, picked):
         kit["frame"] = front == "frame"
         kit["front"] = front if front not in ("none", "frame") else None
         out["pergola"] = False
+    if "front_colour" in picked:
+        kit["order"] = tinted("fx_render", picked["front_colour"])
+        kit["posts"] = tinted("fx_white_frame", picked["front_colour"])
     if "slats" in picked:
         kit["slats"] = picked["slats"] == "timber"
     if "trim" in picked:

@@ -29,9 +29,9 @@ IDS = re.compile(r"""['"]((?:app|common|design|flow|garden|index|overlay|plan|ro
                   \.[a-z0-9.]+)['"]|<!--t[ ]([a-z0-9.]+)-->""", re.X)
 MODULES = (
     "studio/server", "studio/flow", "studio/agent_jobs", "studio/doubts", "studio/naming",
-    "studio/reuse", "agents/brief", "agents/contract", "agents/art_critic", "agents/art_direction",
+    "studio/reuse", "studio/house_jobs", "agents/brief", "agents/contract", "agents/art_critic", "agents/art_direction",
     "agents/adviser", "agents/creative", "agents/creative_layout", "agents/director",
-    "agents/drafts", "agents/providers", "agents/rooms", "agents/route", "camera/tour",
+    "agents/drafts", "agents/house_photo", "agents/providers", "agents/rooms", "agents/route", "camera/tour",
     "camera/walk", "building/staging", "engine", "film_style", "furniture/film_pack",
     "furniture/packs", "materials/looks", "reader/vision", "reader/cad_openings",
     "shared/image", "building/footprint", "landscape/plot_file", "camera/edit", "grading/color", "materials/surfaces",
