@@ -211,23 +211,21 @@ class Cameras(unittest.TestCase):
 
 
 class Garden(unittest.TestCase):
-    def test_pergola_and_climbers_stay_under_the_canopy(self):
+    def test_tall_pieces_and_palms_stay_out_of_the_canopy(self):
+        tall = 0
         for seed, height in ((3, 2.6), (3, 3.2), (7, 2.6), (7, 3.2), (21, 2.8)):  # 7 and 21 have a canopy
             plan = {**street(seed), "look": {"facade": "villa"}}
             plan["floors"][0]["height"] = height
             with self.subTest(seed=seed, height=height):
-                laid = yard.lay(plan, RECORDS)
                 volumes = villa.house(plan).volumes()
                 self.assertTrue(volumes)
-                pergola = laid["pergola"]
-                if pergola:
-                    x, y, w, d = pergola["rect"]
+                for item in yard.lay(plan, RECORDS)["items"]:
+                    x, y, w, d = item["rect"]
                     for a, b, c, e, f, _ in volumes:
                         if a < x + w and e > x and b < y + d and f > y:
-                            self.assertLess(pergola["top"] + 0.05, c)
-                for path, _, _ in laid["vines"]:
-                    for x, y, z in path:
-                        self.assertFalse(any(a < x < d and b < y < e and c - 0.1 < z < f + 0.1 for a, b, c, d, e, f in volumes))
+                            tall += 1
+                            self.assertLess(item["z"] + item["tall"], c, item["kind"])
+        self.assertTrue(tall)
 
 
 class Colours(unittest.TestCase):
