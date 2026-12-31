@@ -14,10 +14,12 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import laying, staging
-from .staging import BLOCK, COURSE
+from . import laying
 
 SETTLE = 6.0  # frames a piece takes to come to rest
+DROP = 0.7  # m, the last of a flight comes straight down from here
+# The part of the roof's time each layer has.
+TURNS = {" timbers": (0.0, 0.5), " tiles": (0.36, 0.96), " ridge": (0.8, 1.0)}
 
 
 # ---------------------------------------------------------------- pieces on points
@@ -31,7 +33,7 @@ def scatter(model, name, pieces, spots):
     """
     store = bpy.data.collections.new(name + " | pieces")
     for k, piece in enumerate(pieces):
-        piece.name = f"{store.name} {k:02}"  # the nodes pick a piece by its place in the alphabet
+        piece.name = f"{store.name} {k:04}"  # the nodes pick a piece by its place in the alphabet
         for home in list(piece.users_collection):
             home.objects.unlink(piece)
         store.objects.link(piece)
@@ -63,8 +65,7 @@ def set_frames(obj, arrive, leave=None, tilt=(0.0, 0.0, 0.0)):
     for key, data in (("arrive", arrive), ("leave", leave)):
         if data is not None:
             obj.data.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", np.asarray(data, np.float32))
-    store = next(n for n in obj.modifiers[0].node_group.nodes if n.bl_idname == "GeometryNodeCollectionInfo")
-    _nodes(obj, store.inputs["Collection"].default_value, timed=True, leaves=leave is not None, tilt=tilt)
+    _nodes(obj, _store(obj), timed=True, leaves=leave is not None, tilt=tilt)
 
 
 def _values(obj, key):
@@ -73,7 +74,29 @@ def _values(obj, key):
     return out
 
 
-def _nodes(obj, store, timed=False, leaves=False, tilt=(0.0, 0.0, 0.0)):
+def send(obj, arrive, flight, come, rise, spin, leave=None, pivot=None):
+    """Every piece flies in along its own arc and rests from ``arrive + flight`` on.
+
+    ``come`` is where it starts, seen from its place, ``rise`` how far it is thrown above
+    that start, ``spin`` how far it still has to turn. ``pivot`` is the middle of a piece
+    whose mesh does not lie round its origin."""
+    for key, data in (("arrive", arrive), ("flight", flight), ("rise", rise), ("leave", leave)):
+        if data is not None:
+            layer = obj.data.attributes.get(key) or obj.data.attributes.new(key, "FLOAT", "POINT")
+            layer.data.foreach_set("value", np.asarray(data, np.float32))
+    for key, data in (("come", come), ("spin", spin), ("pivot", pivot)):
+        if data is not None:
+            layer = obj.data.attributes.get(key) or obj.data.attributes.new(key, "FLOAT_VECTOR", "POINT")
+            layer.data.foreach_set("vector", np.asarray(data, np.float32).ravel())
+    _nodes(obj, _store(obj), timed=True, leaves=leave is not None, arc=True, pivot=pivot is not None)
+
+
+def _store(obj):
+    nodes = obj.modifiers[0].node_group.nodes
+    return next(n for n in nodes if n.bl_idname == "GeometryNodeCollectionInfo").inputs["Collection"].default_value
+
+
+def _nodes(obj, store, timed=False, leaves=False, tilt=(0.0, 0.0, 0.0), arc=False, pivot=False):
     obj.modifiers.clear()
     tree = bpy.data.node_groups.new(obj.name, "GeometryNodeTree")
     tree.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -112,14 +135,37 @@ def _nodes(obj, store, timed=False, leaves=False, tilt=(0.0, 0.0, 0.0)):
     if timed:
         frame = tree.nodes.new("GeometryNodeInputSceneTime").outputs["Frame"]
         arrive = read("arrive", "FLOAT")
-        done = maths("DIVIDE", maths("SUBTRACT", frame, arrive), SETTLE, clamp=True)
+        done = maths("DIVIDE", maths("SUBTRACT", frame, arrive), read("flight", "FLOAT") if arc else SETTLE, clamp=True)
         left = maths("SUBTRACT", 1.0, maths("MULTIPLY", done, maths("SUBTRACT", 2.0, done)))
         shown = maths("GREATER_THAN", done, 0.0)
         if leaves:
             shown = maths("MULTIPLY", shown, maths("LESS_THAN", frame, read("leave", "FLOAT")))
+        if arc:
+            # A curve from the stand up, over, and straight down onto the place; it comes to
+            # rest with a little speed left, so that the piece snaps home.
+            soft = maths("MULTIPLY", maths("MULTIPLY", done, done), maths("SUBTRACT", 3.0, maths("MULTIPLY", 2.0, done)))
+            along = maths("ADD", maths("MULTIPLY", soft, 0.65), maths("MULTIPLY", done, 0.35))
+            rest = maths("SUBTRACT", 1.0, along)
+            early = maths("MULTIPLY", 3.0, maths("MULTIPLY", maths("MULTIPLY", rest, rest), along))
+            late = maths("MULTIPLY", 3.0, maths("MULTIPLY", maths("MULTIPLY", along, along), rest))
+            height = maths("ADD", maths("MULTIPLY", early, read("rise", "FLOAT")), maths("MULTIPLY", late, DROP))
+            up = node("ShaderNodeCombineXYZ", None, 0.0, 0.0, height).outputs[0]
+            offset = node("ShaderNodeVectorMath", "ADD", grown(
+                read("come", "FLOAT_VECTOR"), maths("ADD", maths("POWER", rest, 3.0), early)), up).outputs[0]
+            turn = node("ShaderNodeVectorMath", "ADD", turn, grown(
+                read("spin", "FLOAT_VECTOR"), maths("POWER", rest, 1.5))).outputs[0]
+            if pivot:
+                middle = read("pivot", "FLOAT_VECTOR")
+                turned = tree.nodes.new("FunctionNodeRotateVector")
+                link(middle, turned.inputs["Vector"])
+                link(node("FunctionNodeEulerToRotation", None, turn).outputs[0], turned.inputs["Rotation"])
+                aside = node("ShaderNodeVectorMath", "SUBTRACT", middle, turned.outputs[0]).outputs[0]
+                offset = node("ShaderNodeVectorMath", "ADD", offset, aside).outputs[0]
+        else:
+            offset = grown(read("come", "FLOAT_VECTOR"), left)
         move = tree.nodes.new("GeometryNodeSetPosition")
         link(points, move.inputs["Geometry"])
-        link(grown(read("come", "FLOAT_VECTOR"), left), move.inputs["Offset"])
+        link(offset, move.inputs["Offset"])
         points = move.outputs[0]
         if any(tilt):
             turn = node("ShaderNodeVectorMath", "ADD", turn, grown(tilt, left)).outputs[0]
@@ -269,9 +315,8 @@ def tiled_roof(model, roof, name):
 def lay_roof(objects, start, end):
     """Rafters first, then the tiles from the eave up, then the ridge."""
     span = end - start
-    windows = {" timbers": (0.0, 0.5), " tiles": (0.36, 0.96), " ridge": (0.8, 1.0)}
     for obj in objects:
-        for key, (a, b) in windows.items():
+        for key, (a, b) in TURNS.items():
             if obj.name.split(".")[0].endswith(key):
                 lay(obj, start + a * span, start + b * span, (-0.5, 0.2, 0.0) if key == " tiles" else (0, 0, 0))
 
@@ -342,31 +387,3 @@ def stone_facing(model, walls, bottom, top, name):
                       _wave(spot, walls, bottom, top) + pick.uniform(0, 0.06),
                       (ox * 0.55, oy * 0.55, 0.22)))
     return scatter(model, name, pieces, spots)
-
-
-def brickwork(model, walls, bottom, top, name, build, base=0.0):
-    """The bare masonry of the staged build: every brick arrives, then the plaster hides it.
-
-    ``build`` is ``(first frame, last frame, plaster window, height of the house)``.
-    """
-    pick = random.Random(5)
-    first, last, plaster, height = build
-    piece = _piece(model, "fx_laid_brick", *_cube(), smooth=False)
-    count = max(1, round((top - bottom) / COURSE))
-    spots, arrive, leave = [], [], []
-    rise = [staging.ease(t, first, last) * count for t in range(first, last + 1)]
-    for k, u, z, w, h, row in laying.bricks(walls, bottom, top, BLOCK / 2, COURSE / 2):
-        wall = walls[k]
-        (x, y), (ox, oy) = wall.at(u), wall.out
-        out = 0.006 + pick.uniform(-0.0015, 0.0025) - 0.045
-        spot = (x + ox * out, y + oy * out, z)
-        turn = (pick.gauss(0, 0.004), pick.gauss(0, 0.004), wall.angle + pick.gauss(0, 0.006))
-        spots.append((spot, turn, (w - 0.012, 0.09, h - 0.012), 0, 0.0, (0, 0, 0.75)))
-        course = (row + 1) / 2 - 0.25
-        laid = next((first + n for n, done in enumerate(rise) if done >= min(course, count - 0.01)), last)
-        arrive.append(laid - SETTLE + 3.0 * _wave(spot, walls, bottom, top) + pick.uniform(0, 1.2))
-        # A close shot shows the time between two frames too: no waiting for the next one.
-        leave.append(staging.when((base + z + 0.6) / (height + 1.2), *plaster))
-    obj = scatter(model, name, [piece], spots)
-    set_frames(obj, arrive, leave, (0.35, 0.12, 0.3))
-    return obj

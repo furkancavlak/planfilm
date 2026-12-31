@@ -87,15 +87,6 @@ class TimelineTests(unittest.TestCase):
                 self.assertGreaterEqual(b - a, 16, name)
             self.assertGreaterEqual(t["levels"][0]["bricks"] - t["levels"][0]["start"], 20)
 
-    def test_courses_step_to_whole_rows(self):
-        height = 3.0
-        seen = {staging.courses(u / 100, height) for u in range(101)} - {0.0001}
-        rows = round(height / staging.COURSE)
-        for value in seen:
-            self.assertAlmostEqual(value * rows, round(value * rows), places=6)
-        self.assertEqual(staging.courses(1.0, height), 1.0)
-        self.assertGreater(staging.courses(0.0, height), 0)
-
     def test_boards_run_rear_to_front_and_ahead_of_the_cover(self):
         window = (129, 153)
         frames = [staging.board_frame(y, window, 0, 8) for y in (0, 2, 4, 6, 8)]
@@ -186,6 +177,46 @@ class PresentationPlanTests(unittest.TestCase):
         self.assertLess(moody[..., :3].mean(), plain[..., :3].mean())
         # Rooms without furniture stay the same.
         self.assertTrue(np.array_equal(moody[..., 3], plain[..., 3]))
+
+
+class DeliveryTests(unittest.TestCase):
+    def test_pallets_come_after_the_drawing_and_never_two_on_one_place(self):
+        for count in range(1, 13):
+            levels = staging.timeline(count)["levels"]
+            stacked = staging.deliveries(levels)
+            if count < 4:
+                self.assertEqual(stacked[0][0], staging.VIEWS[0])
+            for (start, end), level in zip(stacked, levels):
+                self.assertLess(start, level["bricks"])
+                self.assertGreater(end, level["bricks"])
+            for (_, end), (start, _) in zip(stacked, stacked[1:]):
+                self.assertLessEqual(end, start)
+
+    def test_a_house_of_one_storey_changes_its_pallets_only_where_the_film_cuts(self):
+        for a, b in staging.deliveries(staging.timeline(1)["levels"]):
+            self.assertIn(a, staging.VIEWS)
+            self.assertIn(b, staging.VIEWS)
+
+    def test_the_drawing_stays_until_the_view_leaves_it(self):
+        for count in range(1, 5):
+            self.assertGreaterEqual(staging.timeline(count)["plan_fade"][1], staging.VIEWS[0])
+
+
+class WindowTests(unittest.TestCase):
+    def test_windows_are_hung_from_the_rear_within_their_time(self):
+        a, b = staging.timeline(1)["joinery"]
+        times = [staging.hung(n / 10, a, b) for n in range(11)]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual((times[0][0], times[-1][1]), (a, b))
+        self.assertLess(times[0][0], times[-1][0])
+
+    def test_a_window_ends_in_its_opening_and_goes_in_only_once_it_is_down(self):
+        self.assertEqual(staging.hang(1.0), (0.0, 0.0))
+        path = [staging.hang(n / 40) for n in range(41)]
+        for before, after in zip(path, path[1:]):
+            self.assertLessEqual(after[0], before[0])
+            self.assertLessEqual(after[1], before[1])
+        self.assertTrue(all(high < 0.2 for away, high in path if away < 0.9))
 
 
 if __name__ == "__main__":

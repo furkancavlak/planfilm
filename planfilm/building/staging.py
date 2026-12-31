@@ -1,8 +1,8 @@
 """Optional staged opening for the plan-to-house films (showcase, explore, walk).
 
 A plan opts in with the top-level key ``"opening": "staged"``. The paper then shows a
-coloured presentation plan, and the house is built the way a site builds it: block
-masonry rises course by course, a grey plaster coat climbs the walls, the rooms are
+coloured presentation plan, and the house is built the way a site builds it: bricks fly
+from their pallets and lie down course by course, a grey plaster coat climbs the walls, the rooms are
 painted, the floors are laid, the joinery goes in, the furniture arrives and the roof
 closes; the facade is painted last, as the camera comes down to the garden. Everything
 happens inside the existing build window (frames 49 to 232), so the film length and
@@ -27,6 +27,8 @@ CHOICES = {
 COURSE = 0.2
 BLOCK = 0.4
 JOINT = 0.015
+# Where the edited film cuts to its next view of the build. Pallets come and go there, unseen.
+VIEWS = (62, 86, 122, 146, 190)
 
 
 CAMERAS = ("auto", "corner", "entrance", "facade", "overhead")
@@ -97,7 +99,9 @@ def timeline(count):
     for i in range(count):
         start = floor_end(i - 1, count) + 1
         end = floor_end(i, count)
-        levels.append({"start": start, "bricks": start + round((0.65 if count == 1 else 0.45) * (end - start)), "end": end})
+        # A lower storey takes longer: its slab is laid as soon as the last course lies.
+        share = 0.65 if count == 1 else 0.45 if i == count - 1 else 0.66
+        levels.append({"start": start, "bricks": start + round(share * (end - start)), "end": end})
     # On tall houses the plaster starts climbing from the ground while the top
     # storey is still being laid, so the facade is dressed before the roof closes.
     # The courses rise slowly, through the camera's whole descent to the walls.
@@ -130,6 +134,35 @@ def timeline(count):
     }
 
 
+def hung(turn, start, end, longest=11):
+    """Frames over which one window is hung; ``turn`` (0..1) is its place in the row."""
+    longest = min(longest, end - start)
+    first = start + round(max(0.0, min(1.0, turn)) * (end - start - longest))
+    return first, first + longest
+
+
+def hang(share, out=1.1, high=3.4):
+    """How far a window still is before its opening and above it; it comes down, then goes in."""
+    down, into = max(0.0, 1 - share / 0.72), max(0.0, min(1.0, (share - 0.6) / 0.4))
+    return out * (1 - into * into * (3 - 2 * into)), high * down * down
+
+
+def deliveries(levels):
+    """``[(from, to)]`` for the brick pallets of every storey, whole views where they fit.
+
+    Nothing stands on the drawing: the first ones are there when the view leaves the plan.
+    Only a tower, whose ground floor stands by then, starts earlier."""
+    found, free = [], min(VIEWS[0], levels[0]["bricks"] - 5)
+    for level in levels:
+        start = max(free, max((v for v in VIEWS if v <= level["start"]), default=0))
+        after = min((v for v in VIEWS if v > level["bricks"]), default=level["bricks"] + 4)
+        following = [other["start"] for other in levels if other["start"] > level["start"]]
+        end = after if not following or after <= following[0] else level["bricks"] + 4
+        found.append((start, end))
+        free = end
+    return found
+
+
 def plan_fade(ground):
     """Frames over which the coloured plan leaves the slab.
 
@@ -141,7 +174,8 @@ def plan_fade(ground):
     start, bricks = ground["start"], ground["bricks"]
     end = start + round(0.33 * (bricks - start))
     a = PLAN_END + 8
-    return (a, max(a + 4, min(end, bricks - 2)))
+    # Never bare before the view leaves the plan, but for a tower, whose first walls stand by then.
+    return (a, max(a + 4, min(VIEWS[0] + 2, bricks - 2), min(end, bricks - 2)))
 
 
 STOREY_REVEAL = 97  # Ground furniture of a house with an upper storey, as before.
@@ -233,14 +267,6 @@ def furnished_frame(plan):
         return None
     peak = [t for t, n in zip(frames, counts) if n == best]
     return peak[0]
-
-
-def courses(u, height):
-    """Scale of a rising storey, stepped to whole masonry courses (0..1)."""
-    if u >= 1:
-        return 1.0
-    rows = max(1, round(height / COURSE))
-    return max(0.0001, min(1.0, round(u * rows) / rows))
 
 
 def board_frame(y, window, rear, front, cover=None):

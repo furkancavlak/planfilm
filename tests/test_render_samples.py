@@ -19,7 +19,7 @@ from tools import noise_check
 
 
 def shot(subject, number=1, room=None, outside=False):
-    return SimpleNamespace(subject=subject, room=room, outside=outside, number=number, frames=2)
+    return SimpleNamespace(subject=subject, room=room, outside=outside, number=number, frames=2, scene0=62, scene1=86)
 
 
 class Sampling(unittest.TestCase):
@@ -47,7 +47,7 @@ class Placement(unittest.TestCase):
     def setUp(self):
         scene_stubs.isolate(self)
         self.module = scene_stubs.load("editing.blend_setups")
-        self.module.FILM = object()
+        self.module.FILM = SimpleNamespace(plan={})
         self.base = film_style.base_sampling(28)
         render = SimpleNamespace(resolution_x=1280)
         self.scene = SimpleNamespace(cycles=SimpleNamespace(seed=0), render=render)

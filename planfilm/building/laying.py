@@ -245,20 +245,3 @@ def stones(walls, bottom, top, seed=61):
                     joints.append(u)
             above = joints
     return out
-
-
-def bricks(walls, bottom, top, width, height):
-    """Bricks ``[(wall index, u, z, width, height, course)]`` in running bond."""
-    out = []
-    for k, wall in enumerate(walls):
-        for row in range(math.floor(bottom / height), math.ceil(top / height)):
-            lo, hi = max(bottom, row * height), min(top, (row + 1) * height)
-            if hi - lo < 0.04:
-                continue
-            shift = width / 2 if row % 2 else 0.0
-            for a, b in free(wall, lo, hi, 0.0, wall.length):
-                for n in range(math.floor((a - shift) / width), math.ceil((b - shift) / width)):
-                    p, q = max(a, shift + n * width), min(b, shift + (n + 1) * width)
-                    if q - p > 0.04:
-                        out.append((k, (p + q) / 2, (lo + hi) / 2, q - p, hi - lo, row))
-    return out

@@ -1,7 +1,9 @@
 """Native assembly for the optional 25-second tour. Runs inside Blender."""
 
+import math
+
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from planfilm import blender_scene as studio
 from planfilm.building import staging
@@ -9,6 +11,7 @@ from planfilm.building.blend import (
     blend_blueprint,
     blend_exterior,
     blend_facade,
+    blend_flight,
     blend_laying,
     blend_masonry,
 )
@@ -41,11 +44,8 @@ def _ease(t, start, end):
     return u * u * (3 - 2 * u)
 
 
-def _rise(scene, objects, label, start, end, base=0.0, offset=0.0, courses=None):
-    """Raise structure from its own slab, or translate a finished group vertically.
-
-    ``courses`` (a storey height in metres) steps the rise to whole masonry courses.
-    """
+def _rise(scene, objects, label, start, end, base=0.0, offset=0.0):
+    """Raise structure from its own slab, or translate a finished group vertically."""
     root = bpy.data.objects.new(label, None)
     scene.collection.objects.link(root)
     root.location.z = base
@@ -56,8 +56,6 @@ def _rise(scene, objects, label, start, end, base=0.0, offset=0.0, courses=None)
         u = _ease(t, start, end)
         if offset:
             _key(root, "location", (0, 0, base + offset * (1 - u)), t)
-        elif courses:
-            _key(root, "scale", (1, 1, staging.courses(u, courses)), t)
         else:
             _key(root, "scale", (1, 1, max(0.0001, u)), t)
     return root
@@ -78,12 +76,16 @@ class _Sweep:
         cells = cells or levels[index]["rooms"]
         rear = min(r["rect"][1] for r in cells) - overhang
         front = max(r["rect"][1] + r["rect"][3] for r in cells) + overhang
+        self.left, self.rear, self.front = min(r["rect"][0] for r in cells), rear, front
         self.edges = [
             (t, rear + (front - rear) * _ease(t, start, end)) for t in range(start, end + 1)
         ]
 
     def arrival(self, y):
         return next((t for t, edge in self.edges if edge >= y), self.edges[-1][0])
+
+    def share(self, y):
+        return min(1.0, max(0.0, (y - self.rear) / max(self.front - self.rear, 0.1)))
 
     def panel(self, obj, lag=0):
         # All slab boxes are axis-aligned. Move only the front vertices so that
@@ -152,7 +154,11 @@ def reveal_ceiling(scene, obj, plan):
     )
     if obj.type == "MESH" and obj.active_material and obj.active_material.name in ("wall", "ceiling"):
         for tile in _ceiling_tiles(obj, holes):
-            sweep.panel(tile)
+            if staging.enabled(plan):
+                # Beams and panels fly in first; the ceiling goes up under the closed roof.
+                _show(tile, sweep.edges[-1][0])
+            else:
+                sweep.panel(tile)
         return
     x, y = obj.location.x, -obj.location.y
     if any(u <= x <= u + w and v <= y <= v + d for u, v, w, d in holes):
@@ -334,6 +340,52 @@ def _plot(model, levels):
         _key(obj, "hide_render", True, b + 1)
 
 
+def _close_roof(scene, model, yard, level, parts, sweep, base, window):
+    """Beams, then panels, then the edge of the roof: each one flies in from the stands."""
+    first, end = window
+    stacked = staging.VIEWS[2], staging.VIEWS[-1]
+    top = base + level["height"]
+    laid = {o for o in parts if o.get("planfilm_laid")}
+    decks = {o for o in parts if o.name.startswith("Roof slab") or not o.get("planfilm_roof") and o.active_material.name == "slate"}
+
+    def reach(x, y, z):
+        # Never ahead of the sweep the furniture is lowered in front of.
+        return first + 12 + (end - first - 22) * sweep.share(-y)
+
+    for obj in parts:
+        obj.location.z += base
+    outer, holes = blend_exterior.facades.outline(level)
+    if outer is not None and not laid:
+        blend_flight.beams(yard, [outer, *holes], top - 0.1, lambda x, y, z: reach(x, y, z) - 9, end + 2, first - 4, top)
+    for obj in parts:
+        if obj in laid:
+            a, b = next(w for key, w in blend_laying.TURNS.items() if obj.name.split(".")[0].endswith(key))
+            blend_flight.cover(yard, obj, first + a * (end - first), first + b * (end - first), top, stacked=stacked)
+        elif laid:
+            blend_exterior.stretch(obj, sweep)  # what lies under and round the tiles
+        elif obj in decks:
+            left = blend_flight.panels(yard, obj, (2.4, 1.2), lambda x, y, z: reach(x, y, z) + 0.15 * (x - sweep.left), end + 2, top,
+                                       under="fx_pale_timber", first=first - 4)
+            blend_flight.sheets(yard, left, obj.data.materials[0].name, *stacked)
+        else:
+            # The edge of the roof closes round the deck, from the rear to the front.
+            blend_flight.panels(yard, obj, (1.8, 1.8), lambda x, y, z: end - 9 + 10 * sweep.share(-y), end + 4, top,
+                                turns=0.6, first=first)
+
+
+def _dress(yard, parts, box, base, height, timeline):
+    """Stone slabs, frames and canopies are hung one by one once the roof is on, from the foot up."""
+    first, last = timeline["roof"][1], timeline["facade_paint"][1] + 6
+
+    def land(x, y, z):
+        across = (x - box[0]) / max(box[2] - box[0], 1.0)
+        return first + 10 + (last - first - 10) * (0.55 * across + 0.45 * min(1.0, max(0.0, (z - base) / height)))
+
+    for obj in parts:
+        obj.location.z += base
+        blend_flight.panels(yard, obj, None, land, last + 1, base + height, longest=12.0, turns=0.5, first=first)
+
+
 def _garden(scene, model, levels, entry, staged=False, pool=False):
     before = set(scene.objects)
     blend_estate.exterior(model, levels, entry, blade_scale=0.52, pool=pool)
@@ -369,6 +421,71 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         _plot(model, levels)
     else:
         blend_landscape.surround(model, levels, reveal=(ROOF_END - 12, GARDEN_END - 44))
+
+
+def _stand(scene, objects, label, base, frame):
+    """A finished group on its storey, seen from ``frame`` on."""
+    root = bpy.data.objects.new(label, None)
+    scene.collection.objects.link(root)
+    root.location.z = base
+    for obj in objects:
+        obj.parent = root
+        _show(obj, frame)
+    return root
+
+
+def _windows(level, joinery):
+    """``[(objects, way out, turn)]`` of the outside windows; ``turn`` runs from the rear to the front."""
+    rooms = [r["rect"] for r in level["rooms"] if r["kind"] != "terrace"]
+    low, high = min(r[1] for r in rooms), max(r[1] + r[3] for r in rooms)
+    free, found = set(joinery), []
+    bpy.context.view_layer.update()
+    for o in level["openings"]:
+        if o["kind"] != "window":
+            continue
+        x1, y1, x2, y2, t = level["walls"][o["wall"]]
+        long = math.hypot(x2 - x1, y2 - y1)
+        ux, uy = (x2 - x1) / long, (y2 - y1) / long
+        x, y = x1 + ux * o["offset"], y1 + uy * o["offset"]
+        sides = [side for side in (-1, 1)
+                 if not any(u <= x - side * uy * 0.4 <= u + w and v <= y + side * ux * 0.4 <= v + d for u, v, w, d in rooms)]
+        if len(sides) != 1:
+            continue
+        group = set()
+        for obj in free:
+            box = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+            px, py = sum(p.x for p in box) / 8 - x, -sum(p.y for p in box) / 8 - y
+            if abs(px * ux + py * uy) < o["width"] / 2 + 0.1 and abs(px * uy - py * ux) < t / 2 + 0.35:
+                group.add(obj)
+        if group:
+            free -= group
+            found.append((group, (-sides[0] * uy, -sides[0] * ux), (y - low) / max(high - low, 0.1)))
+    return found
+
+
+def _hang(scene, group, label, base, out, start, end):
+    """A window comes down in front of its opening, then goes in: ``out`` points away from the house."""
+    root = bpy.data.objects.new(label, None)
+    scene.collection.objects.link(root)
+    for obj in group:
+        obj.parent = root
+        _show(obj, start)
+    for t in range(start, end + 1):
+        away, high = staging.hang((t - start) / (end - start))
+        _key(root, "location", (out[0] * away, out[1] * away, base + high), t)
+
+
+def _yard(model, levels):
+    """The stands round the staged house and the house's own box, in scene axes."""
+    (left, right), (rear, front) = _span(levels), _depth(levels)
+    ring = plot.corners(model.plan)
+
+    def allowed(x, y):
+        spare = blend_flight.flight.SPARE
+        return not ring or plot.holds(ring, plot.box(x - spare, -y - spare, 2 * spare, 2 * spare), plot.THICK)
+
+    box = left, -front, right, -rear
+    return blend_flight.Yard(model, box, allowed, blend_estate.LAWN_Z + 0.016), box
 
 
 def _depth(levels):
@@ -419,6 +536,9 @@ def build(scene, model, plan, entry, staged=False):
     timeline = staging.timeline(len(levels)) if staged else None
     _blueprint(model, ground, opening, plan, timeline)
     base = 0.0
+    if staged:
+        yard, box = _yard(model, levels)
+        stacks = staging.deliveries(timeline["levels"])
     for i, level in enumerate(levels):
         start = floor_end(i - 1, len(levels)) + 1
         end = floor_end(i, len(levels))
@@ -443,7 +563,13 @@ def build(scene, model, plan, entry, staged=False):
             for obj in slab:
                 obj.location.z += base
                 if obj.active_material.name.startswith("base"):
-                    lower.panel(obj)
+                    if staged:
+                        # Laid in planks from the rear, once the last course lies.
+                        a, b = timeline["levels"][i - 1]["bricks"] + 2, start - 1
+                        blend_flight.panels(yard, obj, (2.4, 1.2), lambda x, y, z: a + (b - a - 1) * lower.share(-y), b, base + 0.3,
+                                            turns=0.12, first=max(a - 12, staging.VIEWS[0]), seed=17, above=7.0)
+                    else:
+                        lower.panel(obj)
                 elif staged:
                     _show(obj, max(boards[obj], lower.arrival(-obj.location.y) + 1))
                 else:
@@ -473,19 +599,19 @@ def build(scene, model, plan, entry, staged=False):
                 [p for p in masonry if p.active_material.name == "wall"], level["rooms"]
             )
             bricks = timeline["levels"][i]["bricks"]
-            structure = _rise(
-                scene, masonry, f"Level {i + 1}", start, bricks, base, courses=level["height"]
+            # The bricks are laid one by one; the smooth wall behind them takes the plaster.
+            _stand(scene, {p for p in masonry if p.active_material.name == "base"}, f"Footing {i + 1}", base, start)
+            _stand(scene, {p for p in masonry if p.active_material.name != "base"}, f"Level {i + 1}", base, bricks)
+            blend_flight.walls(
+                yard, level, f"Bricks {i + 1}", start, bricks, stacks[i], timeline["plaster"],
+                sum(floor["height"] for floor in levels), base, box, base + level["height"],
             )
-            faces = blend_exterior.outside(level)
-            if faces:
-                model.collection("02 | Structure & joinery")
-                wall = blend_laying.brickwork(
-                    model, faces, 0.0 if i else -0.1, level["height"], f"Bricks {i + 1}",
-                    (start, bricks, timeline["plaster"], sum(floor["height"] for floor in levels)), base,
-                )
-                wall.location.z += base
             a, b = timeline["joinery"]
-            frames = _rise(scene, joinery, f"Windows {i + 1}", a, b, base, -0.12)
+            windows = _windows(level, joinery)
+            for n, (group, out, turn) in enumerate(windows):
+                _hang(scene, group, f"Window {i + 1}.{n + 1}", base, out, *staging.hung(turn, a, b))
+            hung = {obj for group, _, _ in windows for obj in group}
+            frames = _rise(scene, joinery - hung, f"Windows {i + 1}", a, b, base, -0.12)
             # Skirting goes on after the boards, never on bare masonry.
             for obj in trim:
                 y = -obj.matrix_world.translation.y
@@ -516,6 +642,9 @@ def build(scene, model, plan, entry, staged=False):
         eaves = _Sweep(levels, i, overhang=0.42)
         # A lower roof is laid with the main one, not on a house still without its upper walls.
         roofing = _Sweep(levels, len(levels) - 1, overhang=0.42) if staged else eaves
+        if staged and top:
+            _close_roof(scene, model, yard, level, cornice, sweep, base, timeline["roof"])
+            cornice = ()
         for obj in cornice:
             obj.location.z += base
             if obj.get("planfilm_roof"):
@@ -536,8 +665,11 @@ def build(scene, model, plan, entry, staged=False):
         for obj in facing:
             # Natural stone goes on last, over the plaster, while the garden comes in.
             obj.location.z += base
-            a, b = timeline["facade_paint"] if staged else (walls_end, end)
-            blend_laying.lay(obj, a, b + 4, (0.5, 0.0, 0.25))
+            if staged:
+                a, b = timeline["facade_paint"]
+                blend_flight.cover(yard, obj, a, b + 8, base + level["height"])
+            else:
+                blend_laying.lay(obj, walls_end, end + 4, (0.5, 0.0, 0.25))
         if staged:
             a, b = timeline["facade"]
             # Pieces that stand above the wall top or free of it (accent field up to
@@ -545,8 +677,7 @@ def build(scene, model, plan, entry, staged=False):
             tall = {o for o in dressed if o.name.startswith("Facade tall")}
             _rise(scene, dressed - tall, f"Facade {i + 1}", a, b, base, 0.16)
             if tall:
-                a = timeline["roof"][1]
-                _rise(scene, tall, f"Facade tall {i + 1}", a, a + 12, base, 0.16)
+                _dress(yard, tall, box, base, level["height"], timeline)
         else:
             _rise(scene, dressed, f"Facade {i + 1}", walls_end, end, base, 0.16)
         if i:
