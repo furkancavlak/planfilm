@@ -57,6 +57,19 @@ class Yard(unittest.TestCase):
             self.assertFalse(off["beds"] or off["lamps"]["trees"] or list(yard.accents(off)))
             self.assertIsNone(yard.lay(dict(plan, site={"garden": False}), RECORDS))
 
+    def test_no_woodland_tree_grows_through_a_garden_tree(self):
+        met = 0
+        for style in ("ege", "lavanta"):
+            plan = dict(self.plan, environment=style, pack="tasev", film="tasev")
+            plan["yard"] = yard.lay(plan, RECORDS)
+            hidden = set(film_shots.hidden_trees(plan, []))
+            for x, y, _, wide in yard.accents(plan["yard"]):
+                for u, v, _, w, *_ in edit.Site(plan).trees:
+                    if math.dist((x, y), (u, v)) < 0.4 * (wide + w):
+                        met += 1
+                        self.assertIn((u, v), hidden)
+        self.assertGreater(met, 0)
+
     def test_region_survives_studio_and_rotation_and_can_be_cleared(self):
         plan = dict(self.plan, environment="ege", site={"without": ["palms"]})
         saved = brief.prepare(plan, "", {"kind": "walk", "region": "east"})["plan"]

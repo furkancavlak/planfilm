@@ -10,6 +10,8 @@ __all__ = [
     "explore_site",  # walk, steps and pool before the entrance
     "horizon",  # mountains and the sea far away
     "meadow",  # where the finished film's grass and flowers stand
+    "osm_file",  # neighbouring houses and roads from a local map
+    "osm_place",  # the part of that map round the plot
     "plot",  # the outline the house stands on, its wall and gate
     "plot_file",  # the outline from a KML, GeoJSON or DXF file
     "site_layout",  # where trees stand and hills rise

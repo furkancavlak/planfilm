@@ -7,7 +7,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from . import meadow
+from . import blend_wind, meadow
 from .environments import GARDENS, environment, tones
 
 # The courtyard's own greens; the other gardens grow out of their ground colour.
@@ -122,10 +122,11 @@ def _leaning(places, height, reach=0.25):
     return out
 
 
-def scatter(model, name, sources, places, height, mat, leaning=False):
+def scatter(model, name, sources, places, height, mat, leaning=False, sway=0.0):
     """One light object whose points carry linked copies of the sources.
 
-    ``leaning`` tilts them with the land; the others stand upright."""
+    ``leaning`` tilts them with the land; the others stand upright.
+    ``sway`` is how many degrees they give way to the wind."""
     if not places:
         return None
     kinds = bpy.data.collections.new(name + " | tufts")
@@ -165,7 +166,7 @@ def scatter(model, name, sources, places, height, mat, leaning=False):
     link(new("NodeGroupInput").outputs[0], copies.inputs["Points"])
     link(source.outputs[0], copies.inputs["Instance"])
     link(value("pick", "INT"), copies.inputs["Instance Index"])
-    link(rotation.outputs[0], copies.inputs["Rotation"])
+    link(blend_wind.sway(group, rotation.outputs[0], sway) if sway else rotation.outputs[0], copies.inputs["Rotation"])
     link(value("size", "FLOAT"), copies.inputs["Scale"])
     link(copies.outputs[0], new("NodeGroupOutput").inputs[0])
     obj.modifiers.new("Grass", "NODES").node_group = group
@@ -256,9 +257,9 @@ def field(model, site, rise, level_z, sloping=False):
     spots = meadow.tall(site, garden.grass, ring, _wide(model))
     if horizon.views(model.plan):
         spots += meadow.loose(site, ring, garden.grass)
-    made = [scatter(model, "Meadow | long grass", sources, open_(spots), height, mat)]
+    made = [scatter(model, "Meadow | long grass", sources, open_(spots), height, mat, sway=8.0)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
-    made.append(scatter(model, "Meadow | flowers", heads, open_(meadow.flowers(site, garden.grass, ring, _wide(model))), height, pale))
+    made.append(scatter(model, "Meadow | flowers", heads, open_(meadow.flowers(site, garden.grass, ring, _wide(model))), height, pale, sway=9.0))
     return [obj for obj in made if obj]
