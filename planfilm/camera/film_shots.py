@@ -846,4 +846,8 @@ def hidden_trees(plan, cuts):
     if not film_style.enabled(plan):
         return []
     site = edit.Site(plan)
-    return [site.trees[k][:2] for k in sorted(blockers(site.trees, _wall_points(site), cuts))]
+    out = blockers(site.trees, _wall_points(site), cuts)
+    # Nor does one grow through the crown of a tree of the garden.
+    for x, y, _, wide in yards.accents(plan["yard"]) if plan.get("yard") else ():
+        out |= {k for k, (u, v, _, w, *_) in enumerate(site.trees) if math.dist((x, y), (u, v)) < 0.4 * (wide + w)}
+    return [site.trees[k][:2] for k in sorted(out)]
