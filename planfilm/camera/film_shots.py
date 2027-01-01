@@ -769,6 +769,23 @@ def generated(plan):
     return [s._replace(number=i) for i, s in enumerate(edit._fit(cuts), 1)]
 
 
+def blocks(eye, points, x, y, height, radius):
+    """Does an upright object hold the lens or stand across a sight line to the house?"""
+    ex, ey, ez = eye
+    if math.hypot(x - ex, y - ey) < radius + 1.2:
+        return True
+    for px, py, pz in points:
+        dx, dy = px - ex, py - ey
+        length = dx * dx + dy * dy
+        if not length:
+            continue
+        u = ((x - ex) * dx + (y - ey) * dy) / length
+        if 0 < u < 1 and math.hypot(ex + dx * u - x, ey + dy * u - y) <= radius:
+            if ez + (pz - ez) * u < height + 0.3:
+                return True
+    return False
+
+
 def blockers(trees, points, cuts):
     """Indexes of surrounding trees that cover the house, or hold the lens, in a shot."""
     out = set()
@@ -776,23 +793,10 @@ def blockers(trees, points, cuts):
         if not s.outside or s.subject == "plan":
             continue
         for i in (0, s.frames // 2, s.frames - 1):
-            ex, ey, ez = edit.pose(s, i).eye
+            eye = edit.pose(s, i).eye
             for k, (tx, ty, h, w, *_) in enumerate(trees):
-                if k in out:
-                    continue
-                crown = 0.5 * w
-                if math.hypot(tx - ex, ty - ey) < crown + 1.2:
+                if k not in out and blocks(eye, points, tx, ty, h, 0.5 * w):
                     out.add(k)
-                    continue
-                for x, y, z in points:
-                    dx, dy = x - ex, y - ey
-                    length = dx * dx + dy * dy
-                    u = ((tx - ex) * dx + (ty - ey) * dy) / length
-                    if not 0 < u < 1 or math.hypot(ex + dx * u - tx, ey + dy * u - ty) > crown:
-                        continue
-                    if ez + (z - ez) * u < h + 0.3:
-                        out.add(k)
-                        break
     return out
 
 

@@ -147,6 +147,30 @@ def hang(share, out=1.1, high=3.4):
     return out * (1 - into * into * (3 - 2 * into)), high * down * down
 
 
+def shutter_leaves(width, height, room, jamb):
+    """Side, width and number of folded leaves that fit beside each jamb."""
+    if height < 0.5:
+        return
+    for side, free in zip((-1, 1), room):
+        for count in range(1, 4):
+            leaf = width / 2 / count
+            if leaf + jamb + 0.08 <= free:
+                if leaf >= 0.22:
+                    yield side, leaf, count
+                break
+
+
+def shutter_keys(clock, number, total, side):
+    """(frame, hidden, lift, turn) relative to the finished leaf, in metres and radians."""
+    first = max(clock["levels"][-1]["bricks"], clock["joinery"][1]) + 1
+    # Spread a long row over the available frames, keeping both sides together.
+    start = first + number * min(2, (ROOF_END - 13 - first) / max(1, total - 1))
+    shut = side * math.radians(170)
+    return ((start - 1, True, 0.42, shut), (start, False, 0.42, shut),
+            (start + 3, False, 0, shut), (start + 9, False, 0, 0),
+            (start + 10.5, False, 0, side * math.radians(3)), (start + 12, False, 0, 0))
+
+
 def deliveries(levels):
     """``[(from, to)]`` for the brick pallets of every storey, whole views where they fit.
 
