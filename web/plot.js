@@ -1,4 +1,5 @@
 import {t} from './lang.js'
+import {mapPanel} from './osm.js'
 import {draw,bbox,fmt,decimal,typed} from './plan.js'
 // The plot under the house (the plan's site.plot). A file is read by the local server and comes
 // back as a shape in metres round its own middle; no map coordinate reaches this page. All
@@ -99,6 +100,8 @@ export function plotState(site,level,front=0){
   const own=site?.plot,state={front,level,rects:level.rooms.length?level.rooms.map(r=>r.rect):[bbox(level)],wall:own?.wall??HEIGHT,
     ring:null,base:null,side:0,turn:0,heights:[],ground:0,outlines:null,form:{},busy:false,error:'',changed:false}
   if(own){
+    state.hasMap=!!(site.around?.source||site.around?.houses||site.around?.roads)
+    state.osm=site.around?.source==='osm'
     const at=middle(own.corners)
     state.base=move(own.corners,at.map(v=>-v))
     state.ring=own.corners.map(p=>[...p])
@@ -110,6 +113,7 @@ export function plotState(site,level,front=0){
   return state
 }
 export function take(state,ring,side,heights){
+  state.map=null
   state.base=ring
   state.heights=heights?[...heights]:[]
   // Until the owner says how high the garden lies, it takes as much ground as it gives.
@@ -171,13 +175,13 @@ export function plotText(state){
   return !holds(state.ring,state.rects)?t('design.plot.over'):t('design.plot.fits',{area:shown(Math.abs(area(state.ring)),0)})
 }
 
-export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
+export function paintPlot(box,state,{changed,upload,readMap,disabled=()=>false}){
   // Typed values change what is on the page without building it anew: a click that ends the
   // typing still finds its button.
   const fresh=[]
   const again=focus=>{
-    paintPlot(box,state,{changed,upload,disabled})
-    if(focus)document.getElementById(focus)?.focus({preventScroll:true})
+    paintPlot(box,state,{changed,upload,readMap,disabled})
+    if(focus)document.getElementById(focus)?.focus({preventScroll:focus!=='osm-map'})
     changed()
   }
   const refresh=()=>{fresh.forEach(fn=>fn());changed()}
@@ -294,7 +298,7 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
       field('wall',t('design.plot.wall'),()=>typed(state.wall),v=>{
         if(v===0||v>=.3&&v<=3)edit(()=>{state.wall=v})
       }),
-      button(t('design.plot.remove'),()=>act(()=>{state.ring=state.base=state.outlines=null},'plot-file')))
+      button(t('design.plot.remove'),()=>act(()=>{state.map=state.ring=state.base=state.outlines=null},'plot-file')))
     const relief=make('div',null,'plot-source'),land=make('details'),steps=make('div',null,'plot-fields'),lack=make('p',t('design.plot.heights.partly'),'danger')
     land.open=state.slope??state.heights.length>0
     land.ontoggle=()=>{if(state.slope!==land.open){state.slope=land.open;paint()}}
@@ -312,6 +316,10 @@ export function paintPlot(box,state,{changed,upload,disabled=()=>false}){
     miss();fresh.push(miss)
     parts.push(holder,where,relief)
     fresh.push(paint)
+    const panel=make('div',null,'plot-source osm-panel')
+    const redraw=mapPanel(panel,state,{make,button,again,disabled,readMap})
+    if(redraw)fresh.push(redraw)
+    parts.push(panel)
     box.replaceChildren(...parts,make('p',t('design.plot.note'),'garden-note'))
     return paint()
   }

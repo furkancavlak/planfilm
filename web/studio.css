@@ -512,3 +512,11 @@ aside #walk{height:auto;min-height:33px;padding-block:5px}
 .plot-street{stroke:var(--rust);stroke-width:6}
 #plotMap .plot-corner{font-weight:700;fill:var(--teal)}
 #plotMap text{font-size:15px;fill:var(--teal)}
+.osm-panel{border-top:1px solid var(--line);padding-top:14px;grid-template-columns:minmax(0,1fr)}
+.osm-panel input{width:100%;min-width:0;accent-color:var(--teal)}
+#osm-map{width:100%;max-height:52dvh;aspect-ratio:1;background:var(--stone);border-radius:12px;cursor:move;touch-action:none;user-select:none}
+#osm-map:focus-visible{outline:3px solid var(--teal)}
+.osm-road{fill:none;stroke:#c9c4b9;stroke-linejoin:round}
+.osm-house{fill:#747c79}
+.osm-gone{fill:#bf4a32;stroke:#892d19;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+.osm-plot{fill:#007d731c;stroke:var(--teal);stroke-width:2.5;vector-effect:non-scaling-stroke}
