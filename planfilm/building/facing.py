@@ -136,14 +136,19 @@ def cut_stones(walls, bottom, top, arches):
             if not seen:
                 continue
             a, b, sill, lintel = seen
+            # laying.stones leaves out the whole course that the lintel cuts: fill it to its top.
+            # A course that starts less than 3 cm below the lintel is laid there.
+            joint = next((z for z in levels if z >= lintel - 0.03), lintel)
+            head_joint = max(joint, lintel)
             for side, corner in zip((-1, 1), head.corners()):
                 shape = [(x + (a + b) / 2, z + sill) for x, z in corner]
+                crown = (shape[-2] if side < 0 else shape[0])[0]
                 edge = a if side < 0 else b
                 far = edge + side * (0.06 - laying.STONE_JOINT)
-                extension = [(far, sill + head.spring), (far, lintel)]
+                # The crown belongs to both halves, so each ends on its own side of it.
                 if side < 0:
-                    shape = [extension[0], *shape[:-1], extension[1]]
+                    shape = [(far, sill + head.spring), *shape[:-1], (crown, head_joint), (far, head_joint)]
                 else:
-                    shape = [*shape[:-1], *extension]
-                for piece in courses(shape, levels, 0.38):
+                    shape = [*shape[:-1], (far, sill + head.spring), (far, head_joint), (crown, head_joint)]
+                for piece in courses(shape, [z for z in levels if z <= joint], 0.38):
                     yield k, piece

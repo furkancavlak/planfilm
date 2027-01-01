@@ -152,6 +152,20 @@ class Sections(unittest.TestCase):
             for u, z in shape:
                 self.assertGreaterEqual(math.hypot(u - 2, z - 1.7), 0.799)
 
+    def test_course_above_the_lintel(self):
+        wall = laying.Face(0, 0, 1, 0, 5)
+        for height in (1.9, 1.95, 2.0, 2.05, 2.1):
+            opening = (2.5, 0, 1, 0, 1.6, 0.6, 0.6 + height)
+            wall.openings = (laying._seen(wall, opening),)
+            head = heads.section("segment", 1.6, height)
+            rows = laying.rows([wall], 0, 3, laying.STONE_ROW)
+            laid = [s for s in laying.stones([wall], 0, 3) if abs(s[1] - 2.5) < 0.6 and s[2] > 2]
+            cut = [shape for _, shape in facing.cut_stones([wall], 0, 3, [(opening, head)])]
+            # The cut stones end where the whole courses above the window begin.
+            self.assertAlmostEqual(max(z for shape in cut for x, z in shape) + laying.STONE_JOINT,
+                                   min(z - h / 2 for _, _, z, _, h, _ in laid), places=5)
+            self.assertTrue(any(abs(r - max(z for s in cut for x, z in s) - laying.STONE_JOINT) < 1e-6 for r in rows))
+
     def test_cut_corner(self):
         level = _chamfered()
         spec = facades.character(dict(facade="ege", parts=dict(head="arched", upper="brick")))
