@@ -30,7 +30,16 @@ def legacy():
                             pieces.append(windows.bars("grid", op["width"], op.get("height", 1.38)))
                     outer, holes = facades.outline(level)
                     pieces.append(laying.stones(laying.faces(outer, holes), 0, level["height"]))
-    return [hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest() for data in (tables, pieces)]
+    return [hashlib.sha256(json.dumps(rounded(data), sort_keys=True).encode()).hexdigest() for data in (tables, pieces)]
+
+
+def rounded(data):
+    """The last digits of a sine differ between operating systems."""
+    if isinstance(data, float):
+        return round(data, 6) + 0.0
+    if isinstance(data, dict):
+        return {k: rounded(v) for k, v in data.items()}
+    return [rounded(v) for v in data] if isinstance(data, (list, tuple)) else data
 
 
 def area(shape):
@@ -42,7 +51,7 @@ class Sections(unittest.TestCase):
         # Captured before changing compose, joinery or the villa slab cuts.
         self.assertEqual(legacy(), [
             "64d2cd00aab06edce455ccd2fba343ee6ad8d0fd284800cf1c527e3f8452c817",
-            "f69ee92c9330a7768390333137afc308613941ffef62c385c5a9867093dd150a",
+            "87b0e6ac04eb891a326ecfe2c40c457cb72ca9bd9454762989b9f770b2d3e22b",
         ])
 
     def test_sizes(self):
