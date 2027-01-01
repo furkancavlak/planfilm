@@ -226,6 +226,8 @@ python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality
 python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
 ```
 
+`python -m planfilm advise examples/avlu.json` çizimdeki bilgileri cephe ve oda önerilerinden ayrı gösterir. Sığmayan eşyayı neden önermediğini ve tam takımın hangi eşyaların yerini alacağını açıklar. [JSON raporu](contract.txt) için `--json` ekleyin. Bu yerel inceleme model gerektirmez, dosya yazmaz ve film başlatmaz.
+
 Kendi çiziminizi `local/example.jpg` olarak kaydedip 12 yerine gerçek eni girin. İkinci komut isteğe bağlıdır ve ilgili görsel modelin Ollama'da kurulu olmasını gerektirir.
 
 ```sh
