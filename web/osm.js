@@ -1,6 +1,7 @@
 import {t} from './lang.js'
 import {decimal,typed} from './plan.js'
 
+const metres=v=>(Math.round(v*10)/10+0).toFixed(1)
 // Match the clockwise plot turn and the bounding-box centre in landscape/osm_place.py.
 export function onMap(ring,{at,turn}){
   const a=turn*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
@@ -38,7 +39,7 @@ export async function applyMap(site,state,place){
   return report
 }
 
-export function mapPanel(box,state,{make,button,again,disabled,readMap}){
+export function mapPanel(box,state,{make,button,again,disabled,readMap,open}){
   const file=make('input'),load=button(t('design.osm.load'),()=>file.click())
   file.type='file';file.hidden=true;file.accept='.osm,.osm.gz,.gz'
   load.id='osm-load'
@@ -55,7 +56,8 @@ export function mapPanel(box,state,{make,button,again,disabled,readMap}){
       state.removeMap=false
     }catch(e){state.error=e.message}
     state.busy=false
-    if(box.isConnected)again(state.map?'osm-map':'osm-load')
+    // again() has drawn a new panel in place of this one: ask for the page around them.
+    if(open())again(state.map?'osm-map':'osm-load')
   }
   box.append(load,file,make('p',t('design.osm.help')))
   const remove=button(t('design.osm.remove'),()=>{
@@ -107,7 +109,7 @@ export function mapPanel(box,state,{make,button,again,disabled,readMap}){
       if(gone)count++
       el.setAttribute('class',gone?'osm-gone':'osm-house')
     })
-    legend.textContent=t('design.osm.gone',{count,x:model.at[0].toFixed(1),y:model.at[1].toFixed(1)})
+    legend.textContent=t('design.osm.gone',{count,x:metres(model.at[0]),y:metres(model.at[1])})
   }
   const blocked=()=>disabled()||state.busy
   const move=(x,y)=>{

@@ -138,6 +138,14 @@ assert.equal(slider.value,12.5)
 slider.value='30';slider.oninput()
 assert.equal(number.value,'30')
 assert.equal(model.turn,30)
+// The page is drawn anew while the file is read, so the panel that asked is no longer on it.
+const waiting={ring:here},asked=make('div'),drawn=[]
+mapPanel(asked,waiting,{make,button:()=>make('button'),disabled:()=>false,open:()=>true,
+  again:id=>drawn.push([id,waiting.busy]),readMap:async()=>({...round,omitted:{houses:0,roads:0}})})
+const chosen=asked.items.find(el=>el.type==='file')
+chosen.files=[{size:10}]
+await chosen.onchange()
+assert.deepEqual(drawn,[[undefined,true],['osm-map',false]])
 const site={plot:{corners:here},around:seen}
 await applyMap(site,{map:model},async body=>{
   assert.deepEqual(body,{map:round,plot:site.plot,at:[2.5,-1],turn:30})
