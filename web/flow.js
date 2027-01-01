@@ -1559,6 +1559,7 @@ function output(item){
     files.append(select)
   }
   files.append(...download(film?t('flow.download.film.mp4'):t('flow.download.image.png'),url,true))
+  if(kind==='edit'&&state.plan.site?.around?.source==='osm')files.append(node('small',t('design.osm.credit')))
   if(!film)files.append(...download(t('flow.blender.file.blend'),row.blend),
     ...download(t('flow.3d.model.glb'),row.glb))
   if(film&&['clip','orbit'].includes(kind))files.append(...download(t('flow.blender.file.blend'),

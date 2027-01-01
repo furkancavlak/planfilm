@@ -111,4 +111,50 @@ assert.deepEqual(follow(seen,here,here.map(([x,y])=>[-y,x])).view[0],{...seen.vi
 assert.equal(follow(round,here,[[0,0],[25,0],[25,15],[0,15]]),null,'another plot has other neighbours')
 assert.equal(follow(round,here,undefined),null)
 assert.equal(follow(undefined,here,here),null)
+const {onMap,overlaps,mapPanel,applyMap}=await import('../web/osm.js')
+assert.equal(follow({...round,source:'osm'},here,turn(here,90)).source,'osm')
+const placed=onMap(here,{at:[3,5],turn:90})
+near(placed[0][0],10.5);near(placed[0][1],-5)
+assert.ok(overlaps(here,[[5,3],[6,3],[5,4]]))
+assert.ok(overlaps(here,[[-5,6],[25,6],[25,7],[-5,7]]))
+assert.ok(!overlaps(here,round.houses[0].corners))
+const make=tag=>({tag,items:[],append(...items){this.items.push(...items)},setAttribute(k,v){this[k]=v}})
+document.createElementNS=(_,tag)=>make(tag)
+const panel=make('div'),model={data:round,at:[0,0],turn:0}
+mapPanel(panel,{map:model,ring:here},{make,button:()=>make('button'),disabled:()=>false})
+const svg=panel.items.find(el=>el.tag==='svg')
+assert.equal(svg.tabindex,'0')
+svg.onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){}})
+assert.deepEqual(model.at,[.5,0])
+svg.getScreenCTM=()=>({a:2})
+svg.setPointerCapture=()=>{}
+svg.onpointerdown({clientX:2,clientY:2,pointerId:1})
+svg.onpointermove({clientX:6,clientY:0,pointerId:1})
+svg.onpointerup()
+assert.deepEqual(model.at,[2.5,-1])
+const [number,slider]=panel.items.find(el=>el.tag==='div').items.map(el=>el.items[0])
+number.value='12,5';number.oninput()
+assert.equal(slider.value,12.5)
+slider.value='30';slider.oninput()
+assert.equal(number.value,'30')
+assert.equal(model.turn,30)
+// The page is drawn anew while the file is read, so the panel that asked is no longer on it.
+const waiting={ring:here},asked=make('div'),drawn=[]
+mapPanel(asked,waiting,{make,button:()=>make('button'),disabled:()=>false,open:()=>true,
+  again:id=>drawn.push([id,waiting.busy]),readMap:async()=>({...round,omitted:{houses:0,roads:0}})})
+const chosen=asked.items.find(el=>el.type==='file')
+chosen.files=[{size:10}]
+await chosen.onchange()
+assert.deepEqual(drawn,[[undefined,true],['osm-map',false]])
+const site={plot:{corners:here},around:seen}
+await applyMap(site,{map:model},async body=>{
+  assert.deepEqual(body,{map:round,plot:site.plot,at:[2.5,-1],turn:30})
+  return {around:{...round,source:'osm'},omitted:{houses:1,roads:0}}
+})
+assert.deepEqual(site.around,{...round,...seen,source:'osm'})
+await applyMap(site,{removeMap:true})
+assert.deepEqual(site.around,seen)
+site.around={...round,source:'osm'}
+await applyMap(site,{removeMap:true})
+assert.ok(!('around' in site))
 console.log('ok')
