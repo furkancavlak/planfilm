@@ -3,13 +3,16 @@
 import bpy
 import numpy as np
 
+from . import blend_wind
+
 START, SPAN = "Growth start", "Growth span"
 
 
-def scatter(group, name, sources, places, how="grow", fall=0.45):
+def scatter(group, name, sources, places, how="grow", fall=0.45, sway=0.0):
     """One light object. ``places`` are (point, euler, scale (x, y, z), late 0..1, pick).
 
-    Everything stands from the first frame until ``time`` says when it comes."""
+    Everything stands from the first frame until ``time`` says when it comes.
+    ``sway`` is how many degrees they give way to the wind."""
     if not places:
         return None
     kinds = bpy.data.collections.new(name + " | pieces")
@@ -82,7 +85,7 @@ def scatter(group, name, sources, places, how="grow", fall=0.45):
     link(read("turn", "FLOAT_VECTOR"), turn.inputs[0])
     for value, socket in (
         (points, copies.inputs["Points"]), (source.outputs[0], copies.inputs["Instance"]),
-        (read("pick", "INT"), copies.inputs["Instance Index"]), (turn.outputs[0], copies.inputs["Rotation"]),
+        (read("pick", "INT"), copies.inputs["Instance Index"]), (blend_wind.sway(nodes, turn.outputs[0], sway) if sway else turn.outputs[0], copies.inputs["Rotation"]),
         (size.outputs[0], copies.inputs["Scale"]), (math("GREATER_THAN", amount, 0.0), copies.inputs["Selection"]),
         (copies.outputs[0], new("NodeGroupOutput").inputs[0]),
     ):

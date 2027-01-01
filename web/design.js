@@ -2,6 +2,7 @@ import {t,labels,onLanguage} from './lang.js'
 import {draw,bbox,roomName,escape as esc} from './plan.js'
 import {gardenState,gardenSite,gardenText,paintGarden} from './garden.js'
 import {plotState,plotSite,plotText,paintPlot,follow} from './plot.js'
+import {applyMap} from './osm.js'
 
 const $=id=>document.getElementById(id)
 // Only the ready-made looks are offered for now; the furnishing and garden cards stay in the page,
@@ -56,7 +57,8 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     result.classList.toggle('danger',!!error)
     result.textContent=error||(pending?t('design.checking.layout'):
       summary()+t('design.applying.this.clears.previous'))
-    const changed=lookChanged()||garden.changed||plot.changed||styles.furnishing!==(plan.furnishing||'avlu')||styles.environment!==plan.environment
+    const changed=lookChanged()||garden.changed||plot.changed||plot.map||styles.furnishing!==(plan.furnishing||'avlu')||styles.environment!==plan.environment
+    $('designApply').textContent=plot.map||plot.removeMap?t('design.osm.apply'):t('index.apply.choice')
     $('designApply').disabled=saving||plot.busy||!!pending||(!changed&&!preview)
     $('designCancel').disabled=$('designClose').disabled=saving
     if(tab!=='groups')return
@@ -99,6 +101,7 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     }
     if(k==='plot'){
       paintPlot($('designPlot'),plot,{changed:()=>{error='';paint()},disabled:()=>saving,
+        readMap:file=>api('osm',file,undefined,revision),
         upload:(file,unit)=>api('plot'+(unit?'?unit='+unit:''),file,undefined,revision)})
       list.replaceChildren()
       return paint()
@@ -158,14 +161,18 @@ export function openDesign({catalog,api,plan,revision,floor,room,apply,offer}){
     if(lookChanged())next=dressed(next,offers[look])
     // The garden switches and the plot share the plan's site; each keeps what the other wrote.
     if(garden.changed)next.site={...gardenSite(garden),...(next.site?.plot&&{plot:next.site.plot}),...(next.site?.around&&{around:next.site.around})}
-    if(plot.changed){
+    if(plot.changed||plot.map){
       const {plot:before,around,...site}=next.site||{},own=plotSite(plot),near=follow(around,before?.corners,own?.corners)
       next.site={...site,...(own&&{plot:own}),...(near&&{around:near})}
     }
     if(styles.furnishing!==(plan.furnishing||'avlu'))next.furnishing=styles.furnishing
     if(styles.environment&&!lookChanged())next.environment=styles.environment
     saving=true;paint()
-    try{await apply(next,revision);dialog.close()}
+    try{
+      const report=plot.map||plot.removeMap?
+        await applyMap(next.site,plot,body=>api('osm/place',body,undefined,revision)):null
+      await apply(next,revision,report);dialog.close()
+    }
     catch(e){error=e.message}
     finally{saving=false;paint()}
   }

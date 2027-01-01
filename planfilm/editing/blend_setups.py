@@ -114,18 +114,25 @@ def _start(scene, setup, base):
         return target
 
 
-def _show(yard, closing=None, lids=None, night=False):
+def _show(yard, closing=None, lids=None, night=False, smoke=None):
     """Camera and garden of a frame. ``lids`` are the roof and the upper storeys, which one
-    shot takes off the house. What lies on the water moves in the garden views only, and
+    shot takes off the house. What lies on the water, the plants and the dog move in the garden
+    views only, ``smoke`` rises over the chimney in the evening, and
     in the closing view of an evening the bulbs come on one after another. With ``night`` the
     evening comes only in that view, and the bulbs are off until then."""
-    from planfilm.landscape.blend import blend_yard
+    from planfilm.landscape.blend import blend_wind, blend_yard
 
     def show(scene, setup, i):
         camera.place_upright(scene, setup, i)
         outside = setup.outside and setup.subject not in ("plan", "build")
         blend_yard.move(yard, (setup.scene0 + i) / 24 if outside else None)
+        # Seen from a room the garden stands still, so Cycles keeps it from frame to frame.
+        second = (setup.scene0 + i) / 24 if outside else 0.0
+        blend_wind.blow(second)
+        blend_yard.live(second)
         last = outside and setup.number == closing
+        if smoke:
+            smoke.hide_render = not (last if night else outside and setup.subject != "opened")
         if lids:
             lids.show(opened.heights(i, len(lids.levels)) if setup.subject == "opened" else [])
         door = scene.objects.get("Entry | hinge")
@@ -206,12 +213,15 @@ def configure(scene, args, plan=None, cuts=(), model=None, entry=None):
     global FILM
     FILM = None
     if film_style.enabled(plan):
+        from planfilm.landscape.blend import blend_wind
         from planfilm.lighting import blend as lighting
 
         camera.clear_view(scene, plan, cuts)
         lids = blend_opened.Lids(scene, plan) if any(s.subject == "opened" for s in cuts) else None
         dusk = nightfall.shot(plan, cuts)
-        show = _show(plan.get("yard"), cuts[-1].number if cuts else None, lids, bool(dusk))
+        late = dusk or (plan.get("look") or {}).get("light") in ("dusk", "night")
+        smoke = blend_wind.smoke(scene) if late else None
+        show = _show(plan.get("yard"), cuts[-1].number if cuts else None, lids, bool(dusk), smoke)
         FILM = lighting.Film(scene, plan, show, film_shots.side_of(plan, cuts))
         if dusk:
             FILM.night = lighting.Nightfall(scene, model, plan, dusk, entry)

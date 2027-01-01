@@ -6,6 +6,7 @@ __all__ = [
     "flight",  # flying pieces and their stands
     "footprint",  # outline of a storey
     "fronts",  # arcade, veranda, columns, slats and trim before the walls
+    "heads",  # curved window joinery and reveals
     "laying",  # how facing stones are laid on a wall
     "opened",  # the shot that takes the roof and the upper storey off
     "parts",  # single parts of a facade in place of its own
