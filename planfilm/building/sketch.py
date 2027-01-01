@@ -29,7 +29,7 @@ NARROW = 2.6  # no room is cut narrower than this
 BLOCK = 3.5  # a part of the house narrower than this joins the one beside it
 NAMES = {
     "living": "Salon", "dining": "Yemek odası", "kitchen": "Mutfak", "study": "Çalışma odası", "bedroom": "Yatak odası",
-    "bath": "Banyo", "hall": "Hol", "stairs": "Merdiven", "other": "Kiler", "closet": "Giyinme odası", "play": "Oyun odası",
+    "bath": "Banyo", "hall": "Hol", "stairs": "Merdiven", "closet": "Giyinme odası", "play": "Oyun odası",
 }
 
 
@@ -57,7 +57,12 @@ class _House:
             self.blocks.append((x, end, round(self.depth + min(block["forward"] - least, 6.0), 2), block["storeys"]))
             x = end
         self.storeys = max(b[3] for b in self.blocks)
-        self.openings = [self._openings([o for o in shape["openings"] if o["storey"] == f], f) for f in range(self.storeys)]
+        openings = shape["openings"]
+        if self.front != shape["front"]:
+            # The photo's offsets and widths are in metres along the original front.
+            scale = self.front / shape["front"]
+            openings = [{**o, "at": o["at"] * scale, "width": o["width"] * scale} for o in openings]
+        self.openings = [self._openings([o for o in openings if o["storey"] == f], f) for f in range(self.storeys)]
         self.door = self._door()
         self.stairs = self._stairs() if self.storeys > 1 else None
 
@@ -110,8 +115,22 @@ class _House:
         if best is None:  # glass all along: the window nearest to the middle becomes the door
             near = min(self.openings[0], key=lambda o: abs((o[0] + o[1]) / 2 - self.front / 2))
             self.openings[0].remove(near)
-            best = 0, (near[0] + near[1]) / 2
-        door = (round(best[1] - 0.5, 3), round(best[1] + 0.5, 3), 0.0, 2.2, "door")
+            middle = (near[0] + near[1]) / 2
+            left, right, *_ = next(b for b in self.blocks if b[0] <= middle <= b[1])
+            centre = round(_between(middle, (left + OUT + 0.5, right - OUT - 0.5)), 3)
+            # The door may be wider than the pane it replaces.
+            windows = []
+            for a, b, *rest in self.openings[0]:
+                if b <= middle:
+                    b = min(b, round(centre - 0.5 - GAP, 3))
+                else:
+                    a = max(a, round(centre + 0.5 + GAP, 3))
+                if round(b - a, 3) >= 0.4:
+                    windows.append((a, b, *rest))
+            self.openings[0] = windows
+        else:
+            centre = best[1]
+        door = (round(centre - 0.5, 3), round(centre + 0.5, 3), 0.0, 2.2, "door")
         self.openings[0] = sorted([*self.openings[0], door])
         return door
 
@@ -125,7 +144,8 @@ class _House:
         def slivers(x):
             """How much the rooms beside it, on any storey, fall short of a usable width."""
             rest = [abs(end - side) for end, side in zip(ends, (x, x + STAIRS) * self.storeys)]
-            return sum((NARROW - v) ** 2 for v in rest if 0.01 < v < NARROW)
+            # The wall positions are in centimetres. Even a 1 cm strip counts.
+            return sum((NARROW - v) ** 2 for v in rest if 0.001 < v < NARROW)
 
         spots = [low, high - STAIRS, *_steps(low, high - STAIRS)]
         return round(min(spots, key=lambda x: (slivers(x), abs(x - ideal))), 2)
@@ -135,7 +155,7 @@ class _House:
     def floor(self, f):
         parts = self.parts(f)
         left, right = parts[0][0], parts[-1][1]
-        level = {"name": "Zemin kat" if not f else f"{f}. kat", "height": STOREY, "walls": [], "openings": [], "rooms": [], "items": []}
+        level = {"name": "Zemin kat" if not f else f"{f}. Kat", "height": STOREY, "walls": [], "openings": [], "rooms": [], "items": []}
         street, garden = self._street(f, parts), self._garden(f, left, right)
         self._kinds(f, street, garden)
         middle = self.rear + CORRIDOR
@@ -156,7 +176,8 @@ class _House:
         for a, b, y, end, kind in rooms:
             counts[kind] = counts.get(kind, 0) + 1
             number = f" {counts[kind]}" if kind == "bedroom" else ""
-            level["rooms"].append({"name": "Giriş" if kind == "hall" and y == middle and not f else NAMES[kind] + number, "kind": kind,
+            name = "Giriş" if kind == "hall" and y == middle and not f else NAMES[kind] + number
+            level["rooms"].append({"name": "Kiler" if kind == "closet" and not f else name, "kind": kind,
                                    "rect": [round(v, 3) for v in (a, y, b - a, end - y)]})
         self._cut_openings(f, level, rooms, left, right, middle)
         return level
@@ -241,7 +262,7 @@ class _House:
         for room in back:
             if not room[2]:
                 small = size(room) < 2.7
-                room[2] = ("closet" if f else "other") if small else wanted.pop(0) if wanted else "bedroom"
+                room[2] = "closet" if small else wanted.pop(0) if wanted else "bedroom"
 
     def _cut_openings(self, f, level, rooms, left, right, middle):
         def put(opening):
@@ -275,7 +296,7 @@ class _House:
             put(dict(wall=index, kind="door" if wide < 0.9 else "passage", offset=round(at - start, 3), width=round(min(wide, b - a - 0.5), 3)))
             if kind in ("hall", "stairs"):
                 continue
-            low = kind in ("bath", "other", "closet")
+            low = kind in ("bath", "closet")
             look = dict(kind="window", sill=1.3, height=0.9) if low else dict(kind="window", sill=sill, height=height)
             if kind == "kitchen" and sill < 0.9:
                 look.update(sill=0.95, height=round(max(0.6, sill + height - 0.95), 2))
@@ -295,6 +316,9 @@ def _wide_enough(blocks, front):
     while len(out) > 1 and min(b["width"] for b in out) < BLOCK:
         i = min(range(len(out)), key=lambda k: out[k]["width"])
         k = min((n for n in (i - 1, i + 1) if 0 <= n < len(out)), key=lambda n: (abs(out[n]["storeys"] - out[i]["storeys"]), abs(out[n]["forward"] - out[i]["forward"])))
+        # Widen the taller block so its upper windows still have a wall.
+        if out[i]["storeys"] > out[k]["storeys"]:
+            i, k = k, i
         out[k] = {**out[k], "width": out[k]["width"] + out[i]["width"]}
         del out[i]
     return out
