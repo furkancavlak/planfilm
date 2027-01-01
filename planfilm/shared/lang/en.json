@@ -1135,6 +1135,8 @@
   "Fotoğraf okunamadı. Biraz sonra yeniden dene.": "The photo could not be read. Try again in a moment.",
   "Bu fotoğrafta evin dışını göremedim. Evin cephesini gösteren başka bir fotoğraf seç.": "This photo does not show the outside of a house. Choose one that shows the front.",
   "Model bu evi tarif edemedi. Cepheyi daha açık gösteren bir fotoğraf dene.": "The model could not describe this house. Try a photo that shows the front more clearly.",
+  "Model evin ön cephesini ölçemedi. Cepheyi karşıdan gösteren bir fotoğraf dene.": "The model could not measure the front of the house. Try a photo taken from straight in front.",
+  "Bu plan bir fotoğraftan kuruldu. Ön cephe fotoğraftan okundu; derinlik, arka cephe ve odalar tahmindir.": "This plan was made from a photo. The front was read from the photo; the depth, the rear and the rooms are guesses.",
   "Model fotoğraftaki evi inceliyor.": "The model is looking at the house in the photo.",
   "Evin mimarisi okundu.": "The architecture has been read.",
   "Fotoğraf okuma durduruldu.": "Reading the photo was stopped.",

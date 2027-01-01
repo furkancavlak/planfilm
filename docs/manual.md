@@ -104,6 +104,13 @@ You need to be signed in to Claude Code or Codex on this computer. The photo is 
 when you choose it and only to that account, and PlanFilm does not keep it. Crop
 out addresses and people first.
 
+**Without a floor plan**, add a photo that shows the front of a house under **No floor plan?**
+on the first page. The model measures the width of the front, the storeys, the parts that
+stand forward, the windows and the door, and PlanFilm makes a furnished plan from them. The
+front comes from the photo. The depth, the rear and the rooms are guesses, because no photo
+of the front shows them; change them in the editor. The measures are estimates by the model
+as well, not survey data.
+
 In **Garden**, choose what goes in front of the house. If the full furnishing pack
 is available for the chosen look, PlanFilm lays out the garden to fit the house. You can
 turn off the pool, seating area, dining area, flowers, lights, pets and decorations, or

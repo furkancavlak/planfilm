@@ -187,6 +187,10 @@ job at a time; a new photo stops the one before. POST /api/ai/house/poll {job} -
 result}. result is {look: {facade, parts, windows?}, film, summary, rows, missing}: the facade closest to the house (film_style.HOUSES), the
 look.parts of the photo, look.windows when the model could tell the windows of the front, the ready-made choice whose furniture goes with it, one sentence, the parts by name for the page
 [{label, detail, colour}] and up to four things the program has no part for. Values outside materials/looks.PARTS and COLOURS are dropped.
+With &plan=1, for someone without a plan, the model also measures the front of the house and result.plan is a whole plan of
+version 1: building/sketch.py takes the width, the parts of the house, the storeys and the windows and doors of the front from
+the photo and makes up the depth, the rear and the rooms (notes says so), agents/autolayout.py furnishes it, and it carries the
+film and look above, without look.windows. The page opens it like an uploaded plan. Without &plan=1 there is no plan key.
 POST /api/ai/house/cancel {job} -> {ok:true}. This cannot recall already sent data. Nothing is written to a plan here.
 POST /api/flow/film {plan} returns {style, frames, time, garden, choices, usual, kept, own, offers}: the
 ready-made film the plan has, or tasev (frames and time are null when the plan has no film yet), garden true when its garden is
