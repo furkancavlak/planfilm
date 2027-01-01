@@ -10,6 +10,7 @@ __all__ = [
     "opened",  # the shot that takes the roof and the upper storey off
     "parts",  # single parts of a facade in place of its own
     "roofs",  # roof surfaces over an outline
+    "sketch",  # a plan for a house of which only the front is known
     "showcase",  # the clock of the building scene, in frames
     "site_pieces",  # supplies and scaffold of the staged opening
     "staging",  # the staged opening: brick by brick, plaster, roof

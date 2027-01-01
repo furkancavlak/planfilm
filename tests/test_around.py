@@ -24,6 +24,106 @@ def with_(plan, houses=(HOUSE, BENT), roads=(ROAD,), **more):
     return {**plan, "site": {**(plan.get("site") or {}), **site}}
 
 
+class RoadBends(unittest.TestCase):
+    turn = {"line": [[-30, 40], [0, 40], [0, 70]], "width": 6, "pavement": 1.5}
+
+    def assert_forward(self, road, offset):
+        line, edge = road["line"], around.edges(road, offset)
+        for a, b, p, q in zip(line, line[1:], edge, edge[1:]):
+            self.assertGreater((b[0] - a[0]) * (q[0] - p[0]) + (b[1] - a[1]) * (q[1] - p[1]), 0)
+        segments = list(zip(edge, edge[1:]))
+        self.assertFalse(any(plot._cross(*a, *b) for i, a in enumerate(segments) for b in segments[i + 2:]))
+
+    def test_a_gentle_bend_turns_over_many_metres(self):
+        road = {"line": [[-50, 40], [0, 40], [50, 44]]}
+        plan = with_({}, (), [road])
+        before = copy.deepcopy(plan)
+        line = around.roads(plan)[0]["line"]
+        self.assertEqual(plan, before)
+        self.assertEqual((line[0], line[-1]), ((-50, 40), (50, 44)))
+        directions = [math.atan2(y - v, x - u) for (u, v), (x, y) in zip(line, line[1:])]
+        self.assertLess(max(abs(a - b) for a, b in zip(directions, directions[1:])), math.radians(0.25))
+        self.assertGreater(around._off(-10, 40, line), 0.05)
+        self.assertGreater(around._off(10, 40.8, line), 0.05)
+        self.assertLessEqual(max(math.dist(a, b) for a, b in zip(line, line[1:])), 1.000001)
+
+    def test_right_angle_keeps_both_edges_in_order_and_within_budget(self):
+        for points in (self.turn["line"], self.turn["line"][::-1]):
+            road = around.roads(with_({}, (), [{**self.turn, "line": points}]))[0]
+            line = road["line"]
+            self.assertGreater(around._off(0, 40, line), 1)
+            self.assertLessEqual(max(around._off(*p, points) for p in line), 3)
+            self.assertLessEqual(around._off(0, 40, line), 3.000001)
+            for offset in (-4.5, -3, 3, 4.5):
+                self.assert_forward(road, offset)
+
+    def test_short_legs_leave_the_corner_without_reversing_the_inner_edge(self):
+        points = [[-3, 40], [0, 40], [0, 43]]
+        road = around.roads(with_({}, (), [{**self.turn, "line": points}]))[0]
+        self.assertIn((0, 40), road["line"])
+        self.assert_forward(road, 4.5)
+
+    def test_bed_and_planting_follow_the_pavement(self):
+        plan = with_({}, (), [self.turn])
+        ground = around.Ground(plan, lambda x, y: 0.1 * x)
+        free = around.free(plan)
+        self.assertEqual(ground.roads[0]["line"], around.roads(plan)[0]["line"])
+        # One spot gained by the curve, one left behind.
+        self.assertFalse(free(-5, 45))
+        self.assertTrue(free(0, 36))
+        self.assertAlmostEqual(ground.bed(-5, 45), ground(-5, 45) - 0.06)
+        self.assertEqual(ground.bed(0, 36), ground(0, 36))
+        self.assertAlmostEqual(ground(-5, 45), ground(0, 40), delta=0.02)
+
+    def test_plot_and_neighbour_force_a_tighter_curve_or_a_corner(self):
+        open_line = around.roads(with_({}, (), [self.turn]))[0]["line"]
+        for gap in (5, 4.5):
+            ring = [list(p) for p in plot.box(-gap - 10, 40 + gap, 10, 10)]
+            for house in (False, True):
+                plan = with_({}, [{"corners": ring}] if house else [], [self.turn])
+                if not house:
+                    plan["site"]["plot"]["corners"] = ring
+                around.check(plan)
+                road = around.roads(plan)[0]
+                line = road["line"]
+                self.assertLess(around._off(0, 40, line), around._off(0, 40, open_line))
+                self.assertGreaterEqual(min(around._off(*p, line) for p in ring), 4.5)
+                self.assertTrue(all(plot.room(ring, *p) <= 0 for p in around.edges(road, 4.5)))
+                self.assert_forward(road, 4.5)
+                if gap == 5:
+                    self.assertNotIn((0, 40), line)
+                else:
+                    self.assertIn((0, 40), line)
+
+    def test_branch_follows_the_passing_road_only_at_the_join(self):
+        main = {"line": [[-15.2, 22.6], [31.9, 22.6], [77.9, 18.6]]}
+        branch = {"line": [[26.9, 22.6], [25.9, -2], [29.9, -36]], "width": 4}
+        straight = {"line": [[26.9, 45], [26.9, 22.7]]}
+        plan = with_({}, (), [branch, main, straight])
+        plan["site"]["plot"]["corners"] = [[-4.6, -6], [17.4, -5], [17.9, 19.5], [-5.2, 18.6]]
+        side, through, other = [r["line"] for r in around.roads(plan)]
+        self.assertGreater(math.dist(side[0], branch["line"][0]), 0.1)
+        self.assertAlmostEqual(around._off(*side[0], through), 0)
+        self.assertEqual(side[-1], (29.9, -36))
+        self.assertEqual(other, around._dense(straight["line"]))
+        ground = around.Ground(plan, lambda x, y: y / 5)
+        self.assertAlmostEqual(ground.roads[0]["high"][0], ground(*side[0]))
+        short = {"line": [[26.9, 45], [26.9, 22.6]]}
+        through, side = [r["line"] for r in around.roads(with_({}, (), [main, short]))]
+        self.assertEqual(side[0], (26.9, 45))
+        self.assertAlmostEqual(around._off(*side[-1], through), 0)
+        self.assertEqual(side, around._dense([side[0], side[-1]]))
+
+    def test_blocked_join_does_not_stop_an_independent_bend(self):
+        main = {"line": [[-15.2, 22.6], [31.9, 22.6], [77.9, 18.6]]}
+        short = {"line": [[26.9, 22.6], [26.9, 22.25]]}
+        plan = with_({}, (), [main, short, self.turn])
+        through, side, other = [r["line"] for r in around.roads(plan)]
+        self.assertEqual(side[0], (26.9, 22.6))
+        self.assertAlmostEqual(around._off(*side[0], through), 0)
+        self.assertNotIn((0, 40), other)
+
+
 class Around(unittest.TestCase):
     def setUp(self):
         self.plan = json.loads(EXAMPLE.read_text(encoding="utf-8"))

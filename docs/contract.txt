@@ -65,6 +65,32 @@ POST /api/room with {floor, room, group} (zero-based indices and group ID) stage
 
 The optional stdio client uses GET /api/agent and guarded POST /api/agent/route or /api/agent/render. See docs/mcp.md. No client file path is accepted. Agent access starts disabled and ends on project replacement or server restart. Pending route and one-use render permission are in memory. Editing the plan clears both. Studio only binds to loopback. Local programs can reach its editor HTTP API, so the bridge is intended for trusted machines and clients.
 
+Local scheme review
+python -m planfilm advise PLAN.json prints a Turkish review. With --json it prints one report
+{version:1, drawn, facade, trim, rooms, conflicts, unchecked}. This is not a plan or an edit.
+It uses validated input, plan metres and zero-based source indices. No film, asset lookup or
+model call is needed. The separate --model ... --out ... proposal mode does not accept --json.
+
+drawn holds storeys, floors (names), look (only supplied settings), optional film, pack and furnishing, and
+exterior {opening, wall, center:[x,y], width} when a ground-floor exterior opening is identified.
+facade {id, source, wall, roof, reason} describes a character with any look.parts overrides.
+source is "plan" for a supplied choice or "suggestion" otherwise. Wall material and roof form
+are character settings, never measurements. trim is null or the exterior coordinates and
+indices plus a suggested finish (floor wood id) and reason. The tour entry takes precedence
+over a unique exterior opening. Concept openings are not evidence.
+
+Each rooms row holds floor, room (largest cell), cells (indices of the connected room),
+drawn {name, kind, items:[{index,kind,rect}], window} and suggestion. window is the widest
+drawn window at the room or null, in the form of exterior plus sill (null if unspecified).
+suggestion {finish, value, source, reason, piece} names a floor or walls finish from look.
+Optional accent {item, finish, reason} matches an existing island to the entrance trim.
+Only empty rooms are candidates for a piece {kind, model, label, rect, rotation, tall},
+at the dimensions in the stone house records. Otherwise piece is null. An unsuccessful
+placement adds omitted {label, reason}. Positions respect door approaches, walking routes,
+windows and saved paths. An unknown sill is treated as low for clearance only.
+conflicts lists {floor, pack, items, reason} with the indices a whole-room set would replace,
+regardless of installed models. unchecked lists unresolved checks as text. No set is applied.
+
 Raster tracing and review
 Optional floor.approximate is a boolean. The tracer sets it to true when a floor uses a rectangular fallback or substantial wall lengths lie outside the recovered rooms. It is absent on accepted outlines. The inspect review, the floor summary (approximate: true) and the guided Studio warnings carry one Turkish diagnostic per such floor. The layout proposal leaves an approximate floor unchanged: no room-kind inference, furniture or stairs on it or on a stair pair involving it, and no suggested walk when the ground floor is approximate. Existing items, a valid saved tour and stills, including iso, are kept. Other floors are proposed as usual.
 A stair with two parallel flights is laid in a stairs room of at least 2.07 x 3.52 m shared by both storeys, whose way in meets the foot of the first flight on each. Without such a room a narrow stair (agents/stairs.py) is looked for round the place where either storey shows one: a stairs room, or floor.treads, the optional list of [x, y, width, depth] in metres where the tracer saw four or more even treads. It is one straight flight or, where none fits, two flights round a corner, 0.75 to 1 m wide, with steps of at most 19.5 cm, 1.88 m of headroom, 0.75 m of free floor at the foot and at the head, no door blocked and no room cut off. The proposal cuts the rooms round it: a stairs room under the flight below, and above only the opening that headroom needs, with a thin wall (0.1 m) where that opening would lie bare in a private room. A flight that covers part of the storey height carries climb: [from, to], shares of the height between 0 and 1; without it a flight climbs the whole storey or, as one of a parallel pair, half of it. A plan that already has a stair or a tour gets no narrow stair.
@@ -190,6 +216,10 @@ job at a time; a new photo stops the one before. POST /api/ai/house/poll {job} -
 result}. result is {look: {facade, parts, windows?}, film, summary, rows, missing}: the facade closest to the house (film_style.HOUSES), the
 look.parts of the photo, look.windows when the model could tell the windows of the front, the ready-made choice whose furniture goes with it, one sentence, the parts by name for the page
 [{label, detail, colour}] and up to four things the program has no part for. Values outside materials/looks.PARTS and COLOURS are dropped.
+With &plan=1, for someone without a plan, the model also measures the front of the house and result.plan is a whole plan of
+version 1: building/sketch.py takes the width, the parts of the house, the storeys and the windows and doors of the front from
+the photo and makes up the depth, the rear and the rooms (notes says so), agents/autolayout.py furnishes it, and it carries the
+film and look above, without look.windows. The page opens it like an uploaded plan. Without &plan=1 there is no plan key.
 POST /api/ai/house/cancel {job} -> {ok:true}. This cannot recall already sent data. Nothing is written to a plan here.
 POST /api/flow/film {plan} returns {style, frames, time, garden, choices, usual, kept, own, offers}: the
 ready-made film the plan has, or tasev (frames and time are null when the plan has no film yet), garden true when its garden is
