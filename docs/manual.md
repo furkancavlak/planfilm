@@ -104,6 +104,13 @@ You need to be signed in to Claude Code or Codex on this computer. The photo is 
 when you choose it and only to that account, and PlanFilm does not keep it. Crop
 out addresses and people first.
 
+**Without a floor plan**, add a photo that shows the front of a house under **No floor plan?**
+on the first page. The model measures the width of the front, the storeys, the parts that
+stand forward, the windows and the door, and PlanFilm makes a furnished plan from them. The
+front comes from the photo. The depth, the rear and the rooms are guesses, because no photo
+of the front shows them; change them in the editor. The measures are estimates by the model
+as well, not survey data.
+
 In **Garden**, choose what goes in front of the house. If the full furnishing pack
 is available for the chosen look, PlanFilm lays out the garden to fit the house. You can
 turn off the pool, seating area, dining area, flowers, lights, pets and decorations, or
@@ -475,6 +482,11 @@ python -m planfilm render examples/avlu.json --view interior --floor 0 --quality
 python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
 python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
 ```
+
+Run `python -m planfilm advise examples/avlu.json` for a local, read-only review.
+It separates the drawing from one coordinated facade and room suggestion, explains
+omissions and flags furniture a full set would replace. Add `--json` for the
+[report format](contract.txt). This mode needs no model, writes no files and starts no film.
 
 Save your drawing as `local/example.jpg` and replace 12 with its real width in metres.
 The second command is optional and requires the specified vision model in Ollama.

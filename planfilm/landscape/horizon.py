@@ -20,6 +20,8 @@ TALLEST, DEEPEST = 2000.0, 400.0
 END = 7000.0  # the land is modelled this far
 SEABED = 4.0
 WILD = (62.0, 620.0)  # metres from the house between which single trees and copses stand
+FADE = (34.0, 96.0)  # metres from the house over which the garden's ground turns into open land
+SCRUB = (30.0, 520.0)  # metres from the house between which bushes stand
 SOFT = 24.0  # degrees over which a mountain or a coast begins beside its angles
 
 
@@ -174,8 +176,7 @@ def trees(plan, ground):
 
     rng, free, ring = random.Random(6007), around.free(plan), plot.corners(plan)
     x, y = middle(plan)
-    water = max((-v["drop"] for v in own if v["kind"] == "sea"), default=-math.inf) + 1.5
-    out = []
+    water, out = _water(plan), []
     for _ in range(1500):
         r, a = rng.uniform(*WILD), rng.uniform(0, math.tau)
         u, v = x + r * math.sin(a), y - r * math.cos(a)
@@ -187,6 +188,32 @@ def trees(plan, ground):
         crown = 0.5 * wide * height
         if -plot.room(ring, u, v) > 40 and free(u, v, 1 + crown, 1 + crown) and ground(u, v) > water:
             out.append((u, v, height, wide * height, yaw, species))
+    return out
+
+
+def _water(plan):
+    """Height below which the land is under the sea, seen from the garden."""
+    return max((-v["drop"] for v in views(plan) if v["kind"] == "sea"), default=-math.inf) + 1.5
+
+
+def scrub(plan, ground, kinds):
+    """(x, y, turn, scale, pick) of the bushes on the open land, in thickets with gaps between."""
+    from . import around
+
+    rng, free, ring = random.Random(6011), around.free(plan), plot.corners(plan)
+    (x, y), water, out = middle(plan), _water(plan), []
+    for _ in range(14000):
+        # As many near the house as far out: what stands near is seen best.
+        r, a = SCRUB[0] + (SCRUB[1] - SCRUB[0]) * rng.random() ** 1.6, rng.uniform(0, math.tau)
+        u, v = x + r * math.sin(a), y - r * math.cos(a)
+        turn, size, pick, lone = rng.uniform(0, math.tau), rng.random(), rng.randrange(kinds), rng.random()
+        # High in the middle of a thicket, low at its edge; single ones are small.
+        thick = 0.65 * noise(u / 41, v / 41, 73) + 0.35 * noise(u / 13, v / 13, 79) - 0.56
+        if thick < 0 and lone > 0.035:
+            continue
+        scale = 0.06 + 0.1 * size + 0.9 * min(0.16, max(0.0, thick))
+        if -plot.room(ring, u, v) > 14 and free(u, v, 2.0, 1.5) and ground(u, v) > water:
+            out.append((u, v, turn, scale, pick))
     return out
 
 

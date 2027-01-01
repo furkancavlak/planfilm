@@ -20,6 +20,7 @@ WALLS = ("efece4", "e3d3b0", "f3f1ea", "d9c3a0", "e9dcc2", "d8d4c8", "e6c9a8", "
 WIDTH = 5.0
 PAVEMENT = 3.0  # at most
 KERB = 0.12
+ROADSIDE = 0.4  # bare ground beside asphalt without a pavement
 SHOULDER, VERGE = 1.2, 2.8  # level ground beside a road, and where the land has its own height again
 YARD, BANK = 1.0, 5.0  # level ground round a neighbour, and where the land has its own height again
 CLEAR = 1.5  # free air between a camera and a house
@@ -130,11 +131,193 @@ def houses(plan):
     return out
 
 
+def _clear(line, gap, obstacles):
+    """Check whole chords, including a corner of a house between two samples."""
+    xs, ys = zip(*line)
+    left, back, right, front = min(xs) - gap, min(ys) - gap, max(xs) + gap, max(ys) + gap
+    for ring, (x, y, u, v) in obstacles:
+        if x > right or u < left or y > front or v < back:
+            continue
+        if plot._within(ring, *line[0]) or any(_off(*p, line) < gap for p in ring):
+            return False
+        for a, b in plot._sides(ring):
+            if any(plot._to_side(*p, a, b) < gap for p in line) or any(
+                plot._cross(a, b, p, q) for p, q in zip(line, line[1:])
+            ):
+                return False
+    return True
+
+
+def _bend(line, i, limit, edge, obstacles):
+    """A tangent arc, or the drawn corner if its inside edge would turn back."""
+    a, b, c = line[i - 1:i + 2]
+    before, after = math.dist(a, b), math.dist(b, c)
+    dx, dy = (b[0] - a[0]) / before, (b[1] - a[1]) / before
+    u, v = c[0] - b[0], c[1] - b[1]
+    turn = math.atan2(dx * v - dy * u, dx * u + dy * v)
+    angle = abs(turn)
+    if angle < 1e-6:
+        return [b]
+    # Leave room for the next bend. The old corner is trim * tan(angle / 4)
+    # from the middle of the arc, so shallow turns can use long tangents.
+    trim = min(before * (0.85 if i == 1 else 0.45), after * (0.85 if i == len(line) - 2 else 0.45),
+               limit / math.tan(angle / 4))
+    tangent = math.tan(angle / 2)
+    minimum = edge * 1.01 * tangent
+    while trim >= minimum:
+        radius = math.copysign(trim / tangent, turn)
+        count = 2 * max(6, math.ceil(angle / math.radians(4)), math.ceil(abs(radius * turn) / 2))
+        arc = []
+        for sample in range(count + 1):
+            t = turn * sample / count
+            along, across = radius * math.sin(t) - trim, radius * (1 - math.cos(t))
+            arc.append((b[0] + dx * along - dy * across, b[1] + dy * along + dx * across))
+        if _clear(arc, edge, obstacles):
+            return arc
+        if trim == minimum:
+            break
+        trim = max(trim * 0.75, minimum)
+    return [b]
+
+
+def _edge(road):
+    """Include even the bare strip beside the asphalt."""
+    return road["width"] / 2 + max(KERB, road["pavement"] or ROADSIDE)
+
+
+def _rounded(road, line, limits, obstacles):
+    edge = _edge(road)
+    out = [line[0]]
+    for i in range(1, len(line) - 1):
+        # Moving a junction already spends some of this road's allowance.
+        shift = max(math.dist(line[k], road["line"][k]) for k in (i - 1, i + 1))
+        out.extend(_bend(line, i, limits[i] - shift, edge, obstacles))
+    return _dense([*out, line[-1]])
+
+
+def _foot(x, y, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)
+    t = min(1.0, max(0.0, t))
+    return a[0] + dx * t, a[1] + dy * t, t
+
+
+def _nearest(point, line):
+    feet = (_foot(*point, a, b)[:2] for a, b in zip(line, line[1:]))
+    return min(feet, key=lambda p: math.dist(point, p))
+
+
+def _joins(lanes):
+    """Branch, end, through road and the segment it meets."""
+    for i, road in enumerate(lanes):
+        for end in (0, -1):
+            p = road["line"][end]
+            for j, other in enumerate(lanes):
+                line = other["line"]
+                if i == j or p in (line[0], line[-1]):
+                    continue
+                for k, (a, b) in enumerate(zip(line, line[1:])):
+                    if plot._to_side(*p, a, b) < 1e-7:
+                        yield i, end, j, k
+                        break
+
+
 def roads(plan):
-    return [
-        {"line": _dense(r["line"]), "width": float(r.get("width", WIDTH)), "pavement": float(r.get("pavement", 0))}
+    """Build the centre lines once per caller, leaving the drawing untouched."""
+    drawn = [
+        {"line": list(map(tuple, r["line"])), "width": float(r.get("width", WIDTH)), "pavement": float(r.get("pavement", 0))}
         for r in _own(plan).get("roads", [])
     ]
+    if not drawn:
+        return []
+    obstacles = []
+    for ring in [plot.corners(plan), *(h["corners"] for h in houses(plan))]:
+        if ring:
+            xs, ys = zip(*ring)
+            obstacles.append((ring, (min(xs), min(ys), max(xs), max(ys))))
+
+    # A narrow branch may have less room to move than the passing road.
+    joins = list(_joins(drawn))
+    limits = [[r["width"] / 2] * len(r["line"]) for r in drawn]
+    for i, _, j, k in joins:
+        for at in (k, k + 1):
+            limits[j][at] = min(limits[j][at], drawn[i]["width"] / 2)
+    lines = [r["line"][:] for r in drawn]
+    built = [{**r, "line": _rounded(r, r["line"], limit, obstacles)} for r, limit in zip(drawn, limits)]
+    # A branch can itself carry a junction. Propagate changes down the chain.
+    for _ in range(len(drawn)):
+        changed = set()
+        for i, end, j, _ in joins:
+            road, line = drawn[i], lines[i]
+            p = road["line"][end]
+            q = _nearest(p, built[j]["line"])
+            if math.dist(line[end], q) < 1e-7:
+                continue
+            half = road["width"] / 2
+            next_point = line[1 if end == 0 else -2]
+            if (math.dist(p, q) > half + 1e-8 or math.dist(q, next_point) < 0.3
+                    or not _clear([q, next_point], _edge(road), obstacles)):
+                changed.add(i)
+                continue
+            line[end] = q
+            changed.add(i)
+        if not changed:
+            return built
+        for i in changed:
+            built[i]["line"] = _rounded(drawn[i], lines[i], limits[i], obstacles)
+    # Keep blocked or circular junctions connected as drawn. Leave independent
+    # roads alone, including branches already attached to their curves.
+    blocked = changed
+    for _ in range(len(drawn)):
+        for branch, _, main, k in joins:
+            if branch in blocked or main in blocked:
+                limits[main][k] = limits[main][k + 1] = 0
+                blocked.update((branch, main))
+    for index in blocked:
+        road = drawn[index]
+        built[index]["line"] = _rounded(road, road["line"], limits[index], obstacles)
+    return built
+
+
+def edges(road, off):
+    """Use the same cross sections for all strips, even at a tight corner."""
+    line, reach = road["line"], _edge(road)
+    normals = []
+    for a, b in zip(line, line[1:]):
+        length = math.dist(a, b)
+        normals.append(((a[1] - b[1]) / length, (b[0] - a[0]) / length))
+    across, turns = [], []
+    for i in range(len(line)):
+        a, b = normals[max(0, i - 1)], normals[min(i, len(normals) - 1)]
+        nx, ny = a[0] + b[0], a[1] + b[1]
+        size = max(math.hypot(nx, ny), 1e-8)
+        across.append((nx / size, ny / size))
+        turns.append(size / 2)  # cosine of half the turn
+    # At a corner left sharp, ease the normal out along both legs. The offset
+    # must change less than the centre advances along the corner's bisector.
+    for i in sorted(range(1, len(line) - 1), key=turns.__getitem__):
+        for step in (-1, 1):
+            k = i
+            while 0 <= k + step < len(line):
+                j = k + step
+                limit = 0.995 * turns[i] * math.dist(line[k], line[j]) / reach
+                change = math.dist(across[k], across[j])
+                if change <= limit:
+                    break
+                x, y = across[k]
+                across[j] = x + (across[j][0] - x) * limit / change, y + (across[j][1] - y) * limit / change
+                k = j
+    return [(x + off * u, y + off * v) for (x, y), (u, v) in zip(line, across)]
+
+
+def _sections(lanes):
+    """Box short stretches once so ground and planting need only test nearby segments."""
+    for road in lanes:
+        line, half = road["line"], road["width"] / 2 + road["pavement"]
+        for i in range(0, len(line) - 1, 16):
+            part = line[i:i + 17]
+            xs, ys = zip(*part)
+            yield min(xs) - half, min(ys) - half, max(xs) + half, max(ys) + half, road, i, part
 
 
 def tall(house):
@@ -154,19 +337,35 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
+def _join_heights(lanes):
+    """End smoothing is one-sided on a slope. Ease it back to the passing road."""
+    for i, end, j, k in _joins(lanes):
+        line, high = lanes[i]["line"], lanes[i]["high"]
+        other, levels = lanes[j]["line"], lanes[j]["high"]
+        _, _, t = _foot(*line[end], other[k], other[k + 1])
+        delta = levels[k] + t * (levels[k + 1] - levels[k]) - high[end]
+        reach = min(12.0, sum(math.dist(a, b) for a, b in zip(line, line[1:])))
+        distance = 0.0
+        for n in range(len(line) - 1):
+            at = n if end == 0 else -1 - n
+            high[at] += delta * _ease(1 - distance / reach)
+            distance += math.dist(line[at], line[at + (1 if end == 0 else -1)])
+            if distance >= reach:
+                break
+
+
 class Ground:
     """The land with the roads laid in it and the neighbours standing on it."""
 
     def __init__(self, plan, rise):
         self.rise, self.houses, self.roads = rise, houses(plan), roads(plan)
+        self.sections = list(_sections(self.roads))
         for road in self.roads:
             high = [rise(x, y) for x, y in road["line"]]
             for _ in range(3):  # a road takes the slope of the land, not its bumps
                 high = [sum(high[max(0, i - 4): i + 5]) / len(high[max(0, i - 4): i + 5]) for i in range(len(high))]
             road["high"], road["half"] = high, road["width"] / 2 + road["pavement"]
-            xs, ys = zip(*road["line"])
-            reach = road["half"] + VERGE
-            road["box"] = min(xs) - reach, min(ys) - reach, max(xs) + reach, max(ys) + reach
+        _join_heights(self.roads)
         for house in self.houses:
             ring = _dense([*house["corners"], house["corners"][0]], 2.0)
             house["base"] = sum(rise(x, y) for x, y in ring) / len(ring)
@@ -189,17 +388,13 @@ class Ground:
     def _road(self, x, y):
         """(metres beside the nearest road, its height there), or None away from every road."""
         best = None
-        for road in self.roads:
-            left, back, right, front = road["box"]
-            if not (left < x < right and back < y < front):
+        for left, back, right, front, road, start, part in self.sections:
+            if not (left - VERGE < x < right + VERGE and back - VERGE < y < front + VERGE):
                 continue
-            line, high = road["line"], road["high"]
-            _, at = min((math.hypot(x - u, y - v), i) for i, (u, v) in enumerate(line))
-            for i in range(max(0, at - 1), min(len(line) - 1, at + 1)):
-                (u, v), (p, q) = line[i], line[i + 1]
-                t = ((x - u) * (p - u) + (y - v) * (q - v)) / ((p - u) ** 2 + (q - v) ** 2)
-                t = min(1.0, max(0.0, t))
-                off = math.hypot(x - u - (p - u) * t, y - v - (q - v) * t) - road["half"]
+            high = road["high"]
+            for i, (a, b) in enumerate(zip(part, part[1:]), start):
+                u, v, t = _foot(x, y, a, b)
+                off = math.hypot(x - u, y - v) - road["half"]
                 if off < VERGE and (best is None or off < best[0]):
                     best = off, high[i] + (high[i + 1] - high[i]) * t
         return best
@@ -254,7 +449,7 @@ def reach(plan):
 
 def free(plan):
     """``free(x, y, house, road)``: whether a spot keeps these distances to houses and roads."""
-    lanes, bases = roads(plan), []
+    sections, bases = list(_sections(roads(plan))), []
     for house in houses(plan):
         xs, ys = zip(*house["corners"])
         bases.append((house["corners"], min(xs), min(ys), max(xs), max(ys)))
@@ -263,9 +458,9 @@ def free(plan):
         for base, left, back, right, front in bases:
             if left - far < x < right + far and back - far < y < front + far and plot.room(base, x, y) > -far:
                 return False
-        for road in lanes:
-            if min(abs(x - u) + abs(y - v) for u, v in road["line"]) < 1.5 * (road["width"] + beside) + 6 and (
-                    _off(x, y, road["line"]) < road["width"] / 2 + road["pavement"] + beside):
+        for left, back, right, front, road, _, part in sections:
+            if left - beside < x < right + beside and back - beside < y < front + beside and (
+                    _off(x, y, part) < road["width"] / 2 + road["pavement"] + beside):
                 return False
         return True
 

@@ -1,5 +1,6 @@
 """The film's trees keep the size the garden and the cameras count on."""
 
+import math
 import unittest
 
 import numpy as np
@@ -37,6 +38,40 @@ class TreeForm(unittest.TestCase):
         again = tree_form.grow(82, self.habit)
         self.assertTrue(np.array_equal(self.tree.nodes, again.nodes))
         self.assertFalse(np.array_equal(self.tree.nodes[:50], tree_form.grow(83, self.habit).nodes[:50]))
+
+    def test_distances_match_the_xyz_sum_and_keep_the_first_tie(self):
+        nodes = self.tree.nodes[:71]
+        tips = self.tree.nodes[-37:]
+        expected = np.array([np.sum((nodes - tip) ** 2, 1) for tip in tips])
+        np.testing.assert_array_equal(tree_form._squared(tips, nodes), expected)
+        # Each spray uses its node's nearest lobe, even on the boundary.
+        tree = tree_form.Tree(
+            np.array([[0., 0., 0.], [0., 0., 0.5], [0., 0., 1.], [1., 0., 1.]]),
+            np.array([-1, 0, 1, 1]), np.array([1., 0.1, 0.005, 0.005]),
+            np.array([[-1., 0., 1.], [1., 0., 1.]]),
+        )
+        points, _, puff = tree_form.leaves(tree, 8, twigs=3, each=2, fine=True)
+        bases = points[::6]
+        centres = tree.lobes[[0] * 6 + [1] * 6]
+        expected = tree_form._unit(tree_form._unit(bases - centres) + 0.8 * tree_form._unit(bases - [0, 0, 0.4]))
+        np.testing.assert_array_equal(puff, np.repeat(expected, 6, 0))
+
+    def test_bent_branch_keeps_ring_order_and_winding(self):
+        line = self.tree.nodes[:7]
+        radii = self.tree.radius[:7]
+        points, faces = [], []
+        tree_form._tube(line, radii, 5, points, faces)
+        ways = tree_form._unit(np.gradient(line, axis=0))
+        side = tree_form._unit(np.cross(ways[0], (0.31, 0.93, 0.17)))
+        expected = []
+        for at, way, radius in zip(line, ways, radii):
+            side = tree_form._unit(side - way * side.dot(way))
+            other = np.cross(way, side)
+            for angle in np.arange(5) * math.tau / 5:
+                expected.append(at + radius * (np.cos(angle) * side + np.sin(angle) * other))
+        np.testing.assert_array_equal(points, expected)
+        self.assertEqual(faces[4], (4, 0, 5, 9))
+        self.assertEqual(faces[-1], (29, 25, 30, 34))
 
     def test_conifers_keep_their_width_and_stand_on_the_ground(self):
         for shape in ("cypress", "spruce"):
