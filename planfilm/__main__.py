@@ -1,4 +1,4 @@
-"""PlanFilm command line. Each non-interactive command emits one JSON object."""
+"""PlanFilm command line."""
 
 import argparse
 import json
@@ -64,10 +64,11 @@ def cli():
         op = sub.add_parser(name)
         op.add_argument("plan", type=Path)
         if name == "advise":
-            op.add_argument("--model", required=True)
+            op.add_argument("--json", action="store_true", help="Yerel öneri raporunu JSON olarak göster")
+            op.add_argument("--model")
             op.add_argument("--image", type=Path)
-            op.add_argument("--out", type=Path, required=True)
-            op.add_argument("--rounds", type=int, default=2)
+            op.add_argument("--out", type=Path)
+            op.add_argument("--rounds", type=int)
         elif name in ("render", "motion"):
             if name == "motion":
                 op.add_argument(
@@ -233,13 +234,25 @@ def cli():
             walk=a.walk,
         )
     if a.command == "advise":
+        if all(v is None for v in (a.model, a.out, a.image, a.rounds)):
+            from planfilm.agents import scheme
+
+            report = scheme.report(plan)
+            if a.json:
+                return report
+            print(scheme.describe(report))
+            return
+        require(
+            a.model and a.out and not a.json,
+            "Model önerisi için --model ve --out birlikte gerekir. --json yalnız yerel rapor içindir.",
+        )
         from planfilm.agents.adviser import propose
 
         require(
             a.out.suffix.lower() == ".json" and a.out.resolve() != a.plan.resolve(),
             "Öneri için ayrı bir JSON dosyası seçin.",
         )
-        proposal = propose(plan, a.image, model=a.model, rounds=a.rounds)
+        proposal = propose(plan, a.image, model=a.model, rounds=2 if a.rounds is None else a.rounds)
         write(a.out, proposal)
         return dict(parent=digest(plan), proposal=inspect(proposal))
     require(not a.revision or digest(plan) == a.revision, "Plan değişti. Yeni sürümü kontrol edin.")
