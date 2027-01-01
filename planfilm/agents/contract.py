@@ -11,7 +11,7 @@ from pathlib import Path
 
 from planfilm.building import footprint
 from planfilm.camera.tour import validate_tour
-from planfilm.landscape.environments import ENVIRONMENTS
+from planfilm.landscape.environments import ENVIRONMENTS, REGIONS
 
 from planfilm.furniture.furnishings import FURNISHINGS
 
@@ -62,6 +62,12 @@ def approximate_warning(floor):
 def approximate_warnings(plan):
     """Localized per-floor diagnostics for incomplete outlines."""
     return [approximate_warning(f) for f in plan.get("floors", []) if approximate(f)]
+
+
+def check_region(value):
+    require(isinstance(value, str) and value in REGIONS,
+            "Bahçe bölgesi geçersiz. site.region için aegean, mediterranean, marmara, black-sea, "
+            "central-anatolia veya east seçin.")
 
 
 def validate(plan):
@@ -117,14 +123,16 @@ def validate(plan):
         site = plan["site"]
         require(
             isinstance(site, dict)
-            and set(site) <= {"pool", "garden", "without", "plot", "around"}
+            and set(site) <= {"pool", "garden", "without", "region", "plot", "around"}
             and isinstance(site.get("pool", False), bool)
             and isinstance(site.get("garden", True), bool)
             and isinstance(site.get("without", []), list)
             and all(isinstance(v, str) and v in yard.PARTS for v in site.get("without", [])),
             "Arsa seçimi geçersiz. site yalnız pool ve garden (true veya false), without "
-            "(bahçede istenmeyen parçalar), plot (arsa sınırı) ve around (komşu evler ve yollar) içerebilir.",
+            "(bahçede istenmeyen parçalar), region (bölge), plot (arsa sınırı) ve around (komşu evler ve yollar) içerebilir.",
         )
+        if "region" in site:
+            check_region(site["region"])
         if "plot" in site:
             try:
                 plot.check(plan)

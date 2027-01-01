@@ -13,7 +13,7 @@ from planfilm.materials import looks
 
 from planfilm import film_style
 from planfilm.furniture import packs
-from .contract import approximate_warnings, require, validate
+from .contract import approximate_warnings, check_region, require, validate
 from planfilm.engine import render_options, tour_options
 from planfilm.furniture.furnishings import FURNISHINGS
 from planfilm.shared import orient
@@ -389,7 +389,7 @@ def _match(plan, prompt, options):
 
 
 def _site(plan, options, ready):
-    """The plan's ``site`` after the garden switches: options.garden, .pool and .without.
+    """The plan's ``site`` after the garden switches: options.garden, .pool, .region and .without.
 
     What the user leaves alone stays as the plan has it. A ready-made film has every part,
     other plans get a pool only when the user or the plan says so."""
@@ -414,6 +414,10 @@ def _site(plan, options, ready):
         out["garden"] = False
     if without:
         out["without"] = [part for part in yard.PARTS if part in without]
+    region = options.get("region", own.get("region", ""))
+    if region != "":
+        check_region(region)
+        out["region"] = region
     if own.get("plot"):
         out["plot"] = copy.deepcopy(own["plot"])
     if own.get("around"):

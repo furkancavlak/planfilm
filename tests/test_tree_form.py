@@ -82,6 +82,42 @@ class TreeForm(unittest.TestCase):
             self.assertLess(max(map(max, quads)), len(wood))
             self.assertEqual(int(faces.max()), len(points) - 1)
 
+    def test_olive_scaffold_and_opposite_blades_in_metres(self):
+        tree = tree_form.grow(11, tree_form.OLIVE)
+        fork = np.flatnonzero(np.bincount(tree.parent[1:]) > 1)[0]
+        self.assertTrue(1 <= tree.nodes[fork, 2] <= 1.3)
+        self.assertTrue(3 <= (tree.parent == fork).sum() <= 5)
+        self.assertTrue(0.35 <= 2 * tree.radius[0] <= 0.5)
+        self.assertGreater(tree.radius[0], tree.radius[fork // 2])
+        points, _, normals = tree_form.leaves(tree, 11, tree_form.OLIVE)
+        base, left, tip, right = points.reshape(-1, 4, 3).transpose(1, 0, 2)
+        np.testing.assert_array_equal(base[::2], base[1::2])
+        stem = np.repeat(tree.sprays[:, 1] - tree.sprays[:, 0], 16, axis=0)
+        across = np.cross(stem, tip - base)
+        self.assertTrue(np.all((across[::2] * across[1::2]).sum(1) < 0))
+        for vector, low, high in ((tip - base, 0.05, 0.07), (left - right, 0.01, 0.014)):
+            sizes = np.linalg.norm(vector, axis=1)
+            self.assertTrue(np.all((sizes >= low) & (sizes <= high)))
+        # The upper surface carries the green, the back face the silver.
+        facing = np.cross(left - right, tip - base)
+        self.assertTrue(np.all((facing * normals[::4]).sum(1) > 0))
+        self.assertGreater(np.ptp(points[:, 0]), np.ptp(points[:, 2]))
+
+    def test_accents_fit_their_reserved_crowns(self):
+        for shape, seed, height in (("olive", 11, 4.8), ("cypress", 22, 6.9),
+                                    ("spruce", 11, 6.2), ("broadleaf", 11, 5)):
+            wood, bark, green, blades, normals = tree_form.accent(shape, seed, height)
+            self.assertLess(len(wood) + len(green), 1000000)
+            self.assertEqual(green.shape, normals.shape)
+            self.assertEqual(np.max(bark), len(wood) - 1)
+            self.assertEqual(blades.max(), len(green) - 1)
+            for p in (wood, green):
+                self.assertLessEqual(np.hypot(*p[:, :2].T).max(), environments.CROWNS[shape][0] * height + 1e-8)
+            self.assertTrue(height - 0.4 < green[:, 2].max() <= height + 1e-8)
+            if shape == "cypress":
+                self.assertAlmostEqual(np.ptp(green[:, 0]), 1.1, delta=0.1)
+                self.assertLess(np.ptp(green[green[:, 2] > height * 0.95, 0]), 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()

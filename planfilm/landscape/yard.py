@@ -17,7 +17,7 @@ import math
 from planfilm.building import villa
 from planfilm.furniture import placement
 
-from . import plot
+from . import environments, plot
 
 GROUND = -0.43
 PAVED = GROUND + 0.055  # top of the terraces
@@ -78,6 +78,7 @@ class Yard:
 
     def __init__(self, plan, records, entry):
         self.level, self.records = plan["floors"][0], records
+        self.trees, self.flowers = environments.planting(plan)
         self.top = PAVED
         self.rooms = [r["rect"] for r in self.level["rooms"]]
         self.left = min(r[0] for r in self.rooms)
@@ -147,7 +148,9 @@ class Yard:
         """Whether a piece may stand there."""
         shape = self.shape(item)
         x0, y0, x1, y1 = placement.box(shape)
-        if x0 < self.left - REACH - 0.6 or x1 > self.right + REACH + 0.6 or y1 > self.path[1] + self.path[3]:
+        # A tree on the side lawn reserves its whole crown, beyond the terrace.
+        limit = 9 if "tree" in item else REACH + 0.6
+        if x0 < self.left - limit or x1 > self.right + limit or y1 > self.path[1] + self.path[3]:
             return False
         if self.ring and not plot.holds(self.ring, shape, plot.THICK + 0.05):
             return False
@@ -485,6 +488,42 @@ def _on_plot(yard, beds):
     return out
 
 
+def accents(laid):
+    """Tree centres, height and full crown width in the format used by camera blockers."""
+    for item in laid["items"]:
+        if "tree" in item:
+            x, y, w, d = item["rect"]
+            yield round(x + w / 2, 4), round(y + d / 2, 4), item["tall"], w
+
+
+def _accents(yard, roof):
+    """Try the side lawns first. A narrow plot may only have room for a column."""
+    clear = [p["rect"] for p in yard.paving]
+    if roof:
+        clear.append(roof)
+    if yard.pool:
+        x, y, w, d = yard.pool
+        clear.append((x - COPING, y - COPING, w + 2 * COPING, d + 2 * COPING))
+    for index, tree in enumerate(yard.trees):
+        tall = {"olive": 4.8, "cypress": 7.4 - 0.5 * index, "broadleaf": 5.0, "spruce": 6.2}[tree]
+        radius = environments.CROWNS[tree][0] * tall
+        size = (2 * radius, 2 * radius, tall)
+        first = -1 if index == 1 else 1
+        places = [(side, gap, offset) for side in (first, -first)
+                  for gap, offset in ((2.8, 0.5), (1.2, -1.7), (0.6, -0.4), (3.1, 3.4), (1.5, -4))]
+        for side, gap, offset in places:
+            x = (yard.left if side < 0 else yard.right) + side * (radius + gap)
+            y = yard.front + offset
+            item = yard.item("garden_" + tree, x, y, size=size, z=GROUND, tree=tree, seed=11 * (index + 1))
+            if any(a - radius < x < a + w + radius and b - radius < y < b + d + radius for a, b, w, d in clear):
+                continue
+            if yard.low(x - radius, y - radius, x + radius, y + radius) < tall + 1:
+                continue
+            if yard.free(item, 0.15):
+                yard.items.append(item)
+                break
+
+
 def _plants(yard, parts, roof):
     """(beds, palms, boxes): flower strips, palm trees and the boxes under the front windows."""
     beds, palms, boxes = [], [], []
@@ -507,7 +546,9 @@ def _plants(yard, parts, roof):
         for o in placement.openings(yard.level):
             if o.kind == "window" and o.flat and 0.5 < o.sill < 1.4 and yard.wall(o.low, o.high) <= o.line + o.thick / 2 + 0.05:
                 boxes.append([round(v, 4) for v in ((o.low + o.high) / 2, o.line + o.thick / 2, o.high - o.low + 0.1, o.sill)])
-    if "palms" in parts:
+    if "palms" in parts and "palm" not in yard.trees:
+        _accents(yard, roof)
+    elif "palms" in parts:
         # Beside the front, far enough out to leave the walls free in the view from the garden.
         spots = [[(yard.left - u, yard.front + v, 5.2) for u, v in ((2.7, 0.4), (3.3, 0.9), (2.7, -1.2))],
                  [(yard.right + u, yard.front + v, 4.4) for u, v in ((2.7, 0.4), (3.3, 0.9), (2.7, -1.2))],
@@ -551,7 +592,8 @@ def _lamps(yard, parts, palms):
         x, y, w, d = yard.pool
         count = max(1, round(d / 2.4))
         pool = [[x + s, y + d * (i + 0.5) / count, WATER - 0.55, turn] for i in range(count) for s, turn in ((0.03, 90), (w - 0.03, 270))]
-    trees = [[x + (0.42 if x < yard.door else -0.42), y + 0.5, GROUND + 0.09, 0] for x, y, _ in palms]
+    roots = palms or accents({"items": yard.items})
+    trees = [[x + (0.42 if x < yard.door else -0.42), y + 0.5, GROUND + 0.09, 0] for x, y, *_ in roots]
     return {"pool": [[round(v, 4) for v in p] for p in pool], "trees": [[round(v, 4) for v in p] for p in trees]}
 
 
@@ -622,6 +664,7 @@ def lay(plan, records):
         "path": [round(v, 4) for v in yard.path], "steps": [round(v, 4) for v in yard.steps],
         **({"stairs": [round(v, 4) for v in yard.stairs]} if yard.stairs else {}),
         "paving": yard.paving, "pergola": pergola, "items": yard.items, "beds": beds, "palms": palms,
+        **({"flowers": list(yard.flowers)} if beds and yard.flowers != ("lavender",) else {}),
         "boxes": boxes, "strings": _strings(yard, parts, ends, wall, roof, pergola),
         "vines": _vines(yard, parts, pergola, wall), "lamps": _lamps(yard, parts, palms),
     }

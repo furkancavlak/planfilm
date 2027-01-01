@@ -8,7 +8,7 @@ from . import tree_form
 CONIFERS = ("cypress", "spruce")
 
 
-def leaf_material(name, dark, light, through=0.34):
+def leaf_material(name, dark, light, through=0.34, underside=None):
     """Leaves in the shades between ``dark`` and ``light``, softly shaded and lit through.
 
     Every tree, every spray and every leaf is a little different."""
@@ -40,14 +40,21 @@ def leaf_material(name, dark, light, through=0.34):
         link(one.outputs["Random"], span.inputs["Value"])
         link(span.outputs[0], own.inputs[key])
     link(ramp.outputs[0], own.inputs["Color"])
-    link(own.outputs[0], shader.inputs["Base Color"])
+    color = own.outputs[0]
+    if underside:
+        sides = new("ShaderNodeMixRGB")
+        link(leaf.outputs["Backfacing"], sides.inputs[0])
+        link(color, sides.inputs[1])
+        sides.inputs[2].default_value = (*underside, 1)
+        color = sides.outputs[0]
+    link(color, shader.inputs["Base Color"])
     # A leaf faces partly the way its whole mass of foliage does.
     puff, world, blend = new("ShaderNodeAttribute"), new("ShaderNodeVectorTransform"), new("ShaderNodeMix")
     puff.attribute_name = "puff"
     world.vector_type, world.convert_from, world.convert_to = "NORMAL", "OBJECT", "WORLD"
     link(puff.outputs["Vector"], world.inputs[0])
     blend.data_type = "VECTOR"
-    blend.inputs[0].default_value = 0.6
+    blend.inputs[0].default_value = 0.2 if underside else 0.6
     link(leaf.outputs["Normal"], blend.inputs[4])
     link(world.outputs[0], blend.inputs[5])
     even = new("ShaderNodeVectorMath")
@@ -58,7 +65,7 @@ def leaf_material(name, dark, light, through=0.34):
     behind.inputs["Hue"].default_value = 0.49
     behind.inputs["Saturation"].default_value, behind.inputs["Value"].default_value = 1.1, 1.5
     mix.inputs[0].default_value = through
-    link(own.outputs[0], behind.inputs["Color"])
+    link(color, behind.inputs["Color"])
     link(behind.outputs[0], glow.inputs["Color"])
     link(shader.outputs[0], mix.inputs[1])
     link(glow.outputs[0], mix.inputs[2])
@@ -110,6 +117,14 @@ def shrubs(name, seed, bark, leaf):
         _soften(mesh, np.concatenate([np.zeros_like(points), puff]))
         made.append(bpy.data.objects.new(name, mesh))
     return made
+
+
+def accent(model, shape, seed, height, bark, leaf):
+    points, faces, blades, quads, puff = tree_form.accent(shape, seed, height)
+    trunk = _object(model, shape + " | Bark", points, faces, bark, smooth=True)
+    crown = _object(model, shape + " | Crown", blades, quads, leaf)
+    _soften(crown.data, puff)
+    return trunk, crown
 
 
 def conifer(model, name, seed, shape, bark, leaf, height=10.0):

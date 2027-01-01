@@ -10,10 +10,10 @@ import full_set
 import houses
 
 from planfilm import film_style
-from planfilm.agents import contract, route
+from planfilm.agents import brief, contract, route
 from planfilm.camera import edit, film_shots
 from planfilm.furniture import packs, placement
-from planfilm.landscape import yard
+from planfilm.landscape import environments, plot, yard
 from planfilm.shared import orient
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
@@ -37,6 +37,87 @@ def kinds(garden):
 class Yard(unittest.TestCase):
     def setUp(self):
         self.plan = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+
+    def test_avlu_keeps_its_palms_and_lavender(self):
+        for seed in range(32):
+            garden = yard.lay(dict(street(seed), environment="avlu"), RECORDS)
+            self.assertEqual(list(yard.accents(garden)), [])
+            self.assertEqual(garden.get("flowers", ("lavender",)), ("lavender",))
+
+    def test_style_and_switches_choose_the_accents(self):
+        for style in ("ege", "lavanta"):
+            plan = dict(self.plan, environment=style)
+            garden = yard.lay(plan, RECORDS)
+            self.assertIn("garden_cypress", kinds(garden))
+            self.assertEqual("garden_olive" in kinds(garden), style == "ege")
+            self.assertFalse(garden["palms"])
+            self.assertIn("lavender", environments.planting(plan)[1])
+            self.assertEqual(len(garden["lamps"]["trees"]), len(list(yard.accents(garden))))
+            off = yard.lay(dict(plan, site={"without": ["flowers", "palms"], "region": "east"}), RECORDS)
+            self.assertFalse(off["beds"] or off["lamps"]["trees"] or list(yard.accents(off)))
+            self.assertIsNone(yard.lay(dict(plan, site={"garden": False}), RECORDS))
+
+    def test_region_survives_studio_and_rotation_and_can_be_cleared(self):
+        plan = dict(self.plan, environment="ege", site={"without": ["palms"]})
+        saved = brief.prepare(plan, "", {"kind": "walk", "region": "east"})["plan"]
+        self.assertEqual(saved["site"], {"without": ["palms"], "region": "east"})
+        self.assertEqual(saved["environment"], "ege")
+        for region in ("aegean", "mediterranean", "marmara", "black-sea", "central-anatolia", "east"):
+            site = {"region": region, "without": ["dog"], "pool": False}
+            plan = dict(self.plan, site=site)
+            contract.validate(plan)
+            self.assertEqual(orient.Frame.of(plan, 1).plan(plan)["site"], site)
+            self.assertEqual(brief._site(plan, {}, False), site)
+            self.assertEqual(brief._site(self.plan, {"region": region}, False), {"region": region})
+            self.assertEqual(brief._site(plan, {"region": ""}, False), {"without": ["dog"], "pool": False})
+            if region in ("black-sea", "central-anatolia", "east"):
+                for style in environments.PLANTING:
+                    garden = yard.lay(dict(plan, environment=style), RECORDS)
+                    self.assertFalse({"garden_olive", "garden_palm"} & set(kinds(garden)))
+                    self.assertTrue({"garden_spruce", "garden_broadleaf"} & set(kinds(garden)))
+        for bad in ("", None, "other", 1, [], {}):
+            with self.assertRaisesRegex(ValueError, "site.region"):
+                contract.validate(dict(self.plan, site={"region": bad}))
+            if bad != "":
+                with self.assertRaisesRegex(ValueError, "site.region"):
+                    brief._site(self.plan, {"region": bad}, True)
+
+    def test_whole_crowns_fit_the_plot_and_clear_the_terraces(self):
+        tight = [[-4, -5], [16, -5], [16, 19], [-4, 19]]
+        small = dict(self.plan, environment="ege", site={"plot": {"corners": tight}})
+        self.assertNotIn("garden_olive", kinds(yard.lay(small, RECORDS)))
+        for seed in range(18):
+            plan = dict(street(seed), environment="ege", look={"facade": "villa" if seed % 2 else "ege"})
+            ground = yard.Yard(plan, RECORDS, yard.entrance(plan))
+            a, b = ground.left - 9, ground.right + 9
+            y, z = ground.rear - 6, ground.front + 11
+            ring = [[a, y], [b, y], [b + 0.4, z], [a - 0.5, z]]
+            plan["site"] = {"plot": {"corners": ring}}
+            garden = yard.lay(plan, RECORDS)
+            self.assertIn("garden_olive", kinds(garden))
+            self.assertEqual(yard.faults(plan, garden), [])
+            for x, y, h, w in yard.accents(garden):
+                self.assertGreater(plot.room(ring, x, y), w / 2 + plot.THICK)
+                self.assertGreater(ground.low(x - w / 2, y - w / 2, x + w / 2, y + w / 2), h)
+                for u, v, a, b in yard.taken(garden):
+                    self.assertGreaterEqual(math.hypot(max(u - x, x - u - a, 0), max(v - y, y - v - b, 0)), w / 2)
+
+    def test_camera_keeps_the_olive_clear_or_leaves_it_out(self):
+        plan = dict(self.plan, environment="ege", opening="staged")
+        plan["yard"] = yard.lay(plan, RECORDS)
+        cuts = edit.setups(plan)
+        place = film_shots.tree_place(plan, cuts)
+        self.assertFalse(place.hidden)
+        trees = list(yard.accents(plan["yard"]))
+        for x, y, h, w in trees:
+            self.assertGreaterEqual(math.dist(place, (x, y)), w / 2 + 4.6 * 1.12 * environments.CROWNS["cypress"][0])
+        x, y, _, width = trees[0]
+        eye = (x + width / 2 - 0.1, y, 2)
+        view = next(s for s in cuts if s.subject == "exterior")._replace(eye0=eye, eye1=eye)
+        self.assertIn(0, film_shots.tree_place(plan, [view]).hidden)
+        self.assertIn("camera", [k for k, _ in yard.faults(plan, plan["yard"], [eye[:2]])])
+        slide = view._replace(eye0=(x, y - 5, 2), eye1=(x, y + 15, 2))
+        self.assertIn(0, film_shots.blockers(trees, [], [slide], every_frame=True))
 
     def test_every_house_gets_a_full_garden_without_a_fault(self):
         for seed in range(60):
