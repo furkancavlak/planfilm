@@ -26,32 +26,75 @@ def _air(n, shader):
     n.set(out.inputs["Surface"], mix.outputs[0])
 
 
+def _cover(n, place, up):
+    """(colour, height for the bump) of open land: meadows, dry grass, bare soil, scrub and rock."""
+    broad, patch, fine = n.noise(place, 0.0035, 5, 0.6), n.noise(place, 0.012, 9, 0.68), n.noise(place, 0.16, 4, 0.65)
+    crowns = n.voronoi(place, 0.17)["Distance"]
+    # Fields of their own colour, each 30 to 80 m wide, with ragged edges.
+    field = n.noise(place, 0.021, 6, 0.62, 0.6)
+    damp, worn = n.noise(place, 0.008, 4, 0.55), n.noise(place, 0.034, 7, 0.66)
+    grass = n.mix(n.smooth(0.3, 0.7, fine), "7c7440", "a69859")
+    grass = n.mix(n.smooth(0.47, 0.56, field), grass, n.mix(fine, "465a1f", "707d33"))
+    grass = n.mix(n.math("MULTIPLY", n.smooth(0.52, 0.62, damp), 0.7), grass, n.mix(fine, "3d5420", "5f7a30"))
+    grass = n.mix(n.math("MULTIPLY", n.smooth(0.59, 0.66, worn), 0.8), grass, n.mix(fine, "7d5f41", "a98b63"))
+    # Scrub gathers in the hollows and thins out towards the crests; single bushes stand between.
+    cover = n.math("ADD", n.math("MULTIPLY", patch, 0.72), n.math("MULTIPLY", broad, 0.4))
+    scrub = n.math("MULTIPLY", n.smooth(0.54, 0.62, cover), n.smooth(0.62, 0.4, crowns))
+    single = n.math("MULTIPLY", n.smooth(0.42, 0.56, cover), n.smooth(0.24, 0.16, crowns))
+    green = n.math("MAXIMUM", scrub, single)
+    leaves = n.scale_color(n.mix(fine, "1f2f16", "46562a"), n.remap(crowns, 0.0, 0.7, 1.2, 0.5))
+    color = n.mix(green, grass, leaves)
+    rock = n.math("MULTIPLY", n.smooth(0.14, 0.3, n.math("SUBTRACT", 1.0, up)), n.smooth(0.44, 0.62, n.noise(place, 0.02, 8, 0.7)))
+    deep = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MINIMUM", crowns, 0.7), green), 0.6)
+    return n.mix(n.math("MULTIPLY", rock, 0.75), color, "9a9080"), n.math("SUBTRACT", n.math("MULTIPLY", fine, 0.6), deep)
+
+
 def _land(model):
-    """Dry grass, scrub and bare rock, as they look from hundreds of metres."""
+    """The open land, as it looks from hundreds of metres."""
     mat = bpy.data.materials.new("Far land")
     mat.use_nodes = True
     n = blend_cladding.Nodes(mat)
     geo = n.new("NewGeometry")
-    place, up = geo.outputs["Position"], n.sep(geo.outputs["Normal"])[2]
-    broad, patch, fine = n.noise(place, 0.0035, 5, 0.6), n.noise(place, 0.012, 9, 0.68), n.noise(place, 0.16, 4, 0.65)
-    crowns = n.voronoi(place, 0.17)["Distance"]
-    # Scrub gathers in the hollows and thins out towards the crests; single bushes stand between.
-    cover = n.math("ADD", n.math("MULTIPLY", patch, 0.72), n.math("MULTIPLY", broad, 0.4))
-    scrub = n.math("MULTIPLY", n.smooth(0.5, 0.6, cover), n.smooth(0.62, 0.4, crowns))
-    single = n.math("MULTIPLY", n.smooth(0.36, 0.52, cover), n.smooth(0.24, 0.16, crowns))
-    green = n.math("MAXIMUM", scrub, single)
-    grass = n.mix(n.math("MULTIPLY", fine, broad), "6d6f3f", "9a8f5e")
-    leaves = n.scale_color(n.mix(fine, "1f2f16", "46562a"), n.remap(crowns, 0.0, 0.7, 1.2, 0.5))
-    color = n.mix(green, grass, leaves)
-    crowns, scrub = n.math("MINIMUM", crowns, 0.7), green
-    rock = n.math("MULTIPLY", n.smooth(0.14, 0.3, n.math("SUBTRACT", 1.0, up)), n.smooth(0.44, 0.62, n.noise(place, 0.02, 8, 0.7)))
-    n.set(n.bsdf.inputs["Base Color"], n.mix(n.math("MULTIPLY", rock, 0.75), color, "9a9080"))
+    color, height = _cover(n, geo.outputs["Position"], n.sep(geo.outputs["Normal"])[2])
+    n.set(n.bsdf.inputs["Base Color"], color)
     n.set(n.bsdf.inputs["Roughness"], 0.95)
+    # Blades and stones do not shine at a flat angle the way a smooth plain does.
+    n.set(n.bsdf.inputs["Specular IOR Level"], 0.08)
     bump = n.new("Bump", Strength=0.8, Distance=3.0)
-    n.set(bump.inputs["Height"], n.math("SUBTRACT", n.math("MULTIPLY", fine, 0.6), n.math("MULTIPLY", n.math("MULTIPLY", crowns, scrub), 0.6)))
+    n.set(bump.inputs["Height"], height)
     n.set(n.bsdf.inputs["Normal"], bump.outputs["Normal"])
     _air(n, n.bsdf.outputs[0])
     return mat
+
+
+def blend_in(model, plan):
+    """Let the ground near the plot take the colours of the open land on its way out to it."""
+    if not horizon.views(plan):
+        return
+    n = blend_cladding.Nodes(model.materials["estate_lawn"])
+    geo = n.new("NewGeometry")
+    place, far = geo.outputs["Position"], horizon.Far(plan)
+    x, y, _ = n.sep(place)
+    off = n.math("SQRT", n.math("ADD", n.math("POWER", n.math("SUBTRACT", x, far.x), 2.0), n.math("POWER", n.math("ADD", y, far.y), 2.0)))
+    # Ragged, or the change would draw a circle round the house.
+    off = n.math("ADD", off, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(place, 0.05, 5, 0.65), 0.5), 50.0))
+    near = n.bsdf.inputs["Base Color"].links[0].from_socket
+    color, _ = _cover(n, place, n.sep(geo.outputs["Normal"])[2])
+    n.set(n.bsdf.inputs["Base Color"], n.mix(n.smooth(*horizon.FADE, off), near, color))
+
+
+def scrub(model, plan, ground, models, level_z):
+    """Bushes on the open land, linked copies of the wood's own."""
+    from .blend_meadow import scatter
+
+    bushes = [variants[-1] for variants in models if len(variants) > 2]
+    places = horizon.scrub(plan, ground, len(bushes)) if bushes else []
+    made = []
+    for part, name in enumerate(("wood", "leaves")):
+        sources = [bpy.data.objects.new(obj.name, obj.data) for obj in (pair[part] for pair in bushes)]
+        if places:
+            made.append(scatter(model, f"Open land | {name}", sources, places, lambda x, y: level_z + ground(x, y), sources[0].active_material))
+    return made
 
 
 def _water(model):

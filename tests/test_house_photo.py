@@ -29,6 +29,15 @@ ANSWER = {
     "missing": ["Kil baca şapkaları", 7],
 }
 
+SHAPE = {
+    "front_width": 11, "depth": None, "blocks": [{"width": 11, "storeys": 2, "forward": 0}],
+    "ground": [{"kind": "window", "at": 0.2, "width": 1.2, "height": 1.5, "sill": 0.8},
+               {"kind": "door", "at": 0.5, "width": 1.0, "height": 2.2, "sill": 0},
+               {"kind": "window", "at": 0.8, "width": 1.2, "height": 1.5, "sill": 0.8}],
+    "first": [{"kind": "window", "at": at, "width": 1.0, "height": 1.4, "sill": 0.9} for at in (0.2, 0.5, 0.8)],
+    "second": [],
+}
+
 
 def photo(size=(320, 200)):
     out = io.BytesIO()
@@ -62,6 +71,28 @@ class Answer(unittest.TestCase):
         self.assertNotIn("glass", found["look"]["parts"])
         self.assertEqual(found["rows"][0]["label"], "Giriş kat pencereleri")
         self.assertEqual(house_photo.checked({**answer, "windows": None})["look"]["parts"]["glass"], "tall")
+
+    def test_without_a_plan_the_front_is_measured_and_a_house_drawn(self):
+        for name in house_photo.FLOORS:
+            self.assertIn(name, house_photo.prompt(whole=True))
+        self.assertNotIn("front_width", house_photo.prompt(whole=True).split("ŞEMA")[0])
+        found = house_photo.checked({**ANSWER, "shape": SHAPE}, whole=True, language="en")
+        plan = found["plan"]
+        validate(plan)
+        self.assertEqual((plan["name"], plan["film"], len(plan["floors"])), ("House from a photo", "konak", 2))
+        self.assertEqual(plan["look"]["parts"], found["look"]["parts"])
+        self.assertTrue(plan["floors"][0]["items"])
+        self.assertNotIn("plan", house_photo.checked({**ANSWER, "shape": SHAPE}))
+        # The Studio shows the house of the photo on its card again.
+        self.assertEqual(brief.film_offer(plan)["photo"]["look"]["parts"], found["look"]["parts"])
+
+    def test_measures_that_make_no_front_are_refused(self):
+        read = house_photo.shape({**SHAPE, "blocks": [{"width": "x"}, 3], "first": "none", "depth": True})
+        self.assertEqual((read["blocks"], read["depth"]), ([dict(width=11.0, storeys=1, forward=0.0)], None))
+        for bad in (None, [], {}, {**SHAPE, "front_width": 0}, {**SHAPE, "front_width": 900}, {**SHAPE, "ground": [], "first": []},
+                    {**SHAPE, "ground": [{"at": 4, "width": 1, "height": 1, "sill": 0}], "first": None}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                house_photo.checked({**ANSWER, "shape": bad}, whole=True)
 
     def test_a_picture_without_a_house_says_so(self):
         for answer in ({**ANSWER, "house": False}, {}, [], None):
@@ -183,6 +214,10 @@ class Server(unittest.TestCase):
             self.assertEqual(status, 202)
             state = self.wait(reply["job"])
         self.assertEqual((state["stage"], state["result"]["film"]), ("done", "konak"))
+        self.assertNotIn("plan", state["result"])
+        with patch("planfilm.agents.providers.validate"), patch.object(creative, "_ask", return_value={**ANSWER, "shape": SHAPE}):
+            state = self.wait(self.post(url + "&consent=1&plan=1", photo())[1]["job"])
+        self.assertEqual(len(state["result"]["plan"]["floors"]), 2)
         self.assertEqual(sorted(p.name for p in self.root.rglob("*")), files)
         self.assertEqual(self.post("/api/ai/house/poll", {"job": "0" * 48})[0], 400)
 

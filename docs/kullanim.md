@@ -50,6 +50,8 @@ Studio yedi hazır görünüm sunar. **Taş ev**: taş duvar, kiremit çatı, ba
 
 **Beğendiğiniz evin fotoğrafı** da görünüm olabilir. Film seçiminin en üstünden bir ev fotoğrafı (JPEG ya da PNG) seçin; Claude Code ya da Codex evin mimarisini okur: çatının biçimi, eğimi ve kaplaması, duvar, evin önündeki revak, veranda ya da sütunlar, ön alınlık, pencerelerin sayısı, boyu ve bölmeleri, kepenk, kapı, baca ve renkler. Ekranda ne bulduğunu ve programda karşılığı olmayan parçaları görürsünüz; bulunanlar kendi planınıza yerleşir. Filmde dış pencereler fotoğraftaki düzene göre dizilir; kapılar, iç duvarlar ve banyo pencereleri yerinde kalır, kayıtlı planınız değişmez. Odalar ve evin biçimi planınızdan gelir, bu yüzden sonuç fotoğraftaki evin kopyası değil, sizin evinizin o mimariyle hâlidir. Bunun için bu bilgisayarda Claude Code ya da Codex oturumu açık olmalıdır; fotoğraf yalnız seçtiğinizde ve yalnız o hesaba gönderilir, PlanFilm onu saklamaz. Adres ya da kişi görünüyorsa göndermeden önce kırpın.
 
+**Planınız yoksa** ilk sayfadaki **Planın yok mu?** kutusuna evin ön cephesini gösteren bir fotoğraf ekleyin. Model cephenin genişliğini, kat sayısını, öne çıkan bölümleri, pencereleri ve kapıyı ölçer; PlanFilm bunlardan eşyalı bir kat planı kurar. Cephe fotoğraftan gelir. Derinlik, arka cephe ve odalar tahmindir, çünkü fotoğrafta görünmezler; editörde değiştirebilirsiniz. Ölçüler de modelin tahminidir, uygulama projesi yerine geçmez.
+
 **Bahçe** adımında evin önünde neler olacağını seçersiniz. Seçili görünüm, bu bilgisayarda kurulu ve bahçe düzenini destekleyen bir mobilya takımı kullanıyorsa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Eve göre bahçe kurulamıyorsa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
 
 Doku ve mobilya paketi ücretsizdir, yaklaşık 200 MB yer tutar. Çoğu Poly Haven’dan gelir (CC0); taş evin bütün odaları ve bahçeyi döşeyen takımı PlanFilm’in GitHub sayfasından iner (MIT). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla ve daha az eşyayla hazırlanır.
@@ -223,6 +225,8 @@ python -m planfilm render examples/avlu.json --view interior --floor 0 --quality
 python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality cinema --out local/out
 python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
 ```
+
+`python -m planfilm advise examples/avlu.json` çizimdeki bilgileri cephe ve oda önerilerinden ayrı gösterir. Sığmayan eşyayı neden önermediğini ve tam takımın hangi eşyaların yerini alacağını açıklar. [JSON raporu](contract.txt) için `--json` ekleyin. Bu yerel inceleme model gerektirmez, dosya yazmaz ve film başlatmaz.
 
 Kendi çiziminizi `local/example.jpg` olarak kaydedip 12 yerine gerçek eni girin. İkinci komut isteğe bağlıdır ve ilgili görsel modelin Ollama'da kurulu olmasını gerektirir.
 

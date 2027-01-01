@@ -41,6 +41,8 @@ let wiz=1
 let filmOffer=null,filmPack=null,filmOn=''
 // The house of a photo: {stage, file, url, job, message, result}; its offer is filmOffer.photo.
 let house=null,houseOn=false
+// The same on the first page, for someone without a plan: {url, job, message}.
+let started=null
 // The offer of one ready-made film; an older Studio has only the one.
 const filmOf=(id,photo=false)=>{
   const own=photo?filmOffer?.photo:filmOffer?.offers?.[id]
@@ -414,6 +416,8 @@ function home(){
   show(1)
   resetStage()
   homeVisual()
+  startPaint()
+  if(ai.status===null)aiStatus()
 }
 function homeVisual(){
   if(url)visual(picture(url,t('flow.uploaded.drawing')),t('flow.source.drawing'),file.name)
@@ -814,30 +818,95 @@ function houseBack(message=null){
   filmPaint()
 }
 const houseStop=()=>houseBack()
+// The answer of the model, or nothing once `wanted` says that nobody waits for it.
+async function houseAsk(mine,photo,provider,wanted,whole=false){
+  mine.job=(await api('ai/house?provider='+encodeURIComponent(provider)+'&consent=1'+(whole?'&plan=1':''),photo)).job
+  let state
+  do{
+    await sleep(1000)
+    if(!wanted()){
+      api('ai/house/cancel',{job:mine.job}).catch(()=>{})
+      return null
+    }
+    state=await api('ai/house/poll',{job:mine.job})
+  }while(state.stage==='reading')
+  if(!wanted())return null
+  if(state.stage!=='done')throw Error(state.message)
+  return state.result
+}
+// No plan at all: the model measures the front as well and the rooms behind it are made up.
+function startPaint(){
+  const box=$('houseStart'),busy=started?.job!==undefined&&!started.message
+  box.replaceChildren()
+  if(started?.url){
+    const photo=node('img')
+    photo.src=started.url
+    photo.alt=t('flow.house.photo')
+    box.append(photo)
+  }
+  box.append(node('strong',t('flow.house.no.plan')),node('p',t('flow.house.no.plan.detail')))
+  if(busy){
+    const wait=node('p',t('flow.house.measuring'),'wait'),stop=button(t('flow.house.stop'),startDrop)
+    wait.setAttribute('role','status')
+    stop.type='button'
+    box.append(wait,stop)
+    return
+  }
+  if(started?.message){
+    const problem=node('p',started.message,'problem')
+    problem.setAttribute('role','alert')
+    box.append(problem)
+  }
+  const provider=housePick()
+  if(!provider){
+    box.append(node('p',t(ai.status?'flow.house.needs.a.model.here':'flow.checking.status')))
+    return
+  }
+  const input=node('input')
+  input.type='file'
+  input.accept='image/png,image/jpeg'
+  input.hidden=true
+  input.onchange=()=>{if(input.files[0])startRead(input.files[0],provider)}
+  const pick=button(t('flow.house.choose'),()=>!locked&&input.click())
+  pick.type='button'
+  box.append(input,pick,node('small',t('flow.house.sends',{provider:AI[provider]})))
+}
+function startDrop(){
+  if(started?.job&&!started.message)api('ai/house/cancel',{job:started.job}).catch(()=>{})
+  if(started?.url)URL.revokeObjectURL(started.url)
+  started=null
+  startPaint()
+}
+async function startRead(photo,provider){
+  startDrop()
+  const mine=started={url:URL.createObjectURL(photo),job:null,message:null}
+  startPaint()
+  try{
+    const result=await houseAsk(mine,photo,provider,()=>started===mine&&step===1,true)
+    while(locked&&started===mine)await sleep(200)
+    if(started!==mine)return
+    startDrop()
+    if(result&&step===1)await run(()=>begin('json',result.plan))
+  }catch(e){
+    if(started!==mine)return
+    mine.message=e.message
+    startPaint()
+  }
+}
 async function houseRead(photo,provider){
   const last=house?.stage==='done'?house:house?.last
   if(house&&house!==last)houseBack()
   const mine=house={stage:'reading',url:URL.createObjectURL(photo),job:null,message:null,result:null,last}
   filmPaint()
   try{
-    mine.job=(await api('ai/house?provider='+encodeURIComponent(provider)+'&consent=1',photo)).job
-    let state
-    do{
-      await sleep(1000)
-      if(house!==mine){
-        api('ai/house/cancel',{job:mine.job}).catch(()=>{})
-        return
-      }
-      state=await api('ai/house/poll',{job:mine.job})
-    }while(state.stage==='reading')
-    if(house!==mine)return
-    if(state.stage!=='done')throw Error(state.message)
-    const found=await api('flow/film',{plan:base,photo:state.result.look})
+    const result=await houseAsk(mine,photo,provider,()=>house===mine)
+    if(!result)return
+    const found=await api('flow/film',{plan:base,photo:result.look})
     // Not into a step that is still being prepared, and not behind the preview page.
     while((locked||step!==2)&&house===mine)await sleep(200)
     if(house!==mine)return
     if(last?.url)URL.revokeObjectURL(last.url)
-    Object.assign(mine,{stage:'done',result:state.result,last:null})
+    Object.assign(mine,{stage:'done',result,last:null})
     filmOffer={...filmOffer,photo:found.photo}
     // A ready-made look pressed while the photo was read stays; the house waits on its card.
     if(mine.passed)filmPaint()
@@ -1913,6 +1982,7 @@ async function aiStatus(){
   aiRender()
   aiAuto()
   if(step===2&&filmOffer&&!$('filmStyle').hidden)filmPaint()
+  if(step===1)startPaint()
 }
 async function aiLogin(){
   const provider=ai.provider
@@ -2504,7 +2574,7 @@ onLanguage(()=>{
   filmPackPaint()
   aiAccount()
   aiRender()
-  if(step===1)homeVisual()
+  if(step===1){homeVisual();startPaint()}
   if(step===2&&scene){
     requestLabels(upload,true)
     scene.language(true)

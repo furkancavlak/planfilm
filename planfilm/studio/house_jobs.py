@@ -2,7 +2,8 @@
 
 The photo stays in memory until the model has answered; Studio keeps no copy. (Codex reads
 pictures from a file: agents/providers.py writes one to a temporary folder and deletes it.) The
-answer changes nothing by itself: it is a look the user may choose for the film.
+answer changes nothing by itself: it is a look the user may choose for the film or, with
+``whole``, a new plan to begin with.
 """
 
 import importlib
@@ -40,7 +41,7 @@ class HouseJobs:
         self.lock = threading.Lock()
         self.job = None
 
-    def start(self, provider, consent, raw, language="tr"):
+    def start(self, provider, consent, raw, language="tr", whole=False):
         from .agent_jobs import PROVIDERS
 
         require(provider in PROVIDERS, "Bir ajan sağlayıcısı seçin.")
@@ -49,7 +50,7 @@ class HouseJobs:
         with self.lock:
             self._stop()
             job = self.job = HouseJob(secrets.token_hex(24), time.monotonic())
-            job.thread = threading.Thread(target=self._run, args=(job, provider, raw, language), daemon=True, name="planfilm-house")
+            job.thread = threading.Thread(target=self._run, args=(job, provider, raw, language, whole), daemon=True, name="planfilm-house")
             job.thread.start()
         return dict(job=job.id)
 
@@ -81,10 +82,10 @@ class HouseJobs:
         if stage != "done":
             job.cancel.set()
 
-    def _run(self, job, provider, raw, language):
+    def _run(self, job, provider, raw, language, whole):
         try:
             importlib.import_module("planfilm.agents.providers").validate(provider)
-            result = importlib.import_module("planfilm.agents.house_photo").read(provider, raw, job.cancel, language)
+            result = importlib.import_module("planfilm.agents.house_photo").read(provider, raw, job.cancel, language, whole)
             with self.lock:
                 self._finish(job, "done", MESSAGES["done"], result)
         except Exception as exc:
