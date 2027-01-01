@@ -1199,6 +1199,7 @@ class Handler(BaseHTTPRequestHandler):
                 and size <= (reuse.IMAGE_LIMIT if p in RAW_UPLOAD_ROUTES else 3_000_000),
                 "Dosya boyutunu kontrol edin.",
             )
+            self.body_read = True
             raw = self.rfile.read(size)
             require(len(raw) == size, "Dosya tamamlanamadı. Yeniden yükleyin.")
             expected = self.headers.get("If-Match")
@@ -1411,7 +1412,27 @@ class Handler(BaseHTTPRequestHandler):
         self.route(False)
 
     def do_POST(self):
+        self.body_read = False
         self.route(True)
+        if not self.body_read:
+            self.discard_body()
+
+    def discard_body(self, seconds=5.0, limit=128_000_000):
+        """Take in the body of a refused request, within bounds.
+
+        Closing a connection with unread data resets it: the browser then reports a broken
+        connection and the reason for the refusal never reaches the user."""
+        try:
+            left = min(int(self.headers.get("Content-Length", 0)), limit)
+            end = time.monotonic() + seconds
+            while left > 0 and (rest := end - time.monotonic()) > 0:
+                self.connection.settimeout(rest)
+                block = self.rfile.read1(min(left, 65536))
+                if not block:
+                    break
+                left -= len(block)
+        except (OSError, ValueError):
+            pass  # the sender went away or sent a length that is no number
 
 
 class StudioServer(ThreadingHTTPServer):

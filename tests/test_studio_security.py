@@ -3,14 +3,16 @@ served file's type never comes from the system table (so nothing becomes text/ht
 
 import json
 import mimetypes
+import socket
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from planfilm.studio.server import make_server
+from planfilm.studio.server import Handler, make_server
 
 
 class StudioSecurityTests(unittest.TestCase):
@@ -48,6 +50,37 @@ class StudioSecurityTests(unittest.TestCase):
             return reply.status, dict(reply.getheaders()), reply.read()
         finally:
             conn.close()
+
+    def slow_post(self, path, size, origin):
+        """Send the headers, give the server time to refuse, then send the body."""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as link:
+            link.sendall(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nOrigin: {origin}\r\n"
+                         f"Content-Length: {size}\r\n\r\n".encode())
+            time.sleep(0.05)
+            link.sendall(b" " * size)
+            reply = b""
+            while block := link.recv(4096):
+                reply += block
+        return reply.decode("utf-8")
+
+    def test_the_reason_for_a_refusal_arrives(self):
+        local = f"http://127.0.0.1:{self.port}"
+        foreign = self.slow_post("/api/plan?reset=1", 2, "http://evil.example")
+        self.assertIn(" 403 ", foreign)
+        self.assertIn("Yalnızca yerel", foreign)
+        large = self.slow_post("/api/plan", 3_500_000, local)
+        self.assertIn(" 400 ", large)
+        self.assertIn("Dosya boyutunu kontrol edin", large)
+
+    def test_a_body_that_never_comes_does_not_hold_the_server(self):
+        with patch.object(Handler.discard_body, "__defaults__", (0.2, 1000)):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as link:
+                link.sendall(b"POST /api/plan HTTP/1.1\r\nHost: evil.example\r\nContent-Length: 500\r\n\r\n")
+                start, reply = time.monotonic(), b""
+                while block := link.recv(4096):
+                    reply += block
+        self.assertIn(b" 403 ", reply)
+        self.assertLess(time.monotonic() - start, 3)
 
     def test_other_origins_and_hosts_are_refused_for_every_route(self):
         local = f"http://127.0.0.1:{self.port}"
