@@ -1223,7 +1223,8 @@ class Handler(BaseHTTPRequestHandler):
                 provider = q.get("provider", [])
                 require(len(provider) == 1, "Bir ajan sağlayıcısı seçin.")
                 return self.reply(202, ws.house.start(
-                    provider[0], q.get("consent") == ["1"], raw, lang.language(self.headers.get(lang.HEADER))))
+                    provider[0], q.get("consent") == ["1"], raw, lang.language(self.headers.get(lang.HEADER)),
+                    whole=q.get("plan") == ["1"]))
             if p == "/api/ai/direct":
                 # Sending the plan and the brief to a provider needs the Studio page.
                 if not studio_page:

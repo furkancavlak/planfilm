@@ -17,6 +17,8 @@ TUFT = 0.7
 KINDS = 4
 # How far the meadow reaches past the house: sides, rear and street.
 REACH = (26, 22, 36)
+# How far from the house single tufts stand where the plan shows open land, in metres.
+LOOSE = 130.0
 
 
 def away(site, x, y):
@@ -83,6 +85,20 @@ def tall(site, cover=1.0, ring=None, wide=0.0):
             continue
         # Lower at the mown edge, so the lawn runs into the meadow without a step.
         out.append((x, y, turn, scale * min(1.0, 0.45 + 0.22 * (d - 2.3)), pick))
+    return out
+
+
+def loose(site, ring, cover=1.0):
+    """Single tufts that carry the meadow on into the open land, ever fewer of them."""
+    left, rear, right, front = site
+    x, y = (left + right) / 2, (rear + front) / 2
+    rng, out = random.Random(3121), []
+    for _ in range(round(46000 * min(1.0, cover))):
+        r, a = 12 + LOOSE * rng.random(), rng.uniform(0, math.tau)
+        u, v = x + r * math.sin(a), y + r * math.cos(a)
+        turn, scale, keep, pick = rng.uniform(0, math.tau), rng.uniform(0.9, 1.9), rng.random(), rng.randrange(KINDS)
+        if keep < 1 - (r / (12 + LOOSE)) ** 2 and _beyond(site, ring, u, v) > 9:
+            out.append((u, v, turn, scale, pick))
     return out
 
 
