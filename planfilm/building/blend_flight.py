@@ -12,8 +12,9 @@ import bpy
 from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
+from planfilm.shared.blend import Shape
 
-from . import blend_laying, flight, staging
+from . import blend_laying, flight, site_pieces, staging
 
 BRICK = 0.2, 0.1  # length and height of a brick, with its joint
 JOINT = 0.011
@@ -25,9 +26,10 @@ FULL = 5, 8, 8  # bricks along, across and up a full pallet
 class Yard:
     """The stands round the house. ``ground`` is the height of the earth they lie on."""
 
-    def __init__(self, model, box, allowed, ground):
+    def __init__(self, model, places, ground):
         self.model, self.ground = model, ground
-        self.places = flight.stands(box, allowed)
+        self.places = places
+        self.tile = None
 
     def pallets(self, name, pieces, start, end, piece, size, count=FULL, scale=None):
         """Pallets with a stack that shrinks as its pieces leave: ``pieces`` holds the moments
@@ -116,9 +118,50 @@ class Yard:
 
 def _window(obj, start, end):
     """Seen from ``start`` up to ``end`` only."""
-    for frame, hidden in ((start - 1, True), (start, False), (end, True)):
+    for frame, hidden in site_pieces.visibility(start, end):
         obj.hide_render = hidden
         obj.keyframe_insert(data_path="hide_render", frame=frame)
+
+
+def supplies(yard, places, clock, slate):
+    """One mesh per piece or change of size, sharing the roof's own tile mesh."""
+    model = yard.model
+    model.collection("09 | Building plot")
+    times = site_pieces.windows(clock)
+
+    def material(key):
+        return model.materials[blend_cladding.ensure(model, key)]
+
+    def show(obj, window):
+        _window(obj, *window)
+        for t, hidden in site_pieces.visibility(*window):
+            obj.hide_viewport = hidden
+            obj.keyframe_insert(data_path="hide_viewport", frame=t)
+
+    wood, steel = material("fx_pale_timber"), material("fx_metal@a6afb3")
+    for p in places:
+        matrix = Matrix.Translation((p.x, -p.y, yard.ground)) @ Matrix.Rotation(-p.angle, 4, "Z")
+        shape = Shape()
+        if p.kind == "scaffold":
+            site_pieces.scaffold(shape, len(clock["levels"]), steel, wood, material("fx_dark_metal"))
+        elif p.kind == "timber":
+            site_pieces.timber(shape, wood, material("fx_old_oak"))
+        elif p.kind == "sand":
+            site_pieces.shovel(shape, steel, wood)
+            for i, window in enumerate(times["sand"]):
+                heap = Shape()
+                site_pieces.heap(heap, i, model.materials["plot_sand"])
+                show(heap.build("Site sand", model.group, matrix), window)
+        elif p.kind == "tiles":
+            if yard.tile is None:
+                continue
+            site_pieces.pallet(shape, wood)
+            for i, window in enumerate(times["tiles"]):
+                spots = [(pos, (0, 0, 0), (1, 1, 1), 0, 0, (0, 0, 0)) for pos in site_pieces.tiles(i, slate)]
+                obj = blend_laying.scatter(model, "Site tiles", [_store_piece(yard.tile)], spots)
+                obj.matrix_world = matrix
+                show(obj, window)
+        show(shape.build("Site " + p.kind, model.group, matrix, bevel=0.002), times["whole"])
 
 
 # ---------------------------------------------------------------- walls
@@ -318,6 +361,8 @@ def cover(yard, obj, first, last, top, longest=12.0, stacked=None):
     landing = [first + longest * 0.6 + float(w) * max(1.0, last - first - longest * 0.6) for w in waves]
     left = yard.throw(obj, landing, top, longest, seed=19, turns=0.3 if long else 0.8, first=first)
     if stacked and obj.name.split(".")[0].endswith(" tiles") and not long:
+        if obj.name.startswith("Roof main"):
+            yard.tile = obj
         yard.model.collection("08 | Eaves")
         tile = _store_piece(obj)
         yard.pallets(obj.name + " | pallets", left, *stacked, tile, (0.22, 0.43, 0.1), (5, 2, 7), (1, 1, 1))

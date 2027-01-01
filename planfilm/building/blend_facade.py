@@ -232,7 +232,7 @@ def portal(model, level, entrance, top):
             area(model, (mid, -v - d / 2, height - 0.31), 1.3, 38)
 
 
-def accents(model, level, entry=None):
+def accents(model, level, entry=None, shutters=None):
     """Recessed reveals and timber rainscreen at the ends of front window bays.
 
     With ``look.facade`` the character's surrounds, shutters and entrance are
@@ -240,7 +240,7 @@ def accents(model, level, entry=None):
     """
     exterior = _facade(model)
     if exterior:
-        exterior.dress(model, level, entry)
+        exterior.dress(model, level, entry, shutters)
         return
     b = model.box
     for a, c, _, front in spans(level):
