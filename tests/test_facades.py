@@ -263,6 +263,15 @@ class WiringTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             brief.prepare(plan, "Bahçeden yürüyüş", {"kind": "walk", "look": {"facade": "x"}})
 
+    def test_no_gravel_roof_under_a_pitched_one(self):
+        for name in facades.CHARACTERS:
+            for roof in ("hip", "gable"):
+                self.assertFalse(facades.terraced(facades.character(dict(facade=name, parts=dict(roof=roof)))), name)
+            self.assertFalse(facades.terraced(facades.character(dict(facade=name, parts=dict(wall="brick"))))
+                             and facades.character(dict(facade=name))["roof"] != "flat", name)
+        self.assertTrue(facades.terraced(facades.character(dict(facade="modern"))))
+        self.assertTrue(facades.terraced(facades.character(dict(facade="ege", parts=dict(roof="flat")))))
+
     def test_swatches(self):
         swatches = studio.look_swatches()["facade"]
         self.assertEqual(set(swatches), set(looks.FACADES))

@@ -622,7 +622,7 @@ def roof(model, level, top, above=None, drop=0.0):
                 if abs(poly.normal.z) < 0.5:
                     poly.material_index = 1
             made.append(obj)
-        if outer is not None and sp.get("deck") == "fx_gravel":
+        if outer is not None and facades.terraced(sp):
             made += _roof_terrace(model, level, sp, outer, z + facades.SLAB)
     for role, plan_roof in planned:
         if not plan_roof.ok:

@@ -569,6 +569,11 @@ def slab_rings(outer, holes, flat):
     return rings if None in inside else inside
 
 
+def terraced(spec):
+    """Pavers, skylights and outlets lie on a flat gravel roof only, never under a pitched one."""
+    return spec["roof"] == "flat" and spec["deck"] == "fx_gravel"
+
+
 def flat_spec(spec, role="main"):
     """The parapet and deck of a flat roof; a pitched house has a terrace of its own materials."""
     if spec["roof"] == "flat":
