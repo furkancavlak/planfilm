@@ -261,7 +261,7 @@ class Planting:
         for i, (name, (dark, light)) in enumerate(shades.items()):
             leaf = blend_crown.leaf_material(name + "_grown", tones(dark, low, 1)[0], tones(light, high, 1)[0])
             bushes = blend_crown.shrubs(name, 40 + 10 * i, model.materials["estate_bark"], leaf)
-            blend_meadow.scatter(model, "Landscape | " + name, bushes, self.spots[name], lambda x, y: LAWN_Z, leaf)
+            blend_meadow.scatter(model, "Landscape | " + name, bushes, self.spots[name], lambda x, y: LAWN_Z, leaf, sway=1.5)
 
     def build(self, model):
         if model.film:
