@@ -126,6 +126,41 @@ class Reader(unittest.TestCase):
 
 
 class Placement(unittest.TestCase):
+    def test_terrace_keeps_shared_walls_and_rejects_overlaps(self):
+        own = {"corners": [[-5, -5], [5, -5], [5, 5], [-5, 5]]}
+        for shift, kept in ((0, 3), (-0.001, 3), (-0.2, 2)):
+            area = Map()
+            for x in (10, 15 + shift, 20):
+                area.house(x, 0, 5, 8)
+            data = osm_file.read(area.raw())
+            for turn in (0, 27):
+                result = osm_place.place(data, own, turn=turn)
+                self.assertEqual(len(result["around"]["houses"]), kept)
+                self.assertEqual(result["omitted"]["houses"], 3 - kept)
+
+        area = Map()
+        area.house(10, 0, 10, 8)
+        area.house(10, 0, 10, 8)
+        area.house(12, 2, 4, 4)
+        area.house(14, -2, 3, 12)
+        area.house(20, 8, 5, 8)
+        self.assertEqual(osm_place.place(osm_file.read(area.raw()), own)["omitted"]["houses"], 3)
+
+    def test_split_road_has_one_height_on_a_slope(self):
+        own = {"corners": [[-6, -6], [6, -6], [6, 6], [-6, 6]], "heights": [-0.6, 0.6, 0.6, -0.6]}
+        area = Map()
+        area.way([(2 * (i - 59), 15 + 0.3 * (i % 2)) for i in range(70)], highway="residential")
+        near = osm_place.place(osm_file.read(area.raw()), own)["around"]
+        self.assertEqual([len(r["line"]) for r in near["roads"]], [60, 11])
+        plan = {"floors": [{"rooms": [{"rect": [-2, -2, 4, 4]}]}], "site": {"plot": own, "around": near}}
+        a, b = plot.rising(plan).roads
+        self.assertEqual(a["line"][-1], b["line"][0])
+        self.assertEqual(a["high"][-1], b["high"][0])
+        levels = a["high"][-4:] + b["high"][1:4]
+        for lo, hi in zip(levels, levels[1:]):
+            self.assertLessEqual(lo, hi)
+            self.assertLess(hi - lo, 0.06)
+
     def test_shrink_or_drop_and_split_long_lines(self):
         area = Map()
         area.house(25, 24)

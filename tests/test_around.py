@@ -27,6 +27,48 @@ def with_(plan, houses=(HOUSE, BENT), roads=(ROAD,), **more):
 class RoadBends(unittest.TestCase):
     turn = {"line": [[-30, 40], [0, 40], [0, 70]], "width": 6, "pavement": 1.5}
 
+    def test_retraced_segment_does_not_collapse_the_road(self):
+        road = {"line": [[-50, 12], [10, 12], [9, 12], [9, 32]], "width": 5, "pavement": 1}
+        plan = with_({}, (), [road], corners=[[-6, -6], [6, -6], [6, 6], [-6, 6]])
+        around.check(plan)
+        built, = around.roads(plan)
+        for r in (built, road):
+            for a, b in zip(around.edges(r, -2.5), around.edges(r, 2.5)):
+                self.assertAlmostEqual(math.dist(a, b), 5)
+        self.assertEqual(plan["site"]["around"]["roads"], [road])
+        plan["site"]["around"]["roads"][0]["line"].pop(1)
+        self.assertEqual(built, around.roads(plan)[0])
+        self.assert_forward(built, 3.5)
+
+    def test_an_out_and_back_keeps_the_whole_outward_leg(self):
+        line = [[0, 40], [4, 43], [8, 46], [4, 43], [0, 40]]
+        road, = around.roads(with_({}, (), [{"line": line}]))
+        self.assertEqual(road["line"], around._dense(line[:3]))
+        outward, = around.roads(with_({}, (), [{"line": line[:3]}]))
+        edge = around.edges(road, 2.5)
+        self.assertEqual(edge, around.edges(outward, 2.5))
+        for (x, y), p in zip(road["line"], edge):
+            self.assertAlmostEqual(math.dist(p, (x - 1.5, y + 2)), 0, places=12)
+
+    def test_three_ends_meet_but_a_crossing_keeps_its_heights(self):
+        roads = [{"line": [p, [0, 40]]} for p in ([-30, 40], [30, 40], [0, 70])]
+        roads[1]["line"].reverse()
+        ground = around.Ground(with_({}, (), roads), lambda x, y: (x + y) / 10)
+        ends = [r["high"][i] for r, i in zip(ground.roads, (-1, 0, -1))]
+        self.assertEqual(ends, [ends[0]] * 3)
+        lifts = around.road_lifts(ground.roads)
+        self.assertEqual([row[i] for row, i in zip(lifts, (-1, 0, -1))], [0.0] * 3)
+        self.assertEqual(lifts[2][0], 0.008)
+        crossing = [{"line": [[-20, 40], [20, 40]]}, {"line": [[0, 30], [0, 50]]}]
+
+        def rise(x, y):
+            return abs(x) / 10
+
+        lanes = around.Ground(with_({}, (), crossing), rise).roads
+        self.assertEqual(around.road_lifts(lanes), [[0.0] * 41, [0.004] * 21])
+        for road, built in zip(crossing, lanes):
+            self.assertEqual(built["high"], around.Ground(with_({}, (), [road]), rise).roads[0]["high"])
+
     def assert_forward(self, road, offset):
         line, edge = road["line"], around.edges(road, offset)
         for a, b, p, q in zip(line, line[1:], edge, edge[1:]):
@@ -204,6 +246,34 @@ class Around(unittest.TestCase):
         for x, y, *_ in trees:
             self.assertTrue(free(x, y, 0.4, 0.4))
         self.assertTrue(any(not free(s[0], s[1]) for s in meadow.tall(plot.ground(plan), 1.0, ring)))
+
+    def test_attached_houses_have_openings_only_on_free_walls(self):
+        row = [{"corners": [list(p) for p in plot.box(x, 30, 5, 8)]} for x in (10, 15, 20)]
+        row[1]["corners"].reverse()
+        row[1]["roof"], row[2]["roof"] = "gable", "flat"
+        plan = with_(self.plan, row, ())
+        around.check(plan)
+        for house, covered in zip(around.houses(plan), ({1}, {1, 3}, {3})):
+            holes = around.openings(house, [])
+            self.assertFalse(any(h[0] in covered for h in holes))
+            self.assertEqual(sum(h[5] == "door" for h in holes), 1)
+            roof = around.roof(house)
+            self.assertTrue(roof.ok, roof.reason)
+            self.assertEqual(roof.kind, house["roof"])
+            for x, y, _ in roof.vertices:
+                self.assertGreaterEqual(plot.room(house["corners"], x, y), -1e-6)
+
+    def test_a_partial_shared_wall_keeps_the_exposed_windows(self):
+        row = [{"corners": [list(p) for p in plot.box(x, 30, 5, depth)]} for x, depth in ((10, 8), (15, 4))]
+        first, _ = around.houses(with_(self.plan, row, ()))
+        windows = [h for h in around.openings(first, []) if h[0] == 1]
+        self.assertTrue(windows)
+        self.assertTrue(all(h[1] >= 4 for h in windows))
+        row[1]["corners"] = [list(p) for p in plot.box(15.1, 30, 5, 8)]
+        first, _ = around.houses(with_(self.plan, row, ()))
+        alone, = around.houses(with_(self.plan, row[:1], ()))
+        self.assertEqual(around.openings(first, []), around.openings(alone, []))
+        self.assertEqual(around.roof(first).vertices, around.roof(alone).vertices)
 
     def test_openings_lie_in_their_wall_and_never_overlap(self):
         plan = with_(self.plan)
