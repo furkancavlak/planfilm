@@ -111,7 +111,7 @@ def _reason(kind, window, items):
         return "Mevcut yerleşimi koruyup yüzeyi evin renkleriyle eşleştirin."
     return {
         "hall": "Girişte geçişi daraltmamak için sığ bir parça seçin.",
-        "kitchen": "Hazırlık alanı ve depolamayı tek tezgahta birleştirin.",
+        "kitchen": "Hazırlık alanı ve depolamayı tek tezgâhta birleştirin.",
         "living": "Oturma alanını duvar kenarında tutarak ortayı açık bırakın.",
         "bedroom": "Yatak başını duvara dayayıp ayak ucunu geçişe ayırın.",
         "closet": "Zeminde az yer kaplamak için depolamayı duvar boyunca yükseltin.",
