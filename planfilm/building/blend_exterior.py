@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import blend_laying, facades, footprint, fronts, laying, parts, roofs, staging, villa
+from . import blend_laying, blend_masonry, facades, facing, footprint, fronts, heads, laying, parts, roofs, staging, villa
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -36,9 +36,9 @@ def spec(model):
     return facades.character(getattr(model, "look", None))
 
 
-def wall_material(model):
+def wall_material(model, level):
     """The facade's outside wall material name, or None without a facade."""
-    sp = spec(model)
+    sp = parts.storey(spec(model), is_ground(model, level))
     return blend_cladding.ensure(model, sp["wall"]) if sp else None
 
 
@@ -193,22 +193,12 @@ def _shape(b, part, cover="fx_dark_metal"):
 
 # ---------------------------------------------------------------- outside faces
 
-def _cells(level):
-    return [r["rect"] for r in facades.covered(level)]
-
-
-def _inside(cells, x, y):
-    # Two cells meet on the line of the wall between them: neither may miss it by a hair.
-    return any(
-        u - 0.01 <= x <= u + w + 0.01 and v - 0.01 <= y <= v + d + 0.01 for u, v, w, d in cells
-    )
-
-
 def skin(model, level, objects, ground=False):
     """Give outside faces of wall-built boxes, and whole window frames, the facade materials (slot 2)."""
     sp = spec(model)
     if not sp:
         return
+    sp = parts.storey(sp, ground)
     mapping = {
         "wall": sp["wall"],
         "cap": sp["wall"],
@@ -219,7 +209,7 @@ def skin(model, level, objects, ground=False):
         "oak": sp["frame"],
         "marble": sp["sill"],
     }
-    cells = _cells(level)
+    inside = facing.interior(sp, level)
     soft = {}
     for obj in objects:
         if obj.type != "MESH" or not obj.active_material:
@@ -239,7 +229,7 @@ def skin(model, level, objects, ground=False):
             n.z = 0
             n.normalize()
             c = world @ poly.center
-            flags.append(not _inside(cells, c.x + n.x * 0.3, -(c.y + n.y * 0.3)))
+            flags.append(not inside(c.x + n.x * 0.3, -(c.y + n.y * 0.3)))
         if not any(flags):
             continue
         if obj.active_material.name in ("wall", "cap"):
@@ -269,7 +259,7 @@ def skin(model, level, objects, ground=False):
         _close_joints(objects, soft)
     if sp.get("soft") and soft:
         walls = [o for o in objects if o.type == "MESH" and o.active_material
-                 and o.active_material.name in ("wall", "cap", "base", "trim", "marble")]
+                 and (o.active_material.name in ("wall", "cap", "base", "trim", "marble") or o.get("window_corner"))]
         bpy.context.view_layer.update()
         soften(walls, soft, sp["soft"])
 
@@ -312,7 +302,7 @@ def _close_joints(objects, outside):
     Rounded there, every joint is a groove whose floor has the inside paint: a light
     hairline across dark cladding."""
     walls = [o for o in objects if o.type == "MESH" and o.active_material
-             and o.active_material.name in ("wall", "cap", "base", "trim")]
+             and (o.active_material.name in ("wall", "cap", "base", "trim") or o.get("window_corner"))]
     bpy.context.view_layer.update()
     faces = {obj.name: _box_faces(obj) for obj in walls}
     reach = {}
@@ -596,7 +586,7 @@ def _boxes(model, boxes, name, tag=False):
 
 def roof(model, level, top, above=None, drop=0.0):
     """The character's slab and roofs over one storey (heights local to the storey)."""
-    sp = spec(model)
+    sp = parts.storey(spec(model), is_ground(model, level))
     house, number = _villa(model, level)
     if house and house.wide(number):
         slab, under = house.eaves(number)
@@ -700,8 +690,12 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
         made += _cover_pieces(model, r, sp, name + " cover", bool(laid))
         made.append(_roof_mesh(model, r, {"soffit"}, name + " soffit", sp["soffit"]))
         made.append(_roof_mesh(model, r, {"eave_fascia"}, name + " fascia", sp["fascia"]))
-        made.append(_roof_mesh(model, r, {"gable_end"}, name + " gable", sp["wall"]))
         batch, pipes = Batch(), Batch()
+        if "upper_finish" in sp:
+            for mat, points, faces in facing.gable_meshes(r, sp, facades.SLAB if role == "main" else 0):
+                batch.poly(mat, points, faces)
+        else:
+            made.append(_roof_mesh(model, r, {"gable_end"}, name + " gable", sp["wall"]))
         _caps(batch, r, sp)
         if sp["gutter"]:
             _gutters(batch, pipes, r, r.footprint[0] if r.footprint else None, drop)
@@ -809,7 +803,7 @@ def _unfold(obj, sweep, lag, back, depth):
 # ---------------------------------------------------------------- walls and openings
 
 
-def _frame(level, index):
+def _frame(level, index, inside):
     """Outer-face frame of an exterior wall: (M, sign, thickness, length) or None.
 
     Local x runs along the wall (x = sign * distance from the wall start), y points
@@ -823,19 +817,7 @@ def _frame(level, index):
     if length < 0.3:
         return None
     ux, uy = (x2 - x1) / length, (y2 - y1) / length
-    cells = _cells(level)
-    outward = None
-    for k in range(5):
-        s = length * (k + 0.5) / 5
-        cx, cy = x1 + ux * s, y1 + uy * s
-        for nx, ny in ((-uy, ux), (uy, -ux)):
-            if not _inside(cells, cx + nx * (t / 2 + 0.25), cy + ny * (t / 2 + 0.25)) and _inside(
-                cells, cx - nx * (t / 2 + 0.25), cy - ny * (t / 2 + 0.25)
-            ):
-                outward = (nx, ny)
-                break
-        if outward:
-            break
+    outward = facing.outward(inside, x1, y1, ux, uy, length, t)
     if outward is None:
         return None
     nx, ny = outward
@@ -854,15 +836,44 @@ def _frame(level, index):
     return M, sign, t, length
 
 
+def window_walls(model, level):
+    sp = parts.storey(spec(model), is_ground(model, level))
+    inside = facing.interior(sp, level)
+    return {i: (sp, frame[1]) for i in range(len(level["walls"])) if (frame := _frame(level, i, inside))}
+
+
+def arch(model, outside, op, thickness):
+    """Keep the reveal in the joinery group, so it lands with its window."""
+    sp, sign = outside
+    head = heads.at(sp, op)
+    if not head:
+        return False
+    M = Matrix.Translation((op["offset"], 0, op.get("sill", 0.86)))
+    wall = blend_cladding.ensure(model, sp["wall"])
+    frame = blend_cladding.ensure(model, sp["frame"])
+    for points, faces, outer in heads.reveals(head, thickness, sign):
+        obj = model.mesh(points, faces, "Window corner", M, wall)
+        obj["window_corner"] = 1
+        obj.data.materials.append(model.materials["wall"])
+        mask = obj.data.attributes.new(blend_masonry.OUTSIDE, "FLOAT", "FACE")
+        for poly in obj.data.polygons:
+            poly.material_index = 0 if poly.index in outer else 1
+            mask.data[poly.index].value = float(poly.index in outer)
+    model.mesh(*heads.prism(head.glass(), -0.0025, 0.0025), "glass", M, "glass")
+    for polygon, depth in head.joinery(sp["panes"]):
+        model.mesh(*heads.prism(polygon, -depth / 2, depth / 2), "Window frame", M, frame)
+    return True
+
+
 def _openings(level, index):
     found = []
-    for o in level.get("openings", []):
+    for number, o in enumerate(level.get("openings", [])):
         if o.get("wall") != index:
             continue
         window = o["kind"] == "window"
         sill = o.get("sill", 0.86 if window else 0)
         head = sill + o.get("height", 1.38 if window else 2.18)
-        found.append(dict(o, s=o["offset"], sill=sill, head=min(head, level["height"] - 0.02)))
+        found.append(dict(o, index=number, s=o["offset"], sill=sill, head=min(head, level["height"] - 0.02)))
     return sorted(found, key=lambda o: o["s"])
 
 
@@ -927,6 +938,18 @@ def _surround(b, sp, M, x, op, entry):
         if window:
             b.box(sp["sill"], M, x, 0.04, sill - 0.05, w + 0.3, 0.08, 0.05)
     return {"liner": 0.0, "surround": 0.16, "deep": 0.2, "casing": 0.11}[style]
+
+
+def _curved(b, sp, M, x, op, head, space, clearance, thickness, feature):
+    trim, jamb = head.surround(sp, space, clearance, thickness)
+    if feature:
+        house, cuts = feature
+        trim.extend((house.slabs, p, 0, villa.STONE) for p in cuts)
+        trim.extend(head.feature(house.dark, space, clearance))
+    for material, polygon, back, front in trim:
+        points, faces = heads.prism(polygon, back, front)
+        b.poly(material, [M @ Vector((x + u, v, op["sill"] + z)) for u, v, z in points], faces)
+    return jamb
 
 
 def _shutters(b, sp, M, x, op, room, jamb, moving):
@@ -1014,12 +1037,20 @@ def _pergola(b, M, x, op, level):
 
 def dress(model, level, entry=None, shutters=None):
     """Surrounds, shutters, plinth, accent wall, entrance and pergola for one storey."""
-    sp = spec(model)
-    b = Batch()
+    ground = is_ground(model, level)
+    sp = parts.storey(spec(model), ground)
+    house, number = _villa(model, level)
+    features = house.arch_cladding(number) if house and sp.get("head") else {}
+    b, curved = Batch(), Batch()
+    if ground and "upper_finish" in sp:
+        floors = model.plan["floors"]
+        for points, faces in facing.bands(sp, level, floors[1] if len(floors) > 1 else None):
+            b.poly(sp["surround"], points, faces)
     best_glass = None
     accent = None
+    inside = facing.interior(sp, level)
     for index in range(len(level.get("walls", []))):
-        frame = _frame(level, index)
+        frame = _frame(level, index, inside)
         if not frame:
             continue
         M, sign, t, length = frame
@@ -1031,12 +1062,22 @@ def dress(model, level, entry=None, shutters=None):
             is_entry = is_entry or here
             if op["kind"] == "passage":
                 continue
-            jamb = _surround(b, sp, M, x, op, here)
+            head = heads.at(sp, op)
+            if head:
+                space = min(_space(op, ops, length)) - 0.005
+                clearance = level["height"] - op["sill"] - head.height
+                feature = features.get(op["index"])
+                jamb = _curved(curved, sp, M, x, op, head, space, clearance, t,
+                               (house, feature) if feature else None)
+            else:
+                style = dict(sp, window="liner") if heads.near_light(sp, op, ops) else sp
+                jamb = _surround(b, style, M, x, op, here)
             if op["kind"] == "window" and sp["shutters"]:
                 left, right = _space(op, ops, length)
                 room = (left, right) if sign > 0 else (right, left)
-                _shutters(b, sp, M, x, op, room, jamb, shutters)
-            if here:
+                leaf = dict(op, head=op["sill"] + head.spring) if head else op
+                _shutters(b, sp, M, x, leaf, room, jamb, shutters)
+            if here and not heads.near_light(sp, op, ops):
                 _entrance(b, sp, M, x, op)
             if (
                 op["kind"] == "window" and op["sill"] < 0.5 and op["width"] >= 1.5
@@ -1058,7 +1099,6 @@ def dress(model, level, entry=None, shutters=None):
         _accent(tall, sp, level, entry, *accent)
     if sp["pergola"] and entry is not None and best_glass:
         _pergola(tall, best_glass[0], best_glass[1], best_glass[2], level)
-    house, number = _villa(model, level)
     if house:
         for part in [*house.front_parts(number), *house.shapes(number)]:
             _shape(tall, part)
@@ -1066,12 +1106,15 @@ def dress(model, level, entry=None, shutters=None):
     if parts.plain(sp["wall"]) == "fx_whitewash":
         bevel[sp["wall"]] = 0.035
     made = b.emit(model, "Facade", bevel=bevel) + tall.emit(model, "Facade tall", bevel=bevel)
+    made += curved.emit(model, "Facade arch")
     if sp.get("wall_pieces") == "stones":
-        walls = outside(level)
+        arches = []
+        walls = outside(level, sp, arches)
         if walls:
             low = -0.1 if is_ground(model, level) else 0.0
             top = level["height"] + (facades.SLAB if _is_top(model, level) else 0.0)
-            made.append(blend_laying.stone_facing(model, walls, low, top, "Facade stones", sp["wall"].partition("@")[2]))
+            made.append(blend_laying.stone_facing(model, walls, low, top, "Facade stones",
+                                                  sp["wall"].partition("@")[2], arches))
     return made
 
 
@@ -1080,7 +1123,7 @@ def _is_top(model, level):
     return level is last
 
 
-def outside(level):
+def outside(level, sp=None, arches=None):
     """The outside faces of a storey with their openings, or [] without an outline."""
     outer, holes = facades.outline(level)
     if outer is None:
@@ -1092,8 +1135,12 @@ def outside(level):
         if index in rails or length < 0.3:
             continue
         ux, uy = (x2 - x1) / length, (y2 - y1) / length
-        found += [(x1 + ux * o["s"], y1 + uy * o["s"], ux, uy, o["width"], o["sill"], o["head"])
-                  for o in _openings(level, index)]
+        for o in _openings(level, index):
+            opening = (x1 + ux * o["s"], y1 + uy * o["s"], ux, uy, o["width"], o["sill"], o["head"])
+            found.append(opening)
+            head = heads.at(sp, o) if sp else None
+            if head and arches is not None:
+                arches.append((opening, head))
     return laying.faces(outer, holes, found)
 
 
@@ -1128,7 +1175,8 @@ def _accent(b, sp, level, entry, index, M, sign, t, length, ops):
 def staged(model):
     """Facade materials that take the staged opening's masonry and plaster."""
     sp = spec(model)
-    return [sp["wall"]] if sp and sp["wall"] in model.materials else []
+    names = (sp["wall"], sp.get("upper")) if sp else ()
+    return [name for name in dict.fromkeys(names) if name and name in model.materials]
 
 
 def door_style(model):
@@ -1146,9 +1194,9 @@ def is_ground(model, level):
     return level is first
 
 
-def portal_style(model):
+def portal_style(model, level=None):
     """Materials for a recessed terrace portal: piers, cap, frame and railing kind."""
-    sp = spec(model)
+    sp = parts.storey(spec(model), level is None or is_ground(model, level))
     cap = sp.get("coping_material") or (sp["surround"] if sp["window"] == "surround" else sp["fascia"])
     return dict(
         pier=blend_cladding.ensure(model, sp["wall"] if sp["pier"] == "wall" else sp["frame"]),

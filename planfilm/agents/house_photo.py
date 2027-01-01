@@ -31,6 +31,9 @@ HINTS = {
     "slope": "low: 20 dereceden az; medium: 20-32 derece; steep: 32 dereceden çok",
     "overhang": "deep: saçak duvardan yarım kapı boyundan çok taşıyor, altı ve duvara düşen geniş gölgesi görülüyor",
     "wall": "evin en geniş duvar yüzeyi",
+    "upper": "üst katın malzemesi veya rengi açıkça farklıysa üst kat duvarını ve upper_colour rengini yaz; "
+             "aynıysa same",
+    "head": "pencerelerin çoğunun üstü yarım daireyse arched, basık bir yay ise segment, düzse straight",
     "feature": "girişin çevresinde ya da bir bölümde duvardan ayrılan ikinci kaplama; yoksa none",
     "slats": "duvarın önünde dikey ince ahşap çıtalar",
     "front": "frame: üst katı kutu gibi saran çıkıntılı çerçeve; arcade: kemerli ayaklar; veranda: direkler "
