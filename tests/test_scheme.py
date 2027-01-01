@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from planfilm import __main__
 from planfilm.agents import contract, scheme
+from planfilm.camera import edit, tour, walk
 from planfilm.furniture import placement
 from planfilm.shared import lang
 
@@ -24,6 +25,17 @@ def small():
         openings=[dict(wall=2, kind="door", offset=1, width=0.9)],
         rooms=[dict(kind="closet", name="Giyinme", rect=[0, 0, 4, 3])],
     )])
+
+
+def saved_shot(x=0.5):
+    plan = small()
+    plan["tour"] = dict(entry=0, path=[[3, 4, 1.5], [3, 2.3, 1.5], [2, 1.5, 1.5], [1.8, 1.5, 1.5]])
+    plan["edit"] = dict(setups=[
+        dict(subject="plan", seconds=3),
+        dict(subject="room", floor=0, room=0, seconds=3, move="push", amount=0.6,
+             eye=[x, 1.5, 1.5], target=[3, 1.5, 1.5]),
+    ])
+    return plan
 
 
 def reverse(plan):
@@ -121,6 +133,83 @@ class SchemeTests(unittest.TestCase):
         self.assertIsNone(idea["piece"])
         self.assertIn("rota", idea["omitted"]["reason"])
 
+    def test_long_entrance_approach_still_checks_the_cabinet(self):
+        plan = small()
+        plan["tour"] = dict(entry=0, path=[[3, 5001, 1.5], [3, 2.3, 1.5], [2, 1.5, 1.5], [0.5, 1.5, 1.5]])
+        tour.validate_tour(plan)
+        piece = scheme.report(plan)["rooms"][0]["suggestion"]["piece"]
+        if piece:
+            plan["floors"][0]["items"].append(piece)
+        tour.validate_tour(plan)
+
+    def test_wardrobe_keeps_the_saved_push_clear(self):
+        plan = saved_shot()
+        edit.validate_edit(plan)
+        before = deepcopy(plan)
+        idea = scheme.report(plan)["rooms"][0]["suggestion"]
+        self.assertEqual(plan, before)
+        if idea["piece"]:
+            plan["floors"][0]["items"].append(idea["piece"])
+        else:
+            reason = idea["omitted"]["reason"]
+            self.assertIn("çekim", reason)
+            self.assertNotEqual(reason, lang.translate(reason, "en"))
+        edit.validate_edit(plan)
+
+    def test_saved_detail_only_blocks_the_upper_wardrobe(self):
+        plan = saved_shot()
+        plan["floors"].append(deepcopy(plan["floors"][0]))
+        plan["edit"]["setups"][1].update(subject="detail", floor=1, eye=[0.5, 1.5, 4.5], target=[3, 1.5, 4.5])
+        edit.validate_edit(plan)
+        rows = scheme.report(plan)["rooms"]
+        self.assertTrue(rows[0]["suggestion"]["piece"])
+        for row in rows:
+            if piece := row["suggestion"]["piece"]:
+                plan["floors"][row["floor"]]["items"].append(piece)
+        edit.validate_edit(plan)
+
+    def test_clear_and_already_invalid_shots_still_get_advice(self):
+        plan = saved_shot(1.1)
+        edit.validate_edit(plan)
+        item = scheme.report(plan)["rooms"][0]["suggestion"]["piece"]
+        self.assertEqual(item["kind"], "cabinet")
+        plan["floors"][0]["items"].append(item)
+        edit.validate_edit(plan)
+
+        plan = saved_shot(0.2)
+        with self.assertRaises(ValueError):
+            edit.validate_edit(plan)
+        report = scheme.report(plan)
+        self.assertTrue(report["rooms"][0]["suggestion"]["piece"])
+        self.assertTrue(any("çekim" in note for note in report["unchecked"]))
+
+    def test_one_invalid_shot_does_not_hide_a_new_conflict(self):
+        plan = saved_shot()
+        plan["edit"]["setups"][0] = dict(subject="room", floor=0, room=0, seconds=3, lens=40,
+                                         eye=[0.2, 1.5, 1.5], target=[3, 1.5, 1.5])
+        before = edit.problems(plan, edit.setups(plan))
+        self.assertEqual(len(before), 1)
+        piece = scheme.report(plan)["rooms"][0]["suggestion"]["piece"]
+        if piece:
+            plan["floors"][0]["items"].append(piece)
+        self.assertEqual(edit.problems(plan, edit.setups(plan)), before)
+
+    def test_several_suggestions_share_the_remaining_item_limit(self):
+        plan = sample()
+        del plan["tour"]
+        level = plan["floors"][0]
+        level["items"] = [dict(kind="rug", rect=[1, 4, 0.1, 0.1]) for _ in range(399)]
+        contract.validate(plan)
+        ideas = [r["suggestion"] for r in scheme.report(plan)["rooms"]]
+        pieces = [idea["piece"] for idea in ideas if idea["piece"]]
+        self.assertTrue(pieces)
+        for piece in pieces:
+            level["items"].append(piece)
+            contract.validate(plan)
+            level["items"].pop()
+        level["items"].extend(pieces)
+        contract.validate(plan)
+
     def test_a_piece_between_doors_must_leave_a_walkable_route(self):
         plan = small()
         level = plan["floors"][0]
@@ -144,6 +233,10 @@ class SchemeTests(unittest.TestCase):
         self.assertGreaterEqual(len(pieces), 2)
         records = scheme._records(scheme.packs.load({"pack": "tasev"}))
         self.assertEqual([f for f in placement.faults(level, pieces, records) if f.kind != "empty"], [])
+        level["items"].extend(pieces)
+        contract.validate(plan)
+        tour.validate_tour(plan)
+        walk.validate_walk(plan)
 
     def test_explicit_choices_take_priority_and_full_pack_conflicts_are_precise(self):
         plan = small()

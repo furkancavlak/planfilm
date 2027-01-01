@@ -4,7 +4,7 @@ import math
 
 from planfilm import film_style
 from planfilm.building import facades
-from planfilm.camera import tour, walk
+from planfilm.camera import edit, tour, walk
 from planfilm.furniture import arrange, packs, placement
 from planfilm.materials import looks
 from planfilm.shared import orient
@@ -122,7 +122,7 @@ def _reason(kind, window, items):
     }.get(kind, "Alanı serbest bırakıp evin renklerini sürdürün.")
 
 
-def _place(desk, room, segments, doors):
+def _place(desk, room, segments, doors, suggestions, floor):
     slot, kind, label = PIECES[room["kind"]]
     desk.room = room
     level = desk.level
@@ -144,9 +144,16 @@ def _place(desk, room, segments, doors):
             return int(preferred) - abs(c - (side.low + side.high) / 2) / 100
         return -100
 
+    taken = desk.taken.copy()
     item = desk.against(room, slot, kind, score=score, small=1)
     if item:
-        return dict(item, label=label), None
+        piece = dict(item, label=label)
+        if why := suggestions.add(floor, piece):
+            # Release the position reserved by against for later rooms.
+            desk.items.pop()
+            desk.taken = taken
+            return None, why
+        return piece, None
     if "height" in blocked:
         why = "Kat yüksekliği yetersiz."
     elif "window" in blocked:
@@ -166,14 +173,65 @@ def _records(pack):
     return records
 
 
-def _route_issue(plan):
+def _route_issue(plan, *, check_walk=True):
     if "tour" in plan:
         try:
             tour.validate_tour(plan)
-            if "walk" in plan["tour"]:
+            if check_walk and "walk" in plan["tour"]:
                 walk.validate_walk(plan)
         except ValueError:
             return NO_ROUTE
+
+
+def _with_piece(plan, floor, piece):
+    floors = plan["floors"].copy()
+    level = floors[floor]
+    floors[floor] = dict(level, items=[*level["items"], piece])
+    return dict(plan, floors=floors)
+
+
+def _shot_issues(plan):
+    # Use the full list behind validate_edit so an old fault cannot mask a new one.
+    try:
+        cuts = edit.setups(plan)
+        turned, _ = orient.canonical(plan)
+        return set(edit.problems(turned, cuts))
+    except ValueError:
+        return None
+
+
+class _Suggestions:
+    def __init__(self, plan, unchecked):
+        self.original = self.staged = plan
+        self.shot_floors = {s["floor"] for s in plan.get("edit", {}).get("setups", []) if "floor" in s}
+        self.issues = _shot_issues(plan) if self.shot_floors else set()
+        if self.issues is None or self.issues:
+            unchecked.append("Kayıtlı çekimler mevcut planda doğrulanamadı.")
+        # _place checks fixed walks. A composed turn can change the camera sway.
+        self.auto_walk = walk.automatic_final(plan.get("tour", {}).get("walk", []))
+
+    def add(self, floor, piece):
+        trial = _with_piece(self.staged, floor, piece)
+        # Counts, areas and file size only grow as suggestions accumulate.
+        try:
+            contract.validate(trial)
+        except ValueError:
+            return "Bu eşya plan sınırlarını aşıyor."
+
+        # A new subject can change an automatically composed view. Check it
+        # both alone and with the other suggestions, only at the chosen spot.
+        check_shots = floor in self.shot_floors and self.issues is not None
+        candidates = [trial]
+        if self.staged is not self.original and (check_shots or self.auto_walk):
+            candidates.append(_with_piece(self.original, floor, piece))
+        for candidate in candidates:
+            if _route_issue(candidate, check_walk=self.auto_walk):
+                return "Kayıtlı rotayı açık tutan yer bulunamadı."
+            if check_shots:
+                issues = _shot_issues(candidate)
+                if issues is None or issues - self.issues:
+                    return "Bu konum kayıtlı çekimlere uygun değil."
+        self.staged = trial
 
 
 def _workspace(level, records, route_issue):
@@ -225,6 +283,7 @@ def report(plan):
     roles = arrange.roles(plan["floors"])
     rows, conflicts = [], []
     route_issue = _route_issue(plan)
+    suggestions = _Suggestions(plan, unchecked) if not route_issue else None
     for f, source in enumerate(plan["floors"]):
         level = _level(source)
         owners = [placement.room_at(level, *placement.middle(item)) for item in level["items"]]
@@ -259,7 +318,7 @@ def report(plan):
                 why = issue
                 if not why:
                     segments = rooms._route_segments(plan, f, room["rect"], "walk" in plan.get("tour", {}))
-                    suggestion["piece"], why = _place(desk, room, segments, doors)
+                    suggestion["piece"], why = _place(desk, room, segments, doors, suggestions, f)
                 if why:
                     suggestion["omitted"] = dict(label=PIECES[kind][2], reason=why)
                     suggestion["reason"] = "Geçiş alanını korumak için yüzeyle yetinin."
