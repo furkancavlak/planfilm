@@ -472,8 +472,8 @@ def kept(plan):
     return out
 
 
-def _film_time(plan):
-    cuts = edit.setups(plan)
+def _film_time(plan, interiors=None):
+    cuts = edit.setups(plan, interiors=interiors)
     frames = sum(s.frames for s in cuts)
     rooms = film_style.room_frames(cuts) if film_style.enabled(plan) else 0
     times = film_style.estimate(frames, film_style.speeds(), rooms)
@@ -497,10 +497,13 @@ def film_offer(plan, photo=None):
         photo = looks.clean(photo)
         require(photo.get("parts") and photo["facade"] in film_style.HOUSES, "Fotoğraftaki evi yeniden seç.")
 
+    # At most one interior search per distinct layout in this offer.
+    interiors = {}
+
     def film(of):
         try:
             dressed = film_style.dress(of)
-            frames, times = _film_time(dressed)
+            frames, times = _film_time(dressed, interiors)
         except ValueError:
             # No film of this plan yet (no entrance, say): the preview names the reason.
             return dict(frames=None, time=None, garden=False)
