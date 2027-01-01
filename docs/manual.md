@@ -476,6 +476,11 @@ python -m planfilm motion examples/avlu.json --view interior --floor 0 --quality
 python -m planfilm motion examples/avlu.json --view iso --assembly --quality final --out local/out
 ```
 
+Run `python -m planfilm advise examples/avlu.json` for a local, read-only review.
+It separates the drawing from one coordinated facade and room suggestion, explains
+omissions and flags furniture a full set would replace. Add `--json` for the
+[report format](contract.txt). This mode needs no model, writes no files and starts no film.
+
 Save your drawing as `local/example.jpg` and replace 12 with its real width in metres.
 The second command is optional and requires the specified vision model in Ollama.
 
