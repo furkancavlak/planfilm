@@ -506,6 +506,15 @@ def tree_share(plan, cuts, shot):
     return covered(eye, (*tree_place(plan, cuts), height, shape), front)
 
 
+class _TreePlace(tuple):
+    """Keep the grove's (x, y) pair and pass the same camera decision to the yard."""
+
+    def __new__(cls, place, hidden):
+        result = super().__new__(cls, place)
+        result.hidden = hidden
+        return result
+
+
 def tree_place(plan, cuts, usual=None):
     """(x, y) of the garden's front tree: beside the house, never before its front.
 
@@ -535,12 +544,21 @@ def tree_place(plan, cuts, usual=None):
     box = (house.left, house.rear, house.right, house.front)
     laid = plan.get("yard")
     used = [*yards.taken(laid), *laid["beds"], *([x - 1, y - 1, 2, 2] for x, y, _ in laid["palms"])] if laid else []
+    trees = list(yards.accents(laid)) if laid else []
+    hidden = blockers(trees, _wall_points(site), cuts, every_frame=True) if trees else set()
+    reach = environments.CROWNS[shape][0] * height
+
+    def overlaps(place):
+        return {i for i, (x, y, _, w) in enumerate(trees) if math.dist(place, (x, y)) < reach + w / 2}
+
     best = None
     ring = plot.corners(plan)
     for place in [usual, *places]:
         if ring and plot.room(ring, *place) < plot.THICK + 0.3:
             continue
-        if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
+        if trees and overlaps(place) - hidden:
+            continue
+        if math.dist(environments.outside(place, box, reach), place) > 0.05:
             continue  # its branches would come through the wall
         if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:
             continue
@@ -552,13 +570,14 @@ def tree_place(plan, cuts, usual=None):
         worst = 0.0
         for eye in views:
             walls = front + (side[house.left] if eye[0] < house.left else side[house.right] if eye[0] > house.right else [])
-            near = math.dist(eye[:2], place) < environments.CROWNS[shape][0] * height + 1.2
+            near = math.dist(eye[:2], place) < reach + 1.2
             worst = max(worst, 1.0 if near else covered(eye, (*place, height, shape), walls))
         if best is None or worst < best[0] - 1e-9:
             best = worst, place
         if worst <= COVER:
             break
-    return best[1] if best else usual
+    place = best[1] if best else usual
+    return _TreePlace(place, hidden | overlaps(place)) if trees else place
 
 
 def garden(plan, scene, *, site=None):
@@ -800,13 +819,14 @@ def blocks(eye, points, x, y, height, radius):
     return False
 
 
-def blockers(trees, points, cuts):
+def blockers(trees, points, cuts, *, every_frame=False):
     """Indexes of surrounding trees that cover the house, or hold the lens, in a shot."""
     out = set()
     for s in cuts:
         if not s.outside or s.subject == "plan":
             continue
-        for i in (0, s.frames // 2, s.frames - 1):
+        # A slide can pass through a near crown between the three woodland samples.
+        for i in range(s.frames) if every_frame else (0, s.frames // 2, s.frames - 1):
             eye = edit.pose(s, i).eye
             for k, (tx, ty, h, w, *_) in enumerate(trees):
                 if k not in out and blocks(eye, points, tx, ty, h, 0.5 * w):
@@ -814,13 +834,16 @@ def blockers(trees, points, cuts):
     return out
 
 
+def _wall_points(site):
+    house = site.house
+    xs = [house.left + (house.right - house.left) * i / 6 for i in range(7)]
+    ys = [house.rear + (house.front - house.rear) * i / 3 for i in range(4)]
+    return [(x, y, z) for x in xs for y in ys for z in (0.4, site.height + 0.8)]
+
+
 def hidden_trees(plan, cuts):
     """(x, y) of the woodland trees the film leaves out."""
     if not film_style.enabled(plan):
         return []
     site = edit.Site(plan)
-    house = site.house
-    xs = [house.left + (house.right - house.left) * i / 6 for i in range(7)]
-    ys = [house.rear + (house.front - house.rear) * i / 3 for i in range(4)]
-    points = [(x, y, z) for x in xs for y in ys for z in (0.4, site.height + 0.8)]
-    return [site.trees[k][:2] for k in sorted(blockers(site.trees, points, cuts))]
+    return [site.trees[k][:2] for k in sorted(blockers(site.trees, _wall_points(site), cuts))]

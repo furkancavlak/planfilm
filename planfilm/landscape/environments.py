@@ -205,7 +205,29 @@ ENVIRONMENTS = {
 
 
 # Crown radius and lower edge of the tree shapes, in shares of the height.
-CROWNS = {"broadleaf": (0.42, 0.30), "palm": (0.40, 0.35), "cypress": (0.13, 0.08), "spruce": (0.32, 0.08)}
+CROWNS = {"broadleaf": (0.42, 0.30), "palm": (0.40, 0.35), "cypress": (0.13, 0.08),
+          "spruce": (0.32, 0.08), "olive": (0.60, 0.28)}
+
+# The planned garden's accents are separate from its three woodland species.
+PLANTING = {
+    "avlu": (("palm", "palm", "palm"), ("lavender",)),
+    "ege": (("olive", "cypress", "cypress"), ("lavender", "pink")),
+    "lavanta": (("cypress", "cypress", "cypress"), ("lavender",)),
+}
+REGIONS = {
+    "aegean": {"palm": "olive"},
+    "mediterranean": {},
+    "marmara": {"palm": "broadleaf"},
+    "black-sea": {"palm": "broadleaf", "olive": "broadleaf", "cypress": "spruce"},
+    "central-anatolia": {"palm": "spruce", "olive": "broadleaf", "cypress": "spruce"},
+    "east": {"palm": "spruce", "olive": "spruce", "cypress": "spruce"},
+}
+
+
+def planting(plan):
+    trees, flowers = PLANTING.get(plan.get("environment"), PLANTING["avlu"])
+    local = REGIONS.get((plan.get("site") or {}).get("region"), {})
+    return tuple(local.get(tree, tree) for tree in trees), flowers
 
 
 def outside(place, box, reach):
