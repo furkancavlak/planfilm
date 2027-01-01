@@ -692,8 +692,10 @@ def _build(model, plan_roof, sp, role, drop, slab_top):
         made.append(_roof_mesh(model, r, {"eave_fascia"}, name + " fascia", sp["fascia"]))
         batch, pipes = Batch(), Batch()
         if "upper_finish" in sp:
+            ends = Batch()  # its name keeps it under the tiles while the roof is laid, see stretch()
             for mat, points, faces in facing.gable_meshes(r, sp, facades.SLAB if role == "main" else 0):
-                batch.poly(mat, points, faces)
+                ends.poly(mat, points, faces)
+            made += ends.emit(model, name + " gable", tag=True)
         else:
             made.append(_roof_mesh(model, r, {"gable_end"}, name + " gable", sp["wall"]))
         _caps(batch, r, sp)
