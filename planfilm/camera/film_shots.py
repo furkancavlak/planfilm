@@ -8,6 +8,7 @@ woods that would cover the house in one of these shots are left out of the film
 (``blockers``). Pure standard library; plan metres, y towards the street.
 """
 
+import json
 import math
 
 from planfilm import film_style
@@ -560,11 +561,12 @@ def tree_place(plan, cuts, usual=None):
     return best[1] if best else usual
 
 
-def garden(plan, scene):
+def garden(plan, scene, *, site=None):
     """Near views of a planned garden: over the water to the loungers, and the set table."""
-    laid, site, out = plan.get("yard"), edit.Site(plan), []
+    laid, out = plan.get("yard"), []
     if not laid:
         return out
+    site = site or edit.Site(plan)
 
     def middle(kind):
         found = [i["rect"] for i in laid["items"] if i["kind"] == kind]
@@ -633,9 +635,9 @@ def garden(plan, scene):
     return out
 
 
-def entry(plan, scene):
+def entry(plan, scene, *, site=None):
     """Up to the front door while it opens, and in. None where something stands in the way."""
-    site, level = edit.Site(plan), plan["floors"][0]
+    site, level = site or edit.Site(plan), plan["floors"][0]
     (x, line, width, _), laid = site.entry, plan.get("yard")
     index = plan["tour"]["entry"]
     room = next((i for i, r in enumerate(level["rooms"]) if r["kind"] != "terrace"
@@ -676,12 +678,32 @@ def side_of(plan, cuts):
     return -1 if cuts and cuts[-1].outside and cuts[-1].eye0[0] > edit.Site(plan).house.cx else 1
 
 
-def generated(plan):
+def _slot(frames):
+    return (edit.FINISHED, edit.FINISHED + frames)
+
+
+def _interiors(floors):
+    # Only the furnished floors enter the search. Timing depends on the exterior shots later.
+    plan = {"floors": floors}
+    avoid, rooms = None, []
+    for floor, index in chosen_rooms(plan):
+        s = edit._room_setup(plan, 0, 96, floor, index, _slot(96), avoid)
+        if s is not None and floors[floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
+            # Seen from the open space beside it, or not at all.
+            s = kitchen(plan, 96, _slot(96), only=(floor, index))
+        if s is not None:
+            rooms.append(s)
+            avoid = s.move
+    seen = {(s.floor, s.room) for s in rooms}
+    detail = kitchen(plan, DETAIL, _slot(DETAIL), seen) or close_up(plan, DETAIL, _slot(DETAIL), rooms)
+    return tuple(rooms), detail, stair(plan, STAIR, _slot(STAIR))
+
+
+def generated(plan, *, interiors=None):
     """The film's list: plan, building beats, front, rooms, kitchen, closing."""
     site = edit.Site(plan)
     # The whole film looks at the corner from which the garden shows best.
     near, side = signature(plan, site)
-    span = edit.WINDOW
     staged = staging.enabled(plan)
     edges = [1, *staging.VIEWS, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *(BEATS if staged else CLASSIC)), edges, edges[1:])]
@@ -711,32 +733,24 @@ def generated(plan):
             beats = edit._reslice(([close] if close else []) + beats, edit.PLAN_SETTLE, edit.BUILD_END)
             close = None
     cuts += ([close] if close else []) + beats
-    window = (edit.FINISHED, edit.FINISHED + span)
-
-    def slot(frames):
-        return (window[0], window[0] + frames)
-
-    finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", slot(FRONT))]
-    finished += garden(plan, slot(GARDEN_SHOT))
+    finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", _slot(FRONT))]
+    finished += garden(plan, _slot(GARDEN_SHOT), site=site)
     long = opened.frames(len(plan["floors"]))
     if long:
-        finished.append(_outside(site, 0, "Evin içi yukarıdan", "opened", long, slot(long),
+        finished.append(_outside(site, 0, "Evin içi yukarıdan", "opened", long, _slot(long),
                                  _around((50, 44, 56), 28, 1.04, 24, side), "slide", slide * 1.4))
-    avoid, rooms = None, []
-    for floor, index in chosen_rooms(plan):
-        s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
-        if s is not None and plan["floors"][floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
-            # Seen from the open space beside it, or not at all.
-            s = kitchen(plan, 96, slot(96), only=(floor, index))
-        if s is not None:
-            rooms.append(s)
-            avoid = s.move
-    way = entry(plan, slot(ENTRY))
+    floors = plan["floors"]
+    key = json.dumps(floors, sort_keys=True, allow_nan=False) if interiors is not None else None
+    if interiors is not None and key in interiors:
+        rooms, detail, climb = interiors[key]
+    else:
+        rooms, detail, climb = _interiors(floors)
+        if interiors is not None and len(interiors) < 10:
+            interiors[key] = rooms, detail, climb
+    rooms = list(rooms)
+    way = entry(plan, _slot(ENTRY), site=site)
     if way and not (rooms and edit._crossed(way, rooms[0])):
         finished.append(way)  # else the next view would look back at the door
-    seen = {(s.floor, s.room) for s in rooms}
-    detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
-    climb = stair(plan, STAIR, slot(STAIR))
     closing = EVENING if film_style.nightfall(plan) else CLOSING
     fixed = sum(c.frames for c in cuts) + sum(s.frames for s in finished if s) + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
     if rooms:
@@ -756,14 +770,14 @@ def generated(plan):
         rooms.insert(sum(s.floor <= climb.floor for s in rooms), climb)
     finished += rooms
     ending = near and _outside(
-        site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
+        site, 0, "Bahçeden genel görünüm", "exterior", closing, _slot(closing),
         _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
     )
     finished.append(
         ending or
-        _outside(site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
+        _outside(site, 0, "Bahçeden genel görünüm", "exterior", closing, _slot(closing),
                  _around((5, 8, 11), 28, 0.72, 34, side), "pull", pull, 0.24)
-        or edit._exterior(site, 0, closing, "Bahçeden genel görünüm", "corner", slot(closing))
+        or edit._exterior(site, 0, closing, "Bahçeden genel görünüm", "corner", _slot(closing))
     )
     cuts += [s for s in finished if s is not None]
     return [s._replace(number=i) for i, s in enumerate(edit._fit(cuts), 1)]
