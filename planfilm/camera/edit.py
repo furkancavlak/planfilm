@@ -800,12 +800,12 @@ def _windows(count):
     return [(FINISHED + k * WINDOW, FINISHED + k * WINDOW) for k in range(count)]
 
 
-def generated(plan):
+def generated(plan, *, interiors=None):
     """The default setup list of a canonical plan (10-12 setups, about 45 seconds)."""
     if film_style.enabled(plan):
         from . import film_shots
 
-        return film_shots.generated(plan)
+        return film_shots.generated(plan, interiors=interiors)
     site = Site(plan)
     staged = staging.enabled(plan)
     number = 1
@@ -1093,7 +1093,7 @@ def _with_lamps(plan):
     return {**plan, "floors": floors}
 
 
-def setups(plan):
+def setups(plan, *, interiors=None):
     """The resolved setup list of a plan, in canonical plan metres.
 
     The plan given is the uploaded one (or an already canonical copy); it is never
@@ -1108,7 +1108,7 @@ def setups(plan):
         check_key(plan)
         cuts = _explicit(turned, plan, frame)
     else:
-        cuts = generated(_with_lamps(turned))
+        cuts = generated(_with_lamps(turned), interiors=interiors)
     if len(_MEMO) > 16:
         _MEMO.clear()
     _MEMO[key] = tuple(cuts)

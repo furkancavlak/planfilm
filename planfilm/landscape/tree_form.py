@@ -63,6 +63,13 @@ def _lobes(habit, height, rng):
     return np.array(out)
 
 
+def _squared(a, b):
+    # Keep the same xyz sum without building a 3-vector for every pair.
+    x, y, z = a.T
+    u, v, w = b.T
+    return (x[:, None] - u) ** 2 + (y[:, None] - v) ** 2 + (z[:, None] - w) ** 2
+
+
 def grow(seed, habit=Habit(), height=10.0):
     rng = np.random.default_rng(seed)
     step, taken, reach = STEP * habit.grain, TAKEN * habit.grain, REACH * max(1.0, habit.grain / 2)
@@ -88,7 +95,7 @@ def grow(seed, habit=Habit(), height=10.0):
     parent[: count + 1] = np.arange(-1, count)
     n = count + 1
     start = int(habit.fork / step)
-    gaps = np.linalg.norm(pull[:, None] - nodes[None, start:n], axis=2)
+    gaps = np.sqrt(_squared(pull, nodes[start:n]))
     near, best = gaps.min(1), gaps.argmin(1) + start
     for turn in range(150):
         # The first shoots cross the empty space between the trunk and the crown.
@@ -102,14 +109,18 @@ def grow(seed, habit=Habit(), height=10.0):
         way = _unit(_unit(ways[tips]) + 0.35 * forward + rng.normal(0, 0.16, (len(tips), 3)))
         fresh = nodes[tips] + way * step
         # A new piece of wood needs room of its own.
-        room = np.array([np.min(np.sum((nodes[:n] - f) ** 2, 1)) for f in fresh]) > (0.62 * step) ** 2
+        # Limit the temporary distance tables even on a very dense crown.
+        room = np.empty(len(fresh), bool)
+        for i in range(0, len(fresh), 32):
+            room[i:i + 32] = _squared(fresh[i:i + 32], nodes[:n]).min(1) > (0.62 * step) ** 2
         fresh, tips = fresh[room], tips[room]
         if not len(fresh) or n + len(fresh) > len(nodes):
             break
         nodes[n : n + len(fresh)], parent[n : n + len(fresh)] = fresh, tips
-        gaps = np.linalg.norm(pull[:, None] - fresh[None], axis=2)
-        closer = gaps.min(1) < near
-        best[closer], near[closer] = gaps.argmin(1)[closer] + n, gaps.min(1)[closer]
+        gaps = np.sqrt(_squared(pull, fresh))
+        distance = gaps.min(1)
+        closer = distance < near
+        best[closer], near[closer] = gaps.argmin(1)[closer] + n, distance[closer]
         n += len(fresh)
         keep = near > taken
         pull, near, best = pull[keep], near[keep], best[keep]
@@ -145,13 +156,17 @@ def _tube(line, radii, sides, points, faces):
     side = _unit(np.cross(ways[0], (0.31, 0.93, 0.17)))
     ring = np.arange(sides) * math.tau / sides
     base = len(points)
-    for k, (at, way) in enumerate(zip(line, ways)):
+    # Only the orientation depends on the previous ring.
+    across = np.empty_like(ways)
+    for k, way in enumerate(ways):
         side = _unit(side - way * side.dot(way))
-        other = np.cross(way, side)
-        points.extend(at + radii[k] * (np.cos(a) * side + np.sin(a) * other) for a in ring)
+        across[k] = side
         if k:
             low, high = base + (k - 1) * sides, base + k * sides
             faces.extend((low + j, low + (j + 1) % sides, high + (j + 1) % sides, high + j) for j in range(sides))
+    other = np.cross(ways, across)
+    offsets = np.cos(ring)[:, None] * across[:, None] + np.sin(ring)[:, None] * other[:, None]
+    points.extend((line[:, None] + np.asarray(radii)[:, None, None] * offsets).reshape(-1, 3))
 
 
 def wood(tree):
@@ -224,7 +239,9 @@ def leaves(tree, seed, habit=Habit(), twigs=7, each=11, fine=False):
     count = points.shape[1]
     first = np.arange(len(points))[:, None, None] * count
     faces = (first + np.array(quads)[None]).reshape(-1, 4)
-    own = np.array([np.argmin(np.sum((tree.lobes - b) ** 2, 1)) for b in nodes[root]])[twig]
+    # Every spray on a node belongs to the same lobe.
+    nearest = _squared(nodes[thin], tree.lobes).argmin(1)
+    own = np.repeat(nearest, twigs * each)
     middle = np.array((0, 0, tree.lobes[:, 2].mean() - 0.6))
     puff = _unit(_unit(base - tree.lobes[own]) + 0.8 * _unit(base - middle))
     return points.reshape(-1, 3), faces, np.repeat(puff, count, 0)

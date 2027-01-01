@@ -30,6 +30,20 @@ def styled(plan=AVLU):
 
 
 class Shots(unittest.TestCase):
+    def test_only_matching_floors_share_the_interior_search(self):
+        plan = film_style.dress(AVLU)
+        other = {**plan, "opening": "classic"}
+        changed = json.loads(json.dumps(other))
+        changed["floors"][0]["rooms"][1]["name"] += " A"
+        expected = [edit.generated(p) for p in (plan, other, changed)]
+        interiors = {}
+        with patch.object(film_shots, "_interiors", wraps=film_shots._interiors) as search, \
+                patch.object(edit, "Site", wraps=edit.Site) as site:
+            actual = [edit.generated(p, interiors=interiors) for p in (plan, other, changed)]
+        self.assertEqual(actual, expected)
+        self.assertEqual(search.call_count, 2)
+        self.assertEqual(site.call_count, 3)
+
     def test_every_plan_gets_the_finished_film_unless_it_asks_for_the_plain_one(self):
         plain = {**AVLU, "film": "sade"}
         self.assertNotEqual(edit.generated(AVLU), edit.generated(plain))
@@ -305,6 +319,15 @@ class Request(unittest.TestCase):
         self.assertEqual(offer["frames"], edit.frames(film_style.dress(styled())))
         self.assertGreater(offer["time"]["final"]["minutes"], offer["time"]["draft"]["minutes"])
         self.assertNotIn("sade", brief.film_catalog())
+
+    def test_offer_shares_interiors_only_within_one_request(self):
+        with patch.object(edit, "_MEMO", {}), patch.object(film_style, "dress", side_effect=lambda p: p), \
+                patch.object(film_shots, "_interiors", wraps=film_shots._interiors) as search:
+            offer = brief.film_offer(AVLU)
+            self.assertEqual(search.call_count, 1)
+            edit._MEMO.clear()
+            self.assertEqual(brief.film_offer(AVLU), offer)
+            self.assertEqual(search.call_count, 2)
 
 
 class Speed(unittest.TestCase):
