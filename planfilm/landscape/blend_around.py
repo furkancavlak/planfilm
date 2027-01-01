@@ -193,22 +193,6 @@ def _roof(model, house, high, place, tiled):
     return made
 
 
-def _edges(line, off):
-    """The line moved sideways, mitred where it turns."""
-    out = []
-    for i, (x, y) in enumerate(line):
-        before, after = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]
-        ways = []
-        for a, b in ((before, (x, y)), ((x, y), after)):
-            long = math.dist(a, b)
-            if long > 1e-6:
-                ways.append((-(b[1] - a[1]) / long, (b[0] - a[0]) / long))
-        nx, ny = sum(w[0] for w in ways), sum(w[1] for w in ways)
-        size = max(nx * nx + ny * ny, 1.0) / len(ways)
-        out.append((x + nx * off / size, y + ny * off / size))
-    return out
-
-
 def _roads(model, ground, level_z):
     """Every road as a strip that follows its own height, with its pavements beside it."""
     asphalt = _asphalt(model)
@@ -217,9 +201,9 @@ def _roads(model, ground, level_z):
     made = []
 
     def strip(shape, road, near, far, up, mat, deep, use=None):
-        a, b = _edges(road["line"], near), _edges(road["line"], far)
+        a, b = around.edges(road, near), around.edges(road, far)
         for i in range(len(a) - 1):
-            if use and not use(i):
+            if use and not use[i]:
                 continue
             low, high = (level_z + road["high"][k] + up for k in (i, i + 1))
             top = [(a[i], low), (b[i], low), (b[i + 1], high), (a[i + 1], high)]
@@ -229,19 +213,19 @@ def _roads(model, ground, level_z):
     for number, road in enumerate(ground.roads):
         half, others = road["width"] / 2, [r for r in ground.roads if r is not road]
 
-        def apart(i, side):
+        def apart(x, y):
             """A pavement stops where another road comes in."""
-            x, y = _edges(road["line"][i: i + 2], side * (half + road["pavement"] / 2))[0]
             return all(around._off(x, y, r["line"]) > r["width"] / 2 + 0.1 for r in others)
 
         shape = Shape()
         # Where two roads cross one lies a few millimetres higher, so neither flickers.
         strip(shape, road, -half, half, 0.03 + 0.004 * number, asphalt, 0.4)
         if not road["pavement"]:  # bare ground beside the asphalt
-            strip(shape, road, -half - 0.4, half + 0.4, 0.008 + 0.004 * number, earth, 0.4)
+            strip(shape, road, -half - around.ROADSIDE, half + around.ROADSIDE, 0.008 + 0.004 * number, earth, 0.4)
         else:
             for side in (-1, 1):
-                use = lambda i, side=side: apart(i, side)  # noqa: E731
+                middle = around.edges(road, side * (half + road["pavement"] / 2))
+                use = [apart(x, y) for x, y in middle[:-1]]
                 strip(shape, road, side * half, side * (half + 0.12), 0.03 + around.KERB, kerb, 0.4, use)
                 strip(shape, road, side * (half + 0.12), side * (half + road["pavement"]), 0.02 + around.KERB, stone, 0.4, use)
         made.append(shape.build(f"Road {number + 1}", model.group))
@@ -250,7 +234,7 @@ def _roads(model, ground, level_z):
 
 def build(model, ground, level_z):
     """All objects round the plot; ``ground`` is the ``around.Ground`` they stand on."""
-    ring, lanes = plot.corners(model.plan), around.roads(model.plan)
+    ring, lanes = plot.corners(model.plan), ground.roads
     model.datum = Matrix.Identity(4)
     made = _roads(model, ground, level_z)
     for house in ground.houses:
