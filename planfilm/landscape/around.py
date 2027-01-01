@@ -41,11 +41,19 @@ def _colour(value):
     return isinstance(value, str) and len(value) == 6 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 
+def _footprint(base):
+    sides = plot._sides(base)
+    return (all(math.dist(a, b) >= 0.3 for a, b in sides) and 9 <= abs(plot.area(base)) <= 3000
+            and not any(plot._cross(*a, *b) for i, a in enumerate(sides) for b in sides[i + 1:]))
+
+
 def check(plan):
     """Refuse houses and roads that cannot be built, or that lie on the plot itself."""
     own, ring = plan["site"]["around"], plot.corners(plan)
-    if not isinstance(own, dict) or not set(own) <= {"houses", "roads", "view"}:
-        raise ValueError("Çevre yalnız houses (komşu evler), roads (yollar) ve view (dağ ve deniz) içerebilir.")
+    if not isinstance(own, dict) or not set(own) <= {"houses", "roads", "view", "source"}:
+        raise ValueError("Çevre yalnız houses (komşu evler), roads (yollar), view (dağ ve deniz) ve source (kaynak) içerebilir.")
+    if "source" in own and own["source"] != "osm":
+        raise ValueError("Çevrenin harita kaynağı yalnız osm olabilir.")
     if not ring:
         raise ValueError("Komşu evler, yollar ve manzara için önce arsanın sınırı gerekir.")
     if "view" in own:
@@ -60,10 +68,7 @@ def check(plan):
         if not _points(house.get("corners"), 3, plot.CORNERS):
             raise ValueError(name + "3–40 köşesi olmalı. Her köşe metre olarak [x, y] yazılır.")
         base = [tuple(p) for p in house["corners"]]
-        sides = plot._sides(base)
-        if any(math.dist(a, b) < 0.3 for a, b in sides) or not 9 <= abs(plot.area(base)) <= 3000 or any(
-            plot._cross(*a, *b) for i, a in enumerate(sides) for b in sides[i + 1:]
-        ):
+        if not _footprint(base):
             raise ValueError(name + "tabanı bir ev tabanı değil. Köşeleri sırayla yaz (9–3.000 m²).")
         storeys = house.get("storeys", 2)
         if type(storeys) is not int or not 1 <= storeys <= 12:

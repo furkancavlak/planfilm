@@ -54,6 +54,8 @@ Studio yedi hazır görünüm sunar. **Taş ev**: taş duvar, kiremit çatı, ba
 
 **Bahçe** adımında evin önünde neler olacağını seçersiniz. Seçili görünüm, bu bilgisayarda kurulu ve bahçe düzenini destekleyen bir mobilya takımı kullanıyorsa bahçe eve göre kurulur: havuz, dinlenme köşesi, yemek köşesi, çiçekler, ışıklar, köpek ve kedi, süs eşyaları ayrı ayrı kapatılabilir, bahçenin tamamı da kapatılabilir. Eve göre bahçe kurulamıyorsa yalnız havuz sorulur. Aynı düğmeler editörde **Mobilya ve çevre → Bahçe** altındadır.
 
+**Mobilya ve çevre → Arsa** bölümünde arsa sınırını belirleyince **Çevreyi haritadan al** görünür. openstreetmap.org üzerinde küçük bir alan seçip **Export** ile .osm dosyasını indirin. Dosyayı açın, arsayı sürükleyerek veya ok tuşlarıyla taşıyın ve sokağa göre döndürün. **Uygula** komşu evleri ve yolları yeniler, kırmızı evleri atlar. Silmek için **Çevreyi kaldır** ve ardından **Uygula** düğmesine basın. Dosya yerel olarak okunur ve saklanmaz. Kurgu filmini paylaşırken “Harita verisi © OpenStreetMap katkıcıları (ODbL)” satırını ekleyin.
+
 Doku ve mobilya paketi ücretsizdir, yaklaşık 200 MB yer tutar. Çoğu Poly Haven’dan gelir (CC0); taş evin bütün odaları ve bahçeyi döşeyen takımı PlanFilm’in GitHub sayfasından iner (MIT). İstek ekranındaki **Paketi indir** düğmesi ya da aşağıdaki komut indirir. Her dosyanın boyutu ve SHA-256 özeti denetlenir, var olan dosyanın üstüne yazılmaz. Paket yoksa film kodla çizilen dokularla ve daha az eşyayla hazırlanır.
 
 ```sh

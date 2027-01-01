@@ -4,8 +4,8 @@
     python tools/run_tests.py packs edit   # only the files whose name holds one of these
 
 Each file runs in a Python of its own, so files cannot disturb each other. The output of a
-file is shown only when it fails. GitHub runs the same tests one after another with
-``python -m unittest discover -s tests``.
+file is shown only when it fails. GitHub runs the tests the same way; one after another they
+are ``python -m unittest discover -s tests``.
 """
 
 import argparse

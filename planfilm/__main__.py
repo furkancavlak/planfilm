@@ -30,6 +30,12 @@ def cli():
         "--width", type=float, required=True, help="En geniş katın metre cinsinden eni"
     )
     scan.add_argument("--out", type=Path, required=True)
+    osm = sub.add_parser("osm", help="Çevreyi yerel bir harita dosyasından al")
+    osm.add_argument("plan", type=Path)
+    osm.add_argument("map", type=Path)
+    osm.add_argument("--at", type=float, nargs=2, metavar=("X", "Y"), default=(0, 0))
+    osm.add_argument("--turn", type=float, default=0)
+    osm.add_argument("--out", type=Path, required=True)
     tour = sub.add_parser("tour", help="Plandan mimari sunum veya keşif turu üret")
     tour.add_argument("plan", type=Path)
     tour.add_argument("--out", type=Path, required=True)
@@ -143,6 +149,26 @@ def cli():
         write(a.out, plan)
         return inspect(plan) if source is a.image else dict(inspect(plan), straightened=str(source))
     plan = read_plan(a.plan)
+    if a.command == "osm":
+        from planfilm.agents.contract import validate
+        from planfilm.landscape import osm_file, osm_place
+
+        require(a.out.suffix.lower() == ".json" and a.out.resolve() not in (a.plan.resolve(), a.map.resolve()),
+                "Çıktı için ayrı bir JSON dosyası seçin.")
+        try:
+            with a.map.open("rb") as stream:
+                data = osm_file.read(stream.read(osm_file.LIMIT + 1))
+        except OSError:
+            raise ValueError(osm_file.BROKEN) from None
+        site = plan.get("site", {})
+        result = osm_place.place(data, site.get("plot"), a.at, a.turn)
+        near = result["around"]
+        if "view" in site.get("around", {}):
+            near["view"] = site["around"]["view"]
+        site["around"] = near
+        validate(plan)
+        write(a.out, plan)
+        return dict(houses=len(near["houses"]), roads=len(near["roads"]), omitted=result["omitted"])
     if a.command == "inspect":
         return inspect(plan)
     if a.command == "direct":
