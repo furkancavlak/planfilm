@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 from planfilm.materials.blend import blend_cladding
 
-from . import blend_laying, facades, footprint, fronts, laying, parts, roofs, villa
+from . import blend_laying, facades, footprint, fronts, laying, parts, roofs, staging, villa
 
 IDENTITY = Matrix.Identity(4)
 UNIT = [(x / 2, y / 2, z / 2 + 0.5) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
@@ -929,29 +929,23 @@ def _surround(b, sp, M, x, op, entry):
     return {"liner": 0.0, "surround": 0.16, "deep": 0.2, "casing": 0.11}[style]
 
 
-def _shutters(b, sp, M, x, op, room, jamb):
-    """Open shutters folded flat against the wall either side; False when no room."""
+def _shutters(b, sp, M, x, op, room, jamb, moving):
+    """Keep folded leaves together on their jamb hinge during the staged opening."""
+    window = []
     w, h = op["width"], op["head"] - op["sill"]
-    if h < 0.5:
-        return
-    for side, free in ((-1, room[0]), (1, room[1])):
-        count = 1
-        while count <= 3:
-            leaf = w / 2 / count
-            if leaf + jamb + 0.08 <= free:
-                break
-            count += 1
-        else:
-            continue
-        if leaf < 0.22:
-            continue
+    for side, leaf, count in staging.shutter_leaves(w, h, room, jamb):
         hinge = x + side * (w / 2 + jamb + 0.015)
         cx = hinge + side * leaf / 2
+        batch = Batch() if moving is not None else b
         for k in range(count):
             y = 0.03 + sp.get("relief", 0.0) + k * 0.042
-            _leaf(b, sp, M, cx, y, op["sill"] + 0.01, leaf, h - 0.02)
+            _leaf(batch, sp, M, cx, y, op["sill"] + 0.01, leaf, h - 0.02)
             if k < count - 1:
-                b.box("fx_dark_metal", M, hinge + side * 0.01, y + 0.02, op["sill"] + h * 0.2, 0.02, 0.03, 0.05)
+                batch.box("fx_dark_metal", M, hinge + side * 0.01, y + 0.02, op["sill"] + h * 0.2, 0.02, 0.03, 0.05)
+        if moving is not None:
+            window.append((batch, M @ Vector((hinge, y + 0.05, 0)), side))
+    if window:
+        moving.append(window)
 
 
 def _leaf(b, sp, M, cx, y, z, w, h):
@@ -1018,7 +1012,7 @@ def _pergola(b, M, x, op, level):
         b.box(mat, M, px, depth / 2, z + 0.2, 0.08, depth + 0.35, 0.16)
 
 
-def dress(model, level, entry=None):
+def dress(model, level, entry=None, shutters=None):
     """Surrounds, shutters, plinth, accent wall, entrance and pergola for one storey."""
     sp = spec(model)
     b = Batch()
@@ -1041,7 +1035,7 @@ def dress(model, level, entry=None):
             if op["kind"] == "window" and sp["shutters"]:
                 left, right = _space(op, ops, length)
                 room = (left, right) if sign > 0 else (right, left)
-                _shutters(b, sp, M, x, op, room, jamb)
+                _shutters(b, sp, M, x, op, room, jamb, shutters)
             if here:
                 _entrance(b, sp, M, x, op)
             if (

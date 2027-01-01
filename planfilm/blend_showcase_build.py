@@ -6,6 +6,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from planfilm import blender_scene as studio
+from planfilm import worksite
 from planfilm.building import staging
 from planfilm.building.blend import (
     blend_blueprint,
@@ -421,6 +422,7 @@ def _garden(scene, model, levels, entry, staged=False, pool=False):
         _plot(model, levels)
     else:
         blend_landscape.surround(model, levels, reveal=(ROOF_END - 12, GARDEN_END - 44))
+    return [(o.location.x, -o.location.y, 1.0) for o in trees]
 
 
 def _stand(scene, objects, label, base, frame):
@@ -475,17 +477,23 @@ def _hang(scene, group, label, base, out, start, end):
         _key(root, "location", (out[0] * away, out[1] * away, base + high), t)
 
 
-def _yard(model, levels):
-    """The stands round the staged house and the house's own box, in scene axes."""
-    (left, right), (rear, front) = _span(levels), _depth(levels)
-    ring = plot.corners(model.plan)
-
-    def allowed(x, y):
-        spare = blend_flight.flight.SPARE
-        return not ring or plot.holds(ring, plot.box(x - spare, -y - spare, 2 * spare, 2 * spare), plot.THICK)
-
-    box = left, -front, right, -rear
-    return blend_flight.Yard(model, box, allowed, blend_estate.LAWN_Z + 0.016), box
+def _shutters(scene, model, windows, clock):
+    """The original facade vertices stay in place. Only the jamb pivot moves."""
+    for n, (window, level, base) in enumerate(windows):
+        for batch, hinge, side in window:
+            root = bpy.data.objects.new("Shutter hinge", None)
+            scene.collection.objects.link(root)
+            leaves = batch.emit(model, "Shutter")
+            for obj in leaves:
+                obj["planfilm_storey"] = level
+                obj.parent = root
+                obj.matrix_parent_inverse = Matrix.Translation(-hinge)
+            for t, hidden, lift, turn in staging.shutter_keys(clock, n, len(windows), side):
+                for obj in leaves:
+                    _key(obj, "hide_render", hidden, t)
+                    _key(obj, "hide_viewport", hidden, t)
+                _key(root, "location", (hinge.x, hinge.y, base + lift), t)
+                _key(root, "rotation_euler", (0, 0, turn), t)
 
 
 def _depth(levels):
@@ -525,7 +533,7 @@ def _board_frames(objects, levels, i, timeline):
     return frames
 
 
-def build(scene, model, plan, entry, staged=False):
+def build(scene, model, plan, entry, staged=False, cuts=None):
     """Build everything except ground furnishings, studio lighting and camera.
 
     ``staged`` runs the opt-in staged opening (see staging.py) in the same frames.
@@ -537,7 +545,9 @@ def build(scene, model, plan, entry, staged=False):
     _blueprint(model, ground, opening, plan, timeline)
     base = 0.0
     if staged:
-        yard, box = _yard(model, levels)
+        places, box = worksite.stands(plan)
+        yard = blend_flight.Yard(model, places, blend_estate.LAWN_Z + 0.016)
+        shutters = []
         stacks = staging.deliveries(timeline["levels"])
     for i, level in enumerate(levels):
         start = floor_end(i - 1, len(levels)) + 1
@@ -655,7 +665,10 @@ def build(scene, model, plan, entry, staged=False):
             else:
                 eaves.panel(obj, lag=6 if top else 0)
         before = set(scene.objects)
-        blend_facade.accents(model, level, None if i else entry)
+        moving = [] if staged else None
+        blend_facade.accents(model, level, None if i else entry, moving)
+        if moving:
+            shutters.extend((window, i, base) for window in moving)
         if not i:
             blend_facade.hall(model, level, entry)
         blend_facade.portal(model, level, entry, top)
@@ -695,6 +708,7 @@ def build(scene, model, plan, entry, staged=False):
         base += level["height"]
 
     if staged:
+        _shutters(scene, model, shutters, timeline)
         blend_masonry.stage(
             model.materials["wall"],
             timeline["plaster"],
@@ -716,7 +730,15 @@ def build(scene, model, plan, entry, staged=False):
                     timeline["facade_paint"],
                     _span(levels),
                 )
-    _garden(scene, model, levels, entry, staged, explore_site.wants_pool(plan))
+    trees = _garden(scene, model, levels, entry, staged, explore_site.wants_pool(plan))
+    if staged:
+        garden = plan.get("yard") if model.film else None
+        views = worksite.eyes(plan, entry, cuts)
+        supplies = worksite.layout(plan, entry, yard.places, views, trees, garden)
+        if supplies:
+            blend_estate._material(model, "plot_sand", (0.36, 0.23, 0.105), (0.72, 0.54, 0.31), 65, 0.94)
+            spec = blend_exterior.spec(model)
+            blend_flight.supplies(yard, supplies, timeline, spec and spec.get("roof_pieces") == "slates")
     model.collection("11 | Foundations")
     model.datum = Matrix.Identity(4)
     for room in ground["rooms"]:
