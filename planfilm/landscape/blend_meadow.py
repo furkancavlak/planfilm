@@ -235,7 +235,7 @@ def lawn(model, levels, objects, level_z, taken=()):
 
 def field(model, site, rise, level_z, sloping=False):
     """Long grass and field flowers on the rising ground around the garden."""
-    from . import around, plot
+    from . import around, horizon, plot
 
     garden, ring = GARDENS[environment(model)], plot.corners(model.plan)
     if not garden.grass:
@@ -253,7 +253,10 @@ def field(model, site, rise, level_z, sloping=False):
     def open_(spots):
         return [s for s in spots if free(s[0], s[1], 0.1, 0.25)]
 
-    made = [scatter(model, "Meadow | long grass", sources, open_(meadow.tall(site, garden.grass, ring, _wide(model))), height, mat)]
+    spots = meadow.tall(site, garden.grass, ring, _wide(model))
+    if horizon.views(model.plan):
+        spots += meadow.loose(site, ring, garden.grass)
+    made = [scatter(model, "Meadow | long grass", sources, open_(spots), height, mat)]
     pale = _material(model, "meadow_daisy", [tones(garden.flowers, 1, 1)[0]] * 2, 0.4)
     red = _material(model, "meadow_poppy", [tones(_POPPY, s, 1)[0] for s in (0.8, 1.1)], 0.5)
     heads = [_flower("daisy", mat, pale, q, 9, 0.026) for q in (1, 2)] + [_flower("poppy", mat, red, q, 5, 0.042) for q in (3, 4)]
