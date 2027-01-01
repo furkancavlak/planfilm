@@ -66,6 +66,46 @@ class Front(unittest.TestCase):
             contract.validate(plan)
             self.assertEqual([o["kind"] for o, *_ in outer(plan["floors"][0])].count("door"), 1)
 
+    def test_a_narrow_upper_storey_keeps_its_window_and_stair(self):
+        blocks = [dict(width=w, storeys=n, forward=0) for w, n in ((4, 1), (3, 2), (4, 1))]
+        openings = [{**o, "at": 5.5} for o in (FRONT["openings"][1], FRONT["openings"][3])]
+        plan = sketch.plan(dict(front=11, blocks=blocks, openings=openings), "Ev")
+        contract.validate(plan)
+        self.assertEqual(len(plan["floors"]), 2)
+        ground, upper = plan["floors"]
+        self.assertEqual([(x, o["width"]) for o, x, y in outer(upper) if y == sketch.DEPTHS[0]], [(5.5, 1.0)])
+        for level in (ground, upper):
+            self.assertGreaterEqual(min(r["rect"][2] for r in level["rooms"]), 1.19)
+        furnished = autolayout.suggest_layout(plan)
+        contract.validate(furnished)
+        self.assertIn("stairs", [i["kind"] for i in furnished["floors"][0]["items"]])
+
+    def test_stairs_do_not_leave_a_centimetre_wide_room(self):
+        blocks = [dict(width=5.21, storeys=2, forward=0), dict(width=4, storeys=1, forward=0)]
+        door = {**FRONT["openings"][1], "at": 4}
+        plan = sketch.plan(dict(front=9.21, blocks=blocks, openings=[door]), "Ev")
+        contract.validate(plan)
+        upper = plan["floors"][1]
+        self.assertGreaterEqual(min(r["rect"][2] for r in upper["rooms"]), 1.19)
+
+    def test_a_door_replacing_narrow_glass_leaves_a_gap_on_both_sides(self):
+        def entrance(panes):
+            openings = [{**FRONT["openings"][0], "at": x, "width": w} for x, w in panes]
+            plan = sketch.plan(dict(front=8, blocks=[dict(width=8, storeys=1, forward=0)], openings=openings), "Ev")
+            contract.validate(plan)
+            return [(o["kind"], x, o["width"]) for o, x, y in outer(plan["floors"][0]) if y == sketch.DEPTHS[0]]
+
+        front = entrance([(2, 3.2), (4, 0.5), (6, 3.2)])
+        self.assertEqual(front, [("window", 1.89, 2.98), ("door", 4, 1), ("window", 6.11, 2.98)])
+        # The small pane on the left would have only 23 cm left.
+        front = entrance([(1.7, 2.6), (3.375, 0.45), (4, 0.5), (6, 3.2)])
+        self.assertEqual(front, [("window", 1.7, 2.6), ("door", 4, 1), ("window", 6.11, 2.98)])
+
+    def test_storey_names_match_the_studio_catalogue(self):
+        blocks = [dict(width=12, storeys=3, forward=0)]
+        plan = sketch.plan({**FRONT, "blocks": blocks}, "Ev")
+        self.assertEqual([f["name"] for f in plan["floors"]], ["Zemin kat", "1. Kat", "2. Kat"])
+
     def test_what_is_guessed_is_said(self):
         self.assertIn("tahmindir", sketch.plan(FRONT, "Ev")["notes"][0])
 

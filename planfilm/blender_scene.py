@@ -326,6 +326,13 @@ class Model:
                 return -thick / 2
             return t / 2
 
+        spec = facades.character(self.look) or {}
+        panes = spec.get("panes", "plain")
+        outside = {}
+        if view == "interior" and spec.get("head") in ("arched", "segment"):
+            from planfilm.building.blend import blend_exterior
+
+            outside = blend_exterior.window_walls(self, level)
         for i, (x1, y1, x2, y2, t) in enumerate(level["walls"]):
             rail = i in level.get("parapets", [])
             cut = 0.94 if rail else full if view == "interior" else min(full, 1.22)
@@ -352,7 +359,6 @@ class Model:
                 b(mid, 0, 0, e - a, t + 0.022, 0.082, "trim")
 
             curtains = lighting.curtain_rows(level, i) if view == "interior" else {}
-            panes = (facades.character(self.look) or {}).get("panes", "plain")
             for op in sorted(
                 (o for o in level.get("openings", []) if o["wall"] == i),
                 key=lambda o: o["offset"],
@@ -376,6 +382,11 @@ class Model:
                     if self._beside_stairwell(level, i, m):
                         # No boards beyond this wall: finish the bare slab edge.
                         b(m, 0, -0.021, w, t, 0.025, "plank0", 0.002)
+                    continue
+                if win and i in outside and blend_exterior.arch(self, outside[i], op, t):
+                    row = curtains.get(next(j for j, o in enumerate(level["openings"]) if o is op))
+                    if row:
+                        lighting.dress_window(self, level, *row, t)
                     continue
                 mat = "black" if win else "oak"
                 depth = 0.064 if win else t + 0.025
