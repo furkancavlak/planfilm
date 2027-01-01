@@ -76,12 +76,15 @@ def surround(model, levels, *, dusk=False, reveal=(103, 139)):
     if horizon.views(own):
         xs, ys = zip(*(v.co[:2] for v in floor.data.vertices))
         beyond = blend_horizon.build(model, own, ground, (min(xs), -max(ys), max(xs), -min(ys)), LAWN_Z)
+        blend_horizon.blend_in(model, own)
         for piece in beyond:
             piece.parent = root
     if around.given(own):
         for piece in blend_around.build(model, ground, LAWN_Z):
             piece.parent = root
     models = prototypes(model)
+    for piece in blend_horizon.scrub(model, own, ground, models, LAWN_Z) if beyond else ():
+        piece.parent = root
     used = set()
     for number, (x, y, h, width, yaw, species) in enumerate([*woodland(key, plot.woods(own, levels)), *woodland(key, horizon.trees(own, ground))]):
         z = LAWN_Z + ground(x, y) - 0.21

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from planfilm.agents import contract
 from planfilm.camera import edit
-from planfilm.landscape import around, horizon, plot
+from planfilm.landscape import around, horizon, meadow, plot
 from planfilm.shared import lang, orient
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "avlu.json"
@@ -113,6 +113,34 @@ class Horizon(unittest.TestCase):
             self.assertLess(plot.room(plot.corners(plan), x, y), -40)
             self.assertTrue(free(x, y, 1, 1))
         self.assertEqual(horizon.trees({**plan, "site": {"plot": plan["site"]["plot"]}}, ground), [])
+
+    def test_bushes_grow_on_the_open_land_clear_of_the_plot_roads_houses_and_water(self):
+        plan = with_(self.plan, MOUNTAIN, {**SEA, "distance": 250})
+        plan["site"]["around"].update(houses=[{"corners": [[90, 0], [110, 0], [110, 20], [90, 20]]}], roads=[{"line": [[-60, 30], [80, 34]], "width": 6}])
+        ground, free, ring = plot.rising(plan), around.free(plan), plot.corners(plan)
+        bushes = horizon.scrub(plan, ground, 3)
+        self.assertEqual(bushes, horizon.scrub(plan, ground, 3))
+        self.assertGreater(len(bushes), 800)
+        for x, y, _, scale, pick in bushes:
+            self.assertGreater(ground(x, y), -SEA["drop"])
+            self.assertLess(plot.room(ring, x, y), -14)
+            self.assertTrue(free(x, y, 2, 1.5))
+            self.assertTrue(0.05 < scale < 0.35 and pick in range(3))
+        # In thickets: most have a neighbour much closer than bushes strewn evenly would.
+        some = bushes[:400]
+        near = sorted(min(math.dist(a[:2], b[:2]) for b in bushes if b is not a) for a in some)
+        self.assertLess(near[len(near) // 2], 0.3 * math.sqrt(math.pi * horizon.SCRUB[1] ** 2 / len(bushes)))
+
+    def test_the_meadow_thins_out_into_the_open_land(self):
+        site, ring = (0, 0, 12, 8), [(-12, -14), (24, -14), (24, 22), (-12, 22)]
+        tufts = meadow.loose(site, ring)
+        self.assertEqual(tufts, meadow.loose(site, ring))
+        far = [math.hypot(x - 6, y - 4) for x, y, *_ in tufts]
+        area = lambda a, b: sum(a < r <= b for r in far) / (b * b - a * a)
+        self.assertGreater(area(50, 70), 2 * area(90, 110))
+        self.assertLessEqual(max(far), 12 + meadow.LOOSE)
+        self.assertTrue(all(plot.room(ring, x, y) < 0 for x, y, *_ in tufts))
+        self.assertLess(len(meadow.loose(site, ring, 0.3)), 0.4 * len(tufts))
 
     def test_the_view_turns_with_the_house(self):
         plan = with_(self.plan, MOUNTAIN, SEA)
