@@ -7,6 +7,7 @@ import math
 import random
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 from planfilm.furniture.blend import blend_packs
@@ -14,7 +15,7 @@ from planfilm.materials.blend import blend_cladding
 from planfilm.shared import rects
 from planfilm.shared.blend import Shape
 
-from . import blend_planting, blend_scatter, blend_woodland, yard as ground
+from . import blend_planting, blend_scatter, blend_woodland, pets, yard as ground
 from .blend_planting import face
 
 Nodes, facade_coords, rgb = blend_cladding.Nodes, blend_cladding.facade_coords, blend_cladding.rgb
@@ -460,6 +461,8 @@ class Builder:
                 obj = self.note(blend_packs.exact(self.model, {**item, "z": z}), when, fall=0.5)
                 if obj and kind == "garden_float":
                     obj["floats"] = True
+                if obj and kind == "garden_dog":
+                    enliven(obj)
                 if obj and any(other.get("on") == index for other in self.yard["items"]):
                     guest = next(other for other in self.yard["items"] if other.get("on") == index)
                     lift[index] = self.surface(obj, *placement_middle(guest)) or z
@@ -550,7 +553,7 @@ class Builder:
             self.put(soil, "Garden beds", 0.1, how="show")
             for flower, group in places.items():
                 made = blend_planting.bedding(self.model, flower)
-                self.note(blend_scatter.scatter(self.model.group, flower.title(), made, group), 0.0, "scatter")
+                self.note(blend_scatter.scatter(self.model.group, flower.title(), made, group, sway=6.0), 0.0, "scatter")
 
     def boxes(self):
         if not self.yard["boxes"]:
@@ -565,7 +568,7 @@ class Builder:
                 places.append(((x + rng.uniform(-half + 0.03, half - 0.03), -y - 0.16 + rng.gauss(0, 0.05), top - 0.01), face((rng.gauss(0, 0.45), rng.gauss(-0.35, 0.4), 1), rng.uniform(0, 6.28)), (size,) * 3, 0.62 + rng.uniform(0, 0.1), rng.randrange(4)))
         self.put(shape, "Window boxes", 0.55, fall=0.4, bevel=0.008)
         made = blend_planting.shoots(self.model, "vine leaf", 4, 0.17, 7, (0.05, 0.05), 38, ("geranium", 13, 0.02, 0.02, 0.86))
-        self.note(blend_scatter.scatter(self.model.group, "Geraniums", made, places), 0.0, "scatter")
+        self.note(blend_scatter.scatter(self.model.group, "Geraniums", made, places, sway=3.0), 0.0, "scatter")
 
     def vines(self):
         if not self.yard["vines"]:
@@ -594,13 +597,13 @@ class Builder:
         self.put(stems, "Vine stems", 0.42, how="show")
         bloom = blend_planting.shoots(self.model, "vine leaf", 5, 0.3, 11, (0.05, 0.03), 8, ("vine flower", 20, 0.034, 0.028, 0.25))
         green = blend_planting.shoots(self.model, "vine leaf", 3, 0.3, 20, (0.055, 0.032), 18)
-        self.note(blend_scatter.scatter(self.model.group, "Bougainvillea", bloom + green, places), 0.0, "scatter")
+        self.note(blend_scatter.scatter(self.model.group, "Bougainvillea", bloom + green, places, sway=4.0), 0.0, "scatter")
 
     def fruit(self):
         if not hasattr(self, "lemons"):
             return
         leaves, fruit = self.lemons
-        self.note(blend_scatter.scatter(self.model.group, "Lemon leaves", blend_planting.shoots(self.model, "lemon leaf", 3, 0.16, 12, (0.07, 0.034), 28), leaves), 0.0, "scatter")
+        self.note(blend_scatter.scatter(self.model.group, "Lemon leaves", blend_planting.shoots(self.model, "lemon leaf", 3, 0.16, 12, (0.07, 0.034), 28), leaves, sway=5.0), 0.0, "scatter")
         shape = Shape()
         shape.lathe([(0.0001, -0.038), (0.012, -0.034), (0.024, -0.018), (0.028, 0), (0.024, 0.018), (0.012, 0.033), (0.005, 0.039), (0.0001, 0.041)], self.mats["garden lemon"], None, 14)
         self.note(blend_scatter.scatter(self.model.group, "Lemons", [shape.build("lemon")], fruit), 0.0, "scatter")
@@ -695,6 +698,28 @@ def move(yard, second=None):
     if tuple(obj.delta_location) != (x, -y, z):
         obj.delta_location = (x, -y, z)
         obj.delta_rotation_euler.z = -math.radians(turn)
+
+
+def enliven(obj):
+    """Give the model of an animal the shapes between which it breathes and looks round."""
+    points = np.empty(3 * len(obj.data.vertices), np.float32)
+    obj.data = obj.data.copy()
+    obj.data.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    obj.shape_key_add(name="still", from_mix=False)
+    for name, shape in (("breath", pets.breathing(points)), ("turn", pets.turned(points))):
+        key = obj.shape_key_add(name=name, from_mix=False)
+        key.slider_min = -1.0
+        key.data.foreach_set("co", shape.astype(np.float32).ravel())
+    obj["alive"] = True
+
+
+def live(second):
+    """The animals at a second of the film. Like ``move`` it keys nothing."""
+    for obj in bpy.data.objects:
+        if obj.get("alive"):
+            keys = obj.data.shape_keys.key_blocks
+            keys["breath"].value, keys["turn"].value = pets.pose(second)
 
 
 def light(second=None, middle=0.0):
