@@ -86,6 +86,22 @@ class Answer(unittest.TestCase):
         # The Studio shows the house of the photo on its card again.
         self.assertEqual(brief.film_offer(plan)["photo"]["look"]["parts"], found["look"]["parts"])
 
+    def test_front_openings_follow_the_built_width(self):
+        for width, at, window_size, door_size in ((50, 0.9, (36, 0.8), (20, 0.9)),
+                                                  (5, 0.75, (4.875, 1.3), (3.25, 1.3)),
+                                                  (11, 0.9, (9.9, 1), (5.5, 1))):
+            with self.subTest(width=width):
+                window = {**SHAPE["first"][0], "at": at}
+                given = {**SHAPE, "front_width": width, "first": [window]}
+                plan = house_photo.checked({**ANSWER, "shape": given}, whole=True)["plan"]
+                validate(plan)
+                ground, upper = plan["floors"]
+                for level, kind, expected in ((ground, "door", door_size), (upper, "window", window_size)):
+                    depth = max(w[3] for w in level["walls"])
+                    wall = next(i for i, w in enumerate(level["walls"]) if w[1] == w[3] == depth)
+                    found = [(o["offset"], o["width"]) for o in level["openings"] if o["wall"] == wall and o["kind"] == kind]
+                    self.assertEqual(found, [expected])
+
     def test_measures_that_make_no_front_are_refused(self):
         read = house_photo.shape({**SHAPE, "blocks": [{"width": "x"}, 3], "first": "none", "depth": True})
         self.assertEqual((read["blocks"], read["depth"]), ([dict(width=11.0, storeys=1, forward=0.0)], None))
