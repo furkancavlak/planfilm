@@ -56,7 +56,7 @@ def _taken(plan, entry, pallets, garden):
         yield Place("", x, -y, -turn, 1.56, 1.24, 0).rect
     if garden:
         yield from yard.taken(garden)
-        for x, y, _ in garden["palms"]:
+        for x, y, *_ in (*garden["palms"], *yard.accents(garden)):
             yield x - 0.6, y - 0.6, 1.2, 1.2
     elif entry:
         levels = plan["floors"]
