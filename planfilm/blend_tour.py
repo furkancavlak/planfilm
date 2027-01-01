@@ -424,7 +424,7 @@ def main():
     if args.showcase or args.explore or args.walk or args.edit:
         from planfilm import blend_showcase_build, blend_showcase_room
 
-        height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged)
+        height = blend_showcase_build.build(scene, model, plan, entry, staged=args.staged, cuts=cuts)
         blend_showcase_room.furnish(scene, model, plan, staged=args.staged)
         lighting(scene, model, plan["floors"][0], args, presentation=plan)
     else:
