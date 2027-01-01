@@ -348,6 +348,11 @@ Open **Furniture and surroundings** in the editor.
   area looks wrong, change **Unit of the drawing**. The file is read on
   your computer and only the shape in metres and the slope are saved. PDF drawings are not
   read, and the outline does not replace the official boundary.
+- **Import surroundings from a map** appears in **Plot** once you have an outline. On openstreetmap.org
+  select a small area and use **Export** to save an .osm file. Open it here, drag the plot or use the arrow
+  keys and turn it to match the street. **Apply** replaces nearby houses and roads, skipping the red houses.
+  **Remove surroundings** clears them when you apply. The file stays local. When sharing the edited film,
+  include “Map data © OpenStreetMap contributors (ODbL)”.
 - **Sloping land**, in the same tab, takes the height of the land at each corner and of the
   garden. You can type a surveyor's heights as they are; a DXF that has them at the corners
   fills them in. In the edited film the garden stays level behind a retaining wall, the land

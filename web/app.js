@@ -1737,13 +1737,13 @@ $('design').onclick=async()=>{
     const catalog=await api('catalog'),offer=await api('flow/film',{plan})
     openDesign({catalog,offer,api,plan,revision:state.revision,floor:ui.floor,
       room:ui.selected?.type==='rooms'?ui.selected.index:0,
-      apply:async(candidate,parent)=>{
+      apply:async(candidate,parent,report)=>{
         checkPlan(candidate)
         const saved=await api('plan',candidate,undefined,parent)
         remember(snapshot())
         plan=candidate;state=saved;ui.source=false
         fit();mode('plan')
-        message(t('app.choices.saved.render.to'))
+        message(report||t('app.choices.saved.render.to'))
       }
     })
   }catch(e){message(e.message)}

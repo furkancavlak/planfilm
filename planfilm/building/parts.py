@@ -178,7 +178,23 @@ def compose(spec, picked):
     kit = {**KIT, **(spec.get("kit") or {})}
     for step in (_roof, _wall, _front, _openings):
         step(out, kit, picked)
+    if "head" in picked:
+        out["head"] = picked["head"]
+    if "upper" in picked or "upper_colour" in picked:
+        finish = WALL.get(picked.get("upper"), out)
+        name = finish["wall"]
+        out["upper"] = tinted(name, picked["upper_colour"]) if "upper_colour" in picked else name
+        if out["upper"] != out["wall"]:
+            out["upper_finish"] = dict(wall=out["upper"], wall_pieces=finish.get("wall_pieces"),
+                                       relief=finish.get("relief", 0.0), soft=finish.get("soft", 0.0))
     # A table without any of these parts builds no house of villa.py.
     built = any(kit[key] for key in ("eaves", "frame", "stone", "canopy", "front", "gable", "slats", "trim"))
     out["kit"] = kit if built or out["glass"] == "tall" else None
     return out
+
+
+def storey(spec, ground):
+    """Keep the ground-floor kit, changing only the finish above it."""
+    if not spec or ground or "upper_finish" not in spec:
+        return spec
+    return {**spec, **spec["upper_finish"], "parapet_material": spec["upper"]}

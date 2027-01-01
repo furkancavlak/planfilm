@@ -49,6 +49,7 @@ RAW_UPLOAD_ROUTES = (
     "/api/analyze",
     "/api/match",
     "/api/plot",
+    "/api/osm",
     "/api/preview",
     "/api/straight",
     "/api/flow/finish",
@@ -68,6 +69,7 @@ STATIC = {
     "/scene.js": "scene.js",
     "/garden.js": "garden.js",
     "/plot.js": "plot.js",
+    "/osm.js": "osm.js",
     "/flow.css": "flow.css",
     "/overlay.js": "overlay.js",
     "/editor": "index.html",
@@ -1247,6 +1249,10 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/match":
                 width = float(q["width"][0]) if "width" in q else None
                 return self.reply(200, ws.match_upload(raw, width))
+            if p == "/api/osm":
+                from planfilm.landscape import osm_file
+
+                return self.reply(200, osm_file.read(raw))
             if p == "/api/plot":
                 from planfilm.landscape import plot_file
 
@@ -1303,6 +1309,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ws.upload(raw, width, expected=expected))
             body = json.loads(raw)
             require(isinstance(body, dict), "Bir proje nesnesi bekleniyor.")
+            if p == "/api/osm/place":
+                from planfilm.landscape import osm_place
+
+                return self.reply(200, osm_place.place(body.get("map"), body.get("plot"),
+                                                      body.get("at", [0, 0]), body.get("turn", 0)))
             if p == "/api/ai/login":
                 if not studio_page:
                     raise AgentDisabled("Ajan girişini Studio’dan başlatın.")

@@ -17,7 +17,7 @@ stands before the walls comes from ``fronts.py``. A part that does not fit is le
 
 import math
 
-from . import facades, footprint, fronts, roofs
+from . import facades, footprint, fronts, heads, roofs
 
 REACH = 1.6  # m, the eaves beyond the wall
 RIM = 0.38  # thickness of the eaves slab
@@ -273,6 +273,35 @@ class House:
                             out.append((i, side, side.start, side.end))
         return out
 
+    def arch_cladding(self, i):
+        """Slab cuts and the deep frame of a window in the feature wall."""
+        out = {}
+        for storey, face, a, b in self.stone:
+            if storey != i:
+                continue
+            for lo, hi, sill, _, _, index in face.holes:
+                head = heads.at(self.roof, self.floors[i]["openings"][index])
+                if head and a <= lo and hi <= b:
+                    out[index] = self._arch_slabs(head, face, a, lo, hi, sill, i)
+        return out
+
+    def _arch_slabs(self, head, face, a, lo, hi, sill, i):
+        from . import facing
+
+        if not self.kit["slab"]:
+            return head.corners()
+        wide, tall = self.kit["slab"]
+        start = FOOT if not i else 0
+        levels = [start - sill + k * tall for k in range(2 + math.ceil((sill + head.height - start) / tall))]
+        if face.along == "x" and any(s is not face and k == i and abs(s.at - a) < 1e-3 for k, s, _, _ in self.stone):
+            a -= STONE
+        origin = a - (lo + hi) / 2
+        cuts = [p for c in head.corners() for p in facing.courses(c, levels, wide, origin, 0.002)]
+        # The outer frame's local x can run against the order in which the slabs were laid.
+        if (face.along == "x") == (face.out > 0):
+            cuts = [[(-x, z) for x, z in reversed(p)] for p in cuts]
+        return cuts
+
     def _clad(self, i):
         out = []
         last = i == len(self.floors) - 1
@@ -290,8 +319,10 @@ class House:
             if crest:
                 # Its ends stay 5 mm inside the parapet: two faces in one plane render black.
                 out.append(face.box(self.slabs, a + 0.005, b - 0.005, -0.3, 0.0, height + 0.01, high - 0.004))
-            for lo, hi, sill, head, kind, _ in face.holes:
+            for lo, hi, sill, head, kind, index in face.holes:
                 if kind == "window" and a <= lo and hi <= b:
+                    if heads.at(self.roof, self.floors[i]["openings"][index]):
+                        continue
                     # A deep dark box round the window sets it into the stone.
                     out += [face.box(self.dark, lo - 0.05, lo, -0.02, 0.14, sill - 0.05, head + 0.05),
                             face.box(self.dark, hi, hi + 0.05, -0.02, 0.14, sill - 0.05, head + 0.05),

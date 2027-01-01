@@ -100,15 +100,18 @@ FACADES = {
 }
 
 # part: {id: Turkish label}. What each one builds stands in ``planfilm/building/parts.py``.
+WALL_FINISHES = {
+    "plaster": "Düz sıva", "whitewash": "Kireç badana", "stone": "Kaba taş", "limestone": "Kesme taş",
+    "brick": "Tuğla", "timber": "Dikey ahşap", "boards": "Çıtalı boyalı ahşap", "concrete": "Brüt beton",
+}
 PARTS = {
     "roof": {"flat": "Düz çatı", "eaves": "Geniş saçaklı düz çatı", "hip": "Kırma çatı", "gable": "Beşik çatı"},
     "slope": {"low": "Az eğimli", "medium": "Orta eğimli", "steep": "Dik"},
     "overhang": {"short": "Kısa saçak", "deep": "Derin saçak"},
     "cover": {"clay": "Kiremit", "slate": "Arduvaz", "metal": "Kenetli metal"},
-    "wall": {
-        "plaster": "Düz sıva", "whitewash": "Kireç badana", "stone": "Kaba taş", "limestone": "Kesme taş",
-        "brick": "Tuğla", "timber": "Dikey ahşap", "boards": "Çıtalı boyalı ahşap", "concrete": "Brüt beton",
-    },
+    "wall": WALL_FINISHES,
+    "upper": {"same": "Alt katla aynı", **WALL_FINISHES},
+    "head": {"straight": "Düz", "arched": "Yarım kemer", "segment": "Basık kemer"},
     "feature": {
         "none": "Yok", "stone": "Kaba taş", "travertine": "Traverten", "slate": "Koyu taş", "timber": "Ahşap",
         "brick": "Tuğla", "concrete": "Brüt beton",
@@ -132,12 +135,14 @@ PARTS = {
 }
 PART_NAMES = {
     "roof": "Çatı", "slope": "Çatı eğimi", "overhang": "Saçak", "cover": "Çatı kaplaması", "wall": "Duvar",
+    "upper": "Üst kat duvarı", "head": "Pencere üstü",
     "feature": "Vurgu duvarı", "slats": "Çıta", "front": "Evin önü", "gable": "Ön alınlık", "trim": "Silme", "window": "Pencere kenarı",
     "panes": "Cam bölmesi", "glass": "Camlar", "shutters": "Kepenk", "door": "Kapı", "canopy": "Kapı üstü", "railing": "Korkuluk",
     "chimney": "Baca",
 }
 # Colours of parts, six hexadecimal digits without "#".
 COLOURS = {
+    "upper_colour": "Üst kat rengi",
     "wall_colour": "Duvar rengi", "roof_colour": "Çatı rengi", "frame_colour": "Doğrama rengi",
     "door_colour": "Kapı rengi", "shutter_colour": "Kepenk rengi", "feature_colour": "Vurgu rengi",
     "front_colour": "Sütun ve direk rengi",

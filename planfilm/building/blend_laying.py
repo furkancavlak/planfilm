@@ -420,7 +420,7 @@ def _wave(spot, walls, low, high):
             + 0.24 * (spot[2] - low) / max(high - low, 0.1))
 
 
-def stone_facing(model, walls, bottom, top, name, colour=""):
+def stone_facing(model, walls, bottom, top, name, colour="", arches=()):
     """Natural stone in uneven courses with lighter blocks at the corners."""
     pick = random.Random(61)
     pieces = [_piece(model, _own("fx_laid_stone", colour), *_block(300 + k), smooth=False) for k in range(9)]
@@ -439,4 +439,17 @@ def stone_facing(model, walls, bottom, top, name, colour=""):
                       9 + pick.randrange(4) if corner else pick.randrange(9),
                       _wave(spot, walls, bottom, top) + pick.uniform(0, 0.06),
                       (ox * 0.55, oy * 0.55, 0.22)))
+    if arches:
+        from . import facing, heads
+
+        for k, shape in facing.cut_stones(walls, bottom, top, arches):
+            wall = walls[k]
+            u, z = (sum(v) / len(shape) for v in zip(*shape))
+            local = [(x - u, h - z) for x, h in shape]
+            piece = heads.prism(local, -pick.uniform(0.024, 0.034), 0.002)
+            spot = (*wall.at(u), z)
+            ox, oy = wall.out
+            spots.append((spot, (0, 0, wall.angle), (1, 1, 1), len(pieces),
+                          _wave(spot, walls, bottom, top), (ox * 0.55, oy * 0.55, 0.22)))
+            pieces.append(_piece(model, _own("fx_laid_stone", colour), *piece, smooth=False))
     return scatter(model, name, pieces, spots)
