@@ -9,6 +9,8 @@ neighbour are made up; its place, size, storeys, roof and colour are what the pl
 
 import math
 
+from planfilm.building import roofs
+
 from . import horizon, plot
 
 HOUSES, ROADS, LINE = 80, 20, 60
@@ -24,6 +26,7 @@ ROADSIDE = 0.4  # bare ground beside asphalt without a pavement
 SHOULDER, VERGE = 1.2, 2.8  # level ground beside a road, and where the land has its own height again
 YARD, BANK = 1.0, 5.0  # level ground round a neighbour, and where the land has its own height again
 CLEAR = 1.5  # free air between a camera and a house
+SEAM = 0.002  # metres of rounding at a shared wall
 
 
 def _own(plan):
@@ -41,11 +44,19 @@ def _colour(value):
     return isinstance(value, str) and len(value) == 6 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 
+def _footprint(base):
+    sides = plot._sides(base)
+    return (all(math.dist(a, b) >= 0.3 for a, b in sides) and 9 <= abs(plot.area(base)) <= 3000
+            and not any(plot._cross(*a, *b) for i, a in enumerate(sides) for b in sides[i + 1:]))
+
+
 def check(plan):
     """Refuse houses and roads that cannot be built, or that lie on the plot itself."""
     own, ring = plan["site"]["around"], plot.corners(plan)
-    if not isinstance(own, dict) or not set(own) <= {"houses", "roads", "view"}:
-        raise ValueError("Çevre yalnız houses (komşu evler), roads (yollar) ve view (dağ ve deniz) içerebilir.")
+    if not isinstance(own, dict) or not set(own) <= {"houses", "roads", "view", "source"}:
+        raise ValueError("Çevre yalnız houses (komşu evler), roads (yollar), view (dağ ve deniz) ve source (kaynak) içerebilir.")
+    if "source" in own and own["source"] != "osm":
+        raise ValueError("Çevrenin harita kaynağı yalnız osm olabilir.")
     if not ring:
         raise ValueError("Komşu evler, yollar ve manzara için önce arsanın sınırı gerekir.")
     if "view" in own:
@@ -60,10 +71,7 @@ def check(plan):
         if not _points(house.get("corners"), 3, plot.CORNERS):
             raise ValueError(name + "3–40 köşesi olmalı. Her köşe metre olarak [x, y] yazılır.")
         base = [tuple(p) for p in house["corners"]]
-        sides = plot._sides(base)
-        if any(math.dist(a, b) < 0.3 for a, b in sides) or not 9 <= abs(plot.area(base)) <= 3000 or any(
-            plot._cross(*a, *b) for i, a in enumerate(sides) for b in sides[i + 1:]
-        ):
+        if not _footprint(base):
             raise ValueError(name + "tabanı bir ev tabanı değil. Köşeleri sırayla yaz (9–3.000 m²).")
         storeys = house.get("storeys", 2)
         if type(storeys) is not int or not 1 <= storeys <= 12:
@@ -72,7 +80,7 @@ def check(plan):
             raise ValueError(name + "çatısı hip (kırma), gable (beşik) ya da flat (düz) olabilir.")
         if not _colour(house.get("wall", WALLS[0])):
             raise ValueError(name + "duvar rengi altı haneli olmalı, örneğin efece4.")
-        if _touch(ring, base):
+        if _on_plot(ring, base):
             raise ValueError(name + "tabanı arsanın içine giriyor.")
         if min(-plot.room(ring, *p) for p in base) > FAR:
             raise ValueError(name + f"arsaya uzaklığı {FAR:.0f} metreden fazla.")
@@ -93,11 +101,21 @@ def check(plan):
             raise ValueError(name + "kenarı arsanın içine giriyor.")
 
 
-def _touch(ring, base):
+def _on_plot(ring, base):
     inner = [plot.room(ring, *p) for p in base]
     return max(inner) > 0.05 or any(plot.room(base, *p) > 0.05 for p in ring) or any(
         plot._cross(*a, *b) for a in plot._sides(ring) for b in plot._sides(base)
     )
+
+
+def _touch(ring, base):
+    """Two buildings may share a wall. Test their interiors after allowing for rounding."""
+    try:
+        a, b = plot.inset(ring, SEAM / 2), plot.inset(base, SEAM / 2)
+    except ZeroDivisionError:  # a wall doubles back on itself
+        return True
+    return (any(plot._within(a, *p) for p in b) or any(plot._within(b, *p) for p in a)
+            or any(plot._cross(*p, *q) for p in plot._sides(a) for q in plot._sides(b)))
 
 
 def _dense(line, step=1.0):
@@ -116,6 +134,23 @@ def _off(x, y, line):
 # ---------------------------------------------------------------- what stands there
 
 
+def _shared(house, other):
+    """Mark just the lengths covered by an opposing wall, in metres along each side."""
+    ring, next_ring = house["corners"], other["corners"]
+    same = (plot.area(ring) > 0) == (plot.area(next_ring) > 0)
+    for i, (a, b) in enumerate(plot._sides(ring)):
+        length = math.dist(a, b)
+        dx, dy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        for c, d in plot._sides(next_ring):
+            u, v = ((x - a[0]) * dx + (y - a[1]) * dy for x, y in (c, d))
+            if (u > v) != same:
+                continue
+            lo, hi = max(0, min(u, v)), min(length, max(u, v))
+            if hi - lo > SEAM and all(plot._to_side(a[0] + dx * t, a[1] + dy * t, c, d) <= SEAM
+                                      for t in (lo, hi)):
+                house.setdefault("shared", {}).setdefault(i, []).append((lo, hi))
+
+
 def houses(plan):
     """The neighbours of a valid plan with every value filled in."""
     out = []
@@ -128,6 +163,15 @@ def houses(plan):
             "roof": house.get("roof", "hip"),
             "wall": house.get("wall", WALLS[number * 5 % len(WALLS)]).lower(),
         })
+    boxes = []
+    for house in out:
+        xs, ys = zip(*house["corners"])
+        left, back, right, front = min(xs), min(ys), max(xs), max(ys)
+        for other, (x, y, u, v) in zip(out, boxes):
+            if x <= right + SEAM and u >= left - SEAM and y <= front + SEAM and v >= back - SEAM:
+                _shared(house, other)
+                _shared(other, house)
+        boxes.append((left, back, right, front))
     return out
 
 
@@ -192,7 +236,8 @@ def _rounded(road, line, limits, obstacles):
         # Moving a junction already spends some of this road's allowance.
         shift = max(math.dist(line[k], road["line"][k]) for k in (i - 1, i + 1))
         out.extend(_bend(line, i, limits[i] - shift, edge, obstacles))
-    return _dense([*out, line[-1]])
+    # Snapping a branch to its junction can introduce a new reversal.
+    return _dense(_unwind([*out, line[-1]]))
 
 
 def _foot(x, y, a, b):
@@ -222,16 +267,37 @@ def _joins(lanes):
                         break
 
 
+def _unwind(line):
+    """Remove a retraced stretch before fitting bends or averaging opposite normals."""
+    out, first = [], None
+    for i, p in enumerate(line):
+        while len(out) >= 2:
+            a, b = out[-2:]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            u, v = p[0] - b[0], p[1] - b[1]
+            dot = dx * u + dy * v
+            if dot >= 0 or abs(dx * v - dy * u) > -dot * 1e-12:
+                break
+            if first is None:
+                first = i
+            out.pop()
+        if not out or p != out[-1]:
+            out.append(p)
+    # An out-and-back alone still covers its outward leg.
+    return out if len(out) > 1 else line[:first]
+
+
 def roads(plan):
     """Build the centre lines once per caller, leaving the drawing untouched."""
     drawn = [
-        {"line": list(map(tuple, r["line"])), "width": float(r.get("width", WIDTH)), "pavement": float(r.get("pavement", 0))}
+        {"line": _unwind(list(map(tuple, r["line"]))), "width": float(r.get("width", WIDTH)),
+         "pavement": float(r.get("pavement", 0))}
         for r in _own(plan).get("roads", [])
     ]
     if not drawn:
         return []
     obstacles = []
-    for ring in [plot.corners(plan), *(h["corners"] for h in houses(plan))]:
+    for ring in [plot.corners(plan), *(h["corners"] for h in _own(plan).get("houses", []))]:
         if ring:
             xs, ys = zip(*ring)
             obstacles.append((ring, (min(xs), min(ys), max(xs), max(ys))))
@@ -281,7 +347,7 @@ def roads(plan):
 
 def edges(road, off):
     """Use the same cross sections for all strips, even at a tight corner."""
-    line, reach = road["line"], _edge(road)
+    line, reach = _unwind(road["line"]), _edge(road)
     normals = []
     for a, b in zip(line, line[1:]):
         length = math.dist(a, b)
@@ -325,6 +391,21 @@ def tall(house):
     return house["storeys"] * STOREY + PLINTH
 
 
+def roof(house):
+    """The roof builders have one overhang for all sides. Stop at the walls in a terrace."""
+    ring, kind, high = house["corners"], house["roof"], tall(house)
+    attached = house.get("shared")
+    if kind == "gable":
+        made = roofs.gable(ring, overhang=0 if attached else 0.5, pitch=26, base_height=high)
+        if made.ok:
+            return made
+    if kind != "flat":
+        made = roofs.hip(ring, overhang=0 if attached else 0.55, pitch=24, base_height=high)
+        if made.ok:
+            return made
+    return roofs.flat(ring, base_height=high, parapet_height=0.6, coping_overhang=0 if attached else 0.03)
+
+
 def top(house):
     """A height the roof never passes."""
     xs, ys = zip(*house["corners"])
@@ -337,21 +418,49 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
+def _ease_end(line, high, end, target):
+    """Spread a change of height over up to twelve metres, leaving the other end fixed."""
+    delta = target - high[end]
+    reach = min(12.0, sum(math.dist(a, b) for a, b in zip(line, line[1:])))
+    distance = 0.0
+    step = 1 if end == 0 else -1
+    high[end] = target
+    for n in range(1, len(line) - 1):
+        at = end + n * step
+        distance += math.dist(line[at - step], line[at])
+        if distance >= reach:
+            break
+        high[at] += delta * _ease(1 - distance / reach)
+
+
+def _common_ends(lanes):
+    ends = {}
+    for i, road in enumerate(lanes):
+        for end in (0, -1):
+            ends.setdefault(road["line"][end], []).append((i, end))
+    return [group for group in ends.values() if len(group) > 1]
+
+
 def _join_heights(lanes):
-    """End smoothing is one-sided on a slope. Ease it back to the passing road."""
+    """End smoothing is one-sided on a slope. Meet halfway, or follow the passing road."""
+    for group in _common_ends(lanes):
+        target = math.fsum(lanes[i]["high"][end] for i, end in group) / len(group)
+        for i, end in group:
+            _ease_end(lanes[i]["line"], lanes[i]["high"], end, target)
     for i, end, j, k in _joins(lanes):
         line, high = lanes[i]["line"], lanes[i]["high"]
         other, levels = lanes[j]["line"], lanes[j]["high"]
         _, _, t = _foot(*line[end], other[k], other[k + 1])
-        delta = levels[k] + t * (levels[k + 1] - levels[k]) - high[end]
-        reach = min(12.0, sum(math.dist(a, b) for a, b in zip(line, line[1:])))
-        distance = 0.0
-        for n in range(len(line) - 1):
-            at = n if end == 0 else -1 - n
-            high[at] += delta * _ease(1 - distance / reach)
-            distance += math.dist(line[at], line[at + (1 if end == 0 else -1)])
-            if distance >= reach:
-                break
+        _ease_end(line, high, end, levels[k] + t * (levels[k + 1] - levels[k]))
+
+
+def road_lifts(lanes):
+    """Separate crossing surfaces by a few millimetres, fading that gap at shared ends."""
+    lifts = [[0.004 * i] * len(r["line"]) for i, r in enumerate(lanes)]
+    for group in _common_ends(lanes):
+        for i, end in group:
+            _ease_end(lanes[i]["line"], lifts[i], end, 0.0)
+    return lifts
 
 
 class Ground:
@@ -510,7 +619,7 @@ def front(house, lanes):
         return (long < 2.4, near - 0.25 * long)
 
     sides = plot._sides(house["corners"])
-    return min(range(len(sides)), key=lambda i: far(sides[i]))
+    return min(range(len(sides)), key=lambda i: (i in house.get("shared", {}), far(sides[i])))
 
 
 def openings(house, lanes):
@@ -538,4 +647,5 @@ def openings(house, lanes):
                     continue  # a blank stretch of wall
                 else:
                     out.append((side, m - 0.7, m + 0.7, z + 0.9, z + 2.2, "window"))
-    return out
+    shared = house.get("shared", {})
+    return [h for h in out if not any(lo < h[2] and hi > h[1] for lo, hi in shared.get(h[0], ()))]

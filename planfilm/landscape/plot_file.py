@@ -127,7 +127,7 @@ def _tidy(ring):
     return [(round(px - x, 3), round(py - y, 3)) for px, py in out], (x, y)
 
 
-def _corners_only(ring, slack):
+def _corners_only(ring, slack, limit=None):
     """Without the points that lie on a side (Douglas-Peucker from two far corners)."""
     first = max(range(len(ring)), key=lambda i: math.dist(ring[0], ring[i]))
     ring = ring[first:] + ring[:first]
@@ -141,17 +141,19 @@ def _corners_only(ring, slack):
         off, i = max((plot._to_side(*ring[i], ring[lo], ring[hi]), i) for i in range(lo + 1, hi))
         if off >= slack:
             keep.add(i)
+            if limit and len(keep) > limit:
+                return ring[:-1]
             stack += [(lo, i), (i, hi)]
     return [ring[i] for i in sorted(keep)]
 
 
-def _no_bevels(ring):
+def _no_bevels(ring, shortest=plot.SIDE):
     """Sides too short for a plot become the corner they cut off."""
     ring = list(ring)
     while len(ring) > 3:
         i = min(range(len(ring)), key=lambda i: math.dist(ring[i - 1], ring[i]))
         a, b = ring[i - 1], ring[i]
-        if math.dist(a, b) >= plot.SIDE + 0.002:
+        if math.dist(a, b) >= shortest + 0.002:
             break
         p, q = ring[i - 2], ring[(i + 1) % len(ring)]
         corner = middle = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
@@ -179,12 +181,15 @@ def _metres(points, mercator=False):
     wide = max(max(xs) - min(xs), max(ys) - min(ys))
     kx = ky = 1.0
     if wide < DEGREES and max(map(abs, xs)) <= 180 and max(map(abs, ys)) < 89:
-        # Radii of the WGS 84 ellipsoid at this latitude; exact to millimetres over a plot.
-        s, e2 = math.sin(math.radians(north)), 0.00669437999014
-        n = 6378137.0 / math.sqrt(1 - e2 * s * s)
-        kx = math.radians(n * math.cos(math.radians(north)))
-        ky = math.radians(n * (1 - e2) / (1 - e2 * s * s))
+        kx, ky = degree_scale(north)
     return [((x - east) * kx, (north - y) * ky) for x, y in points]
+
+
+def degree_scale(north):
+    """Metres per degree on the WGS 84 ellipsoid at this latitude."""
+    s, e2 = math.sin(math.radians(north)), 0.00669437999014
+    n = 6378137.0 / math.sqrt(1 - e2 * s * s)
+    return math.radians(n * math.cos(math.radians(north))), math.radians(n * (1 - e2) / (1 - e2 * s * s))
 
 
 def _starts_dxf(text):

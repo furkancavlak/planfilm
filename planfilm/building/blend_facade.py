@@ -195,7 +195,7 @@ def portal(model, level, entrance, top):
     height = level["height"]
     b = model.box
     exterior = _facade(model)
-    style = exterior.portal_style(model) if exterior else dict(pier="black", cap="black", frame="black")
+    style = exterior.portal_style(model, level) if exterior else dict(pier="black", cap="black", frame="black")
     for room in level["rooms"]:
         u, v, w, d = room["rect"]
         if room["kind"] != "terrace" or abs(v - y) > 0.15 or not u < x < u + w:
@@ -219,7 +219,7 @@ def portal(model, level, entrance, top):
                 )
             b(edge - side * 0.23, -v - d / 2, height - 0.245, 0.018, d - 0.36, 0.016, "light")
         if top:
-            fascia = exterior.wall_material(model) if exterior else "wall"
+            fascia = exterior.wall_material(model, level) if exterior else "wall"
             b(mid, -v - d + 0.04, height + 0.005, w + 0.39, 0.47, 0.20, fascia)
             b(mid, -v - d + 0.04, height + 0.205, w + 0.42, 0.49, 0.035, style["cap"])
             railed = exterior and exterior.balustrade(

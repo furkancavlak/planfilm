@@ -146,28 +146,20 @@ def _house(model, house, lanes, away):
             shape.box(-0.02, long + 0.02, 0, 0.02, foot, around.PLINTH - 0.02, plinth, matrix)
     place, made = Matrix.Translation((0, 0, base)), []
     made.append(shape.build(f"Neighbour {house['number'] + 1}", model.group, place))
-    made += _roof(model, house, high, place, away < TILED)
+    made += _roof(model, house, place, away < TILED)
     return made
 
 
-def _roof(model, house, high, place, tiled):
-    name, ring = f"Neighbour {house['number'] + 1}", house["corners"]
-    kind = house["roof"]
-    roof = None
-    if kind == "gable":
-        roof = roofs.gable(ring, overhang=0.5, pitch=26, base_height=high)
-    if kind == "hip" or roof is not None and not roof.ok:
-        roof = roofs.hip(ring, overhang=0.55, pitch=24, base_height=high)
-    level = roof is None or not roof.ok
-    if level:
-        roof = roofs.flat(ring, base_height=high, parapet_height=0.6)
+def _roof(model, house, place, tiled):
+    name = f"Neighbour {house['number'] + 1}"
+    roof = around.roof(house)
     if not roof.ok:
         print("PlanFilm: no roof for", name, "-", roof.reason, flush=True)
         return []
     roof, made = roofs.to_blender(roof), []
     plaster = _plaster(model, house["wall"]).name
     _plain(model, "Neighbour | deck", "b9b3a6", 0.9)
-    if tiled and not level:
+    if tiled and roof.kind != "flat":
         made += blend_laying.tiled_roof(model, roof, name)
     parts = (
         ("slope", "fx_underlay" if made else "fx_clay_tile", True), ("soffit", "fx_timber_soffit", False),
@@ -200,16 +192,17 @@ def _roads(model, ground, level_z):
     earth = _plain(model, "Neighbour | roadside", "8c7f69", 0.97)
     made = []
 
-    def strip(shape, road, near, far, up, mat, deep, use=None):
+    def strip(shape, road, near, far, up, mat, deep, use=None, lift=None):
         a, b = around.edges(road, near), around.edges(road, far)
         for i in range(len(a) - 1):
             if use and not use[i]:
                 continue
-            low, high = (level_z + road["high"][k] + up for k in (i, i + 1))
+            low, high = (level_z + road["high"][k] + (up + lift[k] if lift else up) for k in (i, i + 1))
             top = [(a[i], low), (b[i], low), (b[i + 1], high), (a[i + 1], high)]
             points = [(x, -y, z - d) for d in (0, deep) for (x, y), z in top]
             shape.add(points, [(0, 1, 2, 3), (0, 4, 5, 1), (2, 6, 7, 3), (1, 5, 6, 2), (3, 7, 4, 0)], mat, smooth=False)
 
+    lifts = around.road_lifts(ground.roads)
     for number, road in enumerate(ground.roads):
         half, others = road["width"] / 2, [r for r in ground.roads if r is not road]
 
@@ -218,10 +211,9 @@ def _roads(model, ground, level_z):
             return all(around._off(x, y, r["line"]) > r["width"] / 2 + 0.1 for r in others)
 
         shape = Shape()
-        # Where two roads cross one lies a few millimetres higher, so neither flickers.
-        strip(shape, road, -half, half, 0.03 + 0.004 * number, asphalt, 0.4)
+        strip(shape, road, -half, half, 0.03, asphalt, 0.4, lift=lifts[number])
         if not road["pavement"]:  # bare ground beside the asphalt
-            strip(shape, road, -half - around.ROADSIDE, half + around.ROADSIDE, 0.008 + 0.004 * number, earth, 0.4)
+            strip(shape, road, -half - around.ROADSIDE, half + around.ROADSIDE, 0.008, earth, 0.4, lift=lifts[number])
         else:
             for side in (-1, 1):
                 middle = around.edges(road, side * (half + road["pavement"] / 2))
