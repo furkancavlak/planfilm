@@ -17,7 +17,7 @@ def _direction(angle, rise=0):
     return Vector((math.cos(angle), math.sin(angle), rise))
 
 
-def _surface(model, name, low, high, leaves=False):
+def _surface(model, name, low, high, leaves=False, fissures=False):
     mat = bpy.data.materials.new(name)
     model.materials[name] = mat
     mat.use_nodes = True
@@ -60,11 +60,33 @@ def _surface(model, name, low, high, leaves=False):
         bump = nodes.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value = 0.45
         bump.inputs["Distance"].default_value = 0.024
-        links.new(tone, bump.inputs["Height"])
+        if fissures:
+            # Long, dark cracks in the grey ridges of the trunk.
+            grain.inputs[1].default_value = (38.0, 38.0, 4.5)
+            ramp.color_ramp.elements[0].position = 0.39
+            ramp.color_ramp.elements[1].position = 0.54
+            bump.inputs["Strength"].default_value = 0.75
+        links.new(ramp.outputs[0] if fissures else tone, bump.inputs["Height"])
         links.new(bump.outputs[0], shader.inputs["Normal"])
     links.new(coords, noise.inputs["Vector"])
     links.new(tone, ramp.inputs["Fac"])
     links.new(ramp.outputs[0], shader.inputs["Base Color"])
+
+
+def accent(model, item):
+    shape = item["tree"]
+    bark, leaf = "garden " + shape + " bark", "garden " + shape + " leaf"
+    if bark not in model.materials:
+        if shape == "olive":
+            _surface(model, bark, *tones("#857e73", 0.24, 1.4), fissures=True)
+            mat = blend_crown.leaf_material(leaf, *tones("#758361", 0.62, 1.38),
+                                           through=0.19, underside=tones("#b5b9aa", 1, 1)[0])
+        else:
+            _surface(model, bark, (0.029, 0.02, 0.014), (0.19, 0.149, 0.107))
+            color = {"cypress": "#25472e", "spruce": "#355542", "broadleaf": "#658340"}[shape]
+            mat = blend_crown.leaf_material(leaf, *needles(color), through=0.12)
+        model.materials[leaf] = mat
+    return blend_crown.accent(model, shape, item["seed"], item["tall"], model.materials[bark], model.materials[leaf])
 
 
 def _point(path, t):

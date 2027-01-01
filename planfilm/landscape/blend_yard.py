@@ -14,7 +14,7 @@ from planfilm.materials.blend import blend_cladding
 from planfilm.shared import rects
 from planfilm.shared.blend import Shape
 
-from . import blend_planting, blend_scatter, yard as ground
+from . import blend_planting, blend_scatter, blend_woodland, yard as ground
 from .blend_planting import face
 
 Nodes, facade_coords, rgb = blend_cladding.Nodes, blend_cladding.facade_coords, blend_cladding.rgb
@@ -188,6 +188,7 @@ class Builder:
         self.model, self.yard, self.mats = model, yard, model.materials
         self.lit = any(lamps(model))
         self.made = []
+        self.hidden = getattr(model.front_tree, "hidden", ())
         self.top, self.water = yard.get("top", ground.PAVED), yard.get("water", ground.WATER)
 
     def note(self, obj, when, how="drop", fall=0.6):
@@ -217,10 +218,13 @@ class Builder:
             lamp = self.lamp(x, y, z, 45, 0.7, 0.06, (0.62, 0.9, 1.0))
             if lamp:
                 self.beam(lamp, turn, 0, 150)
-        for x, y, z, _ in spots.get("trees", ()):
+        roots = self.yard["palms"] or list(ground.accents(self.yard))
+        for index, (x, y, z, _) in enumerate(spots.get("trees", ())):
+            if index in self.hidden:
+                continue
             lamp = self.lamp(x, y, z, 120, 0.7, 0.03, (1.0, 0.72, 0.42))
             if lamp:
-                near = min(self.yard["palms"], key=lambda p: math.dist(p[:2], (x, y)))
+                near = min(roots, key=lambda p: math.dist(p[:2], (x, y)))
                 self.beam(lamp, math.degrees(math.atan2(near[0] - x, near[1] - y)), 72, 80)
 
     @staticmethod
@@ -419,6 +423,7 @@ class Builder:
 
     def pieces(self):
         rng, lift = random.Random(5), {}
+        tree = 0
         seats = [i for i in self.yard["items"] if i.get("seat")]
         for index, item in enumerate(self.yard["items"]):
             x, y = item["rect"][0] + item["rect"][2] / 2, item["rect"][1] + item["rect"][3] / 2
@@ -439,6 +444,13 @@ class Builder:
                 self.put(shape, "Garden jar", when, _at(x, y, ground.PAVED))
             elif kind == "garden_palm":
                 self.note(blend_planting.palm(self.model, self.model.group, x, y, ground.GROUND - 0.03, item["tall"], 11 + index), 0.3 + rng.uniform(0, 0.1), "grow")
+            elif "tree" in item:
+                when = 0.3 + rng.uniform(0, 0.1)
+                if tree not in self.hidden:
+                    for part in blend_woodland.accent(self.model, item):
+                        part.location = (x, -y, ground.GROUND - 0.03)
+                        self.note(part, when, "grow")
+                tree += 1
             elif not item.get("model"):
                 self.extra(item, x, y, when, index)
             else:
@@ -521,7 +533,8 @@ class Builder:
         self.lemons[1].extend(fruit)
 
     def beds(self):
-        rng, places, soil = random.Random(77), [], Shape()
+        rng, places, soil = random.Random(77), {}, Shape()
+        flowers = self.yard.get("flowers", ("lavender",))
         for number, (x, y, w, d) in enumerate(self.yard["beds"]):
             a, b, c, e = ground.soil((x, y, w, d))
             soil.box(a, a + c, -b - e, -b, ground.GROUND - 0.02, ground.GROUND + 0.02, self.mats["garden soil"])
@@ -531,10 +544,13 @@ class Builder:
                     u, v = (i + 0.5 + 0.25 * (j % 2)) / (along + 0.25), (j + 0.5) / rows
                     px, py = (x + u * w, y + v * d) if w > d else (x + v * w, y + u * d)
                     size = rng.uniform(0.95, 1.35)
-                    places.append(((px + rng.gauss(0, 0.04), -py + rng.gauss(0, 0.04), ground.GROUND), (rng.gauss(0, 0.05), rng.gauss(0, 0.05), rng.uniform(0, 6.28)), (size,) * 3, 0.3 + 0.25 * u + rng.uniform(0, 0.05), rng.randrange(4)))
+                    group = places.setdefault(flowers[(number + i // 3) % len(flowers)], [])
+                    group.append(((px + rng.gauss(0, 0.04), -py + rng.gauss(0, 0.04), ground.GROUND), (rng.gauss(0, 0.05), rng.gauss(0, 0.05), rng.uniform(0, 6.28)), (size,) * 3, 0.3 + 0.25 * u + rng.uniform(0, 0.05), rng.randrange(4)))
         if places:
             self.put(soil, "Garden beds", 0.1, how="show")
-            self.note(blend_scatter.scatter(self.model.group, "Lavender", blend_planting.lavender(self.model), places), 0.0, "scatter")
+            for flower, group in places.items():
+                made = blend_planting.bedding(self.model, flower)
+                self.note(blend_scatter.scatter(self.model.group, flower.title(), made, group), 0.0, "scatter")
 
     def boxes(self):
         if not self.yard["boxes"]:
