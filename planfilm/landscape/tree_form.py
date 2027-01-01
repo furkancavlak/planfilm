@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .environments import CROWNS
+
 STEP = 0.17
 REACH, TAKEN = 2.6, 0.36  # a point pulls branches from this far and is used up this near
 THIN = 1.9  # wood up to this many twig radii carries leaves
@@ -19,7 +21,7 @@ SPREAD = 1.92  # exponent by which the wood of two branches adds up in the one b
 
 @dataclass(frozen=True)
 class Habit:
-    """Proportions of a tree ten metres high."""
+    """Dimensions in metres, normally for a ten-metre tree."""
 
     fork: float = 2.6  # clear trunk
     radius: float = 3.9  # of the crown
@@ -29,6 +31,11 @@ class Habit:
     leaf: float = 0.095
     droop: float = 0.18
     grain: float = 1.0  # coarser wood and sprays, for a bush that is drawn small
+    leaders: int = 0  # an old olive grows from a low scaffold of permanent limbs
+
+
+OLIVE = Habit(fork=1.16, radius=2.85, lobes=24, lobe=0.85, points=2600,
+              leaf=0.06, droop=0.09, grain=0.68, leaders=4)
 
 
 @dataclass
@@ -37,6 +44,7 @@ class Tree:
     parent: np.ndarray
     radius: np.ndarray
     lobes: np.ndarray
+    sprays: np.ndarray | None = None
 
 
 def _unit(v):
@@ -63,7 +71,37 @@ def _lobes(habit, height, rng):
     return np.array(out)
 
 
-def grow(seed, habit=Habit(), height=10.0):
+def _squared(a, b):
+    # Keep the same xyz sum without building a 3-vector for every pair.
+    x, y, z = a.T
+    u, v, w = b.T
+    return (x[:, None] - u) ** 2 + (y[:, None] - v) ** 2 + (z[:, None] - w) ** 2
+
+
+def _scaffold(nodes, parent, habit, rng):
+    """A winding bole and crooked elbows. Only their tips compete for light."""
+    angle = rng.uniform(0, math.tau)
+    u = np.linspace(0, 1, 10)
+    nodes[:10] = np.stack((0.09 * u * np.cos(angle + 5 * u),
+                           0.12 * u * np.sin(angle + 5 * u), habit.fork * u), 1)
+    parent[:10] = np.arange(-1, 9)
+    tips = []
+    n = 10
+    for i in range(habit.leaders):
+        a = angle + i * math.tau / habit.leaders + rng.uniform(-0.25, 0.25)
+        turn = a + np.array([0, 0.45, 0.22, -0.08, 0.06]) * rng.choice([-1, 1])
+        reach = np.array([0.16, 0.35, 0.62, 0.8, 1.04]) * rng.uniform(0.85, 1.15)
+        rise = np.array([0.17, 0.46, 0.54, 0.78, 0.96]) * rng.uniform(0.85, 1.3)
+        nodes[n:n + 5] = nodes[9] + np.stack((reach * np.cos(turn), reach * np.sin(turn), rise), 1)
+        parent[n:n + 5] = [9, *range(n, n + 4)]
+        tips.append(n + 4)
+        n += 5
+    return n, np.array(tips)
+
+
+def grow(seed, habit=Habit(), height=None):
+    if height is None:
+        height = 4.8 if habit.leaders else 10.0
     rng = np.random.default_rng(seed)
     step, taken, reach = STEP * habit.grain, TAKEN * habit.grain, REACH * max(1.0, habit.grain / 2)
     lobes = _lobes(habit, height, rng)
@@ -74,22 +112,30 @@ def grow(seed, habit=Habit(), height=10.0):
     )[:, None] * (1, 1, 0.8)
     pull = pull[(pull[:, 2] > habit.fork * 0.8) & (pull[:, 2] < height)]
 
-    # The trunk leans a little and wanders; it ends inside the crown.
-    lean, turn = rng.uniform(0.03, 0.12), rng.uniform(0, math.tau)
-    count = int((habit.fork + (height - habit.fork) * 0.1) / step)
-    t = np.arange(count + 1) * step
-    bend = 0.16 * np.sin(t * 1.1 + turn)
     nodes = np.empty((40000, 3))
-    nodes[: count + 1] = np.stack(
-        [np.cos(turn) * (lean * t + bend), np.sin(turn) * (lean * t) - 0.6 * bend + 0.6 * bend[0], t], 1
-    )
-    nodes[: count + 1, 0] -= nodes[0, 0]
     parent = np.empty(len(nodes), np.int64)
-    parent[: count + 1] = np.arange(-1, count)
-    n = count + 1
-    start = int(habit.fork / step)
-    gaps = np.linalg.norm(pull[:, None] - nodes[None, start:n], axis=2)
-    near, best = gaps.min(1), gaps.argmin(1) + start
+    if habit.leaders:
+        n, tips = _scaffold(nodes, parent, habit, rng)
+        start = n
+        pull = pull[(np.hypot(*pull[:, :2].T) < habit.radius - 0.38)
+                    & (pull[:, 2] > habit.fork + 0.72) & (pull[:, 2] < height - 0.34)]
+        gaps = np.sqrt(_squared(pull, nodes[tips]))
+        near, best = gaps.min(1), tips[gaps.argmin(1)]
+    else:
+        # The trunk leans a little and wanders; it ends inside the crown.
+        lean, turn = rng.uniform(0.03, 0.12), rng.uniform(0, math.tau)
+        count = int((habit.fork + (height - habit.fork) * 0.1) / step)
+        t = np.arange(count + 1) * step
+        bend = 0.16 * np.sin(t * 1.1 + turn)
+        n = count + 1
+        nodes[:n] = np.stack(
+            [np.cos(turn) * (lean * t + bend), np.sin(turn) * (lean * t) - 0.6 * bend + 0.6 * bend[0], t], 1
+        )
+        nodes[:n, 0] -= nodes[0, 0]
+        parent[:n] = np.arange(-1, count)
+        start = int(habit.fork / step)
+        gaps = np.sqrt(_squared(pull, nodes[start:n]))
+        near, best = gaps.min(1), gaps.argmin(1) + start
     for turn in range(150):
         # The first shoots cross the empty space between the trunk and the crown.
         live = near < (reach if turn > 14 else 9.0)
@@ -102,14 +148,18 @@ def grow(seed, habit=Habit(), height=10.0):
         way = _unit(_unit(ways[tips]) + 0.35 * forward + rng.normal(0, 0.16, (len(tips), 3)))
         fresh = nodes[tips] + way * step
         # A new piece of wood needs room of its own.
-        room = np.array([np.min(np.sum((nodes[:n] - f) ** 2, 1)) for f in fresh]) > (0.62 * step) ** 2
+        # Limit the temporary distance tables even on a very dense crown.
+        room = np.empty(len(fresh), bool)
+        for i in range(0, len(fresh), 32):
+            room[i:i + 32] = _squared(fresh[i:i + 32], nodes[:n]).min(1) > (0.62 * step) ** 2
         fresh, tips = fresh[room], tips[room]
         if not len(fresh) or n + len(fresh) > len(nodes):
             break
         nodes[n : n + len(fresh)], parent[n : n + len(fresh)] = fresh, tips
-        gaps = np.linalg.norm(pull[:, None] - fresh[None], axis=2)
-        closer = gaps.min(1) < near
-        best[closer], near[closer] = gaps.argmin(1)[closer] + n, gaps.min(1)[closer]
+        gaps = np.sqrt(_squared(pull, fresh))
+        distance = gaps.min(1)
+        closer = distance < near
+        best[closer], near[closer] = gaps.argmin(1)[closer] + n, distance[closer]
         n += len(fresh)
         keep = near > taken
         pull, near, best = pull[keep], near[keep], best[keep]
@@ -125,6 +175,8 @@ def grow(seed, habit=Habit(), height=10.0):
     radius = load ** (1 / SPREAD)
     for _ in range(3):  # straighten the zigzag of the growth, limbs more than twigs
         inner = parent > 0
+        if habit.leaders:
+            inner[:start] = False
         middle = np.zeros_like(nodes)
         kids = np.zeros(n)
         np.add.at(middle, parent[1:], nodes[1:] * load[1:, None])
@@ -135,23 +187,46 @@ def grow(seed, habit=Habit(), height=10.0):
     # Outer branches hang under their leaves.
     out = np.hypot(nodes[:, 0], nodes[:, 1]) / habit.radius
     nodes[:, 2] -= habit.droop * out**2 * (radius < 0.05 * habit.grain)
+    if habit.leaders:
+        radius[:10] = [0.22, 0.193, 0.17, 0.156, 0.15, 0.147, 0.15, 0.152, 0.16, 0.175]
+        radius[10:start] = np.maximum(radius[10:start], np.tile([0.112, 0.097, 0.082, 0.069, 0.056], habit.leaders))
+        # Leave room for the tips and their blades within the measured crown.
+        nodes[:, :2] *= min(1, (habit.radius - 0.39) / np.hypot(*nodes[:, :2].T).max())
+        nodes[start:, 2] = np.clip(nodes[start:, 2], habit.fork + 0.5, height - 0.39)
+        thin = np.flatnonzero(radius <= THIN * TWIG * habit.grain)
+        root = np.repeat(thin, 7)
+        along = nodes[root] - nodes[parent[root]]
+        foot = nodes[parent[root]] + along * rng.random((len(root), 1))
+        way = _unit(_unit(along) + rng.normal(0, 0.72, foot.shape))
+        tip = foot + way * rng.uniform(0.18, 0.31, (len(root), 1))
+        return Tree(nodes, parent, radius, lobes, np.stack((foot, tip), 1))
     flare = np.clip(1 - nodes[:, 2] / 0.7, 0, 1) * (np.arange(n) <= count)
     return Tree(nodes, parent, radius * (1 + 0.6 * flare**2), lobes)
 
 
-def _tube(line, radii, sides, points, faces):
+def _tube(line, radii, sides, points, faces, twisted=False):
     """Add a bent tube to ``points`` and ``faces``."""
     ways = _unit(np.gradient(line, axis=0))
     side = _unit(np.cross(ways[0], (0.31, 0.93, 0.17)))
     ring = np.arange(sides) * math.tau / sides
     base = len(points)
-    for k, (at, way) in enumerate(zip(line, ways)):
+    # Only the orientation depends on the previous ring.
+    across = np.empty_like(ways)
+    for k, way in enumerate(ways):
         side = _unit(side - way * side.dot(way))
-        other = np.cross(way, side)
-        points.extend(at + radii[k] * (np.cos(a) * side + np.sin(a) * other) for a in ring)
+        across[k] = side
         if k:
             low, high = base + (k - 1) * sides, base + k * sides
             faces.extend((low + j, low + (j + 1) % sides, high + (j + 1) % sides, high + j) for j in range(sides))
+    other = np.cross(ways, across)
+    if twisted:
+        ring = ring + 0.075 * np.arange(len(line))[:, None]
+    offsets = np.cos(ring)[..., None] * across[:, None] + np.sin(ring)[..., None] * other[:, None]
+    if twisted:
+        # Raised ribs spiral round the old wood, fading into the branches.
+        ribs = np.sin(5 * ring - 0.55 * line[:, 2, None]) + 0.5 * np.sin(9 * ring)
+        offsets *= 1 + 0.09 * ribs[..., None] * np.minimum(1, radii[:, None, None] / 0.1)
+    points.extend((line[:, None] + np.asarray(radii)[:, None, None] * offsets).reshape(-1, 3))
 
 
 def wood(tree):
@@ -179,8 +254,44 @@ def wood(tree):
         r[-1] *= 0.4
         thick = r.max()
         sides = 14 if thick > 0.12 else 8 if thick > 0.04 else 5 if thick > 0.015 else 3
-        _tube(nodes[path], r, sides, points, faces)
+        twisted = tree.sprays is not None and thick > 0.08
+        _tube(nodes[path], r, 24 if twisted else sides, points, faces, twisted)
+    if tree.sprays is not None:
+        # Three-sided fine twigs, sharing a stem with each opposite pair.
+        along = _unit(tree.sprays[:, 1] - tree.sprays[:, 0])
+        side = _unit(np.cross(along, (0, 0, 1)))
+        other = np.cross(along, side)
+        ring = np.stack((side, -0.5 * side + 0.866 * other, -0.5 * side - 0.866 * other), 1)
+        base = len(points) + np.arange(len(ring))[:, None, None] * 6
+        faces.extend((base + [[0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]]).reshape(-1, 4))
+        tips = tree.sprays[:, :, None] + ring[:, None] * np.array([0.0017, 0.0006])[:, None, None]
+        points.extend(tips.reshape(-1, 3))
     return np.array(points), faces
+
+
+def _opposite(sprays, rng, length):
+    """Successive pairs turn a quarter turn around a fine stem."""
+    foot, tip = sprays[:, 0], sprays[:, 1]
+    along = _unit(tip - foot)
+    side = _unit(np.cross(along, rng.normal(size=along.shape)))
+    other = np.cross(along, side)
+    pairs = 8
+    k = np.repeat(np.arange(len(foot)), pairs)
+    j = np.tile(np.arange(pairs), len(foot))
+    u = (j + rng.uniform(0.55, 1, len(k))) / pairs
+    base = np.repeat(foot[k] + (tip[k] - foot[k]) * u[:, None], 2, 0)
+    across = np.where((j % 2)[:, None], side[k], other[k])
+    axis = np.stack((across, -across), 1) + along[k, None] * rng.uniform(0.4, 1.2, (len(k), 1, 1))
+    axis = _unit(axis.reshape(-1, 3))
+    up = (0, 0, 1) + rng.normal(0, 0.45, base.shape)
+    edge = _unit(np.cross(axis, up))
+    face = np.cross(edge, axis)
+    wide = edge * rng.uniform(0.005, 0.007, (len(base), 1))
+    blade = axis * rng.uniform(length - 0.01, length + 0.01, (len(base), 1))
+    fold = face * 0.0016
+    points = np.stack((base, base + blade * 0.4 + wide + fold, base + blade,
+                       base + blade * 0.4 - wide + fold), 1).reshape(-1, 3)
+    return points, np.arange(len(points)).reshape(-1, 4), np.repeat(face, 4, 0)
 
 
 def leaves(tree, seed, habit=Habit(), twigs=7, each=11, fine=False):
@@ -189,6 +300,8 @@ def leaves(tree, seed, habit=Habit(), twigs=7, each=11, fine=False):
     The third result points away from the middle of the leaf's own mass of foliage; the
     renderer shades with it, so a crown reads as soft volumes instead of loose chips."""
     rng = np.random.default_rng(seed + 1)
+    if tree.sprays is not None:
+        return _opposite(tree.sprays, rng, habit.leaf if habit.leaders else OLIVE.leaf)
     nodes = tree.nodes
     thin = np.flatnonzero((tree.radius <= THIN * TWIG * habit.grain) & (tree.parent > 0))
     root = np.repeat(thin, twigs)
@@ -224,10 +337,31 @@ def leaves(tree, seed, habit=Habit(), twigs=7, each=11, fine=False):
     count = points.shape[1]
     first = np.arange(len(points))[:, None, None] * count
     faces = (first + np.array(quads)[None]).reshape(-1, 4)
-    own = np.array([np.argmin(np.sum((tree.lobes - b) ** 2, 1)) for b in nodes[root]])[twig]
+    # Every spray on a node belongs to the same lobe.
+    nearest = _squared(nodes[thin], tree.lobes).argmin(1)
+    own = np.repeat(nearest, twigs * each)
     middle = np.array((0, 0, tree.lobes[:, 2].mean() - 0.6))
     puff = _unit(_unit(base - tree.lobes[own]) + 0.8 * _unit(base - middle))
     return points.reshape(-1, 3), faces, np.repeat(puff, count, 0)
+
+
+def accent(shape, seed, height):
+    """Near trees in metres, with the same five outputs as the woodland conifers."""
+    if shape == "olive":
+        form = grow(seed, OLIVE, height)
+        return *wood(form), *leaves(form, seed, OLIVE)
+    if shape == "broadleaf":
+        form = grow(seed)
+        trunk, bark = wood(form)
+        blades, faces, puff = leaves(form, seed, fine=True)
+    else:
+        trunk, bark, blades, faces, puff = (cypress if shape == "cypress" else spruce)(seed)
+    # Narrow the woodland cypress to a garden column. Keep even the outermost tips
+    # inside the space reserved by the planner.
+    radius = 0.58 if shape == "cypress" else CROWNS[shape][0] * height
+    reach = max(np.hypot(*p[:, :2].T).max() for p in (trunk, blades))
+    scale = (radius / reach, radius / reach, height / blades[:, 2].max())
+    return trunk * scale, bark, blades * scale, faces, puff
 
 
 def _sprigs(base, axis, face, size, slim, rng):

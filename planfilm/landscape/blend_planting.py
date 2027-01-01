@@ -98,6 +98,12 @@ def shoots(model, leaf, kinds, length, leaves, size, seed, flower=None):
     return out
 
 
+def bedding(model, flower):
+    if flower == "pink":
+        return shoots(model, "vine leaf", 4, 0.38, 19, (0.094, 0.06), 38, ("vine flower", 34, 0.034, 0.028, 0.52))
+    return lavender(model)
+
+
 def palm(model, group, x, y, z, tall, seed):
     """A feather palm: a ringed trunk and arching fronds of folded leaflets."""
     rng, shape = random.Random(seed), Shape()

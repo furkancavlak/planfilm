@@ -13,7 +13,7 @@ from planfilm.materials import looks
 
 from planfilm import film_style
 from planfilm.furniture import packs
-from .contract import approximate_warnings, require, validate
+from .contract import approximate_warnings, check_region, require, validate
 from planfilm.engine import render_options, tour_options
 from planfilm.furniture.furnishings import FURNISHINGS
 from planfilm.shared import orient
@@ -389,7 +389,7 @@ def _match(plan, prompt, options):
 
 
 def _site(plan, options, ready):
-    """The plan's ``site`` after the garden switches: options.garden, .pool and .without.
+    """The plan's ``site`` after the garden switches: options.garden, .pool, .region and .without.
 
     What the user leaves alone stays as the plan has it. A ready-made film has every part,
     other plans get a pool only when the user or the plan says so."""
@@ -414,6 +414,10 @@ def _site(plan, options, ready):
         out["garden"] = False
     if without:
         out["without"] = [part for part in yard.PARTS if part in without]
+    region = options.get("region", own.get("region", ""))
+    if region != "":
+        check_region(region)
+        out["region"] = region
     if own.get("plot"):
         out["plot"] = copy.deepcopy(own["plot"])
     if own.get("around"):
@@ -472,8 +476,8 @@ def kept(plan):
     return out
 
 
-def _film_time(plan):
-    cuts = edit.setups(plan)
+def _film_time(plan, interiors=None):
+    cuts = edit.setups(plan, interiors=interiors)
     frames = sum(s.frames for s in cuts)
     rooms = film_style.room_frames(cuts) if film_style.enabled(plan) else 0
     times = film_style.estimate(frames, film_style.speeds(), rooms)
@@ -497,10 +501,13 @@ def film_offer(plan, photo=None):
         photo = looks.clean(photo)
         require(photo.get("parts") and photo["facade"] in film_style.HOUSES, "Fotoğraftaki evi yeniden seç.")
 
+    # At most one interior search per distinct layout in this offer.
+    interiors = {}
+
     def film(of):
         try:
             dressed = film_style.dress(of)
-            frames, times = _film_time(dressed)
+            frames, times = _film_time(dressed, interiors)
         except ValueError:
             # No film of this plan yet (no entrance, say): the preview names the reason.
             return dict(frames=None, time=None, garden=False)

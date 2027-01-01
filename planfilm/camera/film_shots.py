@@ -8,6 +8,7 @@ woods that would cover the house in one of these shots are left out of the film
 (``blockers``). Pure standard library; plan metres, y towards the street.
 """
 
+import json
 import math
 
 from planfilm import film_style
@@ -505,6 +506,15 @@ def tree_share(plan, cuts, shot):
     return covered(eye, (*tree_place(plan, cuts), height, shape), front)
 
 
+class _TreePlace(tuple):
+    """Keep the grove's (x, y) pair and pass the same camera decision to the yard."""
+
+    def __new__(cls, place, hidden):
+        result = super().__new__(cls, place)
+        result.hidden = hidden
+        return result
+
+
 def tree_place(plan, cuts, usual=None):
     """(x, y) of the garden's front tree: beside the house, never before its front.
 
@@ -534,12 +544,21 @@ def tree_place(plan, cuts, usual=None):
     box = (house.left, house.rear, house.right, house.front)
     laid = plan.get("yard")
     used = [*yards.taken(laid), *laid["beds"], *([x - 1, y - 1, 2, 2] for x, y, _ in laid["palms"])] if laid else []
+    trees = list(yards.accents(laid)) if laid else []
+    hidden = blockers(trees, _wall_points(site), cuts, every_frame=True) if trees else set()
+    reach = environments.CROWNS[shape][0] * height
+
+    def overlaps(place):
+        return {i for i, (x, y, _, w) in enumerate(trees) if math.dist(place, (x, y)) < reach + w / 2}
+
     best = None
     ring = plot.corners(plan)
     for place in [usual, *places]:
         if ring and plot.room(ring, *place) < plot.THICK + 0.3:
             continue
-        if math.dist(environments.outside(place, box, environments.CROWNS[shape][0] * height), place) > 0.05:
+        if trees and overlaps(place) - hidden:
+            continue
+        if math.dist(environments.outside(place, box, reach), place) > 0.05:
             continue  # its branches would come through the wall
         if yard and abs(place[0] - yard.path_x) < yard.path_width / 2 + 2.4 and place[1] > house.front:
             continue
@@ -551,20 +570,22 @@ def tree_place(plan, cuts, usual=None):
         worst = 0.0
         for eye in views:
             walls = front + (side[house.left] if eye[0] < house.left else side[house.right] if eye[0] > house.right else [])
-            near = math.dist(eye[:2], place) < environments.CROWNS[shape][0] * height + 1.2
+            near = math.dist(eye[:2], place) < reach + 1.2
             worst = max(worst, 1.0 if near else covered(eye, (*place, height, shape), walls))
         if best is None or worst < best[0] - 1e-9:
             best = worst, place
         if worst <= COVER:
             break
-    return best[1] if best else usual
+    place = best[1] if best else usual
+    return _TreePlace(place, hidden | overlaps(place)) if trees else place
 
 
-def garden(plan, scene):
+def garden(plan, scene, *, site=None):
     """Near views of a planned garden: over the water to the loungers, and the set table."""
-    laid, site, out = plan.get("yard"), edit.Site(plan), []
+    laid, out = plan.get("yard"), []
     if not laid:
         return out
+    site = site or edit.Site(plan)
 
     def middle(kind):
         found = [i["rect"] for i in laid["items"] if i["kind"] == kind]
@@ -633,9 +654,9 @@ def garden(plan, scene):
     return out
 
 
-def entry(plan, scene):
+def entry(plan, scene, *, site=None):
     """Up to the front door while it opens, and in. None where something stands in the way."""
-    site, level = edit.Site(plan), plan["floors"][0]
+    site, level = site or edit.Site(plan), plan["floors"][0]
     (x, line, width, _), laid = site.entry, plan.get("yard")
     index = plan["tour"]["entry"]
     room = next((i for i, r in enumerate(level["rooms"]) if r["kind"] != "terrace"
@@ -676,12 +697,32 @@ def side_of(plan, cuts):
     return -1 if cuts and cuts[-1].outside and cuts[-1].eye0[0] > edit.Site(plan).house.cx else 1
 
 
-def generated(plan):
+def _slot(frames):
+    return (edit.FINISHED, edit.FINISHED + frames)
+
+
+def _interiors(floors):
+    # Only the furnished floors enter the search. Timing depends on the exterior shots later.
+    plan = {"floors": floors}
+    avoid, rooms = None, []
+    for floor, index in chosen_rooms(plan):
+        s = edit._room_setup(plan, 0, 96, floor, index, _slot(96), avoid)
+        if s is not None and floors[floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
+            # Seen from the open space beside it, or not at all.
+            s = kitchen(plan, 96, _slot(96), only=(floor, index))
+        if s is not None:
+            rooms.append(s)
+            avoid = s.move
+    seen = {(s.floor, s.room) for s in rooms}
+    detail = kitchen(plan, DETAIL, _slot(DETAIL), seen) or close_up(plan, DETAIL, _slot(DETAIL), rooms)
+    return tuple(rooms), detail, stair(plan, STAIR, _slot(STAIR))
+
+
+def generated(plan, *, interiors=None):
     """The film's list: plan, building beats, front, rooms, kitchen, closing."""
     site = edit.Site(plan)
     # The whole film looks at the corner from which the garden shows best.
     near, side = signature(plan, site)
-    span = edit.WINDOW
     staged = staging.enabled(plan)
     edges = [1, *staging.VIEWS, edit.BUILD_END]
     slices = [(n, (a, b)) for n, a, b in zip((PLAN, *(BEATS if staged else CLASSIC)), edges, edges[1:])]
@@ -711,32 +752,24 @@ def generated(plan):
             beats = edit._reslice(([close] if close else []) + beats, edit.PLAN_SETTLE, edit.BUILD_END)
             close = None
     cuts += ([close] if close else []) + beats
-    window = (edit.FINISHED, edit.FINISHED + span)
-
-    def slot(frames):
-        return (window[0], window[0] + frames)
-
-    finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", slot(FRONT))]
-    finished += garden(plan, slot(GARDEN_SHOT))
+    finished = [edit._exterior(site, 0, FRONT, "Ön cephe", "street", _slot(FRONT))]
+    finished += garden(plan, _slot(GARDEN_SHOT), site=site)
     long = opened.frames(len(plan["floors"]))
     if long:
-        finished.append(_outside(site, 0, "Evin içi yukarıdan", "opened", long, slot(long),
+        finished.append(_outside(site, 0, "Evin içi yukarıdan", "opened", long, _slot(long),
                                  _around((50, 44, 56), 28, 1.04, 24, side), "slide", slide * 1.4))
-    avoid, rooms = None, []
-    for floor, index in chosen_rooms(plan):
-        s = edit._room_setup(plan, 0, 96, floor, index, slot(96), avoid)
-        if s is not None and plan["floors"][floor]["rooms"][index]["kind"] == "kitchen" and poor(plan, s):
-            # Seen from the open space beside it, or not at all.
-            s = kitchen(plan, 96, slot(96), only=(floor, index))
-        if s is not None:
-            rooms.append(s)
-            avoid = s.move
-    way = entry(plan, slot(ENTRY))
+    floors = plan["floors"]
+    key = json.dumps(floors, sort_keys=True, allow_nan=False) if interiors is not None else None
+    if interiors is not None and key in interiors:
+        rooms, detail, climb = interiors[key]
+    else:
+        rooms, detail, climb = _interiors(floors)
+        if interiors is not None and len(interiors) < 10:
+            interiors[key] = rooms, detail, climb
+    rooms = list(rooms)
+    way = entry(plan, _slot(ENTRY), site=site)
     if way and not (rooms and edit._crossed(way, rooms[0])):
         finished.append(way)  # else the next view would look back at the door
-    seen = {(s.floor, s.room) for s in rooms}
-    detail = kitchen(plan, DETAIL, slot(DETAIL), seen) or close_up(plan, DETAIL, slot(DETAIL), rooms)
-    climb = stair(plan, STAIR, slot(STAIR))
     closing = EVENING if film_style.nightfall(plan) else CLOSING
     fixed = sum(c.frames for c in cuts) + sum(s.frames for s in finished if s) + CLOSING + (DETAIL if detail else 0) + (STAIR if climb else 0)
     if rooms:
@@ -756,44 +789,56 @@ def generated(plan):
         rooms.insert(sum(s.floor <= climb.floor for s in rooms), climb)
     finished += rooms
     ending = near and _outside(
-        site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
+        site, 0, "Bahçeden genel görünüm", "exterior", closing, _slot(closing),
         _around((10, 13, 16), 28, 0.72, 34, side), "pull", pull, near=near,
     )
     finished.append(
         ending or
-        _outside(site, 0, "Bahçeden genel görünüm", "exterior", closing, slot(closing),
+        _outside(site, 0, "Bahçeden genel görünüm", "exterior", closing, _slot(closing),
                  _around((5, 8, 11), 28, 0.72, 34, side), "pull", pull, 0.24)
-        or edit._exterior(site, 0, closing, "Bahçeden genel görünüm", "corner", slot(closing))
+        or edit._exterior(site, 0, closing, "Bahçeden genel görünüm", "corner", _slot(closing))
     )
     cuts += [s for s in finished if s is not None]
     return [s._replace(number=i) for i, s in enumerate(edit._fit(cuts), 1)]
 
 
-def blockers(trees, points, cuts):
+def blocks(eye, points, x, y, height, radius):
+    """Does an upright object hold the lens or stand across a sight line to the house?"""
+    ex, ey, ez = eye
+    if math.hypot(x - ex, y - ey) < radius + 1.2:
+        return True
+    for px, py, pz in points:
+        dx, dy = px - ex, py - ey
+        length = dx * dx + dy * dy
+        if not length:
+            continue
+        u = ((x - ex) * dx + (y - ey) * dy) / length
+        if 0 < u < 1 and math.hypot(ex + dx * u - x, ey + dy * u - y) <= radius:
+            if ez + (pz - ez) * u < height + 0.3:
+                return True
+    return False
+
+
+def blockers(trees, points, cuts, *, every_frame=False):
     """Indexes of surrounding trees that cover the house, or hold the lens, in a shot."""
     out = set()
     for s in cuts:
         if not s.outside or s.subject == "plan":
             continue
-        for i in (0, s.frames // 2, s.frames - 1):
-            ex, ey, ez = edit.pose(s, i).eye
+        # A slide can pass through a near crown between the three woodland samples.
+        for i in range(s.frames) if every_frame else (0, s.frames // 2, s.frames - 1):
+            eye = edit.pose(s, i).eye
             for k, (tx, ty, h, w, *_) in enumerate(trees):
-                if k in out:
-                    continue
-                crown = 0.5 * w
-                if math.hypot(tx - ex, ty - ey) < crown + 1.2:
+                if k not in out and blocks(eye, points, tx, ty, h, 0.5 * w):
                     out.add(k)
-                    continue
-                for x, y, z in points:
-                    dx, dy = x - ex, y - ey
-                    length = dx * dx + dy * dy
-                    u = ((tx - ex) * dx + (ty - ey) * dy) / length
-                    if not 0 < u < 1 or math.hypot(ex + dx * u - tx, ey + dy * u - ty) > crown:
-                        continue
-                    if ez + (z - ez) * u < h + 0.3:
-                        out.add(k)
-                        break
     return out
+
+
+def _wall_points(site):
+    house = site.house
+    xs = [house.left + (house.right - house.left) * i / 6 for i in range(7)]
+    ys = [house.rear + (house.front - house.rear) * i / 3 for i in range(4)]
+    return [(x, y, z) for x in xs for y in ys for z in (0.4, site.height + 0.8)]
 
 
 def hidden_trees(plan, cuts):
@@ -801,8 +846,4 @@ def hidden_trees(plan, cuts):
     if not film_style.enabled(plan):
         return []
     site = edit.Site(plan)
-    house = site.house
-    xs = [house.left + (house.right - house.left) * i / 6 for i in range(7)]
-    ys = [house.rear + (house.front - house.rear) * i / 3 for i in range(4)]
-    points = [(x, y, z) for x in xs for y in ys for z in (0.4, site.height + 0.8)]
-    return [site.trees[k][:2] for k in sorted(blockers(site.trees, points, cuts))]
+    return [site.trees[k][:2] for k in sorted(blockers(site.trees, _wall_points(site), cuts))]
