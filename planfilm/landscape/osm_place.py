@@ -145,8 +145,8 @@ def place(data, own, at=(0, 0), turn=0):
         return out
 
     omitted = {k: data["omitted"][k] for k in ("houses", "roads")}
-    obstacles = [(ring, _box(ring))]
-    houses = []
+    boundary = [(ring, _box(ring))]
+    houses, placed = [], []
     candidates = [dict(h, corners=put(h["corners"])) for h in data["houses"]]
     for house in sorted(candidates, key=lambda h: min(-plot.room(ring, *p) for p in h["corners"])):
         if len(houses) == around.HOUSES:
@@ -154,14 +154,16 @@ def place(data, own, at=(0, 0), turn=0):
         base = house["corners"]
         if not _valid(own, "houses", house):
             continue
-        if not around._clear([*base, base[0]], 0.002, obstacles):
+        if not around._clear([*base, base[0]], 0.002, boundary) or plot._within(base, *ring[0]):
             continue
-        if any(plot._within(base, *other[0]) for other, _ in obstacles):
+        left, back, right, front = _box(base)
+        if any(x < right and u > left and y < front and v > back and around._touch(base, other)
+               for other, (x, y, u, v) in placed):
             continue
-        obstacles.append((base, _box(base)))
+        placed.append((base, (left, back, right, front)))
         houses.append(house)
     omitted["houses"] += len(candidates) - len(houses)
-    roads = _roads(data["roads"], put, ring, own, obstacles, omitted)
+    roads = _roads(data["roads"], put, ring, own, boundary + placed, omitted)
     near = {"source": "osm", "houses": houses, "roads": roads}
     plan["site"]["around"] = near
     around.check(plan)
