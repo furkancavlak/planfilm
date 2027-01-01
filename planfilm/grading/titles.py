@@ -19,7 +19,7 @@ FADE_OUT = 16  # last frames of the film that go to black
 
 def font_file(blender):
     """Inter in the folder of a Blender program, or None."""
-    exe = Path(blender)
+    exe = Path(blender).resolve()  # on Linux the program is often only a link
     for root in (exe.parent, exe.parent.parent / "Resources"):
         found = sorted(root.glob("[0-9].[0-9]*/datafiles/fonts/Inter*"))
         if found:

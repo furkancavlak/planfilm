@@ -251,6 +251,21 @@ class Titles(unittest.TestCase):
         self.assertIn(grading.OPENING, text)
         self.assertIn(plan["name"].replace("•", "·"), text)
 
+    def test_font_of_a_linked_blender(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fonts = Path(tmp) / "blender-4.5" / "4.5" / "datafiles" / "fonts"
+            fonts.mkdir(parents=True)
+            (fonts / "Inter.woff2").write_bytes(b"x")
+            program = Path(tmp) / "blender-4.5" / "blender"
+            program.write_bytes(b"x")
+            link = Path(tmp) / "bin" / "blender"
+            link.parent.mkdir()
+            try:
+                link.symlink_to(program)
+            except OSError:
+                self.skipTest("Windows allows links only with a special right")
+            self.assertTrue(grading.font_file(link).endswith("Inter.woff2"))
+
     def test_font_comes_with_blender_or_not_at_all(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(grading.font_file(Path(tmp) / "blender.exe"))
