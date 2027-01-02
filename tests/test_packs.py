@@ -105,6 +105,13 @@ class Records(unittest.TestCase):
                 with patch.dict(os.environ, PLANFILM_FURNITURE=tmp), self.assertRaisesRegex(ValueError, "kanepe"):
                     packs.load({"pack": "klasik"})
 
+    def test_every_dining_table_tells_how_high_things_stand_on_it(self):
+        for name, record in packs.models().items():
+            if "dining_table" in record.get("types", ()):
+                with self.subTest(name):
+                    self.assertIsNotNone(record.get("top"))
+                    self.assertLessEqual(record["top"], record["size_m"][2])
+
 
 class Switch(unittest.TestCase):
     def setUp(self):
