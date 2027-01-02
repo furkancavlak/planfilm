@@ -134,6 +134,15 @@ def timeline(count):
     }
 
 
+def roof_flight(window):
+    """Frames over which the pieces of the roof fly in, within the roof's ``window``.
+
+    None leaves its stand while the film still shows the plaster from close by, where a
+    rafter would cross the picture for the last moments before the view of the roof.
+    """
+    return max(window[0], VIEWS[3]), window[1]
+
+
 def hung(turn, start, end, longest=11):
     """Frames over which one window is hung; ``turn`` (0..1) is its place in the row."""
     longest = min(longest, end - start)
