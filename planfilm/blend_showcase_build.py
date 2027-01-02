@@ -343,7 +343,7 @@ def _plot(model, levels):
 
 def _close_roof(scene, model, yard, level, parts, sweep, base, window):
     """Beams, then panels, then the edge of the roof: each one flies in from the stands."""
-    first, end = window
+    first, end = staging.roof_flight(window)
     stacked = staging.VIEWS[2], staging.VIEWS[-1]
     top = base + level["height"]
     laid = {o for o in parts if o.get("planfilm_laid")}
@@ -357,7 +357,7 @@ def _close_roof(scene, model, yard, level, parts, sweep, base, window):
         obj.location.z += base
     outer, holes = blend_exterior.facades.outline(level)
     if outer is not None and not laid:
-        blend_flight.beams(yard, [outer, *holes], top - 0.1, lambda x, y, z: reach(x, y, z) - 9, end + 2, first - 4, top)
+        blend_flight.beams(yard, [outer, *holes], top - 0.1, lambda x, y, z: reach(x, y, z) - 6, end + 2, first, top)
     for obj in parts:
         if obj in laid:
             a, b = next(w for key, w in blend_laying.TURNS.items() if obj.name.split(".")[0].endswith(key))
@@ -366,7 +366,7 @@ def _close_roof(scene, model, yard, level, parts, sweep, base, window):
             blend_exterior.stretch(obj, sweep)  # what lies under and round the tiles
         elif obj in decks:
             left = blend_flight.panels(yard, obj, (2.4, 1.2), lambda x, y, z: reach(x, y, z) + 0.15 * (x - sweep.left), end + 2, top,
-                                       under="fx_pale_timber", first=first - 4)
+                                       under="fx_pale_timber", first=first)
             blend_flight.sheets(yard, left, obj.data.materials[0].name, *stacked)
         else:
             # The edge of the roof closes round the deck, from the rear to the front.

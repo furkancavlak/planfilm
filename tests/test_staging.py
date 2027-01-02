@@ -197,6 +197,13 @@ class DeliveryTests(unittest.TestCase):
             self.assertIn(a, staging.VIEWS)
             self.assertIn(b, staging.VIEWS)
 
+    def test_the_roof_flies_in_only_once_the_view_has_left_the_plaster(self):
+        for count in range(1, 5):
+            first, end = staging.roof_flight(staging.timeline(count)["roof"])
+            self.assertEqual(first, staging.VIEWS[3])
+            self.assertEqual(end, showcase.ROOF_END - 6)
+            self.assertGreater(end - first, 30)
+
     def test_the_drawing_stays_until_the_view_leaves_it(self):
         for count in range(1, 5):
             self.assertGreaterEqual(staging.timeline(count)["plan_fade"][1], staging.VIEWS[0])
