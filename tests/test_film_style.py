@@ -218,7 +218,14 @@ class RoomBalance(unittest.TestCase):
         base = [0.01] * 80 + [30] * 20
         share, stops = lighting.room_balance(base, [0.5] * 100, self.day)
         self.assertGreater(share, 0)
-        self.assertAlmostEqual((0.01 + share * 0.5) * 1.35 * 2 ** stops, 0.722 / 4)
+        self.assertAlmostEqual((0.01 + share * 0.5) * 1.35 * 2 ** stops, 0.722 / 2)
+
+    def test_a_garden_behind_glass_cannot_leave_the_room_in_the_dark(self):
+        base = [0.06] * 60 + [0.2] * 40
+        share, stops = lighting.room_balance(base, [0.5] * 60 + [0] * 40, self.day)
+        gain = 1.35 * 2 ** stops
+        self.assertAlmostEqual(0.2 * gain, 0.722)  # the garden is not burnt for it
+        self.assertAlmostEqual((0.06 + share * 0.5) * gain, 0.722 / 2)
 
     def test_a_windowless_room_keeps_its_ceiling_light(self):
         share, stops = lighting.room_balance([0.09] * 100, None, self.day)

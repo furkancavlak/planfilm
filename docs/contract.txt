@@ -168,7 +168,7 @@ in the direction whose light lands best in the middle frame between the walls an
 (lighting/sun_path.py, elevation within 3 degrees of the preset). Exposure comes from small test pictures. In
 a room by day the large ceiling panels are off, unless it has no outside window, and two pictures (without and
 with the window panels) give the share of those panels it needs to reach its target brightness within
-+2.8 stops (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is
++2.8 stops and to lift the median to half of that target (settings.room_balance). Anywhere exposure is lowered until at most about 2.5 % of the picture is
 burnt. At dusk and at night the pack's pendants, floor lamps and table lamps are lit (lighting/lamps.py) and
 the large ceiling panels of a room with a lit lamp or downlight are off. When look.light is day (also when
 absent) or golden, and the plan has no edit list of its own (film_style.nightfall), the closing view lasts 192

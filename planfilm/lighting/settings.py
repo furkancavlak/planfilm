@@ -68,6 +68,9 @@ METER = dict(
 DAY_STOPS = 2.8
 # Keep the median within two stops of the bright end, even across a wide sun patch.
 ROOM_RANGE = 4.0
+# A garden behind glass fills the bright end by itself, and the room stays dark.
+# Window light lifts the room's middle to this share of the bright end.
+ROOM_FILL = 1 / 2.0
 # Scene-linear greys for the PNG meter targets, from Blender 4.5's AgX High Contrast
 # neutral ramp (sRGB display). The final PNG checks the coloured highlights too.
 LINEAR_TARGET = {0.50: 0.204, 0.64: 0.337, 0.80: 0.722}
@@ -288,12 +291,14 @@ def room_balance(base, panels, light):
     needed = target / 2 ** high
     if panels is not None and brightness < needed:
         bright_share = _panel_share(base, panels, needed, METER["quantile"])
-        middle_share = _panel_share(base, panels, needed / ROOM_RANGE, 0.5)
+        middle_share = _panel_share(base, panels, needed * ROOM_FILL, 0.5)
         return min(1.0, max(bright_share, middle_share)), high
 
     stops = math.log2(target / brightness) if brightness > 0 else high
-    share = 1.0 if panels is None else 0.0
-    return share, max(METER["low"], min(high, stops))
+    stops = max(METER["low"], min(high, stops))
+    if panels is None:
+        return 1.0, stops
+    return min(1.0, _panel_share(base, panels, ROOM_FILL * target / 2 ** stops, 0.5)), stops
 
 
 def meter(values, exposure, target=METER["target"]):
